@@ -1,0 +1,3 @@
+interface:
+  display_name: "Openwebui Integration"
+  short_description: "Use when changing model discovery, streaming chat, tool calling, or au"

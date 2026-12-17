@@ -1,0 +1,3 @@
+interface:
+  display_name: "Systematic Debugging"
+  short_description: "Use when diagnosing Vi Studio failures across browser, backend, Open W"

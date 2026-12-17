@@ -1,0 +1,3 @@
+interface:
+  display_name: "Bazzite Kde Integration"
+  short_description: "Use when working with host desktop launch, KDE Wallet, Wayland permiss"

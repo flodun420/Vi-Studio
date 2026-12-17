@@ -1,0 +1,13 @@
+VI STUDIO   /   Maquette de bureau
+
+Ouvre Vi-Studio.html dans Brave. Aucun serveur requis. Pour tester la version bureau, agrandis la fenêtre. La maquette est en anglais et ne modifie pas Vi.
+
+Essaie Assistant → + → écris un message. Dans Writer, modifie le texte puis choisis Export. Dans Game Master, sélectionne une action pour lancer un dé. Watcher ouvre le panneau système.
+
+Les conversations et les mesures sont simulées. Les changements disparaissent au rechargement. Télécharge le texte avant de fermer si tu veux le conserver.
+
+Pour Codex CLI, extrais le dossier complet, puis ouvre Codex dans ce dossier. Si tu utilises Vi Developer depuis le dossier de ton ancien widget, indique à Codex le chemin du dossier extrait en le faisant glisser dans Konsole.
+
+Demande de départ
+
+Lis AGENTS.md et utilise Vi-Studio.html comme référence visuelle. Réalise et teste le premier jalon dans un nouveau projet. Préserve mon installation Vi actuelle, mes clés et mon historique. Parle-moi en français et garde toute l’application en anglais. Fais toi-même les modifications et les tests.

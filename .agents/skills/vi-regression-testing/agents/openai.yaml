@@ -1,0 +1,3 @@
+interface:
+  display_name: "Vi Regression Testing"
+  short_description: "Use when validating Vi Studio behavior after code changes or preparing"

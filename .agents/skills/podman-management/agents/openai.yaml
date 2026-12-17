@@ -1,0 +1,3 @@
+interface:
+  display_name: "Podman Management"
+  short_description: "Use when inspecting or changing the existing Vi Studio, Open WebUI, Ol"

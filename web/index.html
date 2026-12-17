@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090e16">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230b111b'/%3E%3Cpath d='M3 6h6l9 21 9-21h6L21 32h-6Z' fill='%2371e6e2'/%3E%3Ccircle cx='18' cy='8' r='3.6' fill='%23b1a3ff'/%3E%3C/svg%3E">
+  <title>Vi Studio</title>
+  <link rel="stylesheet" href="/app.css">
+  <script>
+    (() => {
+      function record(kind,line=0,column=0){
+        if(location.port==='8776')try{navigator.sendBeacon('/api/ui-error',new Blob([JSON.stringify({kind,line,column})],{type:'application/json'}))}catch{}
+      }
+      window.addEventListener('error',e=>record(e.error?.name||'Resource',e.lineno,e.colno),true);
+      window.addEventListener('unhandledrejection',()=>record('Promise'));
+      const original=console.error.bind(console);
+      console.error=(...args)=>{record('Console');original(...args)};
+      const show = (detail) => {
+        const panel = document.getElementById("startup-error");
+        if (!panel) return;
+        panel.hidden = false;
+        panel.querySelector("[data-startup-detail]").textContent = String(detail || "Unknown startup error.").slice(0, 300);
+      };
+      window.viReportStartupError = show;
+      window.addEventListener("error", (event) => {
+        if (event.target instanceof HTMLScriptElement) show(`Could not load ${event.target.src || "an application script"}.`);
+        else if (event.error) show(event.error.message || "The interface encountered a JavaScript error.");
+      }, true);
+      window.addEventListener("unhandledrejection", (event) => {
+        show(event.reason?.message || "An asynchronous startup task failed.");
+      });
+    })();
+  </script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <section id="startup-error" class="startup-error" role="alert" aria-live="assertive" hidden>
+    <strong>Vi Studio could not finish starting.</strong>
+    <span>Reload the page. If the problem continues, share this error with support:</span>
+    <code data-startup-detail></code>
+  </section>
+  <section id="vi-entry" aria-label="Vi Studio sign in">
+    <form autocomplete="off">
+      <div id="entry-face" aria-hidden="true"></div>
+      <h1>Welcome back, Flo</h1>
+      <div id="startup-services"></div><p role="status" id="entry-note">Checking vault…</p>
+      <input id="entry-key" hidden autocomplete="off" type="password" placeholder="Vault password" aria-label="Vault password">
+      <button id="entry-go" type="submit" disabled>Unlock</button>
+      <small>Encrypted local vault</small>
+    </form>
+  </section>
+  <div id="app" hidden>
+    <aside class="rail" aria-label="Main navigation">
+      <a class="brand" href="#dashboard" aria-label="Vi Studio dashboard">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M2 5h7l9 23 9-23h7L22 33h-8Z" fill="#71e6e2"/><circle cx="18" cy="8" r="4" fill="#b1a3ff"/></svg>
+        <span>Vi <em>Studio</em></span>
+      </a>
+      <div class="rail-label">Workspace</div>
+      <nav id="primary-nav">
+        <button data-route="dashboard" class="nav-item active" aria-current="page"><span data-icon="dashboard"></span><span class="nav-text">Dashboard</span></button>
+        <button data-route="assistant" class="nav-item"><span data-icon="assistant"></span><span class="nav-text">Assistant</span></button>
+        <button data-route="writer" class="nav-item"><span data-icon="writer"></span><span class="nav-text">Writer</span></button>
+        <button data-route="game-master" class="nav-item"><span data-icon="game"></span><span class="nav-text">Game Master</span><span class="nav-soon">NEXT</span></button>
+        <button data-route="library" class="nav-item"><span data-icon="library"></span><span class="nav-text">Library</span></button>
+      </nav>
+      <div class="rail-bottom">
+        <button id="vi-settings" data-route="settings" class="nav-item" title="Settings" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polygon points="19.39,8.94 20.10,9.98 22.37,10.36 22.37,13.64 20.10,14.02 19.39,15.06 19.16,16.30 20.49,18.17 18.17,20.49 16.30,19.16 15.06,19.39 14.02,20.10 13.64,22.37 10.36,22.37 9.98,20.10 8.94,19.39 7.70,19.16 5.83,20.49 3.51,18.17 4.84,16.30 4.61,15.06 3.90,14.02 1.63,13.64 1.63,10.36 3.90,9.98 4.61,8.94 4.84,7.70 3.51,5.83 5.83,3.51 7.70,4.84 8.94,4.61 9.98,3.90 10.36,1.63 13.64,1.63 14.02,3.90 15.06,4.61 16.30,4.84 18.17,3.51 20.49,5.83 19.16,7.70"/><circle cx="12" cy="12" r="3.6"/></svg><span class="nav-text">Settings</span></button>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <div class="topbar-context"><strong id="page-title">Dashboard</strong><span class="crumb">/</span><span class="muted">Personal workspace</span></div>
+        <div class="topbar-actions">
+          <span class="build-tag">DEVELOPMENT</span>
+          <span id="assistant-orb-indicator" class="orb-indicator" data-orb data-state="idle" aria-label="Assistant idle" title="Assistant idle"><span id="orb-state">Idle</span></span>
+        </div>
+      </header>
+
+      <main id="main-content" tabindex="-1"><div id="view" aria-live="polite"></div></main>
+
+      <footer id="vi-dock" class="statusbar" aria-label="System status">
+        <span id="status-overall" class="status-summary"><i class="status-dot offline"></i> Local services not checked</span>
+        <span id="status-model">Assistant · No model selected</span>
+        <span id="status-watcher">Watcher · Paused</span>
+        <div id="wt-detail" inert>
+ <div id="wt-grip" role="separator" aria-label="Resize Watcher" aria-orientation="horizontal" tabindex="0" title="Drag to resize · Double-click to reset"></div>
+ <div class="wt-head"><b>Vi Watcher</b><button id="watcher-refresh">Refresh</button><button id="wt-services">Services</button><button id="wt-ask" disabled title="Prepare an analysis request for the selected model">Ask Vi ↗</button></div>
+ <div id="wt-scroll"><div id="op-pills" hidden></div><div id="watcher-content">Watcher paused</div></div>
+ </div>
+ <button id="watcher-open" aria-controls="wt-detail" aria-expanded="false" aria-label="Toggle Watcher"><span id="vi-strip">Watcher paused</span><em aria-hidden="true">⌃</em></button>
+ <div hidden><i id="watcher-dot"></i><span id="watcher-state"></span></div>
+        <span class="status-app">Vi Studio · 0.1 preview</span>
+      </footer>
+    </section>
+  </div>
+
+
+
+  <dialog id="confirm-dialog" class="dialog-card" aria-labelledby="confirm-title">
+    <div class="dialog-heading"><div><span class="eyebrow">Confirm action</span><h2 id="confirm-title">Confirm</h2></div><button class="icon-button" type="button" data-close-dialog="confirm-dialog" aria-label="Close confirmation">×</button></div>
+    <p id="confirm-message" class="dialog-intro"></p>
+    <div class="dialog-actions"><button id="confirm-cancel" class="button secondary" type="button">Cancel</button><button id="confirm-accept" class="button danger" type="button">Confirm</button></div>
+  </dialog>
+
+  <input id="legacy-import-file" type="file" accept="application/json,.json" hidden>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

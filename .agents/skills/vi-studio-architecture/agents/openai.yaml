@@ -1,0 +1,3 @@
+interface:
+  display_name: "Vi Studio Architecture"
+  short_description: "Use when changing Vi Studio backend modules, HTTP routes, persistence,"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Vi Document Editor"
+  short_description: "Use when building the Vi Studio Writer or document import/export workf"

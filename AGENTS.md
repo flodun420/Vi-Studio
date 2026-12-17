@@ -1,0 +1,59 @@
+# Vi Studio development guide
+
+Speak with Flo in French. All product UI text, accessibility labels, errors, and in-app help must be in English. Make source changes and run tests yourself. Back up files before edits and preserve existing behavior, data, and local infrastructure.
+
+## Architecture
+
+- `backend/app.py`: loopback HTTP routes, SQLite state, chat streaming, and vault-backed credentials.
+- `backend/integrations.py`: fixed-route adapters for Vi Bridge, Open WebUI audio, Kokoro, and local service health. Keep arbitrary process execution out of this module.
+- `web/index.html`, `web/app.css`, `web/app.js`: application shell, visual system, and interaction logic.
+- `tests/test_app.py`: isolated Python regression tests; use temporary directories and dummy credentials.
+- `.agents/skills/`: project-specific Codex skills. Read the relevant skill before work in that domain.
+- `reference/Vi-Studio.html`: visual and interaction baseline; it is a static mock, not a live implementation.
+
+## Runtime and dependencies
+
+Vi Studio is a manual-start Python development server on `127.0.0.1:8776`; it must not configure autostart. The UI strings stay English. Keep the navy, cyan, violet aesthetic, preserve the global Watcher button and right-hand Assistant history, and honor reduced-motion preferences.
+
+Expected local services are Open WebUI on port 3000, Ollama 11434, Vi Bridge 8765, and Kokoro 8880. These are environment expectations; check their real status before reporting them online. The host is Bazzite Linux with KDE Plasma 6 and Wayland. The Bridge source at `~/vi-assistant/main.py` is the authority for Bridge endpoint shapes and allowlists.
+
+## Credentials and actions
+
+- Keep the encrypted local vault as the default. Do not persist passwords or API keys in SQLite, browser storage, logs, URLs, source, or test output.
+- System keyring is an explicitly selected alternative. Do not fall back or migrate silently.
+- Whisper credentials are backend-only Bearer headers. Bridge credentials are backend-only `X-API-Key` headers.
+- Monitoring and application control are separate per-model permissions and default off for new models. Never execute arbitrary shell commands from model output.
+- App IDs must come from the live Bridge catalog. Only close apps Bridge marks `full_control`. A Bridge accepted response is not proof of a visible window.
+- Voice recordings are memory-only by default; stop tracks, AudioContext, animation frames, and object URLs on all exit paths. Keep speech local to Open WebUI Whisper and Kokoro.
+
+## Diagnosis and tests
+
+Start with read-only checks and follow the request path from UI to backend to upstream. Do not infer sandbox restrictions are host outages. Preserve the original widget and all user data. Never print real API keys, master passwords, audio content, or authorization headers.
+
+Run from this directory:
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 -m py_compile backend/app.py backend/integrations.py
+```
+
+Mocks prove adapter behavior only. Confirm live Open WebUI tool format/version, Bridge actions, Whisper, Kokoro, microphone permissions, and visual behavior in the actual user session before claiming end-to-end success. Record any sandbox or missing-runtime blocker accurately.
+
+## Required development workflow
+
+For every reported issue or implementation change, follow this sequence:
+
+1. Inspect the existing implementation.
+2. Reproduce the reported issue.
+3. Identify the root cause.
+4. Implement the correction.
+5. Launch or restart the application.
+6. Test the actual user interaction in the isolated Playwright Chromium profile.
+7. Inspect sanitized browser console and network errors.
+8. Run the backend regression tests.
+9. Verify the visual result, including a Dashboard screenshot when relevant.
+10. Report only confirmed results and name any environment blocker.
+
+Never declare frontend functionality operational based exclusively on Python tests or mocked DOM tests. Use the `scripts/` development commands and the separate `.dev-data/` database for browser checks. Do not copy production credentials or conversations into the test profile/database.
+
+Writer, Game Master, and Library remain development areas unless implementation and tests show otherwise. Keep their future document and RPG state local and deterministic as documented in their skills.
