@@ -34,7 +34,7 @@ See [LEGACY-IMPORT.md](LEGACY-IMPORT.md) for a manual browser-console export fro
 
 ## Scope and limits
 
-Dashboard, Assistant, Settings, local streaming, SQLite chat persistence, legacy import and read-only Watcher are implemented for development. Settings now includes model-specific tool permissions, fixed-route Bridge application controls, Kokoro voice settings, and microphone transcription through local Open WebUI. Writer, Game Master and Library remain explicit placeholders. No server-side Open WebUI changes are made. The mock model names in the supplied reference are not treated as actual models: the UI displays exact IDs and names returned by Open WebUI.
+Dashboard, Assistant, Settings, local streaming, SQLite chat persistence, legacy import and read-only Watcher are implemented for development. Settings now includes model-specific tool permissions, fixed-route Bridge application controls, Kokoro voice settings, and microphone transcription through local Open WebUI. Game Master supports campaigns, character sheets, dice checks and journals. No server-side Open WebUI changes are made. The mock model names in the supplied reference are not treated as actual models: the UI displays exact IDs and names returned by Open WebUI.
 
 ## Tests
 

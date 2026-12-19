@@ -7,7 +7,7 @@ description: "Use when implementing the Vi Studio Game Master, campaign state, o
 
 ## Current state
 
-Game Master is a placeholder route. No production campaign schema or rules engine is confirmed in the project yet.
+Game Master is implemented in web/app.js with campaigns, character creation, dice checks, journals and player/GM modes.
 
 ## Guidance
 
