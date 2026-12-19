@@ -1,0 +1,430 @@
+{
+ "schema": 1,
+ "id": "star-wars",
+ "name": "Star Wars",
+ "era_default": "Rebellion era: the Empire rules, the Rebellion is small and hunted.",
+ "note": "Original mechanics and content. Canon names and lore go in packs/star-wars.lore.local.md (not shipped).",
+ "attributes": [
+  {
+   "id": "might",
+   "name": "Might"
+  },
+  {
+   "id": "reflex",
+   "name": "Reflex"
+  },
+  {
+   "id": "grit",
+   "name": "Grit"
+  },
+  {
+   "id": "wits",
+   "name": "Wits"
+  },
+  {
+   "id": "insight",
+   "name": "Insight"
+  },
+  {
+   "id": "presence",
+   "name": "Presence"
+  }
+ ],
+ "attribute_array": [
+  3,
+  2,
+  1,
+  1,
+  0,
+  -1
+ ],
+ "skills": [
+  {
+   "id": "blasters",
+   "name": "Blasters",
+   "attr": "reflex"
+  },
+  {
+   "id": "melee",
+   "name": "Melee",
+   "attr": "might"
+  },
+  {
+   "id": "piloting",
+   "name": "Piloting",
+   "attr": "reflex"
+  },
+  {
+   "id": "stealth",
+   "name": "Stealth",
+   "attr": "reflex"
+  },
+  {
+   "id": "tech",
+   "name": "Tech",
+   "attr": "wits"
+  },
+  {
+   "id": "medicine",
+   "name": "Medicine",
+   "attr": "wits"
+  },
+  {
+   "id": "survival",
+   "name": "Survival",
+   "attr": "grit"
+  },
+  {
+   "id": "persuasion",
+   "name": "Persuasion",
+   "attr": "presence"
+  },
+  {
+   "id": "deception",
+   "name": "Deception",
+   "attr": "presence"
+  },
+  {
+   "id": "perception",
+   "name": "Perception",
+   "attr": "insight"
+  },
+  {
+   "id": "streetwise",
+   "name": "Streetwise",
+   "attr": "wits"
+  },
+  {
+   "id": "lore",
+   "name": "Lore",
+   "attr": "wits"
+  },
+  {
+   "id": "force",
+   "name": "The Force",
+   "attr": "insight"
+  }
+ ],
+ "skill_rank_max": 3,
+ "dc": {
+  "easy": 8,
+  "routine": 10,
+  "moderate": 12,
+  "hard": 15,
+  "very_hard": 18,
+  "heroic": 21
+ },
+ "derived": {
+  "vitality_base": 12,
+  "vitality_per_grit": 2,
+  "guard_base": 10
+ },
+ "start_credits": 200,
+ "meters": [
+  {
+   "id": "light_dark",
+   "name": "Light and dark",
+   "min": -5,
+   "max": 5,
+   "start": 0,
+   "low": "Dark",
+   "high": "Light"
+  },
+  {
+   "id": "attention",
+   "name": "Imperial attention",
+   "min": 0,
+   "max": 5,
+   "start": 0
+  }
+ ],
+ "force": {
+  "trait": "force_sensitive",
+  "pool": 3,
+  "powers": [
+   {
+    "id": "sense",
+    "name": "Sense",
+    "skill": "force",
+    "cost": 1,
+    "text": "Read intentions, danger or a nearby presence."
+   },
+   {
+    "id": "nudge",
+    "name": "Nudge",
+    "skill": "force",
+    "cost": 1,
+    "text": "Plant a small suggestion in a weak mind."
+   },
+   {
+    "id": "push",
+    "name": "Push",
+    "skill": "force",
+    "cost": 1,
+    "text": "Shove objects or people away."
+   },
+   {
+    "id": "mend",
+    "name": "Mend",
+    "skill": "force",
+    "cost": 2,
+    "text": "Heal 1d6 vitality on yourself or an ally."
+   }
+  ]
+ },
+ "archetypes": [
+  {
+   "id": "smuggler",
+   "name": "Smuggler",
+   "summary": "A pilot with a past and a fast ship.",
+   "skill_ranks": {
+    "piloting": 2,
+    "deception": 1,
+    "streetwise": 1,
+    "blasters": 1
+   },
+   "gear": [
+    "blaster_pistol",
+    "comlink",
+    "padded_vest"
+   ],
+   "trait": {
+    "id": "always_an_exit",
+    "name": "Always an exit",
+    "text": "Once per scene the GM offers a way out of a bad spot, for a price."
+   }
+  },
+  {
+   "id": "bounty_hunter",
+   "name": "Bounty hunter",
+   "summary": "Tracks people for pay, with or without a badge.",
+   "skill_ranks": {
+    "blasters": 2,
+    "survival": 1,
+    "perception": 1,
+    "streetwise": 1
+   },
+   "gear": [
+    "blaster_rifle",
+    "vibroknife",
+    "comlink"
+   ],
+   "trait": {
+    "id": "patient_hunter",
+    "name": "Patient hunter",
+    "text": "Gain a clear lead when tracking a target you have studied."
+   }
+  },
+  {
+   "id": "rebel_operative",
+   "name": "Rebel operative",
+   "summary": "Quiet work for a hunted cause.",
+   "skill_ranks": {
+    "stealth": 2,
+    "deception": 1,
+    "tech": 1,
+    "blasters": 1
+   },
+   "gear": [
+    "blaster_pistol",
+    "datapad",
+    "comlink"
+   ],
+   "trait": {
+    "id": "cell_contact",
+    "name": "Cell contact",
+    "text": "The Rebellion has a contact on most worlds, who may help or be watched."
+   }
+  },
+  {
+   "id": "mechanic",
+   "name": "Mechanic",
+   "summary": "Keeps ships and droids alive on scrap and stubbornness.",
+   "skill_ranks": {
+    "tech": 3,
+    "piloting": 1,
+    "lore": 1
+   },
+   "gear": [
+    "toolkit",
+    "datapad",
+    "vibroknife"
+   ],
+   "trait": {
+    "id": "jury_rig",
+    "name": "Jury-rig",
+    "text": "Can attempt repairs with almost nothing, at a harder difficulty."
+   }
+  },
+  {
+   "id": "envoy",
+   "name": "Envoy",
+   "summary": "Talks for a living, in rooms where mistakes are fatal.",
+   "skill_ranks": {
+    "persuasion": 3,
+    "lore": 1,
+    "perception": 1
+   },
+   "gear": [
+    "datapad",
+    "comlink",
+    "padded_vest"
+   ],
+   "trait": {
+    "id": "silver_tongue",
+    "name": "Silver tongue",
+    "text": "Gain a clear lead when negotiating with someone who wants to be convinced."
+   }
+  },
+  {
+   "id": "hidden_adept",
+   "name": "Hidden adept",
+   "summary": "Force-sensitive and hiding it from an Empire that hunts them.",
+   "skill_ranks": {
+    "force": 2,
+    "melee": 1,
+    "perception": 1,
+    "persuasion": 1
+   },
+   "gear": [
+    "vibroknife",
+    "comlink"
+   ],
+   "trait": {
+    "id": "force_sensitive",
+    "name": "Force-sensitive",
+    "text": "Has a Force pool and access to the Force powers. Using them openly raises Imperial attention."
+   }
+  }
+ ],
+ "items": [
+  {
+   "id": "blaster_pistol",
+   "name": "Blaster pistol",
+   "kind": "weapon",
+   "cost": 150,
+   "text": "Reliable sidearm.",
+   "skill": "blasters",
+   "damage": "1d6"
+  },
+  {
+   "id": "blaster_rifle",
+   "name": "Blaster rifle",
+   "kind": "weapon",
+   "cost": 300,
+   "text": "Long-range, two hands.",
+   "skill": "blasters",
+   "damage": "1d8"
+  },
+  {
+   "id": "vibroknife",
+   "name": "Vibroknife",
+   "kind": "weapon",
+   "cost": 80,
+   "text": "Humming blade for close work.",
+   "skill": "melee",
+   "damage": "1d4"
+  },
+  {
+   "id": "lightsaber",
+   "name": "Lightsaber",
+   "kind": "weapon",
+   "cost": null,
+   "text": "Rare. Carrying one in the open invites Imperial attention.",
+   "skill": "melee",
+   "damage": "1d10"
+  },
+  {
+   "id": "padded_vest",
+   "name": "Padded vest",
+   "kind": "armor",
+   "cost": 100,
+   "text": "Light protection.",
+   "guard": 1
+  },
+  {
+   "id": "combat_armor",
+   "name": "Combat armor",
+   "kind": "armor",
+   "cost": 350,
+   "text": "Heavy protection.",
+   "guard": 2
+  },
+  {
+   "id": "comlink",
+   "name": "Comlink",
+   "kind": "gear",
+   "cost": 25,
+   "text": "Short-range communicator."
+  },
+  {
+   "id": "datapad",
+   "name": "Datapad",
+   "kind": "gear",
+   "cost": 60,
+   "text": "Notes, maps and a little hacking."
+  },
+  {
+   "id": "toolkit",
+   "name": "Toolkit",
+   "kind": "gear",
+   "cost": 90,
+   "text": "Needed for field repairs."
+  },
+  {
+   "id": "medpac",
+   "name": "Medpac",
+   "kind": "consumable",
+   "cost": 50,
+   "text": "Restores 1d6+2 vitality.",
+   "heal": "1d6+2"
+  }
+ ],
+ "ship_template": {
+  "id": "rusty_gannet",
+  "name": "Rusty Gannet",
+  "kind": "light freighter",
+  "hull": 20,
+  "shields": 2,
+  "speed": 3,
+  "cargo": 10,
+  "text": "Old, loud and loved. Hidden cargo bays under the floor."
+ },
+ "droid_template": {
+  "id": "utility_droid",
+  "name": "Utility droid",
+  "skills": {
+   "tech": 2,
+   "lore": 1
+  },
+  "vitality": 8,
+  "text": "A talkative companion with opinions about the player's decisions."
+ },
+ "scenario_seeds": [
+  {
+   "id": "cold_cargo",
+   "title": "Cold cargo",
+   "text": "A sealed crate that is warm to the touch and slightly too heavy. The buyer is late; someone else is on time."
+  },
+  {
+   "id": "quiet_beacon",
+   "title": "The quiet beacon",
+   "text": "A dead cell's distress beacon switches on after two years of silence. Nobody who answered it last time came back."
+  },
+  {
+   "id": "tarvos_debt",
+   "title": "Debt on Tarvos Station",
+   "text": "A debt you did not make comes due at a trading station where every door has a camera."
+  }
+ ],
+ "gm_prompt_lines": [
+  "You are the Game Master of a Star Wars roleplaying game for one player. Tone: pulp space opera, cinematic, fast, hopeful against odds. Use canon freely for flavor and never contradict the player's character sheet.",
+  "The era and scenario are given in the campaign setup. Keep every NPC and place consistent with the story so far.",
+  "Never decide what the player's character does, says or feels. Never roll dice yourself and never invent a roll result.",
+  "When the outcome is uncertain, stop and ask for a check with one JSON line: {\"roll_request\":{\"skill\":\"stealth\",\"dc\":\"hard\",\"why\":\"short reason\"}}. Use skill ids and difficulty names from the rules. Wait for the result before narrating the outcome.",
+  "Honor the result: success moves the story forward, strong success adds a bonus, failure costs something, complication adds a new problem.",
+  "When something changes, end the turn with one JSON block: {\"state_changes\":[{\"type\":\"hp|credits|item_add|item_remove|meter|force\",...}]}. The app validates it.",
+  "Then give the choices: {\"choices\":[{\"label\":\"short action\",\"tag\":\"combat|social|explore|risky|calm\",\"roll\":\"d20+2 or null\"}]} with 4 to 7 distinct choices that fit the scene. Never add a free-form option: the app adds it.",
+  "Keep narration to 80 to 150 words unless asked for more, and end on a decision. Move the light-dark meter for mercy or cruelty, and raise Imperial attention when the Empire could notice."
+ ]
+}
