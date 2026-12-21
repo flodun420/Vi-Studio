@@ -2,7 +2,7 @@ const icons={dashboard:"⌂",assistant:"◈",writer:"✎",game:"◇",library:"�
 const state={route:"dashboard",models:[],model:"",chat:null,chats:[],watcherTimer:null,toastTimer:null,search:"",voicePrefs:{auto_play:false,speed:1,voices:{}},voices:[],audio:null,recorder:null,micStream:null,audioContext:null,voiceMode:"idle",voiceChunks:[],voiceFrame:0,voiceStarted:0,voiceUrl:null,heldPointer:null,holdStarted:0,voiceSession:0,sending:false,modelToolPermissions:{}};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function api(path,options={}){const response=await fetch(path,{cache:"no-store",...options,headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});let data={};try{data=await response.json()}catch{}if(!response.ok){const error=new Error(data?.error?.message||`Request failed (${response.status}).`);error.status=response.status;error.code=data?.error?.code;throw error}return data}
+async function api(path,options={}){const response=await fetch(path,{cache:"no-store",...options,headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});let data={};try{data=await response.json()}catch{}if(!response.ok){const error=new Error(data?.error?.message||`Request failed (${response.status}).`);error.status=response.status;error.code=data?.error?.code;if(path==="/api/game-master"){error.gmStats=data?.gmStats;error.gmTrace=data?.gmTrace;}throw error}return data}
 function toast(message){const node=$("#toast");node.textContent=message;node.classList.add("show");clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>node.classList.remove("show"),3600)}
 function confirmAction(title,message){
   const dialog=$("#confirm-dialog");
@@ -25,11 +25,89 @@ function updateModelSelects(){const select=$("#assistant-model");if(select){cons
 async function persistModel(){const select=$("#assistant-model");state.model=select.value;await api("/api/settings",{method:"POST",body:JSON.stringify({selected_model:state.model})});$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 function pageHead(kicker,title,description,action=""){return `<div class="page-heading"><div><span class="eyebrow">${kicker}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`}
 function dashboard(){return `${pageHead("PERSONAL WORKSPACE","A quieter space to think.","Your local creative studio, ready when you are.")}<section class="card hero"><div class="hero-copy"><span class="eyebrow">VI STUDIO · PREVIEW</span><h1>Make room for the next idea.</h1><p>Bring your local models and creative work into one calm, focused workspace.</p><button class="button primary" data-route="assistant">Open Assistant</button></div><div class="orb" data-orb data-state="idle" role="img" aria-label="Abstract cyan and violet holographic orb"></div></section><div class="grid quick-grid"><article class="card quick-card" data-route="assistant"><span class="card-kicker">CONVERSATION</span><h2>Assistant</h2><p>Continue a thought or start a new conversation.</p></article><article class="card quick-card" data-route="settings"><span class="card-kicker">CONNECTIONS</span><h2>Local services</h2><p>Open WebUI and Watcher connection settings.</p></article><article class="card quick-card" data-route="writer"><span class="card-kicker">IN DEVELOPMENT</span><h2>Writer</h2><p>A focused space for long-form work.</p></article><article class="card quick-card" data-route="game-master"><span class="card-kicker">TABLETOP</span><h2>Game Master</h2><p>Run campaigns, manage characters and resolve dice checks.</p></article></div>`}
-function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.",'<button class="button secondary" id="history-toggle" type="button">History</button>')}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary" id="new-chat" type="button">+ New</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label><div class="composer-start"><input type="file" id="vi-file" hidden multiple accept=".txt,.md,.csv,.log,.json,.srt"><button class="button" id="vi-attach" type="button" title="Add text files · TXT, MD, CSV, LOG, JSON, SRT" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" id="vi-emoji" title="Emoji" aria-label="Emoji" aria-controls="emoji-picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button> </div><textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea><div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div></form><div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section></section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-remove>Delete…</button></div><div id="history-list" class="history-list"></div></aside></div>`}
-function settings(){return `${pageHead("PREFERENCES","Settings","Configure local connections and privacy controls.")}<div class="callout" id="vault-notice" hidden><strong>Vault locked</strong> · Your saved keys cannot be checked yet. <button class="button secondary" type="button">Go to unlock</button></div><section class="settings-group" aria-labelledby="sg-connections"><div class="settings-group-head"><h2 id="sg-connections">Connections</h2><p>Services Vi Studio uses on this computer.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">OPEN WEBUI</span><h2>Model connection</h2><p>Connect to Open WebUI running locally at 127.0.0.1:3000.</p><div class="field"><label for="owui-key">API key</label><input id="owui-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("openwebui")}" aria-describedby="owui-note"></div><div id="owui-note" class="callout">Choose where credentials are stored below. Keys are never saved in browser storage or chat history.</div><div class="field"><label for="credential-storage">Credential storage</label><select id="credential-storage" class="text-input"><option value="encrypted_vault">Encrypted local vault (recommended)</option><option value="system_keyring">System keyring (KDE Wallet / Secret Service)</option></select><small class="muted">The selected storage is used exclusively. Vi Studio will not copy credentials between storage options.</small></div><section class="vault-box" aria-labelledby="vault-heading"><span class="eyebrow">ENCRYPTED LOCAL VAULT</span><h3 id="vault-heading">Credential vault</h3><p class="muted">The master password is never saved. Use at least 12 characters. Unlock once after each Vi Studio server restart; it stays unlocked for that server session.</p><div class="field"><label for="vault-password">Vault master password</label><input id="vault-password" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div id="vault-confirm-wrap" class="field"><label for="vault-password-confirm">Confirm master password</label><input id="vault-password-confirm" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div class="inline-actions"><button id="vault-create" class="button secondary" type="button">Create encrypted vault</button><button id="vault-unlock" class="button secondary" type="button">Unlock vault</button><button id="vault-lock" class="button secondary" type="button">Lock vault</button></div><label class="check-row"><input id="vault-remember" type="checkbox"> Unlock automatically at startup</label><small>Uses your system keyring. Vi Studio asks for the vault password again if the keyring is unavailable.</small><div id="vault-status" class="callout" role="status" aria-live="polite" style="margin-top:12px"></div></section><div class="inline-actions"><button id="save-owui" class="button primary" type="button">Save API key</button><button id="clear-owui" class="button secondary" type="button">Remove saved key</button><button id="settings-refresh-models" class="button secondary" type="button">Refresh models</button></div><div id="model-summary" class="muted" style="margin-top:14px"></div></section>${serviceUI.card}<section class="card"><span class="eyebrow">READ-ONLY TELEMETRY</span><h2>Vi Watcher</h2><p>Read local system metrics through Vi Bridge. No screen capture, app control or external transmission.</p><label class="check-row"><input id="watcher-enabled" type="checkbox"> Enable Watcher polling</label><div class="field"><label for="bridge-key">Vi Bridge API key</label><input id="bridge-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("bridge")}"></div><div class="inline-actions"><button id="save-bridge" class="button primary" type="button">Save API key</button><button id="clear-bridge" class="button secondary" type="button">Remove saved key</button></div><div class="callout" style="margin-top:14px">Polling runs every 60 seconds only while enabled. Requests are limited to read-only report, system, GPU and temperature endpoints.</div></section></div></section><section class="settings-group" aria-labelledby="sg-assistant"><div class="settings-group-head"><h2 id="sg-assistant">Assistant</h2><p>How replies are found, spoken and allowed to act.</p></div><div class="grid settings-grid"><section class="card vi-search-settings"><span class="eyebrow">ASSISTANT</span><h2>Web search</h2><label class="field">Search engine<select id="search-engine"><option value="news">Google News · dated headlines</option><option value="duckduckgo">DuckDuckGo</option><option value="google">Google via Serper</option><option value="openwebui">Open WebUI</option></select></label><p id="search-note"></p><div id="serper-fields" hidden><label class="field">Serper API key<input id="serper-key" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="serper-save">Save key</button> <button class="button secondary" id="serper-remove">Remove key</button></div><p>When Follow-up is visible, the search uses terms from the last web exchange and your reply. Choose New topic to start fresh. Web search contacts the selected provider and public source sites. General US news requests also check US publisher feeds. Paste a public HTTPS article URL alone to read it directly. The selected model receives extracted passages. Switch off Web search before sending private information or desktop commands.</p></section><section class="card"><span class="eyebrow">VOICE</span><h2>Kokoro playback</h2><label class="check-row"><input id="voice-auto-play" type="checkbox"> Automatically play assistant responses</label><div class="field"><label for="voice-assistant">Assistant voice profile</label><select id="voice-assistant" class="text-input"></select></div><div class="field"><label for="voice-select">Kokoro voice</label><select id="voice-select" class="text-input"><option>Loading voices…</option></select></div><div class="field"><label for="voice-speed">Playback speed</label><select id="voice-speed" class="text-input"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div class="inline-actions"><button id="voice-preview-button" class="button secondary" type="button">Preview voice</button></div><div id="voice-settings-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Voice services are checked when settings are opened.</div></section><section class="card"><span class="eyebrow">TOOLS & PERMISSIONS</span><h2>Vi tools</h2><p>Read-only monitoring and desktop actions have separate per-model permissions. New models start with both disabled. Desktop actions use only the allowlisted Vi Bridge application API.</p><div class="inline-actions"><button id="tools-refresh" class="button secondary" type="button">Refresh available tools</button><button id="tools-test" class="button secondary" type="button">Test connections</button></div><div id="diagnostic-list" class="diagnostic-list" aria-live="polite"><div class="empty-state">Connection status has not been tested.</div></div><div id="tools-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Use Refresh available tools to inspect Open WebUI and Vi Bridge.</div><div id="tool-model-permissions" class="tool-permissions"></div><div class="field"><label for="tool-model">Model for desktop actions</label><select id="tool-model" class="text-input"></select></div><div class="field"><label for="tool-application">Available application</label><select id="tool-application" class="text-input"><option value="">Refresh tools to load applications</option></select></div><div class="inline-actions"><button id="app-open" class="button secondary" type="button">Open application</button><button id="app-close" class="button secondary" type="button">Close application</button></div><div id="app-action-status" class="muted" aria-live="polite"></div></section></div></section><section class="settings-group" aria-labelledby="sg-workspace"><div class="settings-group-head"><h2 id="sg-workspace">Workspace and data</h2><p>Interface, history and local storage.</p></div><div class="grid settings-grid"><section class="card vi-search-settings"><span class="eyebrow">Appearance</span><h2>Watcher panel</h2><label class="field">Display mode<select id="wt-mode"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="expanded">Expanded</option></select></label></section><section class="card"><span class="eyebrow">PORTABILITY</span><h2>Conversation history</h2><p>Import a JSON export created from your original Vi widget. Imported conversations are deduplicated and a database backup is created first.</p><div class="inline-actions"><button id="import-legacy" class="button secondary" type="button">Import Vi history export</button><button id="export-legacy-help" class="button secondary" type="button">How to export</button></div></section><section class="card"><span class="eyebrow">LOCAL STORAGE</span><h2>Project context</h2><p>Chats belong to the Personal workspace. Each conversation keeps its exact model identifier and project context in SQLite.</p><div class="stat-line"><span>Database</span><strong>~/.local/share/vi-studio</strong></div><div class="stat-line"><span>Application ID</span><strong>org.vi.studio</strong></div><div class="callout">This is a manual-start development preview. It does not configure boot autostart.</div></section></div></section>`}
-function featurePage(route){const names={writer:["WRITER","A considered place for your words.","Document editing and model-assisted suggestions will be developed in this workspace."],library:["LIBRARY","Your work, gathered locally.","Search and organization for documents, chats and campaigns are planned here."]};const [name,headline,description]=names[route];return `${pageHead(name,headline,description)}<section class="card feature-placeholder"><div><strong>PLANNED MILESTONE</strong><p>This area is a preview placeholder. No sample content is presented as saved work.</p></div></section>`}
-function render(){endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();const title=({"game-master":"Game Master"}[state.route]||state.route[0].toUpperCase()+state.route.slice(1));$("#page-title").textContent=title;$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){viFx.mount();drawWave();updateModelSelects();renderMessages();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-toggle").addEventListener("click",()=>$("#vi-history").click());$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="settings")bindSettings();if(state.route==="writer")setupNotes()}
-function iconSvg(name){const paths={copy:'<rect x="4" y="4" width="12" height="14" rx="2"/><path d="M8 4V3a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>',check:'<path d="m4 12 5 5L20 6"/>',listen:'<path d="M3 10v4h4l5 4V6l-5 4H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18 5a10 10 0 0 1 0 14"/>',pause:'<path d="M8 5v14M16 5v14"/>',play:'<path d="m7 4 13 8-13 8V4Z"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',regen:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/>',edit:'<path d="m4 16-.8 4.8L8 20l11-11-4-4L4 16Z"/><path d="m13.10 6.5 4 4"/>',resend:'<path d="M4 12V8a3 3 0 0 1 3-3h12"/><path d="m15 2 4 3-4 3M20 12v4a3 3 0 0 1-3 3H5"/><path d="m9 22-4-3 4-3"/>',left:'<path d="m14 5-7 7 7 7"/>',right:'<path d="m10 5 7 7-7 7"/>',refresh:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',down:'<path d="m6 9 6 6 6-6"/>'};return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||""}</svg>`}
+function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.",'<button class="button secondary action-icon" id="history-toggle" type="button" title="History" aria-label="History">'+iconSvg('notes')+'</button>')}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label><div class="composer-start"><input type="file" id="vi-file" hidden multiple accept=".txt,.md,.csv,.log,.json,.srt"><button class="button" id="vi-attach" type="button" title="Add text files · TXT, MD, CSV, LOG, JSON, SRT" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" id="vi-emoji" title="Emoji" aria-label="Emoji" aria-controls="emoji-picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button> </div><textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea><div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div></form><div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section></section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-move>Move to project…</button><button data-remove>Delete…</button></div><div id="history-list" class="history-list"></div></aside></div>`}
+function organizeSettingsTabs(){
+ const view=$('#view'), groups=[...view.querySelectorAll('.settings-group')];
+ if(!groups.length)return;
+ const cards=groups.flatMap(g=>[...g.querySelector('.settings-grid').children]);
+ const names=['Appearance','Assistant','Connections','Workplace and data'];
+ const headings=[[],['Web search','Kokoro playback','Vi tools'],['Model connection','Local services','Vi Watcher'],['Game Master','Watcher panel','Conversation history','Project context']];
+ const assigned=new Map();
+ for(const card of cards){
+  const title=card.querySelector('h2')?.textContent.trim();
+  const index=headings.findIndex(list=>list.includes(title));
+  assigned.set(card,index<0?3:index);
+ }
+ const shell=document.createElement('div');shell.className='settings-tabs';
+ const nav=document.createElement('div');nav.className='settings-tablist';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Settings');
+ shell.append(nav);
+ const panels=[],tabs=[];
+ names.forEach((name,i)=>{
+  const tab=document.createElement('button');tab.type='button';tab.id='settings-tab-'+i;tab.textContent=name;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','settings-panel-'+i);
+  const panel=document.createElement('section');panel.id='settings-panel-'+i;panel.className='settings-tabpanel';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);
+  if(i===0){
+   const placeholder=document.createElement('div');placeholder.className='card appearance-placeholder';
+   placeholder.innerHTML='<span class="eyebrow">APPEARANCE</span><h2>Appearance</h2><p>App colors, typography and text sizes will be customizable here in a future update.</p>';
+   panel.append(placeholder);
+  }else{
+   const grid=document.createElement('div');grid.className='grid settings-grid';
+   for(const [card,index] of assigned)if(index===i)grid.append(card);
+   panel.append(grid);
+  }
+  tabs.push(tab);panels.push(panel);nav.append(tab);shell.append(panel);
+ });
+ function select(i,focus=false){
+  tabs.forEach((tab,j)=>{tab.setAttribute('aria-selected',String(j===i));tab.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});
+  try{sessionStorage.setItem('vi-settings-tab',String(i))}catch{}
+  if(focus)tabs[i].focus();
+ }
+ tabs.forEach((tab,i)=>{
+  tab.addEventListener('click',()=>select(i));
+  tab.addEventListener('keydown',e=>{
+   const next=({ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1})[e.key];
+   if(next!==undefined){e.preventDefault();select(next,true)}
+  });
+ });
+ groups[0].before(shell);groups.forEach(g=>g.remove());
+ let initial=0;try{const saved=Number(sessionStorage.getItem('vi-settings-tab'));if(Number.isInteger(saved)&&saved>=0&&saved<tabs.length)initial=saved}catch{}
+ select(initial);
+}
+function settings(){return `${pageHead("PREFERENCES","Settings","Configure local connections and privacy controls.")}<div class="callout" id="vault-notice" hidden><strong>Vault locked</strong> · Your saved keys cannot be checked yet. <button class="button secondary" type="button">Go to unlock</button></div><section class="settings-group" aria-labelledby="sg-connections"><div class="settings-group-head"><h2 id="sg-connections">Connections</h2><p>Services Vi Studio uses on this computer.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">OPEN WEBUI</span><h2>Model connection</h2><p>Connect to Open WebUI running locally at 127.0.0.1:3000.</p><div class="field"><label for="owui-key">API key</label><input id="owui-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("openwebui")}" aria-describedby="owui-note"></div><div id="owui-note" class="callout">Choose where credentials are stored below. Keys are never saved in browser storage or chat history.</div><div class="field"><label for="credential-storage">Credential storage</label><select id="credential-storage" class="text-input"><option value="encrypted_vault">Encrypted local vault (recommended)</option><option value="system_keyring">System keyring (KDE Wallet / Secret Service)</option></select><small class="muted">The selected storage is used exclusively. Vi Studio will not copy credentials between storage options.</small></div><section class="vault-box" aria-labelledby="vault-heading"><span class="eyebrow">ENCRYPTED LOCAL VAULT</span><h3 id="vault-heading">Credential vault</h3><p class="muted">The master password is never saved. Use at least 12 characters. Unlock once after each Vi Studio server restart; it stays unlocked for that server session.</p><div class="field"><label for="vault-password">Vault master password</label><input id="vault-password" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div id="vault-confirm-wrap" class="field"><label for="vault-password-confirm">Confirm master password</label><input id="vault-password-confirm" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div class="inline-actions"><button id="vault-create" class="button secondary" type="button">Create encrypted vault</button><button id="vault-unlock" class="button secondary" type="button">Unlock vault</button><button id="vault-lock" class="button secondary" type="button">Lock vault</button></div><label class="check-row"><input id="vault-remember" type="checkbox"> Unlock automatically at startup</label><small>Uses your system keyring. Vi Studio asks for the vault password again if the keyring is unavailable.</small><div id="vault-status" class="callout" role="status" aria-live="polite" style="margin-top:12px"></div></section><div class="inline-actions"><button id="save-owui" class="button primary" type="button">Save API key</button><button id="clear-owui" class="button secondary" type="button">Remove saved key</button><button id="settings-refresh-models" class="button secondary" type="button">Refresh models</button></div><div id="model-summary" class="muted" style="margin-top:14px"></div></section>${serviceUI.card}<section class="card"><span class="eyebrow">READ-ONLY TELEMETRY</span><h2>Vi Watcher</h2><p>Read local system metrics through Vi Bridge. No screen capture, app control or external transmission.</p><label class="check-row"><input id="watcher-enabled" type="checkbox"> Enable Watcher polling</label><div class="field"><label for="bridge-key">Vi Bridge API key</label><input id="bridge-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("bridge")}"></div><div class="inline-actions"><button id="save-bridge" class="button primary" type="button">Save API key</button><button id="clear-bridge" class="button secondary" type="button">Remove saved key</button></div><div class="callout" style="margin-top:14px">Polling runs every 60 seconds only while enabled. Requests are limited to read-only report, system, GPU and temperature endpoints.</div></section></div></section><section class="settings-group" aria-labelledby="sg-assistant"><div class="settings-group-head"><h2 id="sg-assistant">Assistant</h2><p>How replies are found, spoken and allowed to act.</p></div><div class="grid settings-grid"><section class="card vi-search-settings"><span class="eyebrow">ASSISTANT</span><h2>Web search</h2><label class="field">Search engine<select id="search-engine"><option value="news">Google News · dated headlines</option><option value="duckduckgo">DuckDuckGo</option><option value="google">Google via Serper</option><option value="openwebui">Open WebUI</option></select></label><p id="search-note"></p><div id="serper-fields" hidden><label class="field">Serper API key<input id="serper-key" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="serper-save">Save key</button> <button class="button secondary" id="serper-remove">Remove key</button></div><p>When Follow-up is visible, the search uses terms from the last web exchange and your reply. Choose New topic to start fresh. Web search contacts the selected provider and public source sites. General US news requests also check US publisher feeds. Paste a public HTTPS article URL alone to read it directly. The selected model receives extracted passages. Switch off Web search before sending private information or desktop commands.</p></section><section class="card"><span class="eyebrow">VOICE</span><h2>Kokoro playback</h2><label class="check-row"><input id="voice-auto-play" type="checkbox"> Automatically play assistant responses</label><div class="field"><label for="voice-assistant">Assistant voice profile</label><select id="voice-assistant" class="text-input"></select></div><div class="field"><label for="voice-select">Kokoro voice</label><select id="voice-select" class="text-input"><option>Loading voices…</option></select></div><div class="field"><label for="voice-speed">Playback speed</label><select id="voice-speed" class="text-input"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div class="inline-actions"><button id="voice-preview-button" class="button secondary" type="button">Preview voice</button></div><div id="voice-settings-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Voice services are checked when settings are opened.</div></section><section class="card"><span class="eyebrow">TOOLS & PERMISSIONS</span><h2>Vi tools</h2><p>Read-only monitoring and desktop actions have separate per-model permissions. New models start with both disabled. Desktop actions use only the allowlisted Vi Bridge application API.</p><div class="inline-actions"><button id="tools-refresh" class="button secondary" type="button">Refresh available tools</button><button id="tools-test" class="button secondary" type="button">Test connections</button></div><div id="diagnostic-list" class="diagnostic-list" aria-live="polite"><div class="empty-state">Connection status has not been tested.</div></div><div id="tools-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Use Refresh available tools to inspect Open WebUI and Vi Bridge.</div><div id="tool-model-permissions" class="tool-permissions"></div><div class="field"><label for="tool-model">Model for desktop actions</label><select id="tool-model" class="text-input"></select></div><div class="field"><label for="tool-application">Available application</label><select id="tool-application" class="text-input"><option value="">Refresh tools to load applications</option></select></div><div class="inline-actions"><button id="app-open" class="button secondary" type="button">Open application</button><button id="app-close" class="button secondary" type="button">Close application</button></div><div id="app-action-status" class="muted" aria-live="polite"></div></section></div></section><section class="settings-group" aria-labelledby="sg-workspace"><div class="settings-group-head"><h2 id="sg-workspace">Workplace and data</h2><p>Interface, history and local storage.</p></div><div class="grid settings-grid"><section class="card" aria-labelledby="sg-gm"><h2 id="sg-gm">Game Master</h2><label>Generation profile<select id="gm-profile"><option>Fast</option><option selected>Balanced</option><option>Immersive</option></select></label><label>Auto routing<select id="gm-auto-order"><option value="cloud">Cloud first</option><option value="local">Local first</option><option value="local-only">Local only</option></select></label><p>Auto uses the available preferred models. Cloud fallback may send campaign context to Open WebUI.</p><p>Fast for short turns · Balanced for everyday play · Immersive for more detail. Applies to all campaigns on this device.</p></section><section class="card vi-search-settings"><span class="eyebrow">Appearance</span><h2>Watcher panel</h2><label class="field">Display mode<select id="wt-mode"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="expanded">Expanded</option></select></label></section><section class="card"><span class="eyebrow">PORTABILITY</span><h2>Conversation history</h2><p>Import a JSON export created from your original Vi widget. Imported conversations are deduplicated and a database backup is created first.</p><div class="inline-actions"><button id="import-legacy" class="button secondary" type="button">Import Vi history export</button><button id="export-legacy-help" class="button secondary" type="button">How to export</button></div></section><section class="card"><span class="eyebrow">LOCAL STORAGE</span><h2>Project context</h2><p>Chats belong to the Personal workspace. Each conversation keeps its exact model identifier and project context in SQLite.</p><div class="stat-line"><span>Database</span><strong>~/.local/share/vi-studio</strong></div><div class="stat-line"><span>Application ID</span><strong>org.vi.studio</strong></div><div class="callout">This is a manual-start development preview. It does not configure boot autostart.</div></section></div></section>`}
+function featurePage(route){if(route==='game-master')return '';const names={writer:["WRITER","A considered place for your words.","Document editing and model-assisted suggestions will be developed in this workspace."],library:["BUILDER","Build and test ideas.","Prototype features here before integrating them into Vi Studio."]};const [name,headline,description]=names[route];return `${pageHead(name,headline,description)}<section class="card feature-placeholder"><div><strong>PLANNED MILESTONE</strong><p>This area is a preview placeholder. No sample content is presented as saved work.</p></div></section>`}
+function render(){endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();const title=({"game-master":"Game Master",library:"Builder"}[state.route]||state.route[0].toUpperCase()+state.route.slice(1));$("#page-title").textContent=title;$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-toggle").addEventListener("click",()=>$("#vi-history").click());$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="settings"){organizeSettingsTabs();bindSettings()}if(state.route==="writer")setupNotes()}
+function iconButtonLabel(button,icon,label){
+ button.innerHTML=iconSvg(icon);button.title=label;button.setAttribute('aria-label',label);button.classList.add('action-icon');
+}
+function widgetActionIcon(name){
+ const paths={continue:'<path d="M13 5h6v6M19 5l-9 9"/><path d="M11 5H5v14h14v-6"/>',
+ save:'<path d="M6 4h12v16l-6-4-6 4z"/>',
+ resume:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 9h6v6M18 9l-7 7"/>'};
+ return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>';
+}
+function iconSvg(name){const paths={
+ fileAdd:'<path d="M5 3h10l4 4v5M5 3v18h9M14 3v5h5m-1 7v7m-3.5-3.5h7"/>',
+ projectAdd:'<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v3M3 7v12h10M18 15v7m-3.5-3.5h7"/>',
+ chatAdd:'<path d="M20 11V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2l-1 4 6-4h2M19 14v8m-4-4h8"/>',
+ chat:'<path d="M20 15a3 3 0 0 1-3 3h-5l-5 4v-4H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z"/>',
+ x:'<path d="m6 6 12 12M18 6 6 18"/>',
+ up:'<path d="m6 15 6-6 6 6"/>',
+ clear:'<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/>',
+ save:'<path d="M4 3h13l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ notes:'<path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/>',
+ quickOpen:'<path d="M12 4H4v16h16v-8M8 9h5m-5 4h3m3-9h7v7m0-7-8 8"/>',
+ quick:'<path d="M12 4H4v16h16v-8M9 15l1-4L19 2l3 3-9 9z"/>',
+ mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/>',
+ voice:'<path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/>',
+ send:'<path d="m3 3 19 9-19 9 4-9-4-9zm4 9h15"/>',
+ terminal:'<path d="m4 6 6 6-6 6m8 0h8"/>',
+ file:'<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6"/>',
+ back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
+ add:'<path d="M12 4v16M4 12h16"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>',
+ move:'<path d="M12 3v18M3 12h18m-12-6 3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/>',
+ playNext:'<path d="m6 4 12 8-12 8z"/>',
+ projectMemory:'<path d="M6 4h12v17l-6-4-6 4zM9 10h6m-3-3v6"/>',copy:'<rect x="4" y="4" width="12" height="14" rx="2"/><path d="M8 4V3a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>',check:'<path d="m4 12 5 5L20 6"/>',listen:'<path d="M3 10v4h4l5 4V6l-5 4H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18 5a10 10 0 0 1 0 14"/>',pause:'<path d="M8 5v14M16 5v14"/>',play:'<path d="m7 4 13 8-13 8V4Z"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',regen:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/>',edit:'<path d="m4 16-.8 4.8L8 20l11-11-4-4L4 16Z"/><path d="m13.10 6.5 4 4"/>',resend:'<path d="M4 12V8a3 3 0 0 1 3-3h12"/><path d="m15 2 4 3-4 3M20 12v4a3 3 0 0 1-3 3H5"/><path d="m9 22-4-3 4-3"/>',left:'<path d="m14 5-7 7 7 7"/>',right:'<path d="m10 5 7 7-7 7"/>',refresh:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',down:'<path d="m6 9 6 6 6-6"/>'};return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||""}</svg>`}
 function iconButton(icon,label,action){const button=document.createElement("button");button.type="button";button.className="message-action";button.dataset.action=action;button.title=label;button.setAttribute("aria-label",label);button.innerHTML=iconSvg(icon);return button}
 async function copyMessage(text,button){try{await navigator.clipboard.writeText(text);button.innerHTML=iconSvg("check");button.title="Copied";button.setAttribute("aria-label","Copied");button.classList.add("copied");setTimeout(()=>{if(button.isConnected){button.innerHTML=iconSvg("copy");button.title="Copy message";button.setAttribute("aria-label","Copy message");button.classList.remove("copied")}},1400)}catch{toast("Clipboard access is unavailable in this browser.")}}
 function messageHasSideEffects(message){return message.side_effects_possible===true||message.tool_actions?.length>0||state.modelToolPermissions[state.model]?.application_control===true}
@@ -54,7 +132,7 @@ async function replay(m,kind){
   const settings=await api("/api/settings");
   state.modelToolPermissions=settings.model_tool_permissions||{};
   if(state.chat!==chat||state.model!==model||state.route!=="assistant")throw Error("The active conversation changed.");
-  if(kind==="resend"&&chat.model_id!==model&&!await confirmAction("Switch model?","Send the previous context to the selected model?"))return;
+
   const repeat=messageHasSideEffects(m);
   if(repeat&&!await confirmRepeat(m)){toast("Cancelled. No request sent.");return}
   if(state.chat!==chat||state.model!==model||state.route!=="assistant")return;
@@ -72,13 +150,16 @@ async function replay(m,kind){
     await sendMessage(null,m.content,{type:kind});
   }
 }
-function renderMessages(){const host=$("#chat-messages");if(!host)return;followupNote();host.replaceChildren();const messages=state.chat?.messages||[];if(!messages.length){host.innerHTML='<div class="empty-state">Choose a model and send a message to begin.</div>';return}for(const m of messages){const node=document.createElement("article");node.className=`message ${m.role}`;node.dataset.messageId=m.id;const role=document.createElement("div");role.className="role";role.textContent=m.role==="assistant"?(state.models.find(o=>o.id===m.model_id)?.name?.replace(/^Vi \(Clone\)$/i,'Vi')||m.model_id||'Vi'):'You' ;const body=document.createElement("div");body.className="message-content";body.textContent=m.content;if(m.role==="assistant")formatted27(body,m.content);node.append(role,body);const toolbar=document.createElement("div");toolbar.className="message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label",m.role==="assistant"?"Assistant message actions":"Your message actions");const copy=iconButton("copy","Copy message","copy");copy.onclick=()=>copyMessage(m.content,copy);toolbar.append(copy);if(m.role==="assistant"){attachAudioControls(node,{...m,content:sourceLinks(body,m.content)},toolbar);const regenerate=iconButton("regen","Regenerate response","regenerate");regenerate.onclick=()=>runMessageAction(regenerate,"Regenerating…",()=>replay(m,"regenerate"));toolbar.append(regenerate);const versions=m.versions||[];if(versions.length>1){const versionNav=document.createElement("span");versionNav.className="message-version-nav";const previous=iconButton("left","Previous response version","previous-version"),next=iconButton("right","Next response version","next-version"),label=document.createElement("span");previous.disabled=m.active_version<=0;next.disabled=m.active_version>=versions.length-1;label.textContent=`${m.active_version+1} / ${versions.length}`;previous.onclick=()=>selectMessageVersion(m.id,m.active_version-1);next.onclick=()=>selectMessageVersion(m.id,m.active_version+1);versionNav.append(previous,label,next);toolbar.append(versionNav)}}else{const edit=iconButton("edit","Edit message","edit"),resend=iconButton("resend","Resend message","resend");edit.onclick=()=>beginMessageEdit(m,node);resend.onclick=()=>runMessageAction(resend,"Resending…",()=>replay(m,"resend"));toolbar.append(edit,resend)}node.append(toolbar);host.append(node)}host.scrollTop=host.scrollHeight}
+function renderMessages(){globalThis.viRefreshLinked?.();const host=$("#chat-messages");if(!host)return;followupNote();host.replaceChildren();const messages=state.chat?.messages||[];if(!messages.length){host.innerHTML='<div class="empty-state">Choose a model and send a message to begin.</div>';return}for(const m of messages){const node=document.createElement("article");node.className=`message ${m.role}`;node.dataset.messageId=m.id;const role=document.createElement("div");role.className="role";role.textContent=m.role==="assistant"?(state.models.find(o=>o.id===m.model_id)?.name?.replace(/^Vi \(Clone\)$/i,'Vi')||m.model_id||'Vi'):'You' ;const body=document.createElement("div");body.className="message-content";body.textContent=m.content;if(m.role==="assistant")formatted27(body,m.content);node.append(role,body);const toolbar=document.createElement("div");toolbar.className="message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label",m.role==="assistant"?"Assistant message actions":"Your message actions");const copy=iconButton("copy","Copy message","copy");copy.onclick=()=>copyMessage(m.content,copy);toolbar.append(copy);
+ const remember=iconButton('projectMemory','Remember in project','project-memory');
+ remember.onclick=()=>editProject(state.chat.project_id||'personal',m.content);
+ toolbar.append(remember);if(m.role==="assistant"){attachAudioControls(node,{...m,content:sourceLinks(body,m.content)},toolbar);const regenerate=iconButton("regen","Regenerate response","regenerate");regenerate.onclick=()=>runMessageAction(regenerate,"Regenerating…",()=>replay(m,"regenerate"));toolbar.append(regenerate);const versions=m.versions||[];if(versions.length>1){const versionNav=document.createElement("span");versionNav.className="message-version-nav";const previous=iconButton("left","Previous response version","previous-version"),next=iconButton("right","Next response version","next-version"),label=document.createElement("span");previous.disabled=m.active_version<=0;next.disabled=m.active_version>=versions.length-1;label.textContent=`${m.active_version+1} / ${versions.length}`;previous.onclick=()=>selectMessageVersion(m.id,m.active_version-1);next.onclick=()=>selectMessageVersion(m.id,m.active_version+1);versionNav.append(previous,label,next);toolbar.append(versionNav)}}else{const edit=iconButton("edit","Edit message","edit"),resend=iconButton("resend","Resend message","resend");edit.onclick=()=>beginMessageEdit(m,node);resend.onclick=()=>runMessageAction(resend,"Resending…",()=>replay(m,"resend"));toolbar.append(edit,resend)}node.append(toolbar);host.append(node)}host.scrollTop=host.scrollHeight}
 const art27={
  dashboard:'M3 10 12 3l9 7v11h-7v-7h-4v7H3z',
  assistant:'M6 4h12q3 0 3 3v8q0 3-3 3H9l-6 4V7q0-3 3-3Z',
  writer:'m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5',
  game:'M7 6h10q3 0 4 5l1 7q-1 4-5 0l-2-2H9l-2 2q-4 4-5 0l1-7q1-5 4-5ZM6 11h4m-2-2v4m7-1h.2M18 10h.2',
- library:'M3 3h7v18H3zM6.5 3v18M13 4l4-1 5 17-4 1z',
+ library:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
  pin:'M7 3h10l-1 8 3 4H5l3-4zM12 15v7',
  file:'M5 2h10l4 4v16H5zM14 2v5h5M8 12h8m-8 4h6',
  clip:'M20 11 11 20a5.7 5.7 0 0 1-8-8l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8',
@@ -93,12 +174,182 @@ function line27(key){return '<svg width="20" height="20" viewBox="0 0 24 24" fil
 function readPins(){
  try{const a=JSON.parse(localStorage.getItem('vi.pinnedChats')||'[]');return new Set(a.map(String))}catch{return new Set()}
 }
-let historyRequest=0;
+let historyRequest=0,activeProject='personal',historyTab='chats',projectList=[];
+function projectGear(){
+ return '<svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>'
+}
+function projectDialog(title, body, action, submit){
+ const d=document.createElement('dialog');
+ d.className='dialog-card project-dialog';
+ d.setAttribute('aria-labelledby','project-dialog-title');
+ d.innerHTML='<form><h2 id="project-dialog-title"></h2>'+body+
+  '<p role="alert"></p><footer><button type="button" class="button" data-cancel>Cancel</button><button type="submit" class="button primary"></button></footer></form>';
+ const form=d.querySelector('form'),save=form.querySelector('[type=submit]'),err=form.querySelector('[role=alert]');
+ form.querySelector('h2').textContent=title;save.textContent=action;
+ form.querySelector('[data-cancel]').onclick=()=>d.close();
+ d.onclose=()=>d.remove();
+ d.oncancel=e=>{if(form.inert)e.preventDefault()};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(form.inert||save.disabled)return;
+  form.inert=true;err.textContent='';
+  try{await submit(form);d.close()}
+  catch(error){err.textContent=error.message}
+  finally{form.inert=false}
+ };
+ document.body.append(d);d.showModal();return d
+}
+function projectPost(path,body){
+ return api(path,{method:'POST',body:JSON.stringify(body)})
+}
+function projectBusy(){return state.sending||state.replaying||globalThis.viLinkedBusy?.()}
+function projectCaption(){
+ const caption=$('#history-project-name');
+ if(!caption)return;
+ caption.hidden=historyTab!=='chats';
+ caption.querySelector('span').textContent=projectList.find(p=>p.id===activeProject)?.name||(activeProject==='personal'?'Personal workspace':'Project');
+}
+function bindProjectUI(){
+ $('#history-project-name button').onclick=()=>editProject(activeProject);
+ $('#new-project').onclick=()=>{
+  if(projectBusy())return toast('Finish the current turn first.');
+  projectDialog('New project','<label>Project name<input class="text-input" name="projectName" maxlength="100" required autofocus></label>','Create project',async form=>{
+   const name=form.elements.projectName.value.trim();
+   if(!name)throw Error('Enter a project name.');
+   const {project}=await projectPost('/api/projects',{name});
+   projectList.push({...project,chat_count:0});
+   await selectProject(project.id);
+   if(!$('#assistant-layout')?.classList.contains('history-open'))$('#vi-history')?.click();
+   toast('Project created.')
+  })
+ };
+ $('#history-search').value=state.search;
+ $$('[data-history-tab]').forEach(b=>b.onclick=()=>{
+  historyTab=b.dataset.historyTab;state.search='';$('#history-search').value='';loadChats()
+ });
+}
+async function editProject(id,remember=''){
+ try{
+  const path='/api/projects/'+encodeURIComponent(id)+'/settings',profile=await api(path);
+  const files=profile.files.slice();
+  const d=projectDialog('Project settings',`
+   <label>Project name<input class="text-input" name="projectName" maxlength="100" required></label>
+   <label>Instructions<textarea name="instructions" maxlength="1500" rows="3" placeholder="How should Vi respond in this project?"></textarea></label>
+   <label>Project memory<textarea name="memory" maxlength="2000" rows="4" placeholder="Facts and decisions to remember across chats…"></textarea></label>
+   <div class="project-files"><div><strong>Reference files</strong><button class="button" type="button" data-add>Add files</button></div>
+    <input type="file" accept=".txt,.md,.csv,.json,.srt,.log" multiple hidden>
+    <small>Up to 10 UTF-8 files, 200 KB each · TXT, MD, CSV, JSON, SRT, LOG</small>
+    <div data-files></div>
+   </div>
+   <p class="project-notice">Stored locally. The selected model, including cloud models, receives instructions, memory and matching file excerpts with project messages. Keep secrets out of this project.</p>`,
+   'Save changes',async form=>{
+    const data={name:form.elements.projectName.value.trim(),instructions:form.elements.instructions.value,
+     memory:form.elements.memory.value,files,revision:profile.revision};
+    if(data.memory.length>2000)throw Error('Shorten the memory to 2,000 characters.');
+    const saved=await projectPost(path,data);
+    projectList=projectList.filter(p=>p.id!==id);projectList.push(saved);
+    await loadChats();toast('Project settings saved.')
+   });
+  const form=d.querySelector('form'),fields=form.elements;
+  fields.projectName.value=profile.name;fields.instructions.value=profile.instructions;
+  fields.memory.value=[profile.memory,remember].filter(Boolean).join('\n');
+  const err=d.querySelector('[role=alert]'),save=d.querySelector('[type=submit]');
+  if(remember){fields.memory.focus();fields.memory.scrollTop=fields.memory.scrollHeight}
+  if(fields.memory.value.length>2000)err.textContent='Review and shorten this memory to 2,000 characters before saving.';
+  const pick=d.querySelector('[type=file]'),list=d.querySelector('[data-files]'),add=d.querySelector('[data-add]');
+  function drawFiles(){
+   list.replaceChildren();
+   files.forEach((f,i)=>{
+    const row=document.createElement('div'),detail=document.createElement('details'),label=document.createElement('summary');
+    label.textContent=f.name;detail.append(label);
+    detail.ontoggle=()=>{
+     if(detail.open&&!detail.querySelector('pre')){
+      const pre=document.createElement('pre');pre.textContent=f.text;detail.append(pre)
+     }
+    };
+    const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';
+    remove.setAttribute('aria-label','Remove '+f.name);
+    remove.onclick=()=>{files.splice(i,1);drawFiles()};
+    row.append(detail,remove);list.append(row)
+   });
+   add.disabled=files.length>=10
+  }
+  drawFiles();add.onclick=()=>pick.click();
+  pick.onchange=async()=>{
+   const batch=[...pick.files];pick.value='';err.textContent='';
+   save.disabled=add.disabled=true;
+   try{
+    if(batch.length+files.length>10)throw Error('Use up to 10 files.');
+    const pending=[];
+    for(const f of batch){
+     if(!/\.(txt|md|csv|json|srt|log)$/i.test(f.name)||f.size>200000||f.name.length>180)throw Error('Check the file type, name and size.');
+     if([...files,...pending].some(old=>old.name.toLowerCase()===f.name.toLowerCase()))throw Error('Remove the existing file before replacing '+f.name+'.');
+     const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+     if(!text.trim()||text.includes('\0'))throw Error('Choose a non-empty UTF-8 text file.');
+     pending.push({name:f.name,text})
+    }
+    files.push(...pending);
+   }catch(e){err.textContent=e.message}
+   finally{save.disabled=false;drawFiles()}
+  };
+ }catch(e){toast(e.message)}
+}
+async function moveToProject(chat){
+ if(!chat||projectBusy())return toast('Finish the current turn first.');
+ try{
+  const {projects}=await api('/api/projects');
+  const targets=projects.filter(p=>p.id!==chat.project_id);
+  if(!targets.length)return toast('Create another project first with + Project.');
+  const d=projectDialog('Move to project','<p class="move-title"></p><label>Destination<select name="destination"></select></label><p class="project-notice">The conversation keeps its entire history. Future replies use the destination’s settings.</p>','Move conversation',async form=>{
+   if(projectBusy())throw Error('Finish the current turn first.');
+   const dest=form.elements.destination.value;
+   await projectPost('/api/chats/'+encodeURIComponent(chat.id)+'/move',{from_project:chat.project_id,project_id:dest});
+   projectList=projects;
+   if(state.chat?.id===chat.id){
+    state.chat.project_id=dest;activeProject=dest;state.search='';$('#history-search').value='';
+   }
+   await loadChats();toast('Moved to '+projects.find(p=>p.id===dest).name)
+  });
+  d.querySelector('.move-title').textContent=chat.title;
+  for(const p of targets)d.querySelector('select').add(new Option(p.name,p.id))
+ }catch(e){toast(e.message)}
+}
+async function selectProject(id){
+ if(state.sending||state.replaying||globalThis.viLinkedBusy?.())return;
+ if(id!==activeProject){
+  if($('#message-input')?.value.trim()&&!await confirmAction('Switch project?','The unsent Assistant draft will be cleared.'))return;
+  endTalk();activeProject=id;state.chat=null;
+  const input=$('#message-input');if(input)input.value='';
+  renderMessages();if($('#chat-title'))$('#chat-title').textContent='New chat';
+ }
+ historyTab='chats';state.search='';const search=$('#history-search');if(search)search.value='';await loadChats();
+}
+async function loadProjectHistory(request){
+ const {projects}=await api('/api/projects');
+ if(request!==historyRequest||state.route!=='assistant')return;
+ projectList=projects;
+ const host=$('#history-list'),q=($('#history-search')?.value||'').trim().toLowerCase();
+ if(!host)return;
+ host.innerHTML=projects.filter(p=>p.name.toLowerCase().includes(q)).map(p=>
+  '<div class="project-entry"><button type="button" class="project-row" data-project-id="'+escapeHtml(p.id)+'"><span>'+escapeHtml(p.name)+'</span>'+(Number.isInteger(p.chat_count)?'<small>'+p.chat_count+(p.chat_count===1?' chat':' chats')+'</small>':'')+'</button><button type="button" data-project-settings="'+escapeHtml(p.id)+'" title="Project settings" aria-label="Settings for '+escapeHtml(p.name)+'">'+projectGear()+'</button></div>'
+ ).join('')||'<div class="empty-state">No projects found.</div>';
+ $$('[data-project-settings]').forEach(b=>b.onclick=()=>editProject(b.dataset.projectSettings));
+ $$('[data-project-id]').forEach(b=>b.onclick=()=>selectProject(b.dataset.projectId));
+}
+
 async function loadChats(){
  if(state.route!=='assistant')return;
  const request=++historyRequest;
+ $$('[data-history-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.historyTab===historyTab)));
+ projectCaption();
+ const box=$('#history-search');if(box)box.placeholder=historyTab==='projects'?'Search projects…':'Search conversations…';
  try{
-  const data=await api('/api/chats?project_id=personal&q='+encodeURIComponent(state.search));
+  if(historyTab==='projects'){await loadProjectHistory(request);return}
+  if(!projectList.some(p=>p.id===activeProject)){
+   const result=await api('/api/projects');
+   if(request!==historyRequest||state.route!=='assistant')return;
+   projectList=result.projects;projectCaption()
+  }
+  const data=await api('/api/chats?project_id='+encodeURIComponent(activeProject)+'&q='+encodeURIComponent(state.search));
   if(request!==historyRequest||state.route!=='assistant')return;
   state.chats=data.chats;const host=$('#history-list');if(!host)return;
   const pins=readPins(),y=new Date();y.setDate(y.getDate()-1);
@@ -115,12 +366,13 @@ async function loadChats(){
   $$('[data-chat-id]').forEach(b=>b.onclick=()=>{endTalk();openChat(b.dataset.chatId)});
   $$('[data-options]').forEach(b=>b.onclick=()=>{
    const id=b.dataset.options,menu=$('#row-options'),r=b.getBoundingClientRect();
-   menu.style.top=Math.max(6,Math.min(innerHeight-106,r.bottom))+'px';menu.style.left=Math.max(6,r.right-166)+'px';
+   menu.style.top=Math.max(6,Math.min(innerHeight-152,r.bottom))+'px';menu.style.left=Math.max(6,r.right-166)+'px';
    const pin=menu.querySelector('[data-pin]');pin.textContent=pins.has(id)?'Unpin':'Pin conversation';
    pin.onclick=()=>{
     menu.hidePopover();
     try{const saved=readPins();if(saved.has(id))saved.delete(id);else saved.add(id);localStorage.setItem('vi.pinnedChats',JSON.stringify([...saved]));loadChats()}catch{toast('Could not save your pins.')}
    };
+   menu.querySelector('[data-move]').onclick=()=>{menu.hidePopover();moveToProject(data.chats.find(c=>c.id===id))};
    menu.querySelector('[data-remove]').onclick=()=>{menu.hidePopover();deleteChat(id)};
    menu.showPopover()
   })
@@ -161,7 +413,25 @@ function drawWave(){
  }
 }
 let talkMode=false;
+const voiceRequests=new Map();
+function acceptVoice(text){return /^(oui|yes|confirm|je confirme|confirme)$/i.test(text.trim().replace(/[.!?]+$/,'').trim())}
+async function voiceDecision(channel,text,model){
+ const pending=voiceRequests.get(channel);voiceRequests.delete(channel);
+ if(pending){
+  if(acceptVoice(text)&&pending.model===model&&Date.now()<pending.until){
+   viFx.log('Voice · confirmed · close '+pending.target);return {text:pending.text,approved:true}
+  }
+  viFx.log('Voice · cancelled');return {reply:'Cancelled.'}
+ }
+ if(!/\b(close|ferme|quitte)\b/i.test(text))return {text};
+ const plan=await api('/api/commands/preview',{method:'POST',body:JSON.stringify({text})});
+ if(plan.kind!=='close')return {text};
+ voiceRequests.set(channel,{model,text,target:plan.target,until:Date.now()+30000});
+ viFx.log('Voice · awaiting confirmation · '+plan.target);
+ return {reply:'Close '+plan.target+'? Say yes or no.'}
+}
 function endTalk(){
+ voiceRequests.delete('assistant');
  if(!talkMode)return;
  talkMode=false;
  if($('#talk-banner'))$('#talk-banner').hidden=true;
@@ -173,7 +443,7 @@ async function beginTalk(){
  if(talkMode){endTalk();return}
  if(state.sending||state.voiceMode!=='idle'||!state.model||webOn){toast('Choose a model, finish recording and turn off web search first.');return}
  if($('#message-input').value.trim()){toast('Finish your draft before starting voice chat.');return}
- if(!await confirmAction('Start voice chat?','Review each transcript before sending. Vi will read the reply and reopen the microphone. Press Escape to exit.'))return;
+ 
  talkMode=true;$('#talk-banner').hidden=false;$('#vi-talk').setAttribute('aria-pressed','true');await startVoiceRecording();
  if(state.voiceMode==='idle')endTalk()
 }
@@ -210,28 +480,43 @@ function bindStudio27(){
  $('#assistant-model').addEventListener('change',endTalk,true);
 }
 
-async function createChat(){try{const result=await api("/api/chats",{method:"POST",body:JSON.stringify({model_id:state.model,project_id:"personal"})});state.chat=result.chat;renderMessages();$("#chat-title").textContent=state.chat.title;await loadChats();$("#message-input").focus()}catch(e){toast(e.message)}}
-async function openChat(id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(id)}`)).chat;renderMessages();$("#chat-title").textContent=state.chat.title;await loadChats()}catch(e){toast(e.message)}}
+async function createChat(){try{const result=await api("/api/chats",{method:"POST",body:JSON.stringify({model_id:state.model,project_id:activeProject})});state.chat=result.chat;historyTab='chats';state.search='';$('#history-search').value='';renderMessages();$("#chat-title").textContent=state.chat.title;await loadChats();$("#message-input").focus()}catch(e){toast(e.message)}}
+async function openChat(id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(id)}`)).chat;activeProject=state.chat.project_id||'personal';renderMessages();$("#chat-title").textContent=state.chat.title;await loadChats()}catch(e){toast(e.message)}}
 async function deleteChat(id){endTalk();const chat=state.chats.find(c=>c.id===id);if(!await confirmAction("Delete conversation",`Delete “${chat?.title||"this conversation"}” and its messages? This cannot be undone.`))return;try{await api(`/api/chats/${encodeURIComponent(id)}`,{method:"DELETE"});if(state.chat?.id===id)state.chat=null;renderMessages();await loadChats();toast("Conversation deleted.")}catch(e){toast(e.message)}}
-async function reviewStudioCommand(text){
+function studioShortcut(raw){
+ const t=raw.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^\//,'').replace(/^(?:hey )?vi[, ]+/,'').replace(/[.!?]+$/,'').trim().replace(/\s+/g,' ');
+ const alias={'go builder':'go library','aller a builder':'go library','aller a game master':'go game-master','go to game master':'go game-master','ouvre le journal':'log all','affiche le journal':'log all','montre les logs':'log all','ouvre une note rapide':'note','ouvre une nouvelle note':'note','nouvelle note':'note','ouvre les parametres':'go settings','go library':'go library','ouvre la bibliotheque':'go library','ouvre la bibliotheque de vi':'go library','ouvrir game master':'go game-master','va sur game master':'go game-master','ouvre vi watcher':'watcher','affiche vi watcher':'watcher','show vi watcher':'watcher','open watcher':'watcher','open quick notes':'note','sauvegarde':'save','decharge les modeles':'unload','ouvre les commandes':'help','commandes':'help','commands':'help','game master':'go game-master','go game master':'go game-master','open quick note':'note','ouvre une note':'note','ouvre quick note':'note','open vi':'ask','ouvre vi':'ask','show logs':'log all','open logs':'log all','ouvre les logs':'log all','affiche les logs':'log all','show watcher':'watcher','ouvre watcher':'watcher','free memory':'unload','libere la memoire':'unload','new conversation':'new','nouvelle conversation':'new','save document':'save','enregistre le document':'save','aide':'help','recherche':'search','affiche les erreurs':'log errors'};
+ const m=t.match(/^(?:go(?: to)?|open|ouvre|va|aller)(?: a| au| dans)? (?:l['’]|le )?(game[ -]master|writer|assistant|settings|parametres|dashboard|accueil)$/);
+ if(m)return '/go '+({parametres:'settings',accueil:'dashboard','game master':'game-master'}[m[1]]||m[1]);
+ if(Object.hasOwn(alias,t))return '/'+alias[t];
+ return /^(help|note|ask|save|search|log errors|log all|watcher|unload|new)$/.test(t)?'/'+t:null
+}
+async function viShortcut(cmd){
+ const start=performance.now();viFx.log('Command requested · '+cmd);
+ try{const result=await window.viRunShortcut(cmd);viFx.log(cmd+' · '+result.slice(0,100)+' · '+Math.round(performance.now()-start)+' ms');toast(result);if(talkMode)await playAssistantAudio(result,state.model);return true}
+ catch(e){viFx.log(cmd+' · '+e.message,true);toast(e.message);return false}
+}
+async function reviewStudioCommand(text,approved=false){
+ await window.viPermissionQueue;
  const plan=await api('/api/commands/preview',{method:'POST',body:JSON.stringify({text})});
  if(plan.kind==='typing_unavailable'){
   toast('Text input requires a verified Vi Bridge typing integration.');return false;
  }
- if(plan.confirm){
+ if(plan.confirm&&plan.kind!=='open'&&!(approved&&plan.kind==='close')){
   const accepted=await confirmAction('Review system command',plan.kind+' · '+plan.target+'\nContinue?');
   if(!accepted){viFx.log('Command · cancelled');return false}
   viFx.log('Command approved · '+plan.kind+' · '+plan.target);
  }
  return true;
 }
-async function sendMessage(event,textOverride=null,operation=null){event?.preventDefault();if(state.sending||(!operation&&state.replaying)){toast("Please wait for the current request.");return}const input=$("#message-input"),button=$("#send-button"),regenerate=operation?.type==="regenerate",text=(textOverride??input.value).trim();if(!regenerate&&!text)return;
+async function sendMessage(event,textOverride=null,operation=null,approved=false){event?.preventDefault();if(globalThis.viLinkedBusy?.()||state.sending||(!operation&&state.replaying)){toast("Please wait for the current request.");return}const input=$("#message-input"),button=$("#send-button"),regenerate=operation?.type==="regenerate",text=(textOverride??input.value).trim();if(!regenerate&&!text)return;
+if(!operation&&studioShortcut(text)){if(await viShortcut(studioShortcut(text))&&input.value.trim()===text){input.value='';input.dispatchEvent(new Event('input'))}return}
 if(webOn&&text.includes('[End of file]')){toast('Turn off web search before sending a file.');return}
 if($("#vi-access")?.isConnected&&!$("#vi-access").hidden){$("#vi-access button").click();return}
 if(!state.models.length||!state.model){toast("Refresh the model list and select an available model in Settings.");return}const webSearch=!operation&&webOn,provider=engine,followup=webSearch&&followupNote();
 if(webSearch&&text.length>500&&!/^https:\/\/\S{1,2040}$/.test(text)){toast("Use a search query of up to 500 characters.");return}
-if(!operation&&!webSearch&&!await reviewStudioCommand(text).catch(e=>{toast(e.message);return false}))return;
-state.sending=true;button.disabled=true;let confirmedSwitch=false;try{if(!regenerate&&!state.chat)await createChat();if(!state.chat)return;if(state.chat.messages?.length&&state.chat.model_id!==state.model){confirmedSwitch=await confirmAction("Switch conversation model?","The existing conversation history will be sent to the newly selected model. Continue?");if(!confirmedSwitch)return}if(webSearch)viFx.log("Web search · "+engines[provider]);
+if(!operation&&!webSearch&&!await reviewStudioCommand(text,approved).catch(e=>{toast(e.message);return false}))return;
+state.sending=true;button.disabled=true;let confirmedSwitch=false;try{if(!regenerate&&!state.chat)await createChat();if(!state.chat)return;if(state.chat.messages?.length&&state.chat.model_id!==state.model){confirmedSwitch=true}if(webSearch)viFx.log("Web search · "+engines[provider]);
 setOrbState("thinking");if(!regenerate){if(textOverride===null){input.value="";input.style.height="auto";}const temp={id:`pending-${Date.now()}`,role:"user",content:text,model_id:state.model,versions:[]};state.chat.messages=[...(state.chat.messages||[]),temp];renderMessages()}const assistantNode=document.createElement("article");assistantNode.className="message assistant pending-message";assistantNode.innerHTML='<div class="role">Assistant</div><div class="message-content">Thinking…</div>';if(webSearch)assistantNode.querySelector(".message-content").textContent="Finding sources and reading accessible articles…";const host=$("#chat-messages");
 const target=regenerate?host.querySelector('[data-message-id="'+operation.message_id+'"]'):null;
 if(target)target.after(assistantNode);else host.append(assistantNode);
@@ -252,7 +537,7 @@ if(regenerate){
  host.querySelector('[data-message-id="'+operation.message_id+'"]')?.scrollIntoView({block:"nearest"});
  viFx.log("Response version "+(current.active_version+1)+" saved");toast("Response version "+(current.active_version+1)+" saved.");
 }else if(operation?.type==="resend"){viFx.log("Resent in a new branch · Original preserved");toast("Resent in a new branch. Original chat preserved.");}
-await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,state.model);else setOrbState("idle")}catch(error){if(talkMode)endTalk();if(webSearch&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState("error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;button.disabled=false;input.focus({preventScroll:true})}}
+await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,state.model);else setOrbState("idle")}catch(error){if(talkMode)endTalk();if(webSearch&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState("error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;globalThis.viRefreshLinked?.();button.disabled=false;input.focus({preventScroll:true})}}
 const engines={news:'Google News',duckduckgo:'DuckDuckGo',google:'Google via Serper',openwebui:'Open WebUI'};
 let engine='duckduckgo',webOn=false;
 try{
@@ -507,7 +792,17 @@ function bindEmoji(input){
 
 function bindComposerKeys(){bindWeb();bindEmoji($("#message-input"));const input=$("#message-input");if(!input)return;const resize=()=>{input.style.height="auto";input.style.height=`${Math.min(input.scrollHeight+2,168)}px`};input.addEventListener("input",resize);input.addEventListener("keydown",event=>{if(event.key!=="Enter"||event.shiftKey||event.isComposing||event.keyCode===229)return;event.preventDefault();if(!state.sending)$("#composer").requestSubmit()});resize()}
 function credentialLabel(kind){return "Checking credential store…"}
-async function bindSettings(){serviceUI.settings();const mode=$('#wt-mode');mode.value=dockPrefs.mode;mode.onchange=()=>dockMode(mode.value);webPreferences();let s={watcher_enabled:false,credential_storage_mode:"encrypted_vault",voice_preferences:{},encrypted_vault:{exists:false,unlocked:false,algorithm:"scrypt + AES-256-GCM"},model_tool_permissions:{}};try{s=await api("/api/settings");if(!$("#watcher-enabled"))return;vaultNotice(s);$("#watcher-enabled").checked=s.watcher_enabled;$("#credential-storage").value=s.credential_storage_mode||"encrypted_vault";state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#owui-key").placeholder=s.openwebui_credential_saved===null?"Unlock vault to check saved key":s.openwebui_credential_saved?"A key is saved in secure storage":"No key saved";$("#bridge-key").placeholder=s.bridge_credential_saved===null?"Unlock vault to check saved key":s.bridge_credential_saved?"A key is saved in secure storage":"No key saved";$("#vault-confirm-wrap").hidden=s.encrypted_vault.exists;$("#vault-password-confirm").required=!s.encrypted_vault.exists;$("#vault-create").hidden=s.encrypted_vault.exists;$("#vault-unlock").hidden=!s.encrypted_vault.exists;$("#vault-lock").disabled=!s.encrypted_vault.unlocked;
+function gmAutoOrder(){try{const v=localStorage.getItem('vi.gm.autoOrder');if(['local','local-only'].includes(v))return v}catch{}return 'cloud'}
+async function bindSettings(){
+ const autoSelect=$('#gm-auto-order');
+ if(autoSelect){autoSelect.value=gmAutoOrder();autoSelect.onchange=()=>{try{localStorage.setItem('vi.gm.autoOrder',autoSelect.value)}catch{toast('Could not save routing preference.')}};}
+ const gmSelect=$('#gm-profile');
+ if(gmSelect){
+  try{gmSelect.value=localStorage.getItem('vi.gm.profile')||'Balanced'}catch{}
+  if(!gmSelect.value)gmSelect.value='Balanced';
+  gmSelect.onchange=()=>{try{localStorage.setItem('vi.gm.profile',gmSelect.value)}catch{toast('Could not save generation profile.')}};
+ }
+ serviceUI.settings();const mode=$('#wt-mode');mode.value=dockPrefs.mode;mode.onchange=()=>dockMode(mode.value);webPreferences();let s={watcher_enabled:false,credential_storage_mode:"encrypted_vault",voice_preferences:{},encrypted_vault:{exists:false,unlocked:false,algorithm:"scrypt + AES-256-GCM"},model_tool_permissions:{}};try{s=await api("/api/settings");if(!$("#watcher-enabled"))return;vaultNotice(s);$("#watcher-enabled").checked=s.watcher_enabled;$("#credential-storage").value=s.credential_storage_mode||"encrypted_vault";state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#owui-key").placeholder=s.openwebui_credential_saved===null?"Unlock vault to check saved key":s.openwebui_credential_saved?"A key is saved in secure storage":"No key saved";$("#bridge-key").placeholder=s.bridge_credential_saved===null?"Unlock vault to check saved key":s.bridge_credential_saved?"A key is saved in secure storage":"No key saved";$("#vault-confirm-wrap").hidden=s.encrypted_vault.exists;$("#vault-password-confirm").required=!s.encrypted_vault.exists;$("#vault-create").hidden=s.encrypted_vault.exists;$("#vault-unlock").hidden=!s.encrypted_vault.exists;$("#vault-lock").disabled=!s.encrypted_vault.unlocked;
  const remember=$("#vault-remember");
  remember.checked=s.remember_vault_session;
  remember.disabled=s.credential_storage_mode!=="encrypted_vault"||!s.encrypted_vault.unlocked;
@@ -521,7 +816,7 @@ async function bindSettings(){serviceUI.settings();const mode=$('#wt-mode');mode
   }catch(error){remember.checked=!enabled;toast(error.message)}
   finally{remember.disabled=false}
  };
- renderVaultStatus(s)}catch(e){toast(e.message)}$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";$("#watcher-dot").className="status-dot";$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
+ renderVaultStatus(s)}catch(e){toast(e.message)}$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});if($("#watcher-state"))$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";if($("#watcher-dot"))$("#watcher-dot").className="status-dot";if($("#status-watcher"))$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
 function renderVaultStatus(settings){const v=settings.encrypted_vault;const node=$("#vault-status");const vaultSelected=settings.credential_storage_mode==="encrypted_vault";$("#vault-heading").textContent=vaultSelected?"Credential vault":"Optional encrypted local vault";$("#vault-password").disabled=!vaultSelected;$("#vault-password-confirm").disabled=!vaultSelected;$("#vault-create").disabled=!vaultSelected;$("#vault-unlock").disabled=!vaultSelected;$("#vault-lock").disabled=!vaultSelected||!v.unlocked;if(!vaultSelected){node.textContent="System keyring selected. The local vault is not accessed while this option is active.";return}if(v.unlocked){node.textContent=`Encrypted vault unlocked · ${v.algorithm}. It will remain available for this server session.`;return}if(v.exists){node.textContent="Encrypted vault found and locked. Unlock it to use saved credentials.";return}node.textContent="Create an encrypted local vault to store credentials with a master password."}
 async function vaultRequest(action,password){return api(`/api/vault/${action}`,{method:"POST",body:JSON.stringify({password})})}
 async function createVault(){const password=$("#vault-password").value,confirm=$("#vault-password-confirm").value;if(password!==confirm){toast("The master passwords do not match.");return}try{const result=await vaultRequest("create",password);$("#vault-password").value="";$("#vault-password-confirm").value="";const settings=await api("/api/settings");settings.encrypted_vault=result.vault;renderVaultStatus(settings);toast("Encrypted vault created and unlocked.");bindSettings()}catch(e){$("#vault-password").value="";$("#vault-password-confirm").value="";toast(e.message)}}
@@ -783,6 +1078,28 @@ function bindWatcher(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.watcherTimer)watcherSnapshot()});
  dockMode(dockPrefs.mode)
 }
+// Floating workspace panels share one stacking order, including keyboard focus.
+const workspacePanelStack=(()=>{
+ const selectors=['#pocket-panel','#ask-vi-panel','#vx-log'];
+ let order=[];
+ function arrange(){order.forEach((p,i)=>{p.style.zIndex=String(90+i)})}
+ function release(panel){
+  order=order.filter(p=>p!==panel&&p.isConnected);
+  panel?.style.removeProperty('z-index');arrange();
+ }
+ function raise(panel){
+  if(!panel||panel.hidden||!selectors.some(s=>panel.matches(s)))return;
+  if(panel.id==='vx-log'&&!panel.classList.contains('free-log'))return;
+  order=order.filter(p=>p!==panel&&p.isConnected);
+  order.push(panel);arrange();
+ }
+ function fromEvent(e){const panel=e.target instanceof Element?e.target.closest(selectors.join(',')):null;if(panel)raise(panel)}
+ function boot(){
+  document.addEventListener('pointerdown',fromEvent,true);
+  document.addEventListener('focusin',fromEvent,true);
+ }
+ return {boot,raise,release}
+})();
 const logWindow=(()=>{
  let box=null,drag=null;
  const key='vi.logWindow.v2';
@@ -813,8 +1130,18 @@ const logWindow=(()=>{
    for(const k of ['width','height','left','top'])p.style.removeProperty(k)
   }
  }
- function dock(){box=null;persist();sync();panels.update()}
+ function float(){
+  const p=$('#vx-log');if(!p||p.hidden)return;
+  if(!box){
+   const w=Math.min(410,Math.max(1,innerWidth-12)),h=Math.min(440,Math.max(1,innerHeight-52));
+   box={x:Math.max(6,innerWidth-w-14),y:Math.max(6,innerHeight-h-52),w,h};
+   persist();sync();panels.update()
+  }
+  workspacePanelStack.raise(p)
+ }
+ function dock(){box=null;persist();sync();workspacePanelStack.release($('#vx-log'));panels.update()}
  function boot(){
+  workspacePanelStack.boot();
   const p=$('#vx-log'),bar=p.querySelector('header'),grip=bar.querySelector('b');
   bar.insertAdjacentHTML('beforeend','<button id="vx-reset" title="Reset size and dock" aria-label="Reset size and dock">↺</button>');
   $('#vx-reset').onclick=dock;grip.ondblclick=dock;
@@ -858,7 +1185,7 @@ const logWindow=(()=>{
   };
   window.addEventListener('resize',apply);restore();sync()
  }
- return {boot,sync,free:()=>!!box}
+ return {boot,sync,float,free:()=>!!box}
 })();
 function bindGlobal(){document.addEventListener("keydown",e=>{if(e.key==="Escape"&&talkMode)endTalk()});document.addEventListener("visibilitychange",()=>{if(document.hidden)endTalk()});$$("[data-icon]").forEach(n=>n.innerHTML=art27[n.dataset.icon]?line27(n.dataset.icon):"•");document.addEventListener("click",e=>{const route=e.target.closest("[data-route]")?.dataset.route;if(route){if(state.route==="assistant"&&route!=="assistant"&&state.voiceMode!=="idle")cancelVoiceRecording();if(route==="settings"||route==="assistant"||["dashboard","writer","game-master","library"].includes(route)){state.route=route;render();$("#main-content").focus()}}const close=e.target.closest("[data-close-dialog]")?.dataset.closeDialog;if(close)$(`#${close}`).close()});document.addEventListener("visibilitychange",()=>{if(document.hidden){setOrbState("sleeping");if(state.voiceMode==="recording")stopVoiceRecording();if(state.audio&&!state.audio.paused)state.audio.pause()}else{setOrbState("idle");if(state.route==="assistant")loadChats()}})}
 
@@ -866,28 +1193,35 @@ function setOrbState(value){viFx.set(value);for(const node of document.querySele
 let playbackEpoch=0;
 function stopAssistantAudio(){playbackEpoch++;document.querySelectorAll(".is-playing27").forEach(n=>n.classList.remove("is-playing27"));if(state.audio){const src=state.audio.src;state.audio.pause();state.audio.removeAttribute("src");state.audio.load();if(src.startsWith("blob:"))URL.revokeObjectURL(src);state.audio=null}setOrbState("idle")}
 function attachAudioControls(node,message,toolbar){const text=message.content,modelId=message.model_id;const play=iconButton("listen","Read aloud","read-aloud"),progress=document.createElement("input"),speed=document.createElement("select"),stop=iconButton("stop","Stop playback","stop-audio");play.classList.add("audio-play-action");progress.type="range";progress.min="0";progress.max="100";progress.value="0";progress.setAttribute("aria-label","Audio playback progress");progress.title="Audio playback progress";speed.setAttribute("aria-label","Playback speed");speed.title="Playback speed";for(const value of ["0.75","1","1.25","1.5"]){const option=new Option(`${value}×`,value);option.selected=Number(state.voicePrefs.speed||1)===Number(value);speed.add(option)}let local=null;play.onclick=async()=>{if(state.audio&&state.audio===local&&!local.paused){local.pause();play.innerHTML=iconSvg("play");play.title="Resume playback";play.setAttribute("aria-label","Resume playback");setOrbState("idle");return}if(state.audio&&state.audio===local&&local.paused){await local.play();play.innerHTML=iconSvg("pause");play.title="Pause playback";play.setAttribute("aria-label","Pause playback");setOrbState("speaking");return}await playAssistantAudio(text,modelId,play,progress,speed)};stop.onclick=()=>{if(talkMode)endTalk();if(state.audio===local)stopAssistantAudio();if(local){local.pause();local.currentTime=0}play.innerHTML=iconSvg("listen");play.title="Read aloud";play.setAttribute("aria-label","Read aloud");progress.value="0"};speed.onchange=()=>{state.voicePrefs.speed=Number(speed.value);if(local)local.playbackRate=state.voicePrefs.speed;saveVoicePreferences().catch(e=>toast(e.message))};toolbar.append(play,progress,speed,stop);node._audioControls={getLocal:()=>local,setLocal:value=>{local=value}}}
-async function playAssistantAudio(text,modelId,button=null,progress=null,speed=null){if(!text?.trim())return;stopAssistantAudio();const currentPlayback=playbackEpoch;setOrbState("speaking");const prefs=state.voicePrefs;const voice=(prefs.voices||{})[modelId]||state.voices[0]||"af_heart";try{const response=await fetch("/api/voice/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:text.slice(0,20000),voice})});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error?.message||"Kokoro is unavailable.")}const voiceBlob=await response.blob();if(currentPlayback!==playbackEpoch)return;const audio=new Audio(URL.createObjectURL(voiceBlob));state.audio=audio;viFx.track(audio,voiceBlob);const controlNode=button?.closest(".message")||[...document.querySelectorAll(".message.assistant")].at(-1);const control=controlNode?._audioControls;if(control)control.setLocal(audio);audio.playbackRate=Number(speed?.value||prefs.speed||1);audio.onplay=()=>{controlNode?.classList.add("is-playing27");viFx.log("Voice · Playback started");if(button){button.innerHTML=iconSvg("pause");button.title="Pause playback";button.setAttribute("aria-label","Pause playback");}setOrbState("speaking")};audio.onpause=()=>{if(button&&audio.currentTime<audio.duration){button.innerHTML=iconSvg("play");button.title="Resume playback";button.setAttribute("aria-label","Resume playback");}setOrbState("idle")};audio.ontimeupdate=()=>{if(progress&&audio.duration)progress.value=String(Math.round(audio.currentTime/audio.duration*100))};audio.onended=()=>{viFx.log("Voice · Playback finished");if(button){button.innerHTML=iconSvg("listen");button.title="Read aloud again";button.setAttribute("aria-label","Read aloud again");}progress&&(progress.value="100");URL.revokeObjectURL(audio.src);controlNode?.classList.remove("is-playing27");if(state.audio===audio&&currentPlayback===playbackEpoch){state.audio=null;setOrbState("idle");if(talkMode&&!button&&!document.hidden&&state.route==='assistant'&&state.voiceMode==='idle'&&!webOn)startVoiceRecording().then(()=>{if(state.voiceMode==='idle')endTalk()})}};if(progress)progress.oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(progress.value)/100};await audio.play()}catch(error){if(currentPlayback!==playbackEpoch)return;setOrbState("warning");endTalk();toast(`Voice playback unavailable: ${error.message}`)}}
+async function playAssistantAudio(text,modelId,button=null,progress=null,speed=null){window.viEndWidgetVoice?.();if(!text?.trim())return;stopAssistantAudio();const currentPlayback=playbackEpoch;setOrbState("speaking");const prefs=state.voicePrefs;const voice=(prefs.voices||{})[modelId]||state.voices[0]||"af_heart";try{const response=await fetch("/api/voice/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:text.slice(0,20000),voice})});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error?.message||"Kokoro is unavailable.")}const voiceBlob=await response.blob();if(currentPlayback!==playbackEpoch)return;const audio=new Audio(URL.createObjectURL(voiceBlob));state.audio=audio;viFx.track(audio,voiceBlob);const controlNode=button?.closest(".message")||[...document.querySelectorAll(".message.assistant")].at(-1);const control=controlNode?._audioControls;if(control)control.setLocal(audio);audio.playbackRate=Number(speed?.value||prefs.speed||1);audio.onplay=()=>{controlNode?.classList.add("is-playing27");viFx.log("Voice · Playback started");if(button){button.innerHTML=iconSvg("pause");button.title="Pause playback";button.setAttribute("aria-label","Pause playback");}setOrbState("speaking")};audio.onpause=()=>{if(button&&audio.currentTime<audio.duration){button.innerHTML=iconSvg("play");button.title="Resume playback";button.setAttribute("aria-label","Resume playback");}setOrbState("idle")};audio.ontimeupdate=()=>{if(progress&&audio.duration)progress.value=String(Math.round(audio.currentTime/audio.duration*100))};audio.onended=()=>{viFx.log("Voice · Playback finished");if(button){button.innerHTML=iconSvg("listen");button.title="Read aloud again";button.setAttribute("aria-label","Read aloud again");}progress&&(progress.value="100");URL.revokeObjectURL(audio.src);controlNode?.classList.remove("is-playing27");if(state.audio===audio&&currentPlayback===playbackEpoch){state.audio=null;setOrbState("idle");if(talkMode&&!button&&!document.hidden&&state.route==='assistant'&&state.voiceMode==='idle'&&!webOn)startVoiceRecording().then(()=>{if(state.voiceMode==='idle')endTalk()})}};if(progress)progress.oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(progress.value)/100};await audio.play()}catch(error){if(currentPlayback!==playbackEpoch)return;setOrbState("warning");endTalk();toast(`Voice playback unavailable: ${error.message}`)}}
 function attachHistoricalAudio(){document.querySelectorAll(".message.assistant").forEach(node=>{const text=node.querySelector(".message-content")?.textContent;if(text&&!node.querySelector(".message-audio"))attachAudioControls(node,text,node.querySelector(".role")?.textContent)})}
 async function loadKokoroVoices(){const select=$("#voice-select"),status=$("#voice-settings-status");try{const data=await api("/api/voice/voices");const values=data.voices||data.data||[];state.voices=values.map(v=>typeof v==="string"?v:v?.id||v?.name).filter(Boolean);select.replaceChildren(...state.voices.map(name=>new Option(name,name)));const model=$("#voice-assistant")?.value||state.model;select.value=state.voicePrefs.voices?.[model]||state.voices[0]||"";status.textContent=state.voices.length?`${state.voices.length} Kokoro voices available.`:"Kokoro returned no voices."}catch(error){select.replaceChildren(new Option("Voice service unavailable",""));status.textContent=`Kokoro is unavailable: ${error.message}`}}
 function saveVoicePreferences(){return api("/api/settings",{method:"POST",body:JSON.stringify({voice_preferences:state.voicePrefs})})}
 async function bindVoiceSettings(){const models=state.models||[];const assistantSelect=$("#voice-assistant");assistantSelect.replaceChildren(...models.map(m=>new Option(m.name,m.id)));if(!models.length)assistantSelect.add(new Option("No models loaded",""));assistantSelect.value=state.model||models[0]?.id||"";$("#voice-auto-play").checked=state.voicePrefs.auto_play===true;$("#voice-speed").value=String(state.voicePrefs.speed||1);assistantSelect.onchange=()=>{const model=assistantSelect.value;$("#voice-select").value=state.voicePrefs.voices?.[model]||state.voices[0]||""};$("#voice-select").onchange=async()=>{const model=assistantSelect.value;state.voicePrefs.voices={...(state.voicePrefs.voices||{}),[model]:$("#voice-select").value};try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-auto-play").onchange=async()=>{state.voicePrefs.auto_play=$("#voice-auto-play").checked;try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-speed").onchange=async()=>{state.voicePrefs.speed=Number($("#voice-speed").value);try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-preview-button").onclick=()=>playAssistantAudio("Hello. This is a preview of the selected Vi Studio voice.",assistantSelect.value);loadKokoroVoices()}
 function renderConnectionDiagnostics(payload){const host=$("#diagnostic-list"),items=payload.connections||{},labels={openwebui:"Open WebUI",ollama:"Ollama",vi_bridge:"Vi Bridge",kokoro:"Kokoro",whisper:"Whisper",vi_system_monitor:"Vi System Monitor",credential_storage:"Credential storage",selected_model:"Selected model",desktop_control:"Desktop control"};host.replaceChildren();for(const [key,label] of Object.entries(labels)){const item=items[key]||{status:"not_tested"},row=document.createElement("div"),dot=document.createElement("span"),name=document.createElement("span"),detail=document.createElement("small");row.className="diagnostic-row";dot.className=`diagnostic-dot ${["online","enabled","available"].includes(item.status)?"green":["error","unauthorized"].includes(item.status)?"red":["limited","unavailable","credential_missing"].includes(item.status)?"orange":"grey"}`;dot.setAttribute("aria-hidden","true");name.textContent=label;detail.textContent=key==="selected_model"&&item.id?`${item.id} · ${item.message||item.status}`:item.message||item.status.replaceAll("_"," ");row.append(dot,name,detail);host.append(row)}}
-async function bindToolSettings(settings){const host=$("#tool-model-permissions"),modelSelect=$("#tool-model"),appSelect=$("#tool-application");let perms=settings.model_tool_permissions||{};host.replaceChildren();modelSelect.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));if(!state.models.length)modelSelect.add(new Option("Refresh models first",""));const viModels=state.models.filter(m=>["vi","vi (clone)"].includes(String(m.name).trim().toLocaleLowerCase())).map(m=>({id:m.id,name:m.name}));if(!settings.vi_permissions_initialized&&viModels.length===2){try{const granted=await api("/api/settings",{method:"POST",body:JSON.stringify({initialize_vi_permissions:true,vi_models:viModels})});perms=granted.model_tool_permissions||perms;state.modelToolPermissions=perms;settings.vi_permissions_initialized=granted.vi_permissions_initialized===true;settings.model_tool_permissions=perms}catch(e){toast(`Could not initialize Vi model permissions: ${e.message}`)}}const savedDesktopModel=settings.desktop_action_model||"";const preferredVi=viModels.find(m=>m.name.trim().toLocaleLowerCase()==="vi")?.id||"";modelSelect.value=state.models.some(m=>m.id===savedDesktopModel)?savedDesktopModel:preferredVi;if(!modelSelect.value&&savedDesktopModel)modelSelect.add(new Option(`${savedDesktopModel} (unavailable)`,savedDesktopModel));if(!modelSelect.value&&!preferredVi)modelSelect.add(new Option("Select a model",""));if(!settings.desktop_action_model&&preferredVi){try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:preferredVi})});settings.desktop_action_model=preferredVi}catch(e){toast(`Could not save the default desktop model: ${e.message}`)}}modelSelect.onchange=async()=>{try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:modelSelect.value})});settings.desktop_action_model=modelSelect.value;toast("Desktop action model saved.")}catch(e){toast(e.message);modelSelect.value=settings.desktop_action_model||preferredVi}};for(const model of state.models){const row=document.createElement("div");row.className="tool-permission-row";const title=document.createElement("strong");title.textContent=model.name;const monitor=document.createElement("label"),monitorInput=document.createElement("input");monitorInput.type="checkbox";monitorInput.checked=perms[model.id]?.system_monitor===true;monitor.append(monitorInput,document.createTextNode(" System monitoring"));const actions=document.createElement("label"),actionsInput=document.createElement("input");actionsInput.type="checkbox";actionsInput.checked=perms[model.id]?.application_control===true;actions.append(actionsInput,document.createTextNode(" Application control"));const save=async()=>{const next={...(settings.model_tool_permissions||{}),[model.id]:{system_monitor:monitorInput.checked,application_control:actionsInput.checked}};try{const saved=await api("/api/settings",{method:"POST",body:JSON.stringify({model_tool_permissions:next})});settings.model_tool_permissions=saved.model_tool_permissions;state.modelToolPermissions=saved.model_tool_permissions;toast("Model tool permissions saved.")}catch(e){toast(e.message)}};monitorInput.onchange=save;actionsInput.onchange=save;row.append(title,monitor,actions);host.append(row)}$("#tools-refresh").onclick=async()=>{if(vaultClosed(settings)){$("#vault-notice button")?.click();return}try{const data=await api("/api/tools");appSelect.replaceChildren(...data.applications.map(a=>new Option(`${a.name} · ${a.permission}`,a.id)));const toolText=data.openwebui_tools.map(t=>t.id).join(", ")||"No Open WebUI tools found";const legacyStatus=data.status.openwebui_tools==="online"?(data.legacy_monitor_available?"available":"not found in tool list"):`could not be checked (${data.status.openwebui_tools})`;$("#tools-status").textContent=`Open WebUI tools: ${toolText}. Vi Bridge: ${data.status.bridge}. Legacy monitor tool: ${legacyStatus}. ${data.applications.length} applications listed.`;setOrbState("idle")}catch(e){$("#tools-status").textContent=`Tool refresh failed: ${e.message}`}};$("#tools-test").onclick=async()=>{const host=$("#diagnostic-list");if(vaultClosed(settings)){host.replaceChildren();$("#tools-status").textContent="Vault locked. Unlock before testing saved credentials.";$("#vault-notice button")?.click();return}host.innerHTML="<div class=\"empty-state\">Testing local connections…</div>";try{const data=await api("/api/tools/test",{method:"POST",body:JSON.stringify({})});renderConnectionDiagnostics(data);$("#tools-status").textContent="Connection test completed. Credentials are never shown.";setOrbState(Object.values(data.connections||{}).some(v=>["error","unavailable","unauthorized"].includes(v.status))?"warning":"idle")}catch(e){host.textContent=`Connection test failed: ${e.message}`;setOrbState("error")}};for(const [id,action] of [["app-open","open"],["app-close","close"]])$("#"+id).onclick=async()=>{const modelId=modelSelect.value,appId=appSelect.value;if(!modelId||!appId){toast("Select a model and an available application first.");return}if(settings.model_tool_permissions?.[modelId]?.application_control!==true){toast("Enable application control for this model first.");return}if(!await confirmAction(`${action==="open"?"Open":"Close"} application?`,`Send a ${action} request to Vi Bridge for ${appSelect.selectedOptions[0]?.textContent}?`))return;setOrbState("executing");try{const result=await api("/api/tools/application",{method:"POST",body:JSON.stringify({model_id:modelId,app_id:appId,action})});viFx.action({action,application:result.application});$("#app-action-status").textContent=`Vi Bridge confirmed the ${action} request for ${result.application}.`;setOrbState("idle")}catch(e){$("#app-action-status").textContent=`Action failed: ${e.message}`;setOrbState("error")}}}
+async function bindToolSettings(settings){const host=$("#tool-model-permissions"),modelSelect=$("#tool-model"),appSelect=$("#tool-application");let perms=settings.model_tool_permissions||{};host.replaceChildren();
+const activeModels=new Set([state.model,document.querySelector('#ask-vi-panel .presence select')?.value].filter(Boolean));
+const hint=document.createElement('p');hint.textContent='Active models first · Enable Application control for desktop commands and System monitor for live readings.';host.append(hint);
+modelSelect.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));if(!state.models.length)modelSelect.add(new Option("Refresh models first",""));const viModels=state.models.filter(m=>["vi","vi (clone)"].includes(String(m.name).trim().toLocaleLowerCase())).map(m=>({id:m.id,name:m.name}));if(!settings.vi_permissions_initialized&&viModels.length===2){try{const granted=await api("/api/settings",{method:"POST",body:JSON.stringify({initialize_vi_permissions:true,vi_models:viModels})});perms=granted.model_tool_permissions||perms;state.modelToolPermissions=perms;settings.vi_permissions_initialized=granted.vi_permissions_initialized===true;settings.model_tool_permissions=perms}catch(e){toast(`Could not initialize Vi model permissions: ${e.message}`)}}const savedDesktopModel=settings.desktop_action_model||"";const preferredVi=viModels.find(m=>m.name.trim().toLocaleLowerCase()==="vi")?.id||"";modelSelect.value=state.models.some(m=>m.id===savedDesktopModel)?savedDesktopModel:preferredVi;if(!modelSelect.value&&savedDesktopModel)modelSelect.add(new Option(`${savedDesktopModel} (unavailable)`,savedDesktopModel));if(!modelSelect.value&&!preferredVi)modelSelect.add(new Option("Select a model",""));if(!settings.desktop_action_model&&preferredVi){try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:preferredVi})});settings.desktop_action_model=preferredVi}catch(e){toast(`Could not save the default desktop model: ${e.message}`)}}modelSelect.onchange=async()=>{try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:modelSelect.value})});settings.desktop_action_model=modelSelect.value;toast("Desktop action model saved.")}catch(e){toast(e.message);modelSelect.value=settings.desktop_action_model||preferredVi}};for(const model of [...state.models].sort((a,b)=>Number(activeModels.has(b.id))-Number(activeModels.has(a.id)))){const row=document.createElement("div");row.className="tool-permission-row";const title=document.createElement("strong");title.textContent=model.name+(activeModels.has(model.id)?" · Active":"");title.title=model.id;const monitor=document.createElement("label"),monitorInput=document.createElement("input");monitorInput.type="checkbox";monitorInput.checked=perms[model.id]?.system_monitor===true;monitor.append(monitorInput,document.createTextNode(" System monitoring"));const actions=document.createElement("label"),actionsInput=document.createElement("input");actionsInput.type="checkbox";actionsInput.checked=perms[model.id]?.application_control===true;actions.append(actionsInput,document.createTextNode(" Application control"));let queue=window.viPermissionQueue||Promise.resolve();const save=async()=>{const next={...(settings.model_tool_permissions||{}),[model.id]:{system_monitor:monitorInput.checked,application_control:actionsInput.checked}};try{const saved=await api("/api/settings",{method:"POST",body:JSON.stringify({model_tool_permissions:next})});settings.model_tool_permissions=saved.model_tool_permissions;state.modelToolPermissions=saved.model_tool_permissions;toast("Model tool permissions saved.")}catch(e){const previous=settings.model_tool_permissions?.[model.id];monitorInput.checked=!!previous?.system_monitor;actionsInput.checked=!!previous?.application_control;toast(e.message)}};monitorInput.onchange=actionsInput.onchange=()=>{window.viPermissionQueue=(window.viPermissionQueue||queue).then(save,save)};row.append(title,monitor,actions);host.append(row)}$("#tools-refresh").onclick=async()=>{if(vaultClosed(settings)){$("#vault-notice button")?.click();return}try{const data=await api("/api/tools");appSelect.replaceChildren(...data.applications.map(a=>new Option(`${a.name} · ${a.permission}`,a.id)));const toolText=data.openwebui_tools.map(t=>t.id).join(", ")||"No Open WebUI tools found";const legacyStatus=data.status.openwebui_tools==="online"?(data.legacy_monitor_available?"available":"not found in tool list"):`could not be checked (${data.status.openwebui_tools})`;$("#tools-status").textContent=`Open WebUI tools: ${toolText}. Vi Bridge: ${data.status.bridge}. Legacy monitor tool: ${legacyStatus}. ${data.applications.length} applications listed.`;setOrbState("idle")}catch(e){$("#tools-status").textContent=`Tool refresh failed: ${e.message}`}};$("#tools-test").onclick=async()=>{const host=$("#diagnostic-list");if(vaultClosed(settings)){host.replaceChildren();$("#tools-status").textContent="Vault locked. Unlock before testing saved credentials.";$("#vault-notice button")?.click();return}host.innerHTML="<div class=\"empty-state\">Testing local connections…</div>";try{const data=await api("/api/tools/test",{method:"POST",body:JSON.stringify({})});renderConnectionDiagnostics(data);$("#tools-status").textContent="Connection test completed. Credentials are never shown.";setOrbState(Object.values(data.connections||{}).some(v=>["error","unavailable","unauthorized"].includes(v.status))?"warning":"idle")}catch(e){host.textContent=`Connection test failed: ${e.message}`;setOrbState("error")}};for(const [id,action] of [["app-open","open"],["app-close","close"]])$("#"+id).onclick=async()=>{const modelId=modelSelect.value,appId=appSelect.value;if(!modelId||!appId){toast("Select a model and an available application first.");return}if(settings.model_tool_permissions?.[modelId]?.application_control!==true){toast("Enable application control for this model first.");return}if(!await confirmAction(`${action==="open"?"Open":"Close"} application?`,`Send a ${action} request to Vi Bridge for ${appSelect.selectedOptions[0]?.textContent}?`))return;setOrbState("executing");try{const result=await api("/api/tools/application",{method:"POST",body:JSON.stringify({model_id:modelId,app_id:appId,action})});viFx.action({action,application:result.application});$("#app-action-status").textContent=`Vi Bridge confirmed the ${action} request for ${result.application}.`;setOrbState("idle")}catch(e){$("#app-action-status").textContent=`Action failed: ${e.message}`;setOrbState("error")}}}
 function bindVoiceRecorder(){const button=$("#voice-record");if(!button)return;const release=e=>{if(state.heldPointer!==e.pointerId)return;state.heldPointer=null;const held=performance.now()-state.holdStarted;if(state.gestureStarted&&held>=350&&state.voiceMode==="recording")stopVoiceRecording();else if(state.gestureStarted&&held>=350&&state.voiceMode==="starting")state.stopOnStart=true;else if(!state.gestureStarted&&state.voiceMode==="recording")stopVoiceRecording();state.gestureStarted=false};button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();state.heldPointer=e.pointerId;state.holdStarted=performance.now();state.gestureStarted=state.voiceMode==="idle";if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")state.gestureStarted=false};button.onpointerup=release;window.onpointerup=release;window.onpointercancel=e=>{if(state.heldPointer===e.pointerId){state.heldPointer=null;if(state.voiceMode==="recording")stopVoiceRecording()}};button.onclick=e=>{if(e.detail!==0)return;if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")stopVoiceRecording()};$("#voice-stop").onclick=stopVoiceRecording;$("#voice-cancel").onclick=cancelVoiceRecording;$("#voice-transcribe").onclick=()=>transcribeVoice(false);$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript()}
-async function startVoiceRecording(){if(state.voiceMode!=="idle"||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("Voice recording is not supported in this browser context.");return}const session=++state.voiceSession;stopAssistantAudio();state.voiceMode="starting";state.voiceChunks=[];state.recordingCancelled=false;state.stopOnStart=false;$("#voice-transcript").value="";$("#voice-transcript-wrap").hidden=true;$("#voice-send").disabled=false;$("#voice-transcribe").disabled=false;$("#voice-send").textContent="Transcribe & Send";$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript();$("#voice-panel").hidden=false;$("#composer").classList.add("voice-recording");$("#voice-state").textContent="Requesting microphone permission…";try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(session!==state.voiceSession){stream.getTracks().forEach(t=>t.stop());return}state.micStream=stream;state.audioContext=new AudioContext();await state.audioContext.resume();if(session!==state.voiceSession)return;const analyser=state.audioContext.createAnalyser();analyser.fftSize=512;state.audioContext.createMediaStreamSource(state.micStream).connect(analyser);const values=new Uint8Array(analyser.fftSize),canvas=$("#voice-waveform"),ctx=canvas.getContext("2d");state.recorder=new MediaRecorder(state.micStream);state.recorder.ondataavailable=event=>{if(event.data.size)state.voiceChunks.push(event.data)};state.recorder.onstop=()=>{if(session!==state.voiceSession)return;releaseMicResources();if(state.recordingCancelled||session!==state.voiceSession){return}if(!state.voiceChunks.length){cancelVoiceRecording();return}const blob=new Blob(state.voiceChunks,{type:state.recorder.mimeType||"audio/webm"});if(state.voiceUrl)URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=URL.createObjectURL(blob);$("#voice-preview").src=state.voiceUrl;$("#voice-preview").hidden=false;$("#voice-state").textContent="Preview recording";$("#voice-stop").hidden=true;$("#voice-transcribe").hidden=false;$("#voice-send").hidden=false;state.voiceMode="preview";setOrbState("idle");if(talkMode)transcribeVoice(false)};state.recorder.onerror=()=>{releaseMicResources();state.voiceStateError=true;state.voiceMode="idle";$("#voice-state").textContent="Recording failed. Check microphone permissions.";setOrbState("error")};state.recorder.start(200);state.voiceStarted=performance.now();state.voiceMode="recording";$("#voice-state").textContent="Recording · hold to preview or click once for hands-free recording";$("#voice-stop").hidden=false;$("#voice-transcribe").hidden=true;$("#voice-send").hidden=true;setOrbState("listening");if(state.stopOnStart)stopVoiceRecording();const draw=()=>{if(state.voiceMode!=="recording")return;analyser.getByteTimeDomainData(values);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#71b8ff";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<values.length;i++){const x=i*canvas.width/values.length,y=values[i]/255*canvas.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();const seconds=Math.floor((performance.now()-state.voiceStarted)/1000);$("#voice-duration").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;state.voiceFrame=requestAnimationFrame(draw)};draw()}catch(error){if(session!==state.voiceSession)return;releaseMicResources();state.voiceMode="idle";$("#voice-state").textContent=error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access for Brave and reload Vi Studio.":error.name==="NotFoundError"?"No microphone was found.":`Microphone unavailable: ${error.message}`;setOrbState("error")}}
+async function startVoiceRecording(){window.viEndWidgetVoice?.();if(state.voiceMode!=="idle"||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("Voice recording is not supported in this browser context.");return}const session=++state.voiceSession;stopAssistantAudio();state.voiceMode="starting";state.voiceChunks=[];state.recordingCancelled=false;state.stopOnStart=false;$("#voice-transcript").value="";$("#voice-transcript-wrap").hidden=true;$("#voice-send").disabled=false;$("#voice-transcribe").disabled=false;$("#voice-send").textContent="Transcribe & Send";$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript();$("#voice-panel").hidden=false;$("#composer").classList.add("voice-recording");$("#voice-state").textContent="Requesting microphone permission…";try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(session!==state.voiceSession){stream.getTracks().forEach(t=>t.stop());return}state.micStream=stream;state.audioContext=new AudioContext();await state.audioContext.resume();if(session!==state.voiceSession)return;const analyser=state.audioContext.createAnalyser();analyser.fftSize=512;state.audioContext.createMediaStreamSource(state.micStream).connect(analyser);const values=new Uint8Array(analyser.fftSize),canvas=$("#voice-waveform"),ctx=canvas.getContext("2d");state.recorder=new MediaRecorder(state.micStream);state.recorder.ondataavailable=event=>{if(event.data.size)state.voiceChunks.push(event.data)};state.recorder.onstop=()=>{if(session!==state.voiceSession)return;releaseMicResources();if(state.recordingCancelled||session!==state.voiceSession){return}if(!state.voiceChunks.length){cancelVoiceRecording();return}const blob=new Blob(state.voiceChunks,{type:state.recorder.mimeType||"audio/webm"});if(state.voiceUrl)URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=URL.createObjectURL(blob);$("#voice-preview").src=state.voiceUrl;$("#voice-preview").hidden=false;$("#voice-state").textContent="Preview recording";$("#voice-stop").hidden=true;$("#voice-transcribe").hidden=false;$("#voice-send").hidden=false;state.voiceMode="preview";setOrbState("idle");if(talkMode)transcribeVoice(true)};state.recorder.onerror=()=>{releaseMicResources();state.voiceStateError=true;state.voiceMode="idle";$("#voice-state").textContent="Recording failed. Check microphone permissions.";setOrbState("error")};state.recorder.start(200);state.voiceStarted=performance.now();state.voiceMode="recording";$("#voice-state").textContent="Recording · hold to preview or click once for hands-free recording";$("#voice-stop").hidden=false;$("#voice-transcribe").hidden=true;$("#voice-send").hidden=true;setOrbState("listening");if(talkMode)watchSpeechEnd(analyser,()=>{if(talkMode&&state.voiceMode==="recording")stopVoiceRecording()},()=>talkMode&&state.voiceMode==="recording"&&session===state.voiceSession);if(state.stopOnStart)stopVoiceRecording();const draw=()=>{if(state.voiceMode!=="recording")return;analyser.getByteTimeDomainData(values);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#71b8ff";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<values.length;i++){const x=i*canvas.width/values.length,y=values[i]/255*canvas.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();const seconds=Math.floor((performance.now()-state.voiceStarted)/1000);$("#voice-duration").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;state.voiceFrame=requestAnimationFrame(draw)};draw()}catch(error){if(session!==state.voiceSession)return;releaseMicResources();state.voiceMode="idle";$("#voice-state").textContent=error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access for Brave and reload Vi Studio.":error.name==="NotFoundError"?"No microphone was found.":`Microphone unavailable: ${error.message}`;setOrbState("error")}}
 function releaseMicResources(){cancelAnimationFrame(state.voiceFrame);if(state.micStream){state.micStream.getTracks().forEach(track=>track.stop());state.micStream=null}if(state.audioContext){state.audioContext.close().catch(()=>{});state.audioContext=null}}
 function stopVoiceRecording(){if(state.voiceMode==="starting")return;if(state.voiceMode!=="recording")return;state.voiceMode="stopping";$("#voice-stop").disabled=true;state.recorder.stop();$("#voice-stop").disabled=false}
 function cancelVoiceRecording(){state.recordingCancelled=true;state.voiceSession++;if(state.recorder&&["recording","starting","stopping"].includes(state.voiceMode)){state.voiceMode="cancelled";try{if(state.recorder.state!=="inactive")state.recorder.stop()}catch{}releaseMicResources()}state.voiceMode="idle";state.voiceChunks=[];releaseMicResources();if(state.voiceUrl){URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=null}$("#voice-panel").hidden=true;$("#voice-preview").pause();$("#voice-preview").removeAttribute("src");$("#voice-preview").hidden=true;$("#composer").classList.remove("voice-recording");setOrbState("idle")}
 async function transcribeVoice(sendAfter){const activeTurn=state.voiceSession;if(!state.voiceUrl)return;const button=$("#voice-transcribe");button.disabled=true;$("#voice-send").disabled=true;$("#voice-state").textContent="Transcribing with local Open WebUI Whisper…";try{const fd=new FormData();fd.append("file",await(await fetch(state.voiceUrl)).blob(),"recording.webm");const response=await fetch("/api/voice/transcribe",{method:"POST",body:fd});const data=await response.json();if(activeTurn!==state.voiceSession)return;if(!response.ok)throw Error(data.error?.message||"Whisper transcription failed.");$("#voice-transcript").value=(data.text||"").trim();if(!$("#voice-transcript").value)throw Error("No speech was detected.");viFx.log("Whisper · Transcript ready");$("#voice-transcript-wrap").hidden=false;$("#voice-state").textContent="Review or edit the transcription before sending.";state.voiceMode="transcribed";$("#voice-send").disabled=false;$("#voice-send").textContent="Send transcript";$("#voice-send").onclick=sendVoiceTranscript;if(sendAfter)await sendVoiceTranscript()}catch(error){if(activeTurn!==state.voiceSession)return;$("#voice-state").textContent=`Transcription failed: ${error.message}`;button.disabled=false;$("#voice-send").disabled=false}}
-async function sendVoiceTranscript(){const text=$("#voice-transcript").value.trim();if(!text){toast("Transcribe the recording or enter its text first.");return}cancelVoiceRecording();$("#message-input").value=text;await sendMessage(new Event("submit",{cancelable:true}))}
+async function sendVoiceTranscript(){const text=$("#voice-transcript").value.trim();if(!text){toast("Transcribe the recording or enter its text first.");return}cancelVoiceRecording();const decision=talkMode?await voiceDecision('assistant',text,state.model):{text};
+ if(decision.reply){if(!talkMode){voiceRequests.delete('assistant');return}if(talkMode)await playAssistantAudio(decision.reply,state.model);return}
+ if(decision.approved&&!talkMode)return;
+ $("#message-input").value=decision.text;await sendMessage(new Event("submit",{cancelable:true}),null,null,decision.approved)}
 
 const viFx=(()=>{
 let mode='idle',emotion='',timer,rows=[],filter='activity',lastRoute='',small=false;
 const health=new Map(),levels=new WeakMap();
 const el=id=>document.getElementById(id);
+const cleared=new WeakSet();
 function draw(){
  const list=el('vx-list');if(!list)return;
- const items=rows.filter(x=>filter==='errors'?x.bad:filter==='technical'?x.tech:!x.text.includes('Game Master ·')||x.bad);
+ const items=rows.filter(x=>!cleared.has(x)).filter(x=>filter==='errors'?x.bad:filter==='technical'?x.tech:!x.text.includes('Game Master ·')||x.bad);
  list.textContent=items.length?'':'No events';
  for(const item of items.slice().reverse()){
  const line=document.createElement('div');const stamp=document.createElement('time');stamp.textContent=item.text.slice(0,8);line.append(stamp,document.createTextNode(item.text.slice(10)));if(item.bad)line.className='vx-bad';list.append(line);
@@ -904,14 +1238,16 @@ function boot(){
  if(el('vx-log'))return;
  try{small=localStorage.getItem('vi.hidePortrait')==='true'}catch{}
  try{rows=JSON.parse(sessionStorage.getItem('vi.events.13')||'[]').filter(i=>typeof i?.text==='string').slice(-150)}catch{rows=[]}
- document.querySelector('.status-app').outerHTML='<button id="vx-toggle" aria-expanded="false" aria-controls="vx-log">≡ &nbsp; Logs ⌃</button>';
+ document.querySelector('.status-app').outerHTML='<button id="vx-toggle" type="button" aria-label="Logs" title="Logs" aria-expanded="false" aria-controls="vx-log"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg><span>Logs</span></button>';
  document.body.insertAdjacentHTML('beforeend','<section hidden id="vx-log" aria-label="Logs"><header><b>Logs</b><select id="vx-filter" aria-label="Log view"><option value="activity">Activity</option><option value="errors">Errors only</option><option value="technical">Technical</option></select><button id="vx-copy">Copy</button><button id="vx-clear">Clear</button><button id="vx-hide" aria-label="Collapse log">'+iconSvg('down')+'</button></header><div id="vx-list" tabindex="0"></div></section>');
 
- const toggle=()=>{const p=el('vx-log'),b=el('vx-toggle');p.hidden=!p.hidden;logWindow.sync();b.textContent=p.hidden?'≡  Logs ⌃':'≡  Logs ⌄';panels.update();b.setAttribute('aria-expanded',String(!p.hidden));b.classList.remove('vx-bad');if(!p.hidden)draw();else b.focus()};
+ const toggle=()=>{const p=el('vx-log'),b=el('vx-toggle');p.hidden=!p.hidden;logWindow.sync();panels.update();b.setAttribute('aria-expanded',String(!p.hidden));b.classList.remove('vx-bad');if(!p.hidden){logWindow.float();draw()}else b.focus()};
  el('vx-toggle').onclick=el('vx-hide').onclick=toggle;
  el('vx-filter').onchange=e=>{filter=e.target.value;draw()};
- el('vx-copy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(Array.from(el('vx-list').children,x=>x.firstChild.textContent+'  '+x.lastChild.textContent).join('\n'));b.textContent='Copied'}catch{b.textContent='Copy failed'}setTimeout(()=>b.textContent='Copy',1500)};
- el('vx-clear').onclick=()=>{rows=[];log('Log cleared')};
+ el('vx-copy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(Array.from(el('vx-list').children,x=>x.firstChild.textContent+'  '+x.lastChild.textContent).join('\n'));b.title='Copied'}catch{b.title='Copy failed'}setTimeout(()=>b.title='Copy',1500)};
+ el('vx-clear').onclick=()=>{rows.forEach(x=>cleared.add(x));draw()};
+ iconButtonLabel(el('vx-copy'),'copy','Copy logs');iconButtonLabel(el('vx-clear'),'clear','Clear logs');
+ const logTrigger=el('vx-toggle');iconButtonLabel(logTrigger,'terminal','Logs');
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('vx-log').hidden)toggle()});
  window.addEventListener('error',e=>log(state.route==='game-master'?'Game Master · Interface error · line '+e.lineno:'Interface error',true,state.route==='game-master'));
  window.addEventListener('unhandledrejection',()=>log(state.route==='game-master'?'Game Master · Unhandled task failure':'Unhandled task failure',true,state.route==='game-master'));
@@ -920,7 +1256,7 @@ function boot(){
  let path='';
  try{const u=new URL(args[0]?.url||args[0],location.href);if(u.origin===location.origin&&u.pathname.startsWith('/api/'))path=u.pathname}catch{}
  if(!path || path==='/api/terminal')return request(...args);
- if(path==='/api/game-master'){const r=await request(...args);if(!r.ok)log('Game Master · HTTP '+r.status,true,true);return r}
+ if(path==='/api/game-master')return request(...args); // sceneRequest owns the sanitized event.
  const category=['health','watcher','system','gpu','bridge','applications','desktop','chat','chats','models','voice','tools','settings','vault','build'].find(k=>path.split('/').includes(k))||'service';
  const label=({'/api/voice/speech':'Speech synthesis','/api/voice/transcribe':'Transcription','/api/tools/application':'Desktop request','/api/tools/test':'Connection test','/api/chat/web-stream':'Web search','/api/chat/stream':'Chat stream'})[path]||category[0].toUpperCase()+category.slice(1);
  const start=performance.now();
@@ -1052,8 +1388,13 @@ const panels=(()=>{
  const narrow=globalThis.matchMedia?matchMedia('(max-width: 760px)'):{matches:false};
  let menu=get('menu',globalThis.innerWidth>1050?'1':'0')==='1',history=get('history','1')==='1',mobile=false;
  function rail(){
-  $('#app').classList.toggle('folded',!menu);
-  const a=$('.brand');a.setAttribute('aria-expanded',String(menu));a.title=menu?'Collapse navigation':'Expand navigation';a.setAttribute('aria-label',a.title)
+  $('#app').classList.remove('folded');
+  for(const b of document.querySelectorAll('#primary-nav button')){
+   const t=b.querySelector('.nav-text');
+   if(b.dataset.route==='library'&&t)t.textContent='Builder';
+   b.title=t?.textContent.trim()||b.title;
+   b.setAttribute('aria-label',b.title);
+  }
  }
  function update(){
   const layout=$('#assistant-layout'),panel=$('#vx-log'),btn=$('#vi-history');
@@ -1079,10 +1420,7 @@ const panels=(()=>{
  }
  function boot(){
   
-  const a=$('.brand');a.removeAttribute('href');a.tabIndex=0;a.setAttribute('role','button');a.setAttribute('aria-controls','primary-nav');
-  a.onclick=()=>{menu=!menu;save('menu',menu?1:0);rail()};
-  a.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();a.click()}};
-  $('.rail').addEventListener('click',e=>{if(innerWidth<=1050&&e.target.closest('[data-route]')){menu=false;rail()}});
+  const a=$('.brand');a.title='Dashboard';a.onclick=e=>{e.preventDefault();$('#primary-nav [data-route="dashboard"]').click()};
   rail();
   $('.topbar-actions').insertAdjacentHTML('afterbegin','<button id="vi-history" type="button" hidden><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14"/></svg><span>History</span></button>');
   $('#vi-history').onclick=()=>{
@@ -1304,7 +1642,11 @@ function setupNotes(){
  const root=$('#notes'),book=$('#book'),dialog=$('#paper'),q=id=>root.querySelector('#w'+id);
  const call=(op,data={})=>api('/api/writer',{method:'POST',body:JSON.stringify({op,...data})});
  const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const btn=(action,text,id='',cls='')=>`<button type="button" class="${cls}" data-wact="${action}" data-wid="${esc(id)}">${esc(text)}</button>`;
+ const writerIcons={writerBack:'back',save:'save',copyDocument:'copy',copyField:'copy',delete:'clear',deleteChoice:'clear',deleteRevision:'clear',eraseFolder:'clear',emptyTrash:'clear',purge:'clear',removeFolder:'clear',removeDoc:'clear',refs:'folder',linkedFiles:'link',details:'file',new:'add',add:'add',project:'add',import:'folder',transfer:'move',restore:'refresh',restoreFolder:'refresh',recover:'refresh',activate:'refresh',archive:'back',cancel:'stop',close:'x',outline:'file',edit:'edit',fileBatch:'move'};
+ const btn=(action,text,id='',cls='')=>{
+  const icon=action==='project'?'projectAdd':action==='new'?'fileAdd':writerIcons[action];
+  return `<button type="button" class="${cls} ${icon?'action-icon':''} ${['project','new'].includes(action)?'writer-create-icon':''}" data-wact="${action}" data-wid="${esc(id)}" ${icon?'title="'+esc(action==='close'?'Close panel':text)+'" aria-label="'+esc(action==='close'?'Close panel':text)+'"':''}>${icon?iconSvg(icon):esc(text)}</button>`;
+ };
  const options=(xs,value)=>xs.map(x=>{const [id,label]=Array.isArray(x)?x:[x,x];return '<option value="'+esc(id)+'"'+(id===value?' selected':'')+'>'+esc(label)+'</option>'}).join('');
  const projectCategories={Novel:'Novels','Short story':'Short Stories',Play:'Plays',Screenplay:'Screenplays',Blank:'Blank Projects'};
  const formats=['Novel','Short story','Play','Screenplay','Blank'];
@@ -1347,7 +1689,7 @@ function setupNotes(){
    return '<details '+(group==='Overview'?'open':'')+'><summary>'+group+'<small></small></summary><div class="cells">'+cells+'</div></details>'
   }).join('');
   const scroll=document.createElement('div');scroll.className='character';
-  scroll.innerHTML='<div class="profileTop"><div id="wphoto">'+photo(m)+'</div><div><small>CHARACTER SHEET</small><label>Full name<input id="wfull" maxlength="160" placeholder="Character name"></label><div class="portraitActions"><button type="button" id="wupload">Choose avatar</button><button type="button" id="wremovePhoto">Remove</button><input hidden type="file" id="wimage" accept="image/jpeg,image/png,image/webp"></div><small>JPEG, PNG or WebP · 12 MB max</small></div></div><div class="sheetTools"><input id="wlookup" placeholder="Find a field…" aria-label="Find a field"><button type="button" id="wexpand">Expand all</button></div>'+sections+'<label class="extra">Additional notes</label>';
+  scroll.innerHTML='<div class="profileTop"><div id="wphoto">'+photo(m)+'</div><div><small>CHARACTER SHEET</small><label>Full name<input id="wfull" maxlength="160" placeholder="Character name"></label><div class="portraitActions"><button type="button" id="wupload" class="action-icon" title="Choose avatar" aria-label="Choose avatar">'+iconSvg('folder')+'</button><button type="button" id="wremovePhoto" class="action-icon" title="Remove avatar" aria-label="Remove avatar">'+iconSvg('clear')+'</button><input hidden type="file" id="wimage" accept="image/jpeg,image/png,image/webp"></div><small>JPEG, PNG or WebP · 12 MB max</small></div></div><div class="sheetTools"><input id="wlookup" placeholder="Find a field…" aria-label="Find a field"><button type="button" id="wexpand" class="action-icon" title="Expand all" aria-label="Expand all">'+iconSvg('down')+'</button></div>'+sections+'<label class="extra">Additional notes</label>';
   const b=q('b');b.before(scroll);scroll.append(b);b.placeholder='Free notes, dialogue, references…';b.setAttribute('aria-label','Additional notes');
   q('t').hidden=true;q('full').value=q('t').value;
   q('full').oninput=()=>{q('t').value=q('full').value;dirty()};
@@ -1631,7 +1973,7 @@ function setupNotes(){
   }
  }
  function form(heading,inner,ok,fn,permanent,permanentInner=inner){
- dialog.innerHTML='<form><header><h2>'+esc(heading)+'</h2>'+btn('cancel','×')+'</header>'+inner+'<small id="werror" role="alert"></small><footer>'+btn('cancel','Cancel')+(permanent?btn('deleteChoice','Delete forever','','danger'):'')+'<button class="main" type="submit">'+esc(ok)+'</button></footer></form>';
+ dialog.innerHTML='<form><header><h2>'+esc(heading)+'</h2>'+btn('cancel','×')+'</header>'+inner+'<small id="werror" role="alert"></small><footer>'+btn('cancel','Cancel')+(permanent?btn('deleteChoice','Delete forever','','danger'):'')+'<button class="main action-icon" type="submit" title="'+esc(ok)+'" aria-label="'+esc(ok)+'">'+iconSvg('check')+'</button></footer></form>';
  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();run(async()=>{if(!await save()){q('error').textContent='Save failed. Close this window and export your text.';return}const next=await fn();dialog.close();if(next)await go(...next)})};
  if(permanent)dialog.querySelector('[data-wact="deleteChoice"]').onclick=()=>{
   dialog.close();
@@ -1660,7 +2002,7 @@ function setupNotes(){
   });
   const host=q('orderlist');
   function draw(){
-   host.innerHTML=Object.entries(lists).map(([group,ids])=>'<h3>'+group+'</h3>'+ids.map((id,i)=>'<div class="order-row"><span>'+esc(names.get(id))+'</span><button type="button" data-ord="'+group+':'+i+':-1" '+(!i?'disabled':'')+'>↑</button><button type="button" data-ord="'+group+':'+i+':1" '+(i===ids.length-1?'disabled':'')+'>↓</button></div>').join('')).join('')
+   host.innerHTML=Object.entries(lists).map(([group,ids])=>'<h3>'+group+'</h3>'+ids.map((id,i)=>'<div class="order-row"><span>'+esc(names.get(id))+'</span><button type="button" data-ord="'+group+':'+i+':-1" '+(!i?'disabled':'')+' class="action-icon" title="Move up" aria-label="Move up">'+iconSvg('up')+'</button><button type="button" data-ord="'+group+':'+i+':1" '+(i===ids.length-1?'disabled':'')+' class="action-icon" title="Move down" aria-label="Move down">'+iconSvg('down')+'</button></div>').join('')).join('')
   }
   host.onclick=e=>{const b=e.target.closest('[data-ord]');if(!b)return;const [g,i,delta]=b.dataset.ord.split(':');const a=lists[g],j=+i+(+delta);if(j<0||j>=a.length)return;[a[+i],a[j]]=[a[j],a[+i]];draw()};draw()
  }
@@ -1891,7 +2233,7 @@ function setupNotes(){
  const rev=editId;q('s').textContent='Saving…';
  const r=await call('save',{id:active.note.id,rev:active.note.rev,title:q('t').value,body:q('b').value,meta:active.meta,checkpoint:checkpoint===true});
  checkpoint=false;
- active.note=r.note;active.versions=r.versions;versions();reindex(r);
+ active.note=r.note;active.versions=r.versions;versions();reindex(r);window.noteChanged?.(r);
  pending=rev!==editId;if(!pending)q('s').textContent='Saved · v'+active.note.rev
  }return true}catch(e){q('s').textContent=e.message;message(e);return false}finally{saveJob=null}})();return saveJob
  }
@@ -2197,8 +2539,9 @@ function setupNotes(){
  function editor(){
  const m=active.meta,k=m.type||'Text',n=active.note;
  if(m.imported||m.attachment)return importedFileEditor();
- book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+'<input aria-label="Title" id="wt" maxlength="160" placeholder="Untitled">'+btn('copyDocument',k==='Character'?'Copy notes':'Copy')+btn('delete','Delete','','danger')+btn('refs','Files')+btn('linkedFiles','References')+(['Location','Scene'].includes(k)?btn('details',k+' details'):'')+'</header><textarea id="wb" placeholder="Start writing…" aria-label="Document" maxlength="500000"></textarea><footer><small id="wc"></small><label><input id="wspaces" type="checkbox" checked> Spaces</label></footer><footer><small id="ws" role="status">Saved · v'+n.rev+'</small>'+btn('save','Save')+'<select id="wformat" aria-label="Export"><option value="" disabled selected>Export ↓</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="odt">OpenDocument (.odt)</option><option value="html">HTML</option><option value="md">.md</option><option value="txt">.txt</option></select><button id="whistoryButton" data-wact="versionHistory">History</button></footer></article><aside id="wside" hidden></aside></section>';
+ book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+'<input aria-label="Title" id="wt" maxlength="160" placeholder="Untitled">'+btn('refs','Files')+btn('linkedFiles','References')+(['Location','Scene'].includes(k)?btn('details',k+' details'):'')+'</header><textarea id="wb" placeholder="Start writing…" aria-label="Document" maxlength="500000"></textarea><footer><small id="wc"></small><label><input id="wspaces" type="checkbox" checked> Spaces</label></footer><footer><small id="ws" role="status">Saved · v'+n.rev+'</small>'+btn('copyDocument',k==='Character'?'Copy notes':'Copy')+btn('delete','Delete','','danger')+btn('save','Save','','writer-save')+'<select id="wformat" aria-label="Export"><option value="" disabled selected>Export ↓</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="odt">OpenDocument (.odt)</option><option value="html">HTML</option><option value="md">.md</option><option value="txt">.txt</option></select><button id="whistoryButton" data-wact="versionHistory">History</button></footer></article><aside id="wside" hidden></aside></section>';
  q('t').value=n.title;q('b').value=n.body;versions();
+ if(['Note','Text'].includes(k)){const button=document.createElement('button');button.title='Open in Quick Note';button.setAttribute('aria-label',button.title);button.innerHTML=iconSvg('quickOpen');button.onclick=()=>window.openPocketDoc(n.id);button.className='quick-note-link';q('t').after(button);requestAnimationFrame(()=>{if(button.isConnected)button.previousElementSibling.style.setProperty('font-size',getComputedStyle(button.closest('article').querySelector('#wb')).fontSize,'important')})}
  if(k==='Text'&&inNotesAndDocuments(here))q('c').closest('footer').style.display='none';
  let frame;q('b').oninput=()=>{dirty();cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(q('b'))counts()})};q('t').oninput=dirty;q('b').onselect=q('b').onclick=q('spaces').onchange=counts;counts();
  if(k==='Character'){
@@ -2403,7 +2746,7 @@ function setupNotes(){
     if(cue){cue.onfocus=select;cue.oninput=update}
     if(action){action.onfocus=select;action.oninput=update}
     const copy=document.createElement('button');
-    copy.type='button';copy.className='w-copy-block';copy.textContent='Copy';
+    copy.type='button';copy.className='w-copy-block';iconButtonLabel(copy,'copy','Copy');
     copy.setAttribute('aria-label','Copy block '+(index+1));
     copy.onclick=()=>copyWriterText(block.value);
     row.className='w-copy-row';row.append(area,copy);blockPane.append(row);editors.push({area,cue,action});
@@ -2724,7 +3067,7 @@ function setupNotes(){
  })
  };
  const openDestination=id=>run(()=>go(id?'folder':'notes',id));
- noteGuard={root,search,save,openDestination,edit:ai,context:()=>active?.note.id||here||screen,destination:()=>here,
+ noteGuard={root,search,save,openNote:id=>run(()=>go('edit',id)),receive(r){if(active?.note.id===r.note.id&&!pending&&!saveJob&&q('b')){active.note=r.note;active.versions=r.versions;q('t').value=r.note.title;q('b').value=r.note.body;versions();counts();reindex(r);q('s').textContent='Saved · v'+r.note.rev}else if(!active)this.sync().catch(e=>toast(e.message))},openDestination,edit:ai,context:()=>active?.note.id||here||screen,destination:()=>here,
  noteDestination:async()=>{const p=project(here);return p?projectFolder(p.id,'Notes & Documents'):''},
  async sync(){if(!busy&&!active&&root.isConnected&&!dialog.open){await refresh();if(root.isConnected&&!active){if(screen==='hub')hub();else rows()}}},
  pending:()=>pending||saveJob||busy};
@@ -2735,15 +3078,19 @@ function mountViPresets(panel,msg){
  const label=document.createElement('label'),select=document.createElement('select');
  label.className='vi-presets';label.append('Command · Presets',select);
  select.setAttribute('aria-label','Command presets');
- const commands={'/help':'Show commands','/go writer':'Open Writer','/go assistant':'Open Assistant',
+ const labelFor=k=>k.slice(1).replace('game-master','game master');
+ const commands={'/go game-master':'Open Game Master','/go dashboard':'Open Dashboard','/go library':'Open Builder','/watcher':'Show Watcher','/unload':'Free memory','/new':'New conversation','/help':'Show commands','/go writer':'Open Writer','/go assistant':'Open Assistant',
  '/go settings':'Open Settings','/note':'Open Quick Note','/ask':'Open Vi',
  '/save':'Save Writer document','/search':'Search in Writer','/log errors':'Show log errors','/log all':'Show activity'};
- select.append(new Option('Choose a preset',''),...Object.entries(commands).map(([v,n])=>new Option(v+' — '+n,v)));
+ select.append(new Option('Choose a preset',''),...Object.entries(commands).map(([v,n])=>new Option(labelFor(v)+' — '+n,labelFor(v))));
  msg.before(label);
  select.onchange=()=>{if(select.value){msg.value=select.value;msg.dispatchEvent(new Event('input',{bubbles:true}));msg.focus();select.value=''}};
  return async command=>{
-  if(command==='/help')return Object.entries(commands).map(([v,n])=>v+' — '+n).join('\n');
-  if(!Object.hasOwn(commands,command))return 'Unknown command. Use /help.';
+  if(command==='/new'){if(state.sending)throw Error('Please wait.');await createChat();return 'New conversation created.'}
+  if(command==='/watcher'){if($('#watcher-open').getAttribute('aria-expanded')!=='true')$('#watcher-open').click();return 'Watcher requested.'}
+  if(command==='/unload')return await window.viUnload();
+  if(command==='/help')return Object.entries(commands).map(([v,n])=>labelFor(v)+' — '+n).join('\n');
+  if(!Object.hasOwn(commands,command))return 'Unknown command. Use help.';
   if(command.startsWith('/go ')){
    const target=$('.nav-item[data-route="'+command.slice(4)+'"]');
    if(!target)throw Error('Section unavailable.');
@@ -2763,7 +3110,7 @@ function mountViPresets(panel,msg){
    return await w.save()?'Document saved.':'Save failed.';
   }
   const filter=$('#vx-filter');if(!filter)throw Error('Logs unavailable.');
-  filter.value=command==='/log errors'?'errors':'activity';filter.dispatchEvent(new Event('change'));
+  if($('#vx-log').hidden)$('#vx-toggle').click();document.querySelector('.vx-modes button')?.click();filter.value=command==='/log errors'?'errors':'activity';filter.dispatchEvent(new Event('change'));
   return 'Logs filter updated.';
  };
 }
@@ -2779,7 +3126,24 @@ function bindNotes(){
   quitButton.title='Quit Vi Studio';
   quitButton.setAttribute('aria-label','Quit Vi Studio');
   quitButton.onclick=()=>serviceUI.quit();
-  settingsButton.after(quitButton);
+  $('#primary-nav').append(settingsButton);
+  const power=document.createElement('div');power.id='studio-power';
+  power.append(quitButton);
+  const restart=document.createElement('button');restart.id='vi-restart';restart.title='Reload Vi Studio · Shift+click to restart server';restart.setAttribute('aria-label',restart.title);restart.textContent='↻';$('.rail').append(restart,quitButton);power.remove();
+  restart.onclick=async event=>{
+   if(state.sending||talkMode||state.voiceMode!=='idle'||$('#message-input')?.value.trim()||window.viLinkedBusy?.()||window.quickBusy?.())return toast('Finish the request or save your draft first.');
+   if(noteGuard?.root.isConnected&&noteGuard.pending()&&(!await noteGuard.save()||noteGuard.pending()))return;
+   restart.disabled=true;
+   try{sessionStorage.setItem('studio.restore',state.route);if(!event.shiftKey){
+    const status=await api('/api/studio/reload',{method:'POST',body:'{}'});
+    viFx.log('Studio · Reload '+status.count+'/5'+(status.locked?' · Vault locked':''));
+    location.reload();return
+   }
+   viFx.log('Studio restart requested');const r=await api('/api/studio/restart',{method:'POST',body:'{}'});
+    for(let i=0;i<60;i++){await new Promise(done=>setTimeout(done,500));try{const info=await fetch('/api/build',{cache:'no-store'}).then(x=>x.json());if(info.instance&&info.instance!==r.instance){viFx.log('Studio restarted');location.reload();return}}catch{}}
+    throw Error('Restart timed out.')
+   }catch(e){sessionStorage.removeItem('studio.restore');viFx.log(e.message,true);toast(e.message);restart.disabled=false}
+  };
  }
  document.addEventListener('keydown',e=>{
   if(noteGuard?.root.isConnected&&(e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='x'&&(!(e.target instanceof Element)||!e.target.closest('input,textarea,[contenteditable=true]')||!(e.target.selectionStart!==e.target.selectionEnd))){
@@ -2791,14 +3155,17 @@ function bindNotes(){
  const bar=document.createElement('div');bar.id='vi-pocket';
  bar.innerHTML='<button aria-label="Quick Note" title="Quick Note" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4H4v16h16v-8M9 15l1-4L19 2l3 3-9 9z"/></svg><span>Quick Note</span></button><button aria-label="Ask Vi" title="Ask Vi" aria-expanded="false"><i></i><span>Ask Vi</span></button>';
  $('#watcher-open').after(bar);
+ 
  const [quick,vi]=bar.querySelectorAll('button');
+ quick.classList.add('action-icon');quick.innerHTML=iconSvg('quick');quick.title='Quick Note';quick.setAttribute('aria-label','Quick Note');
+ const logButton=$('#vx-toggle');if(logButton)bar.append(logButton);
  vi.title='Vi · contextual widget';vi.setAttribute('aria-label','Vi');vi.replaceChildren(document.createElement('i'),document.createTextNode('Vi'));
  const box=document.createElement('section');box.id='pocket-panel';box.hidden=true;box.setAttribute('aria-label','Quick Note');app.append(box);
- box.innerHTML=`<header><strong>Quick Note</strong><button title="Minimize" aria-label="Minimize">−</button></header>
+ box.innerHTML=`<header><strong class="note-hidden-title">Quick Note</strong><button title="Minimize" aria-label="Minimize">${iconSvg('x')}</button></header>
  <section class="capture"><input maxlength="160" placeholder="Title (optional)" aria-label="Note title">
  <textarea placeholder="Capture an idea…" aria-label="Quick note text" maxlength="500000"></textarea>
  <label>Save to<select aria-label="Save to"></select></label><small role="status"></small>
- <footer><button>Clear</button><button class="accent">Save note</button><button type="button" data-open-destination title="Open the selected destination in Writer">Open folder</button></footer></section>
+ <footer class="note-actions"><button type="button" data-note-clear aria-label="Clear" title="Clear"></button><button type="button" class="accent" aria-label="Continue to Quick Note" title="Continue to Quick Note"></button><button type="button" data-copy-draft aria-label="Copy" title="Copy"></button><button type="button" data-open-destination aria-label="Open folder" title="Open folder"></button><button type="button" class="accent" data-note-save aria-label="Save" title="Save"></button></footer></section>
  <section class="companion" hidden><div class="presence"><div class="mini-vi"></div><div><b>Vi</b><small role="status">Ready</small><select aria-label="Local Ollama model"></select></div></div>
  <div class="thread" role="log"></div><textarea maxlength="4000" aria-label="Message Vi" placeholder="Message Vi…"></textarea>
  <footer><button type="button" data-vi-clear title="Clear conversation">Clear</button><button type="button" data-vi-edit title="Edit the selected Writer text">Edit text</button><button type="button" data-vi-send class="accent">Send</button></footer></section>`;
@@ -2811,8 +3178,33 @@ function bindNotes(){
  askBox.querySelector('strong').textContent='Vi';chat.hidden=false;app.append(askBox);
 
  const [clear,commit]=pane.querySelectorAll('button'),reset=chat.querySelector('[data-vi-clear]'),edit=chat.querySelector('[data-vi-edit]'),send=chat.querySelector('[data-vi-send]');
- const runViCommand=mountViPresets(chat,msg);
+ const forwardIcon=widgetActionIcon('continue');
+ commit.innerHTML=forwardIcon;
+ box.querySelector('header [aria-label="Minimize"]').before(commit);
+ const noteIcons={
+  clear:'<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/>',
+  copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  save:'<path d="M4 3h13l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"/>'
+ };
+ const saveBtn=pane.querySelector('[data-note-save]');
+ for(const [selector,icon] of [['[data-note-clear]','clear'],['[data-copy-draft]','copy'],['[data-open-destination]','folder'],['[data-note-save]','save']]){
+  pane.querySelector(selector).innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+noteIcons[icon]+'</svg>';
+ }
+ async function copyNote(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{toast('Clipboard unavailable')}}
+ pane.querySelector('[data-copy-draft]').onclick=()=>copyNote(body.value);
+ async function continueNote(id){
+   if(!writer())$('.nav-item[data-route="writer"]')?.click();
+   for(let i=0;i<60;i++){
+    const current=writer();
+    if(current&&!current.pending()){await current.openNote(id);if(current.context()===id){closeWindow(box,quick);return}break}
+    await new Promise(resolve=>setTimeout(resolve,50));
+   }
+   toast('Note saved. Open it in Writer when ready.');
+ }
+ const runViCommand=window.viRunShortcut=mountViPresets(chat,msg);
  // Initialize shared widget state before binding or rendering any controls.
+ let moving=false,widgetReady=false;
  let speechTicket=0,discardRecording=false,speechPending=false;
  let pendingController=null,widgetAudio=null,recorder=null,micStream=null,voiceBusy=false;
  const footer=chat.querySelector('footer');
@@ -2838,7 +3230,40 @@ function bindNotes(){
  function display(){
   thread.replaceChildren();
   // Keep the conversation area empty until the first message.
-  for(let i=0;i<session.turns.length;i++){const p=document.createElement('p');p.className=i%2?'reply':'prompt';p.textContent=session.turns[i];thread.append(p)}
+  for(let i=0;i<session.turns.length;i++){
+   const reply=session.records?.[i]?session.records[i].role==='assistant':!!(i%2);
+   const item=document.createElement('article');item.className='vi-message '+(reply?'reply':'prompt');
+   const label=document.createElement('small');label.textContent=reply?'Vi':'You';
+   const body=document.createElement('div');body.textContent=session.turns[i];
+   const bar=document.createElement('div');bar.className='vi-message-actions';
+   const add=(icon,title,fn)=>{const b=iconButton(icon,title,icon);b.onclick=fn;bar.append(b);return b};
+   add('copy','Copy message',b=>copyMessage(session.turns[i],b));
+   if(reply){
+    const listen=add('listen','Listen',()=>playReply(session.turns[i],listen));
+    listen.dataset.listen='true';
+    if(i===session.turns.length-1)add('regen','Regenerate response',async()=>{
+     if(session.waiting||voiceBusy||voiceConversation)return;
+     if(session.chatId)return toast('Regenerate this saved response in Assistant.');
+     if(i<1)return;
+     if(!await confirmAction('Regenerate response?','A repeated request may run tools again. Check Logs first.'))return;
+     const previous=session.turns[i-1];
+     session.turns.splice(i-1);session.metadata?.splice(i-1);
+     msg.value=previous;session.draft=previous;await send.onclick()
+    });
+   }else{
+    add('edit','Edit message',()=>{
+     if(session.chatId||i!==session.turns.length-2)return toast('Edit this message in Assistant or start a new draft.');
+     if(session.waiting||voiceConversation||voiceBusy)return;
+     msg.value=session.turns[i];session.draft=msg.value;msg.dispatchEvent(new Event('input'));msg.focus()
+    });
+    add('resend','Resend message',()=>{
+     if(session.waiting||voiceConversation||voiceBusy)return;
+     msg.value=session.turns[i];msg.dispatchEvent(new Event('input'));msg.focus();
+     toast('Review and send the message.')
+    });
+   }
+   item.append(label,body,bar);thread.append(item)
+  }
   thread.scrollTop=thread.scrollHeight;mood.textContent=session.status;
   chat.dataset.state=session.waiting?'thinking':session.turns.length?'awake':'idle';
   updateSend();msg.disabled=reset.disabled=session.waiting
@@ -2849,7 +3274,7 @@ function bindNotes(){
    if(!state.models.length)await refreshModels(false);
    if(ticket!==modelRequest)return;
    model.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));
-   if(state.models.some(m=>m.id===old))model.value=old;
+   if(session.chatId)model.value=session.savedModel||old;else if(state.models.some(m=>m.id===old))model.value=old;
    else if(state.models.some(m=>m.id===state.model))model.value=state.model;
    if(!model.value)session.status='Select a model in Assistant.';
    else if(!session.waiting&&!session.turns.length)session.status='Ready';
@@ -2864,7 +3289,7 @@ function bindNotes(){
  async function places(){
   if(saving)return;
   const ticket=++request;
-  dest.disabled=commit.disabled=true;info.textContent='Loading destinations…';
+  dest.disabled=commit.disabled=saveBtn.disabled=true;info.textContent='Loading destinations…';
   try{
    const defaultDestination=!chosen&&!body.value&&!title.value?await writer()?.noteDestination():undefined;
    const r=await call('destinations');if(ticket!==request)return;
@@ -2879,7 +3304,7 @@ function bindNotes(){
    if(!chosen&&!body.value&&!title.value)preferred=paths.has(defaultDestination)?defaultDestination:'';
    dest.disabled=false;
    if(!paths.has(preferred)){dest.selectedIndex=-1;info.textContent='Destination unavailable. Choose another folder.';return}
-   dest.value=preferred;commit.disabled=false;info.textContent=saved||'Destination · '+dest.selectedOptions[0].text
+   dest.value=preferred;commit.disabled=saveBtn.disabled=false;info.textContent=saved||'Destination · '+dest.selectedOptions[0].text
   }catch(e){info.textContent=e.message}
  }
  pane.querySelector('[data-open-destination]').onclick=()=>{
@@ -2897,31 +3322,102 @@ function bindNotes(){
   }
   closeWindow(box,quick);
  };
- dest.onchange=()=>{chosen=true;preferred=dest.value;saved='';commit.disabled=false;info.textContent='Destination · '+dest.selectedOptions[0].text};
+ dest.onchange=()=>{chosen=true;preferred=dest.value;saved='';commit.disabled=saveBtn.disabled=false;info.textContent='Destination · '+dest.selectedOptions[0].text};
  body.oninput=title.oninput=()=>{saved='';chosen=true;quick.classList.toggle('draft',!!(title.value||body.value));if(!dest.disabled&&dest.selectedIndex>=0)info.textContent='Destination · '+dest.selectedOptions[0].text};
  clear.onclick=()=>{if((body.value||title.value)&&!confirm('Discard this unsaved note?'))return;body.value=title.value='';body.oninput();body.focus()};
- commit.onclick=async()=>{
-  if(saving||!body.value.trim()){info.textContent='Write a note first.';return}
-  saving=true;dest.disabled=commit.disabled=clear.disabled=body.readOnly=title.readOnly=true;
+ async function saveDraft(openAfter=false){
+  if(saving||dest.disabled||dest.selectedIndex<0||!paths.has(dest.value))return;
+  if(!body.value.trim()){info.textContent='Write a note first.';return}
+  saving=true;dest.disabled=commit.disabled=saveBtn.disabled=clear.disabled=body.readOnly=title.readOnly=true;
   const location=dest.selectedOptions[0].text;
   try{
-   await call('capture',{body:body.value,title:title.value,node:dest.value,path:paths.get(dest.value)});
+   const captured=await call('capture',{body:body.value,title:title.value,node:dest.value,path:paths.get(dest.value)});
    body.value=title.value='';quick.classList.remove('draft');chosen=true;saved='Saved in '+location;info.textContent=saved;toast(saved);
-   writer()?.sync().catch(()=>toast('Note saved. Reopen Writer to refresh.'))
+   if(openAfter)await continueNote(captured.id)
   }catch(e){info.textContent=e.message}
-  finally{saving=false;dest.disabled=commit.disabled=clear.disabled=body.readOnly=title.readOnly=false}
- };
+  finally{saving=false;dest.disabled=commit.disabled=saveBtn.disabled=clear.disabled=body.readOnly=title.readOnly=false}
+ }
+ commit.onclick=()=>editing?.continueFromWidget&&!library.hidden?editing.continueFromWidget():saveDraft(true);
+ saveBtn.onclick=()=>saveDraft(false);
  const noteWindow=panelControls(box,'note'),askWindow=panelControls(askBox,'vi');
+ function mountTextSize(panel,key,base){
+  const storageKey='vi.widget.textSize.'+key,group=document.createElement('span');
+  group.className='widget-text-size';group.setAttribute('role','group');group.setAttribute('aria-label','Text size');
+  let size=base;try{const saved=Number(localStorage.getItem(storageKey));if(saved>=11&&saved<=28)size=saved}catch{}
+  const minus=document.createElement('button'),plus=document.createElement('button');
+  for(const [button,label,symbol] of [[minus,'Decrease text size','−'],[plus,'Increase text size','+']]){
+   button.type='button';button.textContent=symbol;button.title=label;button.setAttribute('aria-label',label);
+  }
+  function apply(){
+   panel.style.setProperty('--widget-text-size',size+'px');
+   panel.querySelectorAll('textarea').forEach(field=>field.style.setProperty('font-size',size+'px','important'));
+   minus.disabled=size<=11;plus.disabled=size>=28;
+   try{localStorage.setItem(storageKey,String(size))}catch{}
+  }
+  // Notes opened from My Notes create a new textarea after the widget mounts.
+  const observer=new MutationObserver(records=>{
+   for(const record of records)for(const node of record.addedNodes){
+    if(node.nodeType!==1)continue;
+    if(node.matches('textarea'))node.style.setProperty('font-size',size+'px','important');
+    node.querySelectorAll('textarea').forEach(field=>field.style.setProperty('font-size',size+'px','important'));
+   }
+  });
+  observer.observe(panel,{childList:true,subtree:true});
+  minus.onclick=()=>{size=Math.max(11,size-1);apply()};
+  plus.onclick=()=>{size=Math.min(28,size+1);apply()};
+  group.append(minus,plus);panel.querySelector('header [aria-label="Minimize"]').before(group);apply();
+ }
+ mountTextSize(box,'note',17);mountTextSize(askBox,'vi',14);
  const browse=document.createElement('button'),library=document.createElement('section');
- browse.type='button';browse.textContent='My notes';browse.className='pocket-browse';
+ browse.type='button';iconButtonLabel(browse,'notes','My notes');browse.className='pocket-browse action-icon';
  box.querySelector('header strong').after(browse);
  library.className='pocket-library';library.hidden=true;box.append(library);
- let readTicket=0;
- browse.onclick=async()=>{
+ let readTicket=0,editing=null;
+ window.quickBusy=()=>!!(editing?.dirty||body.value||title.value||session?.waiting||voiceConversation||voiceBusy||saving||msg.value.trim());
+ window.addEventListener('beforeunload',e=>{if(window.quickBusy()){e.preventDefault();e.returnValue=''}});
+ async function openPocketDoc(id,back){
+  if(editing?.dirty)return toast('Wait for the current note to finish saving.');
+  if(box.hidden)quick.click();noteWindow.raise();library.hidden=false;pane.hidden=true;iconButtonLabel(browse,'edit','Draft');
+  const ticket=++readTicket;library.textContent='Loading…';
+  try{
+   if(noteGuard?.root.isConnected&&noteGuard.context()===id&&!(await noteGuard.save()))throw Error('Save Writer first.');
+   const doc=await call('get',{id});if(ticket!==readTicket)return;
+   const field=document.createElement('textarea'),name=document.createElement('input'),status=document.createElement('small'),returnBtn=document.createElement('button'),saveBtn=document.createElement('button');
+   name.value=doc.note.title;name.maxLength=160;name.setAttribute('aria-label','Note title');field.value=doc.note.body;field.maxLength=500000;field.setAttribute('aria-label','Edit note');
+   const entry=editing={dirty:false,id,doc,field,name,status};let job,timer;
+   async function persist(){
+    clearTimeout(timer);if(job)return job;
+    job=(async()=>{try{while(entry.dirty){
+     const title=name.value,body=field.value;status.textContent='Saving…';
+     const r=await call('save',{id,rev:doc.note.rev,title,body,meta:doc.meta,checkpoint:false});
+     doc.note=r.note;entry.dirty=title!==name.value||body!==field.value;
+     if(noteGuard?.root.isConnected)noteGuard.receive(r);
+    }status.textContent='Saved';return true}catch(e){status.textContent=e.message+' · Edit to retry or copy your text.';return false}finally{job=null}})();return job
+   }
+   field.oninput=name.oninput=()=>{entry.dirty=true;status.textContent='Unsaved';clearTimeout(timer);timer=setTimeout(persist,700)};
+   saveBtn.remove();
+   entry.continueFromWidget=async()=>{if(entry.dirty&&!await persist())return;await continueNote(id)};
+   commit.disabled=false;
+   const bar=document.createElement('footer'),copy=document.createElement('button'),store=document.createElement('button');
+   function noteActionIcon(button,name,label){
+    button.type='button';button.title=label;button.setAttribute('aria-label',label);
+    button.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+noteIcons[name]+'</svg>';
+   }
+   noteActionIcon(copy,'copy','Copy');copy.onclick=()=>copyNote(field.value);
+   noteActionIcon(store,'save','Save');store.onclick=async()=>{if(await persist())toast('Note saved.')};
+   bar.className='note-actions';bar.append(copy,store);
+   returnBtn.textContent='← My notes';returnBtn.onclick=async()=>{if(entry.dirty&&!await persist())return;editing=null;library.hidden=true;browse.click()};
+   library.replaceChildren(returnBtn,name,field,status,bar);field.focus();
+  }catch(e){if(ticket===readTicket)library.textContent=e.message}
+ }
+ window.openPocketDoc=openPocketDoc;
+ window.noteChanged=r=>{if(editing?.id===r.note.id&&!editing.dirty){editing.doc.note=r.note;editing.doc.meta=r.meta||editing.doc.meta;editing.field.value=r.note.body;editing.name.value=r.note.title}};
+ 
+ browse.onclick=async()=>{if(editing?.dirty)return toast("Wait for the note to finish saving.");editing=null;
   const ticket=++readTicket;
   library.hidden=!library.hidden;pane.hidden=!library.hidden;
-  browse.textContent=library.hidden?'My notes':'Draft';
-  if(library.hidden){body.focus();return}
+  iconButtonLabel(browse,library.hidden?'notes':'edit',library.hidden?'My notes':'Draft');
+  if(library.hidden){places();body.focus();return}
   library.textContent='Loading…';
   try{
    const {docs,nodes}=await call('catalog');if(ticket!==readTicket)return;
@@ -2939,12 +3435,7 @@ function bindNotes(){
      if(!(name+' '+where).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
      const btn=document.createElement('button'),hint=document.createElement('small');
      btn.textContent=name;hint.textContent=where;btn.append(hint);list.append(btn);
-     btn.onclick=async()=>{
-      const back=document.createElement('button'),text=document.createElement('pre');
-      back.textContent='← My notes';back.onclick=showList;text.textContent='Loading…';
-      library.replaceChildren(back,name,text);
-      try{text.textContent=(await call('get',{id:d.id})).note.body||'Empty note'}catch(e){text.textContent=e.message}
-     }
+     btn.onclick=()=>openPocketDoc(d.id,showList);
     }
     if(!list.children.length)list.textContent='No notes found.';
    };
@@ -2955,7 +3446,7 @@ function bindNotes(){
  function toggleWindow(panel,trigger,controls,focus,prepare){
   panel.hidden=!panel.hidden;
   trigger.setAttribute('aria-expanded',String(!panel.hidden));
-  if(panel.hidden)return;
+  if(panel.hidden){if(panel===askBox)stopConversation();return;}
   controls.restoreSize();controls.clamp();controls.raise();
   prepare();focus.focus();
  }
@@ -2963,16 +3454,17 @@ function bindNotes(){
  vi.onclick=()=>toggleWindow(askBox,vi,askWindow,msg,()=>{sync();models()});
  window.viWatcherAsk=async prompt=>{
   if(askBox.hidden){askBox.hidden=false;vi.setAttribute('aria-expanded','true');sync();askWindow.restoreSize();askWindow.clamp();askWindow.raise()}
-  if(session.waiting||msg.value.trim()){toast('Finish the current Ask Vi message first.');msg.focus();return}
+  if(voiceBusy||voiceConversation||session.waiting||msg.value.trim()){toast('Finish the current Ask Vi message first.');msg.focus();return}
   msg.value=prompt;msg.dispatchEvent(new Event('input',{bubbles:true}));
-  await models();
+  await models();controls();
   if(!model.value){toast('Choose an Assistant model to send the snapshot.');return}
-  send.click();
+  if(msg.value!==prompt||session.waiting||voiceBusy||voiceConversation)return toast('Finish voice chat before sending the snapshot.');
+  viFx.log('Watcher · Snapshot analysis · '+model.value);await send.onclick();
  };
 
  function closeWindow(panel,trigger){
   if(panel===askBox){
-   speechTicket++;speechPending=false;stopVoice();
+   stopConversation();speechTicket++;speechPending=false;stopVoice();
    if(recorder?.state==='recording'){discardRecording=true;recorder.stop()}
   }
   panel.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.focus();
@@ -2981,8 +3473,8 @@ function bindNotes(){
   panel.querySelector('header button[aria-label="Minimize"]').onclick=()=>closeWindow(panel,trigger);
   panel.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();closeWindow(panel,trigger)}};
  }
- const updateSend=()=>{send.disabled=session.waiting||!msg.value.trim()||(!model.value&&!msg.value.trim().startsWith('/'))};
- msg.addEventListener('input',()=>{session.draft=msg.value;updateSend()});
+ const updateSend=()=>{send.disabled=voiceConversation||session.waiting||!msg.value.trim()||(!model.value&&!studioShortcut(msg.value)&&!msg.value.trim().startsWith('/'))};
+ msg.addEventListener('input',()=>{session.draft=msg.value;controls()});
  msg.addEventListener('change',updateSend);
  send.addEventListener('pointerdown',updateSend);
  reset.onclick=()=>{session.chatId=null;session.turns=[];session.status='Ready';session.draft=msg.value='';display()};
@@ -3030,121 +3522,253 @@ function bindNotes(){
   catch(e){editStatus.textContent=e.message;apply.disabled=false}
  };
 
- const pendingCommands=[];
- const recent=document.createElement('details'),summary=document.createElement('summary'),historyList=document.createElement('div');
- summary.textContent='Recent commands';recent.append(summary,historyList);footer.before(recent);
- function rememberCommand(text){
-  pendingCommands.unshift(text);pendingCommands.splice(20);
-  historyList.replaceChildren(...pendingCommands.map(value=>makeButton(value,()=>{msg.value=value;msg.dispatchEvent(new Event('input'));msg.focus()})));
- }
+ // Command history remains available in Logs.
  const makeButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b};
- const stop=makeButton('Stop',()=>{pendingController?.abort();session.status='Stopped · check Logs for any action already started.';display()});
- const saveChat=makeButton('Save to Assistant',async()=>{
-  if(session.waiting||!session.turns.length||!model.value)return;
-  saveChat.disabled=true;
-  try{
-   const turns=session.turns.map((content,i)=>({role:i%2?'assistant':'user',content}));
-   await api('/api/widget/save',{method:'POST',body:JSON.stringify({turns,model_id:model.value})});
-   toast('Copy saved to Assistant.');if(state.route==='assistant')loadChats();session.status='Saved a copy.';display();
-  }catch(e){session.status=e.message;display()}
- });
- const copy=makeButton('Copy reply',async()=>{
-  const text=session.turns.length%2===0?session.turns.at(-1):session.turns.at(-2);
-  if(!text)return;
-  try{await navigator.clipboard.writeText(text);toast('Copied')}catch{toast('Clipboard unavailable.')}
- });
+ const stop=makeButton('Stop',()=>{if(voiceConversation)stopConversation();pendingController?.abort();session.status='Stopped · check Logs for any action already started.';display()});
+ let activeReply=null;
  function stopVoice(){
+  if(finishVoicePlayback){const finish=finishVoicePlayback;finishVoicePlayback=null;finish(false)}
   if(widgetAudio){widgetAudio.pause();URL.revokeObjectURL(widgetAudio.src);widgetAudio=null}
-  speak.textContent='Listen';if(session.status==='Speaking')session.status='Ready';display()
+  if(activeReply){activeReply.innerHTML=iconSvg('listen');activeReply.title='Listen';activeReply=null}
+  if(session.status==='Speaking')session.status='Ready';
  }
- const speak=makeButton('Listen',async()=>{
-  if(widgetAudio||speechPending){speechTicket++;speechPending=false;stopVoice();controls();return}
-  const text=session.turns.length%2===0?session.turns.at(-1):null;if(!text)return;
-  const token=++speechTicket;speechPending=true;session.status='Speaking';display();
+ async function playReply(text,button){
+  if(voiceConversation)stopConversation();
+  endTalk();stopAssistantAudio();const wasActive=activeReply===button;
+  ++speechTicket;speechPending=false;stopVoice();
+  if(wasActive)return;
+  const token=++speechTicket;activeReply=button;button.innerHTML=iconSvg('stop');button.title='Stop playback';speechPending=true;
   try{
    const response=await fetch('/api/voice/speech',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({input:text.slice(0,20000),voice:state.voicePrefs.voices?.[model.value]||state.voices[0]||'af_heart'})});
    if(!response.ok)throw Error('Speech synthesis unavailable.');
    const blob=await response.blob();if(token!==speechTicket)return;
-   widgetAudio=new Audio(URL.createObjectURL(blob));speak.textContent='Stop voice';
-   speechPending=false;widgetAudio.onended=stopVoice;await widgetAudio.play();controls();
-  }catch(e){if(token===speechTicket){speechPending=false;stopVoice();session.status=e.message;display();controls()}}
+   widgetAudio=new Audio(URL.createObjectURL(blob));speechPending=false;session.status='Speaking';mood.textContent=session.status;
+   widgetAudio.onended=()=>{stopVoice();mood.textContent=session.status};
+   await widgetAudio.play();
+  }catch(e){if(token===speechTicket){speechPending=false;stopVoice();session.status=e.message;mood.textContent=session.status}}
+ }
+ let voiceConversation=false,voiceEpoch=0,finishVoicePlayback=null;
+ function stopConversation(){voiceRequests.delete('widget');
+  voiceConversation=false;voiceEpoch++;
+  iconButtonLabel(voiceChat,'voice','Voice chat');voiceChat.setAttribute('aria-pressed','false');
+  ++speechTicket;speechPending=false;stopVoice();
+  if(recorder?.state==='recording'){discardRecording=true;recorder.stop()}
+  controls();
+ }
+ async function speakConversation(text,epoch){
+  const token=++speechTicket;
+  const r=await fetch('/api/voice/speech',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({input:text.slice(0,20000),voice:state.voicePrefs.voices?.[model.value]||state.voices[0]||'af_heart'})});
+  if(!r.ok)throw Error('Speech synthesis unavailable.');
+  const blob=await r.blob();
+  if(!voiceConversation||epoch!==voiceEpoch||token!==speechTicket)return false;
+  widgetAudio=new Audio(URL.createObjectURL(blob));session.status='Speaking';mood.textContent=session.status;
+  return await new Promise(resolve=>{
+   finishVoicePlayback=resolve;
+   widgetAudio.onended=()=>{if(finishVoicePlayback){const finish=finishVoicePlayback;finishVoicePlayback=null;finish(true)}stopVoice();mood.textContent=session.status};
+   widgetAudio.onerror=()=>{stopVoice();mood.textContent=session.status};
+   widgetAudio.play().catch(()=>{stopVoice();mood.textContent=session.status});
+  });
+ }
+ const voiceChat=makeButton('Voice chat',async()=>{
+  if(voiceConversation){stopConversation();return}
+  if(voiceBusy||session.waiting||!model.value||msg.value.trim()){
+   toast('Choose a model and finish the current draft first.');return
+  }
+  if(talkMode||state.voiceMode!=='idle')return toast('End Assistant recording first.');stopAssistantAudio();voiceConversation=true;voiceEpoch++;
+  iconButtonLabel(voiceChat,'stop','End voice chat');voiceChat.setAttribute('aria-pressed','true');controls();
+  await mic.onclick();
+  if(!recorder&&voiceConversation)stopConversation();
  });
- const stopSpeaking=makeButton('Stop voice',()=>{speechTicket++;speechPending=false;stopVoice();controls()});
- stopSpeaking.hidden=true;
+ iconButtonLabel(voiceChat,'voice','Voice chat');voiceChat.setAttribute('aria-pressed','false');voiceChat.title='Automatically send speech and read replies until stopped';
  const mic=makeButton('Microphone',async()=>{
   if(recorder&&recorder.state==='recording'){recorder.stop();return}
-  if(voiceBusy)return;
+  if(voiceBusy||state.voiceMode!=='idle'||talkMode)return;
+  stopAssistantAudio();
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Microphone unavailable in this browser.');return}
   voiceBusy=true;
+  const captureEpoch=voiceEpoch,autoEpoch=voiceConversation?voiceEpoch:null;
+  ++speechTicket;speechPending=false;stopVoice();
   try{
    discardRecording=false;micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(captureEpoch!==voiceEpoch||askBox.hidden||document.hidden||autoEpoch!==null&&(!voiceConversation||autoEpoch!==voiceEpoch)){
+    micStream.getTracks().forEach(t=>t.stop());micStream=null;voiceBusy=false;display();return
+   }
    const chunks=[];recorder=new MediaRecorder(micStream);
+   let levelContext=null;
+   try{
+    levelContext=new AudioContext();await levelContext.resume();
+    const level=levelContext.createAnalyser();level.fftSize=512;
+    levelContext.createMediaStreamSource(micStream).connect(level);
+    const current=recorder;
+    setTimeout(()=>watchSpeechEnd(level,heard=>{if(!heard)discardRecording=true;if(current.state==='recording')current.stop()},()=>current.state==='recording'),0);
+   }catch{if(levelContext)levelContext.close().catch(()=>{});levelContext=null}
+
+   if(captureEpoch!==voiceEpoch){levelContext?.close();micStream.getTracks().forEach(t=>t.stop());voiceBusy=false;recorder=null;display();return}
    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
    recorder.onstop=async()=>{
-    micStream?.getTracks().forEach(t=>t.stop());micStream=null;mic.textContent='Microphone';
-    if(discardRecording){voiceBusy=false;recorder=null;session.status='Ready';display();return}
+    if(levelContext)levelContext.close().catch(()=>{});micStream?.getTracks().forEach(t=>t.stop());micStream=null;iconButtonLabel(mic,'mic','Microphone');
+    if(discardRecording){voiceBusy=false;recorder=null;session.status='Ready';if(voiceConversation)stopConversation();display();return}
     session.status='Transcribing…';display();
     try{
      const fd=new FormData();fd.append('file',new Blob(chunks,{type:recorder.mimeType||'audio/webm'}),'widget.webm');
      const r=await fetch('/api/voice/transcribe',{method:'POST',body:fd});const data=await r.json();
      if(!r.ok)throw Error(data.error?.message||'Transcription failed.');
-     const transcript=data.text||data.transcript||'';msg.value+=(msg.value?' ':'')+transcript;
-     session.draft=msg.value;session.status='Review transcript';msg.focus()
-    }catch(e){session.status=e.message}
+     if(captureEpoch!==voiceEpoch||askBox.hidden||document.hidden||autoEpoch!==null&&autoEpoch!==voiceEpoch)return;const transcript=data.text||data.transcript||'';msg.value+=(msg.value?' ':'')+transcript;
+     session.draft=msg.value;session.status='Review transcript';msg.focus();
+     if(voiceConversation&&transcript.trim()){
+      const epoch=voiceEpoch,turnCount=session.turns.length;
+      voiceBusy=false;recorder=null;
+      const decision=await voiceDecision('widget',msg.value.trim(),model.value);
+      if(!voiceConversation||epoch!==voiceEpoch){voiceRequests.delete('widget');return}
+      if(decision.reply){
+       msg.value=session.draft='';session.status='Ready';display();
+       if(await speakConversation(decision.reply,epoch)&&voiceConversation&&epoch===voiceEpoch)setTimeout(()=>{if(voiceConversation&&epoch===voiceEpoch)mic.onclick()},0);
+       else stopConversation();return
+      }
+      msg.value=session.draft=decision.text;
+      const linkedReply=await send.onclick(decision.approved===true);
+      if(voiceConversation&&epoch===voiceEpoch){
+       if(!linkedReply&&(session.turns.length!==turnCount+2||session.status!=='Ready')){stopConversation();return}
+       const played=await speakConversation(linkedReply||session.turns.at(-1),epoch);
+       if(played&&voiceConversation&&epoch===voiceEpoch)setTimeout(()=>{if(voiceConversation&&epoch===voiceEpoch)mic.onclick()},0);
+       else if(voiceConversation&&epoch===voiceEpoch)stopConversation();
+      }
+     }else if(voiceConversation){stopConversation()}
+    }catch(e){session.status=e.message;if(voiceConversation)stopConversation()}
     finally{voiceBusy=false;recorder=null;display()}
    };
-   recorder.start();mic.textContent='Stop recording';session.status='Listening';display()
-  }catch(e){micStream?.getTracks().forEach(t=>t.stop());voiceBusy=false;session.status=e.message;display()}
+   recorder.start();iconButtonLabel(mic,'stop','Stop recording');session.status='Listening';display()
+  }catch(e){micStream?.getTracks().forEach(t=>t.stop());voiceBusy=false;session.status=e.message;if(voiceConversation)stopConversation();display()}
  });
- reset.textContent='Clear widget';
- reset.onclick=()=>{if(session.waiting)return; speechTicket++;speechPending=false;stopVoice();session.turns=[];session.status='Ready';session.draft=msg.value='';display()};
- footer.append(stop,mic,speak,stopSpeaking,copy);
- // Keep saving visible even when the conversation or footer scrolls.
- saveChat.classList.add('widget-save-chat');
- saveChat.title='Save a copy of this conversation in Assistant';
- askBox.querySelector('header button[aria-label="Minimize"]').before(saveChat);
- 
+ iconButtonLabel(reset,'clear','Clear');iconButtonLabel(edit,'edit','Edit text');iconButtonLabel(send,'send','Send');
+ reset.onclick=()=>{if(session.waiting||voiceBusy)return;stopConversation();speechTicket++;speechPending=false;stopVoice();session.turns=[];session.status='Ready';session.draft=msg.value='';display()};
+ const rightControls=document.createElement('span');
+ rightControls.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto';
+ footer.style.cssText='display:flex;align-items:center;gap:6px;flex-wrap:wrap';
+ // Preserve editing and copying in the header.
+ const minimize=askBox.querySelector('header button[aria-label="Minimize"]');
+ rightControls.append(mic,voiceChat,send,stop);
+ footer.replaceChildren(reset,rightControls);
+ iconButtonLabel(stop,'stop','Stop generation');
+ iconButtonLabel(mic,'mic','Microphone');iconButtonLabel(send,'send','Send');
+ send.classList.add('accent');
+ const resume=makeButton('Continue in Assistant',()=>transfer());
+ function setWidgetIcon(button,icon,label){
+  button.classList.add('widget-icon');button.innerHTML=widgetActionIcon(icon);
+  button.title=label;button.setAttribute('aria-label',label);
+ }
+ setWidgetIcon(resume,'continue','Continue in Assistant');
+ resume.classList.add('continue-assistant');
+ askBox.querySelector('header button[aria-label="Minimize"]').before(resume);
+ // Writer editing remains available only when a document is open.
+ rightControls.prepend(edit);
+
+ function adopt(c){
+  session.savedModel=c.model_id;session.chatId=c.id;session.title=c.title;session.records=c.messages;
+  session.turns=c.messages.map(m=>m.content);session.metadata=[];
+  model.value=c.model_id;
+  session.status=model.value?'Ready':'Model unavailable · open Assistant';
+  display()
+ }
+ function detach(){
+  session.chatId=null;session.records=null;session.metadata=[];session.turns=[];
+  session.draft=msg.value='';session.status='Ready';display()
+ }
+ async function transfer(){
+  if(moving||session.waiting||state.sending||voiceBusy||voiceConversation)return;
+  if($('#message-input')?.value.trim()||state.voiceMode!=='idle')return toast('Finish your Assistant draft first.');
+  moving=true;controls();
+  try{
+   const turns=session.turns.map((content,i)=>({role:i%2?'assistant':'user',content}));
+   const {chat:c}=session.chatId?await api('/api/chats/'+encodeURIComponent(session.chatId)):
+    await api('/api/widget/save',{method:'POST',body:JSON.stringify({turns,metadata:turns.map((_,i)=>session.metadata?.[i]||{}),model_id:model.value})});
+   {
+    if(noteGuard?.root.isConnected&&noteGuard.pending()&&!await noteGuard.save()){adopt(c);toast('Conversation saved. Finish saving Writer first.');return}
+    adopt(c);state.chat=c;state.model=c.model_id;activeProject=c.project_id||'personal';historyTab='chats';
+    closeWindow(askBox,vi);
+    $('.nav-item[data-route="assistant"]').click();
+    if($('#chat-title'))$('#chat-title').textContent=c.title;
+   }
+  }catch(e){toast(e.message)}finally{moving=false;controls()}
+ }
+ window.viResume=async()=>{
+  const id=state.chat?.id;
+  if(!id||moving||session.waiting||state.sending||voiceBusy||voiceConversation||talkMode)return toast('Open a saved conversation and finish the current turn first.');
+  if(msg.value.trim()||(!session.chatId&&session.turns.length))return toast('Continue in Assistant or clear the widget first.');
+  moving=true;
+  try{
+   if(askBox.hidden)vi.click();
+   await models();
+   const {chat:c}=await api('/api/chats/'+encodeURIComponent(id));
+   adopt(c);msg.focus()
+  }catch(e){toast(e.message)}finally{moving=false;controls()}
+ };
+ globalThis.viLinkedBusy=()=>session.chatId&&session.waiting;
+ globalThis.viRefreshLinked=()=>{if(session.chatId&&session.chatId===state.chat?.id&&!state.sending&&!session.waiting)adopt(state.chat)};
+ reset.onclick=()=>{if(session.waiting||moving)return;stopConversation();detach()};
+ window.viEndWidgetVoice=stopConversation;window.addEventListener('pagehide',stopConversation);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopConversation()});
  // Controls reflect the current temporary session without touching Assistant history.
  function controls(){
-  stop.hidden=!session.waiting;saveChat.disabled=session.waiting||!session.turns.length;
-  copy.disabled=speak.disabled=session.turns.length<2||session.turns.length%2!==0;
-  stopSpeaking.hidden=!widgetAudio&&!speechPending;speak.textContent=widgetAudio||speechPending?'Stop voice':'Listen';
-  reset.disabled=session.waiting;model.disabled=session.waiting;
+  if(!widgetReady)return;
+  updateSend();stop.hidden=!session.waiting;
+  const linked=!!session.chatId,busy=session.waiting||moving||voiceBusy||voiceConversation;
+  resume.disabled=busy||!session.turns.length||!!msg.value.trim()&&!linked;
+  const resumeLabel=linked?'Open in Assistant':'Continue in Assistant';
+  resume.title=resumeLabel;resume.setAttribute('aria-label',resumeLabel);
+  iconButtonLabel(reset,linked?'link':'clear',linked?'Detach':'Clear');
+  chat.querySelector('.vi-presets').hidden=linked;
+
+  reset.disabled=session.waiting||voiceBusy;model.disabled=busy||linked;
+  msg.disabled=busy;
+  mic.disabled=voiceConversation;
+  voiceChat.disabled=(!voiceConversation&&(session.waiting||voiceBusy));
+  stop.hidden=!session.waiting;
+  if(!voiceConversation&&voiceChat.getAttribute('aria-pressed')!=='true')iconButtonLabel(voiceChat,'voice','Voice chat');
  }
  const statusObserver=new MutationObserver(controls);
- statusObserver.observe(mood,{childList:true,characterData:true,subtree:true});sync();controls();
- send.onclick=async()=>{
+ statusObserver.observe(mood,{childList:true,characterData:true,subtree:true});widgetReady=true;sync();controls();
+ send.onclick=async(approved=false)=>{
   const text=msg.value.trim(),s=session,modelId=model.value;
-  if(!text||s.waiting)return;
-  if(text.startsWith('/')){
+  if(!text||s.waiting||moving||state.sending)return;
+  const shortcut=studioShortcut(text);
+  if(shortcut&&s.chatId){if(await viShortcut(shortcut)){s.draft=msg.value='';controls();return 'Command completed.'}return}
+  if(s.chatId&&text.startsWith('/'))return toast('Unknown command.');
+  const actions=[];s.metadata??=[];
+  const mark=()=>s.metadata.push({model:modelId,effect:!!actions.length},{model:modelId,actions});
+
+  if(shortcut||text.startsWith('/')){
    const start=performance.now();viFx.log('Vi command requested · '+text.split(' ')[0]);
    s.turns.push(text);s.waiting=true;s.draft=msg.value='';display();
    try{
-    const result=await runViCommand(text);s.turns.push(result||'Command completed.');
+    const result=await runViCommand(shortcut||text);s.turns.push(result||'Command completed.');
     viFx.log('Vi command · '+text.split(' ')[0]+' · '+Math.round(performance.now()-start)+' ms · '+result.slice(0,200));
     s.status='Ready';
    }catch(e){s.turns.push(e.message);s.status=e.message;viFx.log('Vi command error · '+e.message,true)}
-   finally{s.waiting=false;display();controls()}
+   finally{actions.push({action:'shortcut',status:s.status});mark();s.waiting=false;display();controls()}
    return;
   }
   if(!modelId){toast('Choose an Assistant model.');return}
-  if(!await reviewStudioCommand(text).catch(e=>{toast(e.message);return false}))return;
+  const epoch=voiceConversation?voiceEpoch:null;
+  if(!await reviewStudioCommand(text,approved===true&&voiceConversation).catch(e=>{toast(e.message);return false}))return;
+  if(epoch!==null&&epoch!==voiceEpoch||s.waiting||state.sending||msg.value.trim()!==text)return;
   const previous=s.turns.map((content,i)=>({role:i%2?'assistant':'user',content}));
   s.turns.push(text);s.waiting=true;s.status='Thinking…';s.draft=msg.value='';
   const started=performance.now();viFx.log('Vi request · model '+modelId);
   pendingController=new AbortController();display();
   let answer='',done=false;
   try{
-   const response=await fetch('/api/widget/stream',{method:'POST',headers:{'Content-Type':'application/json'},signal:pendingController.signal,
-    body:JSON.stringify({turns:previous,model_id:modelId,message:text,direct_bridge:true,context:state.route})});
+   const response=await fetch(s.chatId?'/api/chat/stream':'/api/widget/stream',{method:'POST',headers:{'Content-Type':'application/json'},signal:pendingController.signal,
+    body:JSON.stringify({chat_id:s.chatId,turns:s.chatId?undefined:previous,model_id:modelId,message:text,direct_bridge:!text.startsWith('Analyze this performance snapshot.')})});
    if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.error?.message||'Request failed ('+response.status+').')}
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
    function consume(packet){
     const line=packet.split('\n').find(x=>x.startsWith('data: '));if(!line)return;
     const item=JSON.parse(line.slice(6));
     if(item.type==='delta'){answer+=item.text;s.status='Responding…';}
-    if(item.type==='action'){rememberCommand(text);s.status='Executing';viFx.log('Vi tool · '+(item.action||'tool')+' · '+(item.status||'result')+(item.application?' · '+item.application:''),item.status==='failed');}
+    if(item.type==='action'){actions.push(item);s.status='Executing';viFx.log('Vi tool · '+(item.action||'tool')+' · '+(item.status||'result')+(item.application?' · '+item.application:''),item.status==='failed');}
     if(item.type==='error')throw Error(item.message);
     if(item.type==='done')done=item.status==='complete';
    }
@@ -3152,15 +3776,21 @@ function bindNotes(){
     buffer+=decoder.decode(value,{stream:true});const packets=buffer.split('\n\n');buffer=packets.pop()||'';packets.forEach(consume)}
    buffer+=decoder.decode();if(buffer.trim())consume(buffer);
    if(!done||!answer.trim())throw Error('Response incomplete. Check Logs before repeating an action.');
-   s.turns.push(answer);s.status='Ready';
-   const plan=await api('/api/commands/preview',{method:'POST',body:JSON.stringify({text})}).catch(()=>null);
-   if(plan&&['open','close','read'].includes(plan.kind)&&!pendingCommands.includes(text))rememberCommand(text);
+   s.turns.push(answer);if(!s.chatId)mark();s.status='Ready';
+
   }catch(e){
    s.turns.pop();s.draft=text;
    if(e.name==='AbortError'){s.status='Stopped · action may already have started. Check Logs.'}
    else{s.status=e.message}
   }finally{
    viFx.log('Vi request · '+modelId+' · '+Math.round(performance.now()-started)+' ms · '+s.status,s.status!=='Ready');
+   if(s.chatId){
+    try{
+     const {chat:c}=await api('/api/chats/'+encodeURIComponent(s.chatId));
+     const status=s.status;adopt(c);if(status!=='Ready')s.status=status;
+     if(state.chat?.id===c.id){state.chat=c;if(state.route==='assistant'){renderMessages();loadChats()}}
+    }catch(e){s.status='Cannot sync · check Assistant before retrying.'}
+   }
    s.waiting=false;pendingController=null;display();msg.value=s.draft;controls();
   }
  };
@@ -3173,10 +3803,11 @@ function bindNotes(){
  watch.observe($('#view'),{childList:true,subtree:true});
  function panelControls(box,mode){
  const head=box.querySelector('header');
- const grip=document.createElement('button');
- grip.type='button';grip.className='pocket-resize';grip.textContent='⤢';
+ const grip=mode==='vi'?box.querySelector('.mini-vi'):document.createElement('button');
+ if(mode==='vi'){head.classList.add('studio-vi-head');grip.tabIndex=0;grip.setAttribute('role','button');head.prepend(grip);box.querySelector('.presence b').remove()}
+ else{grip.type='button';grip.className='pocket-resize';grip.innerHTML=iconSvg('quick')}
  grip.title='Resize (drag or use arrow keys)';grip.setAttribute('aria-label','Resize panel');
- head.prepend(grip);
+ head.prepend(grip);grip.ondblclick=()=>{localStorage.removeItem(sizeKey());restoreSize();clamp()};
  const sizeKey=()=> 'vi.pocket.size.'+mode;
  let drag,resize;
  function setSize(width,height){
@@ -3188,7 +3819,7 @@ function bindNotes(){
   box.style.width=box.style.height='';
   box.classList.remove('pocket-sized');
   try{
-   const saved=JSON.parse(localStorage.getItem(sizeKey()));
+   const saved=JSON.parse(localStorage.getItem(sizeKey()));const pos=JSON.parse(localStorage.getItem(sizeKey()+'.position'));if(pos?.every(Number.isFinite))clamp(...pos);
    if(Number.isFinite(saved?.width)&&Number.isFinite(saved?.height))setSize(saved.width,saved.height);
   }catch{}
  }
@@ -3225,11 +3856,11 @@ function bindNotes(){
   box.style.top=Math.max(4,Math.min(y??r.top,innerHeight-r.height-46))+'px';
   box.style.bottom=box.style.right='auto'
  }
- head.onpointerdown=e=>{if(e.target.closest('button'))return;const r=box.getBoundingClientRect();drag=[e.clientX-r.left,e.clientY-r.top];head.setPointerCapture(e.pointerId)};
+ head.onpointerdown=e=>{if(e.target.closest('button,.mini-vi'))return;const r=box.getBoundingClientRect();drag=[e.clientX-r.left,e.clientY-r.top];head.setPointerCapture(e.pointerId)};
  head.onpointermove=e=>{if(drag)clamp(e.clientX-drag[0],e.clientY-drag[1])};
- head.onlostpointercapture=()=>drag=null;
+ head.onlostpointercapture=()=>{drag=null;try{localStorage.setItem(sizeKey()+'.position',JSON.stringify([box.offsetLeft,box.offsetTop]))}catch{}};
  function raise(){
-  for(const panel of [$('#pocket-panel'),$('#ask-vi-panel')])panel.style.zIndex=panel===box?'91':'90';
+  workspacePanelStack.raise(box);
  }
  box.addEventListener('pointerdown',raise);
  window.addEventListener('resize',()=>clamp());new ResizeObserver(()=>clamp()).observe(box);
@@ -3249,6 +3880,7 @@ document.addEventListener('click',async e=>{
 }
 async function init(){
   bindNotes();
+  const restore=sessionStorage.getItem('studio.restore');sessionStorage.removeItem('studio.restore');
   installErrorClose();
   try{
     serviceUI.boot();await welcome();
@@ -3257,10 +3889,11 @@ async function init(){
     api("/api/build").then(result=>{
       if(result.build!=="vi-studio-23")throw Error();
       const mark=document.createElement("small");
-      mark.textContent=" · R3.4";
+      mark.textContent=" · Studio 3.0.22 · Core 2.2.4";
       $(".brand span").append(mark);
     }).catch(()=>toast("Restart Vi Studio to load R2.3."));
     render();
+    if(restore&&restore!=='dashboard')Array.from(document.querySelectorAll('.nav-item')).find(b=>b.dataset.route===restore)?.click();
     // Keep the shell usable while optional local services are checked.
     await Promise.allSettled([health(),loadSettings(),requestModels(false)]);
     if(state.route==="dashboard")render();
@@ -3411,12 +4044,11 @@ init().catch(error=>window.viReportStartupError?.(error));
 if(window.__viGm)return;window.__viGm=true;
 const PACK={"name":"Star Wars","era_default":"Rebellion era: the Empire rules, the Rebellion is small and hunted.","attributes":[{"id":"might","name":"Might"},{"id":"reflex","name":"Reflex"},{"id":"grit","name":"Grit"},{"id":"wits","name":"Wits"},{"id":"insight","name":"Insight"},{"id":"presence","name":"Presence"}],"attribute_array":[3,2,1,1,0,-1],"skills":[{"id":"blasters","name":"Blasters","attr":"reflex"},{"id":"melee","name":"Melee","attr":"might"},{"id":"piloting","name":"Piloting","attr":"reflex"},{"id":"stealth","name":"Stealth","attr":"reflex"},{"id":"tech","name":"Tech","attr":"wits"},{"id":"medicine","name":"Medicine","attr":"wits"},{"id":"survival","name":"Survival","attr":"grit"},{"id":"persuasion","name":"Persuasion","attr":"presence"},{"id":"deception","name":"Deception","attr":"presence"},{"id":"perception","name":"Perception","attr":"insight"},{"id":"streetwise","name":"Streetwise","attr":"wits"},{"id":"lore","name":"Lore","attr":"wits"},{"id":"force","name":"The Force","attr":"insight"}],"dc":{"easy":8,"routine":10,"moderate":12,"hard":15,"very_hard":18,"heroic":21},"derived":{"vitality_base":12,"vitality_per_grit":2,"guard_base":10},"start_credits":200,"meters":[{"id":"light_dark","name":"Light and dark","min":-5,"max":5,"start":0,"low":"Dark","high":"Light"},{"id":"attention","name":"Imperial attention","min":0,"max":5,"start":0}],"force":{"trait":"force_sensitive","pool":3},"archetypes":[{"id":"smuggler","name":"Smuggler","summary":"A pilot with a past and a fast ship.","skill_ranks":{"piloting":2,"deception":1,"streetwise":1,"blasters":1},"gear":["blaster_pistol","comlink","padded_vest"],"trait":{"id":"always_an_exit","name":"Always an exit","text":"Once per scene the GM offers a way out of a bad spot, for a price."}},{"id":"bounty_hunter","name":"Bounty hunter","summary":"Tracks people for pay, with or without a badge.","skill_ranks":{"blasters":2,"survival":1,"perception":1,"streetwise":1},"gear":["blaster_rifle","vibroknife","comlink"],"trait":{"id":"patient_hunter","name":"Patient hunter","text":"Gain a clear lead when tracking a target you have studied."}},{"id":"rebel_operative","name":"Rebel operative","summary":"Quiet work for a hunted cause.","skill_ranks":{"stealth":2,"deception":1,"tech":1,"blasters":1},"gear":["blaster_pistol","datapad","comlink"],"trait":{"id":"cell_contact","name":"Cell contact","text":"The Rebellion has a contact on most worlds, who may help or be watched."}},{"id":"mechanic","name":"Mechanic","summary":"Keeps ships and droids alive on scrap and stubbornness.","skill_ranks":{"tech":3,"piloting":1,"lore":1},"gear":["toolkit","datapad","vibroknife"],"trait":{"id":"jury_rig","name":"Jury-rig","text":"Can attempt repairs with almost nothing, at a harder difficulty."}},{"id":"envoy","name":"Envoy","summary":"Talks for a living, in rooms where mistakes are fatal.","skill_ranks":{"persuasion":3,"lore":1,"perception":1},"gear":["datapad","comlink","padded_vest"],"trait":{"id":"silver_tongue","name":"Silver tongue","text":"Gain a clear lead when negotiating with someone who wants to be convinced."}},{"id":"hidden_adept","name":"Hidden adept","summary":"Force-sensitive and hiding it from an Empire that hunts them.","skill_ranks":{"force":2,"melee":1,"perception":1,"persuasion":1},"gear":["vibroknife","comlink"],"trait":{"id":"force_sensitive","name":"Force-sensitive","text":"Has a Force pool and access to the Force powers. Using them openly raises Imperial attention."}}],"items":[{"id":"blaster_pistol","name":"Blaster pistol","kind":"weapon","cost":150},{"id":"blaster_rifle","name":"Blaster rifle","kind":"weapon","cost":300},{"id":"vibroknife","name":"Vibroknife","kind":"weapon","cost":80},{"id":"lightsaber","name":"Lightsaber","kind":"weapon","cost":null},{"id":"padded_vest","name":"Padded vest","kind":"armor","cost":100,"guard":1},{"id":"combat_armor","name":"Combat armor","kind":"armor","cost":350,"guard":2},{"id":"comlink","name":"Comlink","kind":"gear","cost":25},{"id":"datapad","name":"Datapad","kind":"gear","cost":60},{"id":"toolkit","name":"Toolkit","kind":"gear","cost":90},{"id":"medpac","name":"Medpac","kind":"consumable","cost":50}],"scenario_seeds":[{"id":"cold_cargo","title":"Cold cargo","text":"A sealed crate that is warm to the touch and slightly too heavy. The buyer is late; someone else is on time."},{"id":"quiet_beacon","title":"The quiet beacon","text":"A dead cell's distress beacon switches on after two years of silence. Nobody who answered it last time came back."},{"id":"tarvos_debt","title":"Debt on Tarvos Station","text":"A debt you did not make comes due at a trading station where every door has a camera."}]};
 const KEY='vi-studio-gm-v1';
-const gmVersion='<span class="gm-version" data-gm-version="13.45">Vi Workspace 1.0</span>';
+const gmVersion='<span class="gm-version" data-gm-version="15.1.2">GM 15.1.2</span>';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fmt=n=>(n>0?'+':'')+n;
-const d=n=>{const m=Math.floor(4294967296/n)*n;let x;do{x=crypto.getRandomValues(new Uint32Array(1))[0]}while(x>=m);return x%n+1};
-const A=PACK.attributes,SK=PACK.skills,AR=PACK.archetypes;
+const A=PACK.attributes,SK=PACK.skills,AR=[...PACK.archetypes];
 const arch=id=>AR.find(a=>a.id===id)||AR[0];
 const item=id=>PACK.items.find(i=>i.id===id)||{id:id,name:String(id).replace(/^custom:/,''),kind:'story'};
 const dcLabel=k=>k.charAt(0).toUpperCase()+k.slice(1).replace('_',' ');
@@ -3450,33 +4082,32 @@ PRIO.jedi=['insight','presence','reflex','grit','might','wits'];
 PRIO.sith=['might','insight','grit','presence','reflex','wits'];
 PRIO.assassin=['reflex','might','wits','insight','grit','presence'];
 
-let S=load(),root=null,ui={view:'home',form:null,msg:null,skill:'stealth',dc:'moderate',mode:'',busy:false};
-function gmLog(label,bad=true){
-  if(typeof viFx!=='undefined') viFx.log('Game Master · '+label,bad,true);
+let gmSequence=0,draftWrites=0,draftTimer;
+function gmDraftSaved(){
+ draftWrites++;
+ clearTimeout(draftTimer);
+ draftTimer=setTimeout(()=>{gmLog('Draft · '+draftWrites+' local writes · OK',false);draftWrites=0},800);
 }
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1&&Array.isArray(s.campaigns))return s}catch(e){gmLog('Campaigns · Could not read browser storage')}return{v:1,campaigns:[],current:null}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){gmLog(e.name==='QuotaExceededError'?'Save · Browser storage full':'Save · Browser storage unavailable');ui.msg={bad:1,t:'Could not save: browser storage is unavailable.'}}}
+let S=load(),root=null,ui={view:'home',form:null,msg:null,skill:'stealth',dc:'moderate',mode:'',busy:false};
+function gmConfirm(operation,prompt){
+ const approved=confirm(prompt);
+ gmLog('Confirmation · '+operation+(approved?' · Approved':' · Cancelled'),false);
+ return approved;
+}
+function gmLog(label,bad=true){
+  try{if(typeof viFx!=='undefined')viFx.log('Game Master · '+label,bad,true)}catch{/* Logs never block a save. */}
+}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1&&Array.isArray(s.campaigns)){gmLog('Campaigns · Read local storage · OK',false);return s}
+ if(s)gmLog('Campaigns · Invalid local data');else gmLog('Campaigns · Empty local storage',false)}catch(e){gmLog('Campaigns · Could not read browser storage')}return{v:1,campaigns:[],current:null}}
+let gmBatch=false;
+function save(operation='Campaign save'){
+ if(gmBatch)return true;
+ const started=Date.now();
+ try{localStorage.setItem(KEY,JSON.stringify(S));
+  if(operation==='draft')gmDraftSaved();
+  else gmLog((typeof operation==='string'?operation:'Campaign save')+' · Local · '+(Date.now()-started)+' ms · OK',false);
+  return true}catch(e){gmLog(e.name==='QuotaExceededError'?'Save · Browser storage full':'Save · Browser storage unavailable');ui.msg={bad:1,t:'Could not save: browser storage is unavailable.'}}}
 const cur=()=>S.campaigns.find(c=>c.id===S.current);
-
-/* rules (same logic as backend/gm_rules.py) */
-const saves=[{id:'fortitude',name:'Fortitude',attr:'grit'},{id:'save_reflex',name:'Reflex',attr:'reflex'},{id:'will',name:'Will',attr:'insight'}];
-const checks=c=>systems[c.sheet?.system]?.skills||baseChecks(c);
-const baseChecks=c=>(!c.setup || c.setup.world==='starwars')?SK.concat(saves):SK;
-const mod=(sh,sk)=>isDn(sh.system)?diceBonus(sh,sk):sh.system?sh.attrs[systems[sh.system].skills.find(x=>x.id===sk).attr]+(sh.skills[sk]||0)-(sh.meters.pressure>=3?1:0):saves.some(x=>x.id===sk)?2+sh.attrs[saves.find(x=>x.id===sk).attr]:sh.attrs[SK.find(s=>s.id===sk).attr]+(sh.skills[sk]||0);
-const guard=sh=>PACK.derived.guard_base+sh.attrs.reflex+Math.max(0,...sh.inv.map(i=>item(i.id).guard||0));
-function preset(a){const v=[...PACK.attribute_array].sort((x,y)=>y-x),o={};PRIO[a].forEach((k,i)=>{o[k]=v[i]});return o}
-function newSheet(name,a,attrs){const ar=arch(a),hp=PACK.derived.vitality_base+PACK.derived.vitality_per_grit*attrs.grit;
-  const sh={name:name,arch:a,attrs:attrs,skills:Object.fromEntries(SK.map(s=>[s.id,ar.skill_ranks[s.id]||0])),hp:hp,hpMax:hp,credits:PACK.start_credits,
-    inv:ar.gear.map(id=>({id:id,qty:1})),meters:Object.fromEntries(PACK.meters.map(m=>[m.id,m.start]))};
-  if(ar.trait.id===PACK.force.trait)sh.force={pool:PACK.force.pool,max:PACK.force.pool};return sh}
-function check(sh,sk,dcName,mode,override){
-  const dc=PACK.dc[dcName],m=override ?? mod(sh,sk),dice=[{sides:20,value:d(20)}];
-  if(mode){dice.push({sides:20,value:d(20)});const v=dice.map(x=>x.value),k=mode==='adv'?Math.max(...v):Math.min(...v);let done=false;
-    dice.forEach(x=>{if(!done&&x.value===k)done=true;else x.dropped=true})}
-  const k=dice.find(x=>!x.dropped).value,total=k+m,gap=total-dc;
-  const degree=k===20?'critical':(k===1||gap<=-5)?'complication':gap>=5?'strong':gap>=0?'success':'fail';
-  return{label:SK.concat(saves).find(s=>s.id===sk).name+' check',expr:'1d20'+(m<0?'-':'+')+Math.abs(m)+(mode?(mode==='adv'?' with advantage':' with disadvantage'):''),
-    dice:dice,modifier:m,total:total,dc:dc,degree:degree}}
 
 /* views */
 const opt=(rows,sel)=>rows.map(r=>'<option value="'+esc(r[0])+'"'+(String(r[0])===String(sel)?' selected':'')+'>'+esc(r[1])+'</option>').join('');
@@ -3484,7 +4115,7 @@ const msg=()=>ui.msg?'<p class="'+(ui.msg.bad?'gm-err':'gm-ok')+'" role="alert">
 const worlds={
   custom:['Custom setting','',''],
   dnd:['Dungeons & Dragons','The impossible coin','A messenger disappears beneath the city. The only clue is a coin minted tomorrow.'],
-  middle:['Middle-earth','The last ford','The ford is rising. A wounded courier begs you to carry a sealed letter across.'],
+  middle:['Middle-Earth','The last ford','The ford is rising. A wounded courier begs you to carry a sealed letter across.'],
   starwars:['Star Wars','Cold cargo','The buyer is late. A patrol arrives at the hangar just as your cargo starts humming.'],
   cyberpunk:['Cyberpunk','Dead drop','Your contact has vanished. Their implant is still broadcasting from a locked lift.'],
   scifi:['Sci-fi','Lost signal on Io','Your airlock opens on its own. A distress signal is coming from beneath your landing gear.'],
@@ -3502,13 +4133,18 @@ function useWorld(id){
  if(prefs.name)Object.assign(quick,{tone:prefs.tone,duration:prefs.duration,lines:prefs.lines,veils:prefs.veils});
 }
 let selectedDefaults=false;
-function launchBar(){if(!selectedDefaults){useWorld(quick.world);selectedDefaults=true}if(!worldOptions().some(row=>row[0]===quick.world))quick.world='custom';
+function worldMenuOptions(){
+ const custom=settingsList().filter(x=>!stock(x.id)).map(x=>[x.id,x.name]);
+ return [['scifi','Sci-fi'],['mystery','Mystery'],['horror','Horror'],['custom','Custom settings'],...custom];
+}
+function launchBar(){if(!selectedDefaults){useWorld(quick.world);selectedDefaults=true}if(!worldMenuOptions().some(row=>row[0]===quick.world))quick.world='scifi';
   return '<section class="gm-card gm-launch" aria-label="Quick launch">'+
-    '<label>World<select data-quick="world">'+opt(worldOptions(),quick.world)+'</select></label>'+
+    '<label>World<select data-quick="world">'+opt(worldMenuOptions(),quick.world) + '</select></label>'+
     '<label>Tone<select data-quick="tone">'+opt(tones,quick.tone)+'</select></label>'+
     '<label>Length<select data-quick="duration">'+opt(durations,quick.duration)+'</select></label>'+
     '<button class="gm-btn primary" data-act="new">New adventure</button><button class="gm-btn" data-act="add-setting">+ Add setting</button>'+
-    (latest()?'<button class="gm-btn" data-act="resume">Resume last session</button>':'')+
+    '<div class="gm-row gm-game-files">'+(latest()?'<button class="gm-btn" data-act="resume">Resume last session</button>':'')+
+    '<button class="gm-btn" data-act="export-game"'+disabled(!S.campaigns.length)+'>Export game</button><button class="gm-btn" data-act="import">Import game</button><input type="file" data-file accept="application/json,text/markdown,.json,.md,.markdown" hidden></div>' +
     '</section>';
 }
 const eras=[
@@ -3619,6 +4255,24 @@ for(const [key,r] of Object.entries(systems)){
   return id;
  });
 }
+const {validateStar,combatLoss,profile,gear,validateProfile,effectiveAC,protection,tickCover,coverBonus,checks,mod,guard,preset,newSheet,weapon,diceTarget,exchange,canRoll,rollCheck,describeCheck,customRoll,actionRoll}=
+ globalThis.ViGmRules.create({PACK,systems,PRIO,arch,item,isDn,fmt});
+// Older D&D sheets already include their starting armor in AC.
+function restoreLoadout(sh){
+ if(!sh||!isDn(sh.system)||sh.baseProtection!=null||!Array.isArray(sh.inv))return;
+ const initial=arch(sh.arch);
+ if(initial.id!==sh.arch)return;
+ sh.worn={...sh.worn};
+ for(const id of initial.gear){
+  const spec=gear(sh,id);
+  if(spec.guard&&sh.inv.some(i=>i.id===id&&i.qty>0))sh.worn[spec.kind]??=id;
+ }
+ sh.baseProtection=protection(sh);
+}
+for(const c of S.campaigns){
+ restoreLoadout(c.sheet);
+ for(const player of c.hostPlayers||[])restoreLoadout(player.sheet);
+}
 function pointCost(key,n){
  if(key==='dd5')return [0,1,2,3,4,5,7,9][n-8];
  if(key==='dd35')return prices[n-8];
@@ -3648,13 +4302,17 @@ function diceSheet(f){
  sh.attrs=Object.fromEntries(Object.entries(sh.scores).map(([k,v])=>[k,Math.floor((v-10)/2)]));
  const a=sh.attrs,war=['Fighter','Ranger','Paladin','Barbarian'].includes(n);
  const hd=(old?{Mage:4,Thief:6,Bard:6,Sorcerer:4}:third?{Wizard:4,Sorcerer:4,Warlock:6,Rogue:6,Bard:6,Ranger:8}:{})[n]||diceRoles[n]?.[1]||8;
- sh.hp=sh.hpMax=Math.max(1,hd+(old?Math.max(-1,sh.scores.Constitution-14):a.Constitution));
+ sh.hp=sh.hpMax=Math.max(1,hd+(old?Math.max(-1,sh.scores[profile(sh).hpAttr]-14):a[profile(sh).hpAttr]));
  const heavy=['Fighter','Paladin'].includes(n),leather=sh.inv.some(i=>i.id.includes('Leather'));
- sh.ac=old?(heavy?4:leather?8:n==='Cleric'?6:10)-Math.max(0,sh.scores.Dexterity-14):third?(heavy?17:leather?12:n==='Cleric'?14:10)+Math.min(heavy?2:6,a.Dexterity):heavy?18:n==='Cleric'?14+Math.min(2,a.Dexterity):(leather?11:10)+a.Dexterity;
+ const dex=profile(sh).defAttr;
+ sh.ac=old?(heavy?4:leather?8:n==='Cleric'?6:10)-Math.max(0,sh.scores[dex]-14):third?(heavy?17:leather?12:n==='Cleric'?14:10)+Math.min(heavy?2:6,a[dex]):heavy?18:n==='Cleric'?14+Math.min(2,a[dex]):(leather?11:10)+a[dex];
+ sh.worn={};
+ for(const i of sh.inv){const spec=gear(sh,i.id);if(spec.guard)sh.worn[spec.kind]=i.id}
+ sh.baseProtection=protection(sh);
  sh.bab=old?0:third?Number(war):2;
  sh.thac0=old?20:undefined;
  sh.damage=['Mage','Illusionist','Sorcerer','Wizard'].includes(n)?4:war?8:6;
- if(third)for(const id in sh.skills)sh.skills[id]*=2;
+ if(third)for(const id in sh.skills)sh.skills[id]*=profile(sh).training/2;
  if(third){
  sh.skills.fortitude=war||['Cleric','Druid','Monk'].includes(n)?2:0;
  sh.skills.reflex=['Bard','Rogue','Monk','Ranger'].includes(n)?2:0;
@@ -3663,48 +4321,6 @@ function diceSheet(f){
  return sh;
 }
 systems.dd35.skills.push({id:'fortitude',name:'Fortitude',attr:'Constitution'},{id:'reflex',name:'Reflex',attr:'Dexterity'},{id:'will',name:'Will',attr:'Wisdom'});
-const weapon=id=>['melee','archery'].includes(id);
-function diceBonus(sh,id){
- const attr=systems[sh.system].skills.find(s=>s.id===id).attr;
- if(sh.system==='ad2')return weapon(id)?Math.max(0,sh.scores[attr]-(id==='archery'?15:16)):sh.scores[attr]+sh.skills[id];
- return sh.attrs[attr]+(weapon(id)?sh.bab:sh.skills[id]);
-}
-function diceTarget(sh,id,dc,npc=false){
- const idx=Object.keys(PACK.dc).indexOf(dc);
- if(weapon(id)){
- const ac=(sh.system==='ad2'?[10,9,7,5,3,0]:[10,12,13,15,18,21])[idx];
- return sh.system==='ad2'?20-ac:ac;
- }
- if(sh.system==='ad2')return Math.max(1,Math.min(19,(npc?10:diceBonus(sh,id))+[4,2,0,-2,-4,-6][idx]));
- return systems[sh.system].dc[dc];
-}
-function diceTest(sh,id,dc,npc,mode){
- const low=sh.system==='ad2'&&!weapon(id),target=diceTarget(sh,id,dc,npc);
- const dice=[{sides:20,value:d(20)}];
- if(mode&&sh.system==='dd5'){
-  dice.push({sides:20,value:d(20)});
-  dice[(mode==='adv'?dice[0].value>=dice[1].value:dice[0].value<=dice[1].value)?1:0].dropped=true;
- }
- const face=dice.find(x=>!x.dropped).value,modifier=low?0:npc?3:diceBonus(sh,id),total=face+modifier;
- const win=low?face<=target:weapon(id)?face===20||(face!==1&&total>=target):total>=target;
- return {dice,total,modifier,dc:target,low,label:id+(low?' ≤ '+target:''),expr:'1d20 '+fmt(modifier),degree:win?'success':'fail'};
-}
-function exchange(c,hit){
- const sh=c.sheet,old=sh.system==='ad2';
- const enemy=c.enemies?.find(x=>x.hp>0)||{name:'Opponent',hp:8,defense:old?7:13};
- c.enemies=[enemy];
- const damage=hit?d(sh.damage):0;
- enemy.hp=Math.max(0,enemy.hp-damage);
- const notes=['Damage '+damage+' · foe '+enemy.hp+' HP'];
- if(enemy.hp){
-  const face=d(20),bonus=old?0:2,target=old?20-sh.ac:sh.ac;
-  const lost=face===20||(face!==1&&face+bonus>=target)?d(6):0;
-  sh.hp=Math.max(0,sh.hp-lost);
-  const text='Counterattack · d20 ['+face+'] '+fmt(bonus)+' vs '+target+' · −'+lost+' HP';
-  c.journal.unshift({kind:'roll',actor:enemy.name,text,t:Date.now(),degree:lost?'success':'fail'});notes.push(text);
- }
- return notes.join(' · ');
-}
 const templateFields={
  name:['Setting name',60,'Name your world'],period:['Period / place',80,'Year, city or alternate timeline'],description:['World & atmosphere',1600,'What is normal here? What has just changed?'],stakes:['Factions & conflict',600,'Who wants what, and who stands in their way?'],opening:['Opening premise',500,'Optional. Leave blank for the GM to decide.'],rules:['GM instructions & house rules',1500,'Powers, limits, social customs and consequences. The GM interprets this text. Dice and HP use the controls below.'],origins:['Origins / species',400,'Comma-separated, e.g. Human, Android'],money:['Currency',24,'Funds'],lines:['Lines · exclude',500,'Never include…'],veils:['Veils · offscreen',500,'Fade to black…']
 };
@@ -3762,7 +4378,7 @@ function settingAction(a,id){
  if(a==='add-setting'||a==='edit-setting'){
   ui.template=found?cloneData(found):newSetting();ui.view='setting';
  }else if(a==='delete-setting'&&found){
-  if(!confirm('Remove '+found.name+'? Saved campaigns will stay playable.'))return;
+  if(!gmConfirm('Remove setting','Remove '+found.name+'? Saved campaigns will stay playable.'))return;
   const old=S.settings;S.settings=old.filter(x=>x.id!==id);if(!save())S.settings=old;
   if(quick.world===id)quick.world='custom';
  }else if(a==='add-job'&&ui.template.roles.length<20)ui.template.roles.push(blankRole());
@@ -3792,41 +4408,37 @@ function origins(f){
 }
 function realmStats(sh,editing,left){
  const r=systems[sh.system];
- return (isDn(sh.system)?'<p>Level 1 · AC '+sh.ac+(sh.thac0?' · THAC0 20':sh.system==='dd35'?' · BAB '+fmt(sh.bab):' · Proficiency +2')+'</p>':'')+'<div class="sw-stats">'+r.names.map(id=>{
+ return (isDn(sh.system)?'<p>Level 1 · AC '+effectiveAC(sh)+(sh.thac0?' · THAC0 20':sh.system==='dd35'?' · BAB '+fmt(sh.bab):' · Proficiency +2')+'</p>':'')+'<div class="sw-stats">'+r.names.map(id=>{
  const n=(sh.baseScores||sh.scores)[id],v=sh.scores[id];
  return '<div><span>'+id+'</span><b>'+v+'</b>'+(editing&&n!==v?'<small>'+n+' '+fmt(v-n)+'</small>':'')+(editing?['decrease','increase'].map((act,i)=>'<button class="gm-btn" data-act="'+act+'" data-id="'+id+'" aria-label="'+act+' '+id+'"'+disabled(i?n>=r.max||left<pointCost(sh.system,n+1)-pointCost(sh.system,n):n<=r.min)+'>'+(i?'+':'−')+'</button>').join(''):'')+'</div>'
  }).join('')+'</div>';
 }
 function realmSheet(f){
- const r=systems[f.system],ar=selectedRole(f),scores={...allocation(f)},hp=8+scores[r.names[0]];
+ const r=systems[f.system],ar=selectedRole(f),scores={...allocation(f)},policy=profile(f),hp=policy.hpBase+policy.hpScale*scores[policy.hpAttr];
  const skills=Object.fromEntries(r.skills.map(s=>[s.id,ar.skill_ranks[s.id]||0]));
  const bonus=f.system==='nc'?{Corpo:'persuasion',Streetkid:'stealth',Nomad:'driving'}[f.species]:f.system==='br'?(f.species==='Human'?'empathy':'melee'):(/Elf/.test(f.species)?'perception':/Dwarf/.test(f.species)?'lore':/Hobbit/.test(f.species)?'stealth':/Dúnadan|Woodman/.test(f.species)?'travel':'courage');
  if(bonus&&['nc','me','br'].includes(f.system))skills[bonus]++;
- return {name:f.name.trim(),arch:f.arch,job:f.setting&&f.arch!=='custom'?{name:ar.name,text:ar.summary}:null,system:f.system,species:f.system==='nc'?'Human':f.species,lifepath:f.system==='nc'?f.species:undefined,gender:f.gender,scores,attrs:scores,skills,hp,hpMax:hp,credits:f.system==='nc'?500:20,meters:{pressure:0},inv:ar.gear.map(id=>({id,qty:1})),...(f.arch==='custom'?{customClass:{name:f.customName?.trim(),description:f.customDescription?.trim()}}:{})};
+ return {name:f.name.trim(),arch:f.arch,job:f.setting&&f.arch!=='custom'?{name:ar.name,text:ar.summary}:null,system:f.system,species:f.system==='nc'?'Human':f.species,lifepath:f.system==='nc'?f.species:undefined,gender:f.gender,scores,attrs:scores,skills,hp,hpMax:hp,credits:policy.start,meters:{pressure:0},inv:ar.gear.map(id=>({id,qty:1})),...(f.arch==='custom'?{customClass:{name:f.customName?.trim(),description:f.customDescription?.trim()}}:{})};
 }
-function realmRoll(sh,id,dc,npc){
- const r=systems[sh.system],skill=r.skills.find(s=>s.id===id);
- const dice=[{sides:r.die,value:d(r.die)}];
- if(sh.system==='br'||sh.system==='free6'||(sh.system==='me'&&!npc&&sh.skills[id]>0))dice.push({sides:6,value:d(6)});
- const modifier=npc?3:mod(sh,id),total=dice.reduce((n,x)=>n+x.value,modifier);
- return {label:skill.name,expr:dice.map(x=>'1d'+x.sides).join('+')+' '+fmt(modifier),modifier,total,dc:r.dc[dc],dice,degree:total>=r.dc[dc]?'success':'fail'};
-}
-function realmPlan(c,action){
- const sh=c.sheet,r=systems[sh.system];
+function realmSkill(sh,action){
  const words=[
  ['locks',/pick.*lock|crochet/i],['arcana',/spell|magic|sortilège|cast a/i],['survival',/forage|surviv|hunt|chass/i],['performance',/perform|sing|chant/i],['investigation',/fouill|inspect|investig|examin/i],
  ['breach',/breach|subnet/i],['quickhacking',/quickhack|hack|pirat/i],['melee',/sword|blade|épée|ép[eé]e|dagger|katana/i],['investigation',/investig|enquêt|search|fouill/i],['forensics',/analy|autops/i],['interrogation',/interrog/i],['archery',/arrow|bow|flèche|tir à l.arc/i],['travel',/track|pist|travers|cross the/i],['courage',/rally|ralli|brav/i],['healing',/heal|soign/i],['lore',/decipher|déchiffr/i],['driving',/drive|condui/i],['engineering',/repair|répar/i],['empathy',/comfort|rassur/i],...actionRules];
  const mapped={blasters:isDn(sh.system)?(/attack|attaque|combat/i.test(action)?'melee':'archery'):sh.system.startsWith('free')?'ranged':sh.system==='me'?(/attack|attaque|combat/i.test(action)?'melee':'archery'):'firearms',tech:sh.system==='nc'?'breach':'technology',deception:'persuasion'};
  const skill=words.find(([k,re])=>re.test(action)&&Object.hasOwn(sh.skills,mapped[k]||k))?.[0];
- if(!skill)return false;
- const id=mapped[skill]||skill;
+ return skill?mapped[skill]||skill:null;
+}
+function realmPlan(c,action){
+ const sh=c.sheet,r=systems[sh.system],id=realmSkill(sh,action);
+ if(!id)return false;
  if(!canRoll(sh,id)){ui.msg={bad:1,t:'Equip a cyberdeck first.'};render();toast('Equip a cyberdeck first.');return true}
- const combat=['melee','archery','firearms'].includes(id);
- const cost=c.setup.setting?Number(c.setup.setting.cost):combat?2:0;
+ const combat=['melee','archery','firearms','ranged'].includes(id);
+ const baseLoss=c.setup.setting?Number(c.setup.setting.cost):combat?2:0;
+ const cost=combat?combatLoss(sh,baseLoss):baseLoss;
  c.pendingCheck={action,skill:id,dc:c.setup.setting?.level||'moderate',stakes:action+(isDn(sh.system)&&weapon(id)?' · A surviving foe strikes back.':' · Failure raises '+r.pressure+(cost?' and costs '+cost+' HP.':'.'))};
  save();render();return true;
 }
-function canRoll(sh,id){return id!=='quickhacking'||sh.inv.some(i=>i.id==='custom:Cyberdeck')}
+
 
 const periodFor=f=>availablePeriods(f).find(p=>p.name===f.answers?.period);
 for(const [id,name,base,skills,summary] of [["republic_pathfinder", "Republic Pathfinder", "mechanic", ["survival", "perception", "tech"], "Survey new routes and make first contact."], ["hunter", "Hunter", "bounty_hunter", ["survival", "stealth", "perception"], "Follow quarry through unfamiliar terrain."], ["nihil_marauder", "Nihil Marauder", "smuggler", ["piloting", "blasters", "deception"], "Ambush convoys and escape through hidden routes."], ["republic_agent", "Republic Agent", "agent", ["perception", "persuasion", "tech"], "Investigate threats to the Senate."], ["separatist_agent", "Separatist Agent", "agent", ["deception", "stealth", "tech"], "Recruit informants for the Separatist cause."], ["dark_jedi", "Dark Jedi", "sith", ["force", "melee", "deception"], "Use forbidden teachings outside the Jedi Order."], ["clone_trooper", "Clone Trooper", "mandalorian", ["blasters", "survival", "medicine"], "Coordinate fire and protect your squad."], ["jedi_survivor", "Jedi Survivor", "jedi", ["force", "stealth", "perception"], "Hide your training while protecting fugitives."], ["partisan_fighter", "Partisan Fighter", "bounty_hunter", ["stealth", "blasters", "tech"], "Sabotage occupation forces behind the lines."], ["isb_agent", "ISB Agent", "agent", ["perception", "deception", "persuasion"], "Trace dissident networks for Imperial Security."], ["inquisitor", "Inquisitor", "sith", ["force", "perception", "melee"], "Track fugitives trained in the Force."], ["force_sensitive", "Force Sensitive", "jedi", ["force", "perception", "survival"], "Sense danger without formal Jedi training."], ["rebel_spy", "Rebel Spy", "agent", ["stealth", "deception", "tech"], "Extract intelligence from Imperial installations."], ["rebel_fighter", "Rebel Fighter", "bounty_hunter", ["blasters", "piloting", "survival"], "Strike Imperial targets and extract allies."], ["jedi_apprentice", "Jedi Apprentice", "jedi", ["force", "perception", "persuasion"], "Recover fragments of Jedi teaching under a mentor."], ["ranger", "Ranger", "bounty_hunter", ["perception", "survival", "blasters"], "Patrol remote settlements and track fugitives."], ["death_trooper", "Death Trooper", "mandalorian", ["blasters", "stealth", "perception"], "Guard remnant officers and conduct covert raids."], ["dark_cultist", "Dark Cultist", "sith", ["force", "deception", "survival"], "Seek forbidden relics and interpret visions."], ["spy", "Spy", "agent", ["deception", "perception", "stealth"], "Uncover covert supply chains."], ["trooper", "Trooper", "mandalorian", ["blasters", "melee", "survival"], "Hold a position under heavy fire."]]){
@@ -3852,7 +4464,7 @@ const prompts=[
 function adventureBrief(f){
  const top='<div class="gm-top"><button class="gm-btn" data-act="eras">← Settings</button><h2>'+esc(f.era[0])+' · Your adventure</h2></div>';
  if(!f.roleChosen)return top+'<p class="gm-muted">Choose who controls the story.</p><div class="gm-list gm-suggestions">'+
-   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates, runs NPCs and offers choices.</p><button class="gm-btn primary" data-act="role-player">Play as player</button></article>'+
+   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn primary" data-act="role-player">Play as player</button></article>'+
    '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn primary" data-act="role-gm">Run the game</button></article></div>';
  const host=f.answers.role==='gm';
  const selectors=prompts.map(([id,label,options])=>{
@@ -3867,12 +4479,13 @@ function adventureBrief(f){
  '<div class="gm-row"><label>Story tone<select data-brief="tone">'+opt(tones,f.answers.tone||quick.tone)+'</select></label><label>Campaign length<select data-brief="duration">'+opt(durations,f.answers.duration||quick.duration)+'</select></label></div>'+selectors+
  '<label>'+(host?'Adventure premise':'What do you want, and why?')+'<textarea rows="3" maxlength="400" data-brief="motivation" placeholder="Optional">'+esc(f.answers.motivation||'')+'</textarea></label>'+
  '<label>'+(host?'World notes for the players':'Anything else the GM should know?')+'<textarea rows="3" maxlength="400" data-brief="background" placeholder="Optional">'+esc(f.answers.background||'')+'</textarea></label>'+
- '<label>'+(host?'AI players':'Game Master')+'<select data-brief="provider">'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Gemini'],['ollama','Local · Ollama']],f.answers.provider)+'</select></label>'+
+ '<label>'+(host?'AI players':'Game Master')+'<select data-brief="provider">'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Open WebUI'],['ollama','Local · Ollama']],f.answers.provider)+'</select></label>'+
  '<button class="gm-btn primary" data-act="'+(host?'host-start':'hero')+'">'+(host?'Open GM session':'Create character →')+'</button></section>';
 }
 async function startOpening(c){
  if(ui.models===undefined || ui.modelProvider!==gmProvider() || !ui.models.length) await loadGMModels();
  if(cur()!==c || ui.view!=='play' || !ui.models?.length || c.scene.length)return;
+ if(gmProvider()==='gemini'&&!ui.models.includes(c.model)&&!ui.models[0].toLowerCase().replace(/[^a-z0-9]/g,'').includes('gemini35flashlite'))return;
  c.model=ui.models.find(m=>m===c.model) || ui.models[0];
  save();
  return playTurn(c,'');
@@ -3880,7 +4493,7 @@ async function startOpening(c){
 const gmCards=[
  ['dnd','Dungeons & Dragons','Choose your edition and a corner of the Forgotten Realms. From the iron crisis to the crowded gates of Baldur’s Gate, the Sword Coast changes with each generation.'],
   ['starwars','Star Wars','From crowded spaceports to forgotten temples, smugglers and Force users navigate a galaxy divided by war and shifting loyalties.'],
-  ['middle','Middle-earth','Beyond the warm light of village inns, ancient roads wind through ruined kingdoms. Companionship and small acts of courage keep the growing shadow at bay.'],
+  ['middle','Middle-Earth','Beyond the warm light of village inns, ancient roads wind through ruined kingdoms. Companionship and small acts of courage keep the growing shadow at bay.'],
   ['cyberpunk','Cyberpunk','Investigate memories in the rain of Los Angeles, 2037, or build a reputation among the mercenaries of Night City, 2077.']
  ];
 function campaignMood(c){if(c.setup?.profile?.instant)return c.setup.profile.context||c.setup.profile.atmosphere||'Narrator’s choice';if(c.setup?.guide?.description)return c.setup.guide.description.slice(0,200);if(c.setup?.setting)return c.setup.setting.description.slice(0,200);
@@ -3904,7 +4517,7 @@ const worldOptions=()=>[...cards().map(x=>[x.id,x.name]),...Object.entries(world
 function commitLibrary(patch){
  const old=Object.fromEntries(Object.keys(patch).map(k=>[k,S[k]]));
  Object.assign(S,patch);
- if(save())return true;
+ if(save('Campaign library'))return true;
  Object.assign(S,old);return false;
 }
 function saveStock(id,x){return commitLibrary({catalog:{...S.catalog,[id]:x}})}
@@ -3943,7 +4556,7 @@ function bindCardDrag(el){
  })
 }
 const tile=(kind,i)=>`<article class="gm-card gm-sortable" draggable="true" tabindex="0" data-gm-stack="${kind}" data-gm-index="${i}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"><span class="gm-grip" title="Drag to reorder · Alt + ← / →">⠿</span>`;
-const libraryButton=(act,id,label)=>`<button class="gm-btn" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
+const libraryButton=(act,id,label)=>`<button class="gm-btn${label==='New Game'?' primary':''}" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
 function presets(){
  const hidden=gmCards.filter(([id])=>changes(id).hidden);
  return '<div class="gm-list gm-suggestions">'+cards().map((x,i)=>tile('world',i)+
@@ -3960,7 +4573,7 @@ function draftView(){
  const content=q?
  '<p class="gm-muted">Everything is optional. Leave a field blank for the narrator to decide.</p>'+
  inputFor('context','Context',1600,true,'Where and when does the story begin?')+inputFor('atmosphere','Atmosphere',500,true,'Quiet suspense, absurd comedy, slow-burn horror…')+inputFor('party','Character or group',1200,true,'Who are you playing? What do they want?')+
- '<div class="gm-row">'+pickFor('language','Language',[['English','English'],['Français','Français']])+pickFor('provider','Narrator',[['auto','Auto · Cloud → Local'],['ollama','Local · Ollama'],['gemini','Gemini via Open WebUI']])+'</div><small>One shared sheet · d20 · no setting saved</small>':
+ '<div class="gm-row">'+pickFor('language','Language',[['English','English'],['Français','Français']])+pickFor('provider','Narrator',[['auto','Auto · Cloud → Local'],['ollama','Local · Ollama'],['gemini','Cloud · Open WebUI']])+'</div><small>One shared sheet · d20 · no setting saved</small>':
  inputFor('name',stockMode?'Setting name':'Campaign title',100)+
  (stockMode?inputFor('description','World & atmosphere',1600,true)+inputFor('opening','Opening instructions',600,true):
  inputFor('character','Character or group name',60)+inputFor('bio','Biography',1200,true)+(ui.view==='runEdit'?pickFor('gender','Gender',genders)+
@@ -3971,7 +4584,7 @@ function draftView(){
  return `<div class="gm-top">${libraryButton(q?'full-form':'home','',q?'← Add setting':'← Campaigns')}<h2>${q?'Quick setting':stockMode?'Edit setting':'Edit campaign'}</h2></div><section class="gm-form gm-card gm-draft">${content}${msg()}<div class="gm-row"><button class="gm-btn primary" data-act="commit-draft">${q?'Start adventure':'Save changes'}</button>${q?libraryButton('expand-quick','','Continue in full editor'):''}</div></section>`
 }
 function quickGame(x){
- if(['gemini','auto'].includes(x.provider)&&!confirm('Allow campaign context to be sent to configured cloud providers? Provider charges may apply.'))return;
+ if(['gemini','auto'].includes(x.provider)&&!gmConfirm('Cloud access','Allow campaign context to be sent to configured cloud providers? Provider charges may apply.'))return;
  const t=ui.template;
  const profile={language:x.language,provider:x.provider,instant:true,party:x.party.trim(),atmosphere:x.atmosphere.trim(),context:x.context.trim()};
  const title=x.context.trim().split('\n')[0].slice(0,64)||'Quick adventure '+(S.campaigns.length+1);
@@ -3991,14 +4604,14 @@ function catalogAction(a,id){
   }
   ui.view='setting'
  }else if(a==='edit-stock'||a==='reset-stock'){
-  if(a==='reset-stock'&&!confirm('Load the original defaults? Save changes to apply.'))return;
+  if(a==='reset-stock'&&!gmConfirm('Reset setting','Load the original defaults? Save changes to apply.'))return;
   const [,name,description]=stock(id);
   ui.draft={id,name,description,opening:'',rules:'',tone:'epic',duration:'campaign',lines:'',veils:'',...(a==='edit-stock'?changes(id):{})};ui.view='stock'
  }else if(a==='branch-stock'){
   const {name,description,rules,opening,tone,duration,lines,veils}=x;
   ui.template={...newSetting(),atlasKey:x.atlasKey,atlasName:x.atlasName,name:(name+' variant').slice(0,60),description,rules,opening,tone,duration,lines,veils};ui.view='setting'
  }else if(a==='hide-stock'||a==='restore-stock'){
-  if(a==='hide-stock'&&!confirm('Remove this setting from Game Master? Existing campaigns remain playable. You can restore the setting later.'))return;
+  if(a==='hide-stock'&&!gmConfirm('Hide setting','Remove this setting from Game Master? Existing campaigns remain playable. You can restore the setting later.'))return;
   if(saveStock(id,{...changes(id),hidden:a==='hide-stock'})&&quick.world===id)quick.world='custom';
  }else if(a==='edit-run'){
   const c=S.campaigns.find(v=>v.id===id);if(!c)return;
@@ -4021,7 +4634,7 @@ function catalogAction(a,id){
  render()
 }
 const abilities=['Strength','Dexterity','Constitution','Intelligence','Wisdom','Charisma'];
-function defenses(sh){if(isDn(sh.system))return {HP:sh.hpMax,AC:sh.ac,THAC0:sh.thac0,BAB:sh.bab};if(sh.system)return {HP:sh.hpMax};
+function defenses(sh){if(isDn(sh.system))return {HP:sh.hpMax,AC:effectiveAC(sh),THAC0:sh.thac0,BAB:sh.bab};if(sh.system)return {HP:sh.hpMax};
  return {Vitality:sh.hpMax,Defense:guard(sh),Fortitude:2+sh.attrs.grit,Reflex:2+sh.attrs.reflex,Will:2+sh.attrs.insight};
 }
 function portrait(value){
@@ -4124,7 +4737,7 @@ function creation(){
  <div class="gm-classes" role="group" aria-label="Class">${classesFor(f).map(a=>
    `<button type="button" class="gm-btn" data-role="${a.id}" data-act="class" data-id="${a.id}" aria-pressed="${f.arch===a.id}">${a.id==='bounty_hunter'?'Bounty Hunter':esc(a.name)}</button>`).join('')}</div>
  ${f.arch==='custom'?customFields(f):'<p>'+esc(selectedRole(f).summary)+'</p>'}
- <div class="gm-recommended" role="status">${esc(f.arch==='bounty_hunter'?'Bounty Hunter':selectedRole(f).name)} · Recommended<br>${recommendations(f)}</div>
+ 
  <h3>Attributes</h3><p class="gm-budget"><b>${balance(f)} / ${budget(f)} points left</b> · ${f.system?'Scores '+systems[f.system].min+'–'+systems[f.system].max:'Scores 8–18'}</p><button class="gm-btn" data-act="reset-scores">Reset to class defaults</button><p class="gm-muted">Selecting a class restores its recommended scores. Use − to free points, then + to spend them. ${isDn(f.system)?'Base scores shown with ancestry bonuses. Higher scores can cost more points.':f.system?'Each increase costs one point.':'+1 costs 1 up to 14, 2 up to 16, then 3.'}${f.species==='Droid'?' Droids have no Constitution.':''}</p>${stats(sh,true,balance(f))}</section>
  <section class="gm-card"><h3>${esc(periodFor(f)?.dates || f.era[1])}</h3><p>${esc(periodFor(f)?.context || f.era[2] || f.era[1])}</p><h3>Training</h3>${f.system?'<p class="gm-muted">Vitality '+sh.hpMax+' · '+systems[f.system].pressure+' 0 · '+sh.credits+' '+esc(f.setting?.money||systems[f.system].money)+'</p>':''}
  ${(systems[f.system]?.skills||SK).filter(s=>sh.skills[s.id]).map(s=>'<p>'+esc(s.name)+' '+fmt(mod(sh,s.id))+'</p>').join('')}
@@ -4146,7 +4759,7 @@ async function readPortrait(file, target=ui.hero){
   ctx.fillStyle='#08121c';ctx.fillRect(0,0,420,420);
   ctx.drawImage(bitmap,(420-width)/2,(420-height)/2,width,height);
   bitmap.close();
-  f.photo=canvas.toDataURL('image/jpeg',.84);
+  f.photo=canvas.toDataURL('image/jpeg',.84);gmLog('Portrait · Image processed',false);
   ui.msg=null;
  }catch{gmLog('Portrait · Could not read image');ui.msg={bad:1,t:'Choose a readable JPEG or PNG.'}}
  finally{f.loading=false;if(f===ui.hero||f===ui.draft)render()}
@@ -4174,7 +4787,7 @@ function launchCampaign(setup,sheet){
   ui.view='play';
   ui.panel=null;
   ui.showLog=false;
-  save();
+  save('Create campaign');
   return camp;
 }
 function episode(c){
@@ -4182,18 +4795,31 @@ function episode(c){
   return [
     'Last scene · '+(readableScene(turn?.narration).replace(/\s+/g,' ').slice(0,220) || 'The adventure is about to begin.'),
     'Situation · '+[st.location,st.objective].filter(Boolean).join(' — '),
-    'Next · '+(c.pendingCheck?'Resolve the pending check.':turn?.choices?.[0] || 'Choose a first action.')
+    'Next · '+(c.pendingCheck?'Resolve the pending check.':(c.provider==='gemini'&&turn?.choices?.[0]) || 'Write your next action.')
   ].join('\n');
 }
-function exportEpisode(c){
+function encodeCampaign(c,mapFiles=[]){
+ const bytes=new TextEncoder().encode(JSON.stringify({v:1,campaigns:[c],mapFiles}));
+ let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return btoa(binary);
+}
+function decodeCampaign(encoded){
+ return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))));
+}
+function markdownState(c,mapFiles=[]){return '\n\n<!-- vi-studio-gm-state-v1:'+encodeCampaign(c,mapFiles)+' -->\n'}
+async function exportEpisode(c){
+  let mapFiles;
+  try{mapFiles=await collectBackupMaps({campaigns:[c]})}
+  catch{ui.msg={bad:1,t:'Could not export all campaign maps.'};gmLog('Markdown export · Map collection failed');render();return}
+  gmLog('Export · Markdown requested',false);
   if(hosted(c)){
-    const md=['# '+c.name,'',...(c.hostTurns||[]).flatMap(t=>['## Narration',t.narration,'',...t.decisions.map((v,i)=>'- '+(c.hostPlayers[i]?.name||'Player')+' · '+v.action+' — '+v.reason),''])].join('\n');
+    const md=['# '+c.name,'',...(c.hostTurns||[]).flatMap(t=>['## Narration',t.narration,'',...t.decisions.map((v,i)=>'- '+(c.hostPlayers[i]?.name||'Player')+' · '+v.action+' — '+v.reason),''])].join('\n')+markdownState(c,mapFiles);
     const link=document.createElement('a'),url=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));
     link.href=url;link.download=c.name.replace(/[^\p{L}\p{N}-]+/gu,'-')+'.md';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
   }
   const md=['# '+c.name,'',c.recap || episode(c),'',...(c.scene || []).flatMap(t=>
     [t.action?'### Action · '+t.action:'### Opening', '', readableScene(t.narration), '']),
-    '## Decision and dice journal','',...c.journal.slice().reverse().filter(e=>e.kind!=='scene').map(e=>'- '+(e.actor?e.actor+' · ':'')+e.text)].join('\n');
+    '## Decision and dice journal','',...c.journal.slice().reverse().filter(e=>e.kind!=='scene').map(e=>'- '+(e.actor?e.actor+' · ':'')+e.text)].join('\n')+markdownState(c,mapFiles);
   const link=document.createElement('a');
   const url=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));
   link.href=url;
@@ -4219,10 +4845,9 @@ let campaignsExpanded=true;
 function vHome(){
   return '<div class="gm-head"><h2>Game Master</h2>'+gmVersion+'</div>'+launchBar()+presets()+msg()+
   '<details class="gm-campaigns" data-campaigns '+(campaignsExpanded?'open':'')+'><summary>My campaigns · '+S.campaigns.length+'</summary><div class="gm-campaign-grid">'+(S.campaigns.map((c,i)=>tile('run',i)+'<h3>'+esc(c.name)+'</h3><p>'+esc(campaignMood(c))+'</p><p class="gm-muted">'+esc(c.sheet.name)+', '+esc(classOf(c.sheet).name)+' · '+c.journal.length+' journal entries</p>'+
-    '<div class="gm-row"><button class="gm-btn primary" data-act="open" data-id="'+esc(c.id)+'">Continue</button>'+libraryButton('edit-run',c.id,'Edit')+libraryButton('del',c.id,'Delete')+'</div></article>').join('')||
+    '<div class="gm-row"><button class="gm-btn primary" data-act="open" data-id="'+esc(c.id)+'">Continue</button><details class="gm-card-options"><summary aria-label="Campaign options">⋯</summary><div>'+libraryButton('edit-run',c.id,'Edit')+libraryButton('del',c.id,'Delete')+'</div></details></div></article>').join('')||
     '<p class="gm-muted">No campaign yet. Create one to build your character and start playing.</p>')+'</div></details>'+
-  '<div class="gm-row"><button class="gm-btn" data-act="export">Export backup</button><button class="gm-btn" data-act="import">Import backup</button>'+
-  '<input type="file" data-file accept="application/json,.json" hidden></div>'}
+  ''}
 function vNew(){
   if(ui.hero) return creation();
   if(ui.express) return '<div class="gm-head"><h2>New Game</h2><p>'+esc(worlds[quick.world][0])+'</p></div>'+
@@ -4242,26 +4867,83 @@ function vNew(){
   A.map(a=>'<label>'+esc(a.name)+'<select data-a="'+a.id+'">'+vals.map(v=>'<option value="'+v+'"'+(f.attrs[a.id]===v?' selected':'')+'>'+fmt(v)+'</option>').join('')+'</select></label>').join('')+'</div></fieldset>'+
   '<div class="gm-row"><button class="gm-btn primary" data-act="create">Create campaign</button><button class="gm-btn" data-act="home">Cancel</button></div></div>'}
 const steps=(k,list)=>list.map(n=>'<button class="gm-btn" data-act="adj" data-k="'+k+'" data-n="'+n+'" aria-label="'+(n>0?'Add ':'Remove ')+Math.abs(n)+'">'+fmt(n)+'</button>').join('');
-async function sceneRequest(data){
-  const operation=data.op==='models'?'Load models':'Narration';
-  const provider=({gemini:'Gemini / Open WebUI'})[data.provider]||'Ollama';
+function gmModelName(model){
+ return String(model||'').replace(/[^a-z0-9._:/-]/gi,'').slice(0,70);
+}
+function logGMTrace(trace,tag){
+ if(!Array.isArray(trace))return;
+ for(const row of trace){
+  const stage=({catalog:'Model list',generation:'Generation',scene:'Scene check'})[row.stage];
+  if(!stage||!['ok','limit','error','obstacle','combat','cleaned','conflict'].includes(row.status))continue;
+  const parts=[tag,stage,row.status];
+  if(['hit','miss','refresh'].includes(row.cache))parts.push('cache '+row.cache);
+  if(Number.isFinite(row.ms))parts.push(row.ms+' ms');
+  if(Number.isFinite(row.input))parts.push('in '+row.input);
+  if(Number.isFinite(row.output))parts.push('out '+row.output);
+  if(row.stage==='generation'&&row.ms>0&&Number.isFinite(row.output))parts.push('end-to-end '+Math.round(row.output*10000/row.ms)/10+' tok/s');
+  gmLog(parts.join(' · '),row.status==='error');
+ }
+}
+function logLocalTurns(stats,model,tag){
+ if(!Array.isArray(stats))return;
+ const name=gmModelName(model);
+ for(const [index,row] of stats.entries()){
+  const parts=[tag,name,index?'Retry':'Turn',row.outcome,'ctx '+row.ctx];
+  const add=(label,n,unit='')=>{if(Number.isFinite(n))parts.push(label+' '+n+unit)};
+  add('total',row.elapsedMs,' ms');add('load',row.loadMs,' ms');
+  add('prompt',row.promptMs,' ms');add('generation',row.generationMs,' ms');
+  add('in',row.input);add('out',row.output);add('cap',row.limit);
+  if(row.diagnosis)parts.push('Ollama '+row.diagnosis);
+  if(row.generationMs>0)add('speed',Math.round(row.output*10000/row.generationMs)/10,' tok/s');
+  gmLog(parts.join(' · '),false);
+ }
+}
+
+function gmRankModels(models,provider){
+ const preferred=m=>provider==='ollama'?/^gemma3:4b(?:$|-)/i.test(m):/gemini35flashlite/i.test(m.replace(/[^a-z0-9]/gi,''));
+ return [...new Set(models)].filter(m=>typeof m==='string'&&!/:batch$/i.test(m)).sort((a,b)=>Number(preferred(b))-Number(preferred(a)));
+}
+function gmProfile(){
+ try{const p=localStorage.getItem('vi.gm.profile');if(['Fast','Immersive'].includes(p))return p}catch{}
+ return 'Balanced'
+}
+function gmProfilePicker(waiting){
+ return '<label>Generation profile<select data-gm-profile'+disabled(waiting)+'>'+opt(['Fast','Balanced','Immersive'].map(v=>[v,v]),gmProfile())+'</select></label>'
+}
+async function sceneRequest(data,fallback=false){
+  data={...data,profile:gmProfile()};
+  if(data.context?.campaignMemory)gmLog('Memory · '+data.provider+' · '+data.op+' · '+data.context.campaignMemory.recent.length+' records',false);
+  const operation=({models:'Load models',turn:data.context?.continuing?'Continue narration':'Narration',players:'Generate players',player_decision:'Player decision'})[data.op];
+  const provider=({gemini:/gemini/i.test(data.model||'')?'Gemini / Open WebUI':'Open WebUI'})[data.provider]||'Ollama';
   const started=Date.now();
-  const label=()=>operation+' · '+provider+' · '+(Date.now()-started)+' ms';
+  const id='#'+started.toString(36).slice(-5)+'-'+(++gmSequence);
+  const title=[id,operation,provider,gmModelName(data.model),data.profile].filter(Boolean).join(' · ');
+  const label=()=>title+' · '+(Date.now()-started)+' ms';
+  gmLog(title+(fallback?' · Fallback':'')+' · Started',false);
   try{
-    const reply=await api('/api/game-master',{method:'POST',body:JSON.stringify(data)});
+    const reply=await api('/api/game-master',{method:'POST',body:JSON.stringify({...data,technical:true})});
+    logGMTrace(reply?.gmTrace,id);
+    logLocalTurns(reply?.gmStats,data.model,id);
+    if(reply){delete reply.gmStats;delete reply.gmTrace}
     if(data.op==='models'){
       if(!Array.isArray(reply?.models)) throw new SyntaxError();
+      gmLog(id+' · Available models · '+reply.models.length,false);
       if(!reply.models.length){
         gmLog(label()+' · No compatible model found');
         return reply;
       }
+    }else if(data.op==='players'||data.op==='player_decision'){
+      const rows=data.op==='players'?reply?.players:reply?.decisions;
+      if(!Array.isArray(rows)||rows.length!==data.context.count)throw new SyntaxError();
     }else if(!reply?.narration || !Array.isArray(reply.choices)) throw new SyntaxError();
-    gmLog(label()+' · OK',false);
+    gmLog(label()+' · HTTP 200 · OK',false);
     return reply;
   }catch(error){
+    logGMTrace(error.gmTrace,id);
+    logLocalTurns(error.gmStats,data.model,id);
     const reasons={
-      gm_turn:'Incomplete or invalid model reply',gm_context:'Campaign context too large',
-      gm_key:'Missing Open WebUI key',gm_model:'Model unavailable',gm_cloud:'Gemini request failed',
+      gm_conflict:'Narrative contradiction',gm_repeat:'Repeated scene rejected',gm_turn:'Incomplete or invalid model reply',gm_context:'Campaign context too large',
+      gm_key:'Missing Open WebUI key',gm_model:'Model unavailable',gm_cloud:'Open WebUI request failed',
       gm_http:'Ollama request rejected',gm_timeout:'Ollama timed out',gm_offline:'Ollama unreachable',
       gm_invalid:'Unreadable Ollama reply',openwebui_auth:'Open WebUI access denied',
       openwebui_unavailable:'Open WebUI unreachable',credential_missing:'Missing Open WebUI key'
@@ -4286,7 +4968,7 @@ function campaignDraft(c){
 function gmProvider(){
   return cur()?.provider==='groq'?'auto':['gemini','auto'].includes(cur()?.provider)?cur().provider:'ollama';
 }
-async function loadGMModels(){
+async function loadGMModels(refresh=false){
   const provider=gmProvider();
   const request=Symbol();
   ui.modelRequest=request;
@@ -4298,27 +4980,27 @@ async function loadGMModels(){
   try{
     let result;
     if(provider==='auto'){
-      const providers=['gemini','ollama'];
+      const order=gmAutoOrder();const providers=order==='local-only'?['ollama']:order==='local'?['ollama','gemini']:['gemini','ollama'];
       let supported=false;
       const results=await Promise.all(providers.map(async p=>{
         try{
-          const r=await sceneRequest({op:'models',provider:p});
+          const r=await sceneRequest({op:'models',provider:p,refresh});
           if(r.playersVersion===2)supported=true;
-          const models=p==='ollama'?r.models.filter(m=>/^gemma3:4b(?:$|-)/i.test(m)):r.models;
+          const models=gmRankModels(r.models,p).slice(0,1);
           return models.map(m=>p+'::'+m);
         }catch{return []}
       }));
-      result={playersVersion:supported?2:0,models:results.flatMap((list,i)=>i===2?list.sort((a,b)=>Number(!a.includes('gemma3'))-Number(!b.includes('gemma3'))):list)};
+      result={playersVersion:supported?2:0,models:results.flat()};gmLog('Auto routing · '+order+' · '+result.models.map(gmModelName).join(' → '),false);
     }else{
-      result=await sceneRequest({op:'models',provider});
-      if(provider==='ollama')result.models=result.models.filter(m=>!/^qwen/i.test(m));
+      result=await sceneRequest({op:'models',provider,refresh});
+      
     }
     if(ui.modelRequest===request){
       ui.models=result.models;
       if(provider!=='auto')ui.playerSupport=result.playersVersion===2;
       else ui.playerSupport=result.playersVersion===2;
       const c=cur();
-      if(c && provider!=='auto' && !ui.models.includes(c.model)){c.model=ui.models[0]||'';save()}
+      if(c && provider!=='auto' && !ui.models.includes(c.model)){c.model=provider==='gemini'?(ui.models.find(m=>m.toLowerCase().replace(/[^a-z0-9]/g,'').includes('gemini35flashlite'))||''):ui.models[0]||'';save()}
     }
   }catch(error){
     if(ui.modelRequest===request) ui.modelError=error.message;
@@ -4334,16 +5016,21 @@ function readableScene(text){
   return String(text || '').split(/(?:^|<start_of_image>)\s*(?:turns played\s*:|dice roll\s*:|\d+\s+credits awarded|1[.)]\s+)/im)[0]
     .replace(/<(?:start|end)_of_image>/gi,' ').trim().replace(/\}+$/,'');
 }
-const journalFilters=[['all','All'],['scene','Narration'],['decision','Decisions'],['roll','Dice'],['event','World'],['note','Notes'],['direction','Director']];
+const journalFilters=[['all','All'],['scene','Narration'],['decision','Decisions'],['roll','Dice'],['damage','Damage'],['event','World'],['note','Notes'],['direction','Director']];
+function journalEvents(c){
+ const turns=[...(c.scene||[]),...(c.resolved?.started?[c.resolved]:[])];
+ const events=c.journal.slice().reverse().concat(turns.filter(t=>t.action).map(t=>({t:t.started||t.t,kind:'decision',text:t.action})));
+ const order=e=>e.kind==='decision'?-1:e.kind==='scene'?1:0;
+ return events.sort((a,b)=>a.t-b.t || order(a)-order(b));
+}
 function logView(c){
-  const events=c.journal.slice().reverse().concat((c.scene||[]).filter(t=>t.action).map(t=>({t:t.t,kind:'decision',text:t.action})));
-  events.sort((a,b)=>a.t-b.t);
+  const events=journalEvents(c);
   const filter=ui.journalFilter||'all';
   const visible=events.filter(e=>filter==='all'||e.kind===filter);
-  const rows=visible.map(e=>`<li class="gm-kind-${esc(e.kind)} deg-${esc(e.degree||'')}"><time>${new Date(e.t).toTimeString().slice(0,5)}</time><span><b>${esc(e.kind==='roll'?(e.actor||c.sheet.name):e.kind==='decision'?'Decision':e.kind==='event'?'World':e.kind==='scene'?'Narration':e.kind==='direction'?'Director':'Note')}</b> · ${esc(e.text)}</span></li>`).join('');
+  const rows=visible.map(e=>`<li class="gm-kind-${esc(e.kind)} deg-${esc(e.degree||'')}"><time>${new Date(e.t).toTimeString().slice(0,5)}</time><span><b>${esc(e.kind==='roll'?(e.actor||c.sheet.name):e.kind==='decision'?'Decision':e.kind==='damage'?'Damage':e.kind==='event'?'World':e.kind==='scene'?'Narration':e.kind==='direction'?'Director':'Note')}</b> · ${esc(e.text)}</span></li>`).join('');
   return `<section class="gm-card gm-ledger"><h3>Journal</h3><label>Filter <select data-journal-filter aria-label="Filter journal">${opt(journalFilters,filter)}</select></label><ol class="gm-log" role="log" tabindex="0">${rows||'<li>No entries in this view.</li>'}</ol>
     <div class="gm-row gm-note"><textarea data-j data-gm-draft="note" rows="1" placeholder="Add a note…">${esc(campaignDraft(c).note||'')}</textarea><button class="gm-btn" data-act="note">Add</button></div>
-    <div class="gm-row gm-note gm-direct"><textarea data-gm-draft="director" rows="2" maxlength="1600" placeholder="Instruction to player…">${esc(campaignDraft(c).director||'')}</textarea><button class="gm-btn" data-act="direct">Queue</button></div>
+    <div class="gm-row gm-note gm-direct"><textarea data-gm-draft="director" rows="2" maxlength="1600" placeholder="Instructions">${esc(campaignDraft(c).director||'')}</textarea><button class="gm-btn" data-act="direct">Queue</button></div>
     ${c.directorQueue?.length?'<div class="gm-direct-queue">'+c.directorQueue.map((v,i)=>'<p>'+esc(v)+' <button class="gm-btn" data-act="unqueue" data-index="'+i+'">Remove</button></p>').join('')+'</div>':''}</section>`;
 }
 const actionRules=[
@@ -4361,40 +5048,230 @@ const actionRules=[
  ['perception',/\b(scan|search|inspect|detect|fouille|inspecte|repère)\b/i]
 ];
 // Resolve explicit self-treatment locally. The narrator receives the committed result.
-function medpacIntent(c,action){
- if(!action || (c.setup?.world && c.setup.world!=='starwars') || c.sheet.system) return false;
- const text=action.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- const named=/\b(medpac|medpack|med pack|stimpack|stimpak|trousse de soins)\b/.test(text);
- const selfHeal=/\b(heal myself|heal me|heal up|soigne moi|me soigner|je me soigne|me guerir)\b/.test(text);
- if(!named&&!selfHeal)return false;
- const negative=/\b(don't|dont|do not|never|not|without|ne pas|ne veux|sans|pas de|could|should|might|if|si je|peut etre)\b/.test(text);
- if(negative)return false;
- const use=/\b(inject|use|apply|take|administer|utilise|utiliser|injecte|injecter|applique|prends|prendre|soigne|heal|healing)\b/.test(text);
- if(!use)return false;
- // Treat a named third party as ambiguous; never silently spend the player's item on them.
- const other=/\b(him|her|them|ally|ally's|friend|teammate|npc|his|their|someone|lui|elle|allie|ami|autrui|sur [a-z]+)\b/.test(text);
- if(/\b(then|puis|and shoot|and attack|et tire|et attaque)\b/.test(text)){ui.msg={bad:1,t:'Enter one mechanical action at a time.'};render();return true}
- if(other){ui.msg={bad:1,t:'Specify who receives the medpac. Self-treatment only is supported here.'};render();return true}
- const sh=c.sheet,entry=sh.inv.find(i=>i.id==='medpac'&&i.qty>0);
- if(!entry){ui.msg={bad:1,t:'No medpac in your inventory.'};render();return true}
- if(sh.hp>=sh.hpMax){ui.msg={t:'Vitality is already full. No medpac used.'};render();return true}
- const point=beforeAction(c,'action'),oldInv=sh.inv.map(i=>({...i})),oldHp=sh.hp;
- const healed=Math.min(5,sh.hpMax-sh.hp);
- sh.hp+=healed;entry.qty--;
- if(!entry.qty)sh.inv=sh.inv.filter(i=>i!==entry);
- point.usedItem='medpac';
- const result='Medpac · +'+healed+' HP → '+sh.hp+'/'+sh.hpMax+' HP · 1 consumed';
- c.journal.unshift({kind:'event',actor:sh.name,text:result,t:Date.now()});
- c.resolved={action,results:[result],success:true};
- rememberAction(c,point);
- if(!save()){
-  sh.hp=oldHp;sh.inv=oldInv;c.journal.shift();delete c.resolved;c.undoSteps.pop();render();return true
+const medpacName=name=>/^med\s*-?\s*pack?$/i.test(name.trim());
+function speculativeAction(action){
+ return /\b(?:don['’]?t|do not|never|ne pas|sans|pas de|if I|si je|refuse to|refuse de|should I|could I|what if|j.hésite|je ne .*pas|je n.*pas)\b/i.test(action||'') ||
+  /^\s*(?:(?:I |je )?(?:ask|tell|discuss|demande|parle)\b|[“"«])/i.test(action||'');
+}
+const plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]/g,' ').replace(/[.!?]+$/,'').trim().replace(/\s+/g,' ').trim();
+const worn=sh=>sh.worn||{armor:sh.inv.filter(i=>i.qty&&item(i.id).guard).sort((a,b)=>item(b.id).guard-item(a.id).guard)[0]?.id};
+function loadout(sh){
+ const names=Object.values(worn(sh)).filter(id=>id&&sh.inv.some(i=>i.id===id)).map(id=>item(id).name);
+ return '<p class="gm-muted">Equipped · '+esc(names.join(', ')||'None')+(sh.cover?' · Cover +'+coverBonus(sh)+' · remaining: '+(sh.coverLeft||1):'')+'</p>';
+}
+function resources(c){
+ const {inv,credits,worn,cover,coverLeft}=c.sheet;
+ return cloneData({inv,credits,worn,cover,coverLeft,hostEnemies:c.hostEnemies,hostDraft:c.hostDraft,
+  allies:(c.hostPlayers||[]).slice(1).map(({sheet:s})=>s)});
+}
+function restoreResources(c,r){
+ for(const k of ['inv','credits','worn','cover','coverLeft'])if(k in r)c.sheet[k]=r[k];else delete c.sheet[k];
+ if(r.hostEnemies)c.hostEnemies=r.hostEnemies;
+ if(r.hostDraft)c.hostDraft=r.hostDraft;
+ if(c.hostPlayers)c.hostPlayers=c.hostPlayers.map((p,i)=>i&&r.allies?.[i-1]?{...p,sheet:r.allies[i-1]}:i?p:{...p,sheet:c.sheet});
+}
+async function applyHostEffects(c){
+ const count=c.hostPlayers?.length||0;
+ if(ui.hostEffectTarget!==-1||count<2)return medpacIntent(c,c.hostDraft?.action,true);
+ const previous=rollSnapshot(c),point=beforeAction(c,'action'),raw=c.hostDraft?.action;
+ if(!raw)return false;
+ point.resources=resources(c);
+ let ok=true,message='';
+ gmBatch=true;
+ try{
+  for(let i=0;i<count;i++){
+   ui.hostEffectTarget=i;ui.msg=null;c.hostDraft={...c.hostDraft,action:raw};
+   if(!await medpacIntent(c,raw,true)||ui.msg?.bad){ok=false;message=ui.msg?.t||'Could not apply effects.';break}
+  }
+ }catch(e){ok=false;message=e.message}
+ finally{gmBatch=false;ui.hostEffectTarget=-1}
+ if(!ok){
+  for(const key of Object.keys(c))if(!Object.hasOwn(previous,key))delete c[key];
+  Object.assign(c,previous);ui.msg={bad:1,t:message};gmLog('All players · Effects rolled back');return true;
  }
- render();
+ c.undoSteps=previous.undoSteps||[];rememberAction(c,point);
+ if(saveRoll(c,previous,'Apply effects to all players'))ui.msg={t:'Effects applied to all players.'};
  return true;
 }
+function medpacIntent(c,raw,host=false){
+ if(!raw||ui.busy||ui.playing||c.pendingCheck||c.intent||c.resolved||speculativeAction(raw)||raw.includes('?'))return false;
+ const parts=plain(raw).split(/\s*(?:[,;]\s*(?:(?:and|then|puis|et)\s+)?|\s+(?:and then|et puis|and|then|puis|et|ensuite)\s+)\s*/).map(s=>s.replace(/^(?:i |je |j )/,'').replace(/^m (injecte|equipe)/,'$1'));
+ const cover=/^(?:take cover|duck behind|hide behind|me mets a couvert|me cache derriere|me mets derriere|prends couverture)\b/;
+ const kind=s=>/^(?:eat|mange|manger)\b/.test(s)?'food':cover.test(s)?'cover':/^(?:buy|purchase|sell|give|pay|repay|rembourse|send|transfer|trade|exchange|donne|achete|vends|paie|paye|transfere|echange|equip|unequip|wear|equipe|desequipe|enfile|drink|bois|consume|consomme|inject|injecte|heal|soigne|me soigne|leave cover|quitte la couverture)\b/.test(s)||/^(?:use|utilise|apply|applique|take|prends|administer) .*?(?:med[ -]?pac|stimpa|trousse|bandage|potion|medkit|maxdoc|herbs|herbes|first aid kit)/.test(s);
+ const skill=s=>shSystem?realmSkill(c.sheet,s):actionRules.find(([,re])=>re.test(s))?.[0];
+ const shSystem=!!c.sheet.system;
+ if(!parts.some(kind)&&!(parts.length>1&&parts.some(skill)))return false;
+ const refuse=t=>{ui.msg={bad:1,t};gmLog('Action · Refused · '+t,false);render();return true};
+ if(parts.length>4||parts.some(s=>/\b(?:not|never|refuse|might|maybe|if|si|pas|sans|pourrais|should|could|would)\b/.test(s)))return refuse('Clarify your intent. Use up to four explicit steps.');
+ const party=cloneData(c.hostPlayers||[]);
+ const targetIndex=host?Math.min(Math.max(0,Number(ui.hostEffectTarget??ui.hostCharacterIndex)||0),Math.max(0,party.length-1)):0;
+ const sh=cloneData(targetIndex?party[targetIndex].sheet:c.sheet),world=cloneData(gameState(c)),foes=cloneData((host?c.hostEnemies:c.enemies)||[]);
+ sh.worn={...worn(sh)};
+ const limits=profile(sh),currency=c.setup?.setting?.money||limits.money;
+ const events=[],outcomes=[],started=Date.now();
+ const paid={...(c.paidCommitments||{})},payments=[];
+ let approval=host,roll,success=true;
+ const fail=t=>{throw Error(t)};
+ function person(name){
+  const allies=host?[c.sheet,...party.slice(1).map(p=>p.sheet)].filter((_,i)=>i!==targetIndex):party.slice(1).map(p=>p.sheet);
+  const found=[...(world.npcs||[]),...allies,...(host?foes:[])].filter(p=>p&&plain(p.name)===name);
+  if(found.length!==1)fail('Specify one known NPC or ally by exact name.');
+  return found[0];
+ }
+ const aliases=new Map(Object.entries({medpack:'medpac','med pack':'medpac','med pac':'medpac','med-pac':'medpac','trousse de soins':'medpac',stimpack:'medpac',stimpak:'medpac','pistolet blaster':'blaster pistol','fusil blaster':'blaster rifle','armure de combat':'combat armor','gilet rembourre':'padded vest','vibrolame':'vibroknife'}));
+ function goods(text,list=sh.inv){
+  const [,count,label]=text.match(/^(?:(\d+|a|an|the|my|un|une|mon|ma|le|la|du|des|les|l) )?(.+)$/);
+  const q=/^\d+$/.test(count)?Number(count):1;
+  if(q<1||q>limits.qty)fail('Quantity outside system limits.');
+  const names=[label,label.replace(/s$/,'')].flatMap(n=>[n,aliases.get(n)]);
+  if(['potion de soin','potion de soins','herbes de soin','trousse de secours'].includes(label))names.push(plain(gear(sh,limits.supply).name));
+  const ids=list.filter(i=>names.includes(plain(item(i.id).name))||names.includes(plain(i.id.replace(/_/g,' '))));
+  if(ids.length!==1)fail('Specify one available item. Check inventory and spelling.');
+  return {id:ids[0].id,q};
+ }
+ function move(bag,g,sign){
+  const row=bag.find(i=>i.id===g.id),n=(row?.qty??0)+sign*g.q;
+  if(!Number.isSafeInteger(n)||n<0||n>999)fail('Insufficient stock or inventory limit.');
+  if(!n)bag.splice(bag.indexOf(row),1);else if(row)row.qty=n;else bag.push({id:g.id,qty:n});
+ }
+ const spend=g=>{if(Object.values(worn(sh)).includes(g.id))fail('Unequip this item first.');move(sh.inv,g,-1)};
+ function money(p,d){
+  const n=p.credits+d;
+  if(!Number.isSafeInteger(n)||n<0||n>9999999||Math.abs(d)>limits.max)fail('Insufficient funds or transfer outside system limits.');
+  p.credits=n;
+ }
+ function step(s,i){
+  const food=s.match(/^(?:eat|mange|manger) (.+)$/);
+  if(food){
+   const g=goods(food[1]),entry=item(g.id),name=plain(entry.name);
+   const edible=/^(?:apples?|pommes?|bread|pain|berries|baies|fruit|fruits|ration[s]?|food|nourriture|meal|repas|banana|banane|cheese|fromage|meat|viande|fish|poisson|rice|riz|nuts|noix|snack[s]?|carrot[s]?|carotte[s]?)$/.test(name);
+   if(!edible)fail('Specify a food item from this character’s inventory.');
+   spend(g);return 'Ate '+g.q+' × '+entry.name+' · '+sh.name
+  }
+  if(cover.test(s)){if(host)fail("Use the defense modifier in a hosted check.");sh.cover=limits.cover;sh.coverLeft=limits.duration;return 'Cover · +'+limits.cover+' · exchanges: '+limits.duration}
+  if(/^(leave cover|quitte la couverture)$/.test(s)){delete sh.cover;delete sh.coverLeft;return 'Cover ended'}
+  let m=s.match(/^(equip|unequip|wear|equipe|desequipe|enfile) (.+)$/);
+  if(m){
+   const {id,q}=goods(m[2].replace(/^de /,"")),slot=gear(sh,id).kind;
+   if(q!==1||slot==='consumable'||slot==='story')fail('Choose one wearable item.');
+   sh.worn={...worn(sh)};
+   if(/^(unequip|desequipe)$/.test(m[1])){
+    if(sh.worn[slot]!==id)fail('That item is not equipped.');
+    delete sh.worn[slot];return 'Unequipped · '+item(id).name
+   }
+   sh.worn[slot]=id;return 'Equipped · '+item(id).name
+  }
+  m=s.match(/^(buy|purchase|sell|achete|vends) (.+?)(?: (?:from|to|a|chez) (.+))?$/);
+  if(m){
+   const buy=!/^(sell|vends)$/.test(m[1]);
+   
+   const traders=(world.npcs||[]).filter(n=>/merchant|vendor|trader|marchand|vendeur/i.test([n.name,n.role,n.relationship,n.goal].join(' ')));
+   const seller=m[3]?person(m[3]):traders.length===1?traders[0]:null;
+   if(!seller||!traders.includes(seller)||seller.attitude==='hostile')fail('Specify an available NPC trader by name.');
+   const g=goods(m[2],buy?limits.catalog:sh.inv),cost=gear(sh,g.id).cost;
+   if(!Number.isSafeInteger(cost)||cost<1)fail('No catalog price.');
+   const price=(buy?cost:Math.floor(cost/2))*g.q;
+   money(sh,buy?-price:price);
+   if(buy)move(sh.inv,g,1);else spend(g);
+   approval=true;return (buy?'Buy ':'Sell ')+g.q+' × '+item(g.id).name+' · '+seller.name+' · '+(buy?'−':'+')+price+' '+currency
+  }
+  // Accept both recipient-first and amount-first payments.
+  const direct=s.match(/^(?:pay|repay|paie|paye|rembourse) (.+?) (\d+) (credits?|coins?|pieces?|gold|or|chinyen|eurodollars?|silver pennies|funds)$/);
+  m=direct?[s,direct[2]+' '+direct[3],direct[1]]:s.match(/^(?:give|send|pay|repay|transfer|donne|paie|paye|rembourse|transfere) (.+?) (?:to|a) (.+)$/);
+  if(m){
+   const p=person(m[2]),cash=m[1].match(/^(\d+) (?:credits?|coins?|pieces?|gold|or|chinyen|eurodollars?|silver pennies|funds)$/);
+   approval=true;
+   if(cash){
+    const n=Number(cash[1]);if(n<1)fail('Enter a positive amount.');
+    const debts=/^(?:give|donne) /.test(s)?[]:continuity(c).tracked.filter(x=>x.payment&&plain(x.payment.name)===plain(p.name)&&!c.closedTasks?.includes(x.id));
+    const outstanding=debts.filter(x=>(paid[x.id]||0)<x.payment.amount);
+    if(debts.length&&!outstanding.length)fail('Commitment already paid. Use give for a new gift.');
+    if(outstanding.length>1)fail('Multiple commitments to this recipient. Resolve the ambiguity in Memory first.');
+    if(outstanding.length){
+     const x=outstanding[0],remaining=x.payment.amount-(paid[x.id]||0);
+     if(n>remaining)fail('Payment exceeds remaining commitment: '+remaining);
+     paid[x.id]=(paid[x.id]||0)+n;payments.push({name:p.name,n,remaining:remaining-n});
+    }
+    money(sh,-n);p.credits??=0;money(p,n);return 'Transfer · '+n+' → '+p.name
+   }
+   const g=goods(m[1]);spend(g);p.inv??=[];move(p.inv,g,1);return 'Give '+g.q+' × '+item(g.id).name+' → '+p.name
+  }
+  m=s.match(/^(?:trade|exchange|echange) (.+?) (?:for|contre) (.+?) (?:with|avec) (.+)$/);
+  if(m){
+   const p=person(m[3]),give=goods(m[1]),get=goods(m[2],p.inv||[]);
+   spend(give);move(p.inv,get,-1);move(p.inv,give,1);move(sh.inv,get,1);approval=true;
+   return 'Trade with '+p.name+' · −'+give.q+' '+item(give.id).name+' / +'+get.q+' '+item(get.id).name
+  }
+  if(kind(s)){
+   m=s.match(/^(?:heal|soigne) (.+?)(?: (?:with|avec) (.+))?$/);
+   const use=s.match(/^(?:use|take|inject|apply|administer|drink|consume|injecte|utilise|applique|prends|bois|consomme) (.+?)(?: (?:on|to|sur|a|pour) (.+))?$/);
+   if(!m&&!use&&s!=='me soigne')fail('Specify the item and recipient.');
+   const name=m?.[1]||use?.[2];
+   const p=name&&!/^(me|myself|moi|moi meme|up)$/.test(name)?person(name):sh;
+   const g=goods(use?.[1]||m?.[2]||plain(gear(sh,limits.supply).name));
+   if(g.id!==limits.supply&&(!g.id.startsWith('custom:')||!/^(med[ -]?pack?|stimpack?|stimpak|medkit|bandage|healing potion|potion of healing|potion de soin[s]?|trousse de soins)$/i.test(item(g.id).name)))fail('Unknown consumable effect.');
+   const max=p.hpMax??p.max;
+   if(!Number.isSafeInteger(max)||!Number.isSafeInteger(p.hp)||p.hp<0)fail('Set current and maximum HP for this target first.');
+   if(p.hp>=max)return 'Full HP · nothing consumed';
+   const qty=Math.min(g.q,Math.ceil((max-p.hp)/limits.heal)),amount=Math.min(max-p.hp,qty*limits.heal);
+   move(sh.inv,{...g,q:qty},-1);p.hp+=amount;
+   return item(g.id).name+' × '+qty+' · '+p.name+' +'+amount+' HP → '+p.hp+'/'+max
+  }
+  if(skill(s)&&!host&&i===parts.length-1){
+   if(sh.system){if(!canRoll(sh,skill(s)))fail('Equip a cyberdeck first.');roll={id:skill(s),realm:true};return 'Check requested · '+roll.id}
+   const id=skill(s),attack=['blasters','melee'].includes(id),living=foes.filter(e=>e.hp>0);
+   const named=living.filter(e=>(' '+s+' ').includes(' '+plain(e.name)+' '));
+   const target=attack?(named.length===1?named[0]:living.length===1?living[0]:null):null;
+   if(attack&&!target)fail('Specify one active enemy by name or attack separately.');
+   roll={id,target};approval=true;return 'Roll · '+id+(target?' → '+target.name:'')
+  }
+  fail('Clarify the action or separate the steps. Put one dice check last.');
+ }
+ try{parts.forEach((s,i)=>events.push(step(s,i)))}
+ catch(e){return refuse(e instanceof TypeError?'Invalid campaign data. Check inventory and targets.':e.message)}
+ gmLog('Action · Detected '+events.length+' steps · '+parts.map(s=>s.split(' ')[0]).join(' + '),false);
+ if(approval&&!gmConfirm('Action plan',events.join('\n')+'\nApply these consequences?'))return true;
+ const commit=()=>{
+ const previous=rollSnapshot(c),point=beforeAction(c,'action');
+ point.resources=resources(c);
+ if(!targetIndex)c.sheet=sh;
+ if(host&&party[targetIndex])party[targetIndex].sheet=sh;
+ c.worldState=world;
+ if(payments.length)c.paidCommitments=paid;
+ if(host){c.hostPlayers=party;c.hostEnemies=foes;c.hostDraft={...c.hostDraft,action:''}}
+ else if(roll?.realm){
+  c.enemies=foes;c.pendingCheck={action:raw,skill:roll.id,dc:c.setup?.setting?.level||'moderate',stakes:raw};
+ }else{c.enemies=foes;c.resolved={action:raw,started,results:events,success,outcomes,effects:events.slice(0,parts.length)}}
+ for(const text of events)c.journal.unshift({kind:'event',text,t:started});
+ rememberAction(c,point);
+ if(saveRoll(c,previous,'Action applied')){
+  for(const p of payments){gmLog('Economy · Payment · '+p.name+' · −'+p.n+' '+currency,false);gmLog('Memory · '+p.name+' · '+(p.remaining?'Remaining '+p.remaining:'Paid'),false)}
+  gmLog('Action · '+parts.length+' steps · '+outcomes.length+' rolls · '+(success?'OK':'Partial'),false);
+  ui.msg={t:events.join(' · ')};
+ }
+ render();return true
+ };
+ if(!roll||roll.realm)return commit();
+ return (async()=>{
+ if(roll){
+  async function check(actor,id,bonus,dc,target){
+   const hp=target?.hp;
+   const r=await actionCheck(actor,id,bonus,dc,target,sh);
+   outcomes.push({actor,skill:id,hit:r.hit,target:target?.name,damage:target?hp-target.hp:0,hpAfter:target?.hp});
+   events.push(actor+' · '+r.text);return r.hit;
+  }
+  success=await check(sh.name,roll.id,mod(sh,roll.id),roll.target?.defense||12,roll.target);
+  if(!success)world.clock=Math.min(6,(world.clock||0)+1);
+  if(roll.target||!success)for(const e of foes)if(e.hp>0&&sh.hp>0)await check(e.name,'Counterattack',3,guard(sh),sh);
+  if(roll.target||outcomes.length>1)tickCover(sh);
+ }
+
+ return commit();
+ })().catch(e=>{ui.msg={bad:1,t:'Rules service unavailable. No action was applied.'};gmLog('Rules · Action failed');render();return true});
+}
+
 function planAction(c,action){
- if(/\b(don't|dont|do not|never|ne pas|sans|pas de|if I|si je)\b/i.test(action||''))return false;
+ if(action?.includes('?')||speculativeAction(action))return false;
  if(action&&c.sheet.system&&!c.pendingCheck&&!c.resolved)return realmPlan(c,action);
  if(!action || (c.setup && c.setup.world!=='starwars') || c.resolved || c.pendingCheck) return false;
  const active=c.enemies?.some(e=>e.hp>0);
@@ -4407,7 +5284,8 @@ function planAction(c,action){
  const count=/\b(two|2|deux) (sith |imperial )?(troopers|guards|soldats|gardes)/i.test(recent)?2:1;
  const name=/sith trooper/i.test(recent)?'Sith Trooper':'Opponent';
  const enemies=active?c.enemies:combat?Array.from({length:count},(_,i)=>({name:name+' '+(i+1),hp:8,defense:13})):[];
- c.intent={action,skill,attack,enemies,target:enemies.findIndex(e=>e.hp>0),
+ const named=enemies.filter(e=>e.hp>0&&(' '+plain(action)+' ').includes(' '+plain(e.name)+' '));
+ c.intent={action,skill,attack,enemies,target:named.length===1?enemies.indexOf(named[0]):enemies.findIndex(e=>e.hp>0),
    dc:attack?(enemies.find(e=>e.hp>0)?.defense||12):12,
    stakes:attack?'A hit damages the target. Surviving enemies may counterattack.':'Failure advances the threat clock and may trigger enemy attacks.'};
  save();
@@ -4432,16 +5310,100 @@ function memoryOf(c){
  const facts=(c.scene||[]).filter(t=>t.action).slice(-24).map(t=>({kind:'decision',text:String(t.action).slice(0,400),t:t.t}));
  return {facts,notes:[]}
 }
-function memoryContext(c){
- const m=memoryOf(c),story=c.scene||[];
- // Compact checkpoints from recorded scenes, with no extra model calls.
- const checkpoints=[];
- for(let end=10;end<=story.length-3;end+=10){
-  const turn=story[end-1];
-  checkpoints.push({turn:end,action:String(turn.action||'').slice(0,160),
-    scene:readableScene(turn.narration).slice(-280)});
+function continuity(c,query=''){
+ const turns=(hosted(c)?c.hostTurns:c.scene)||[],people=new Map(),timeline=[],tasks=[];
+ let goal='',location='';
+ const key=s=>String(s||'').trim().toLowerCase();
+ const update=n=>{
+  if(!n?.name)return;
+  const id=key(n.name),old=people.get(id)||{name:n.name,visits:[]};
+  for(const field of ['role','attitude','relationship','goal','lastInteraction'])if(n[field])old[field]=String(n[field]).slice(0,100);
+  people.set(id,old);return old;
+ };
+ turns.forEach((turn,i)=>{
+  const next=turns[i+1]?.previousState||gameState(c);
+  const state=turn.record||(!hosted(c)?next:{});
+  const action=[turn.action,turn.adjudication,...(turn.decisions||[]).map(x=>x.action)].filter(Boolean).join(' · ');
+  const story=[turn.narration,...(turn.dialogue||[]).map(d=>d.npc+' '+d.line)].join(' ');
+  const text=(action+' '+story).replace(/\s+/g,' ').trim();
+  const changes=[];
+  if(state.location&&location!==state.location){location=state.location;changes.push(location)}
+  if(state.objective&&goal!==state.objective){goal=state.objective;changes.push('Objective · '+goal)}
+  const seen=new Set();
+  for(const n of [...(state.npcs||[]),...(turn.dialogue||[]).map(d=>({name:d.npc}))]){
+   if(!n.name)continue;
+   const old=people.get(key(n.name)),before=old?.attitude;
+   const person=update(n);
+   if(before!==person.attitude&&person.attitude)changes.push(person.name+' · '+person.attitude);
+   if(turn.record||key(text).includes(key(n.name)))seen.add(person);
+  }
+  for(const person of people.values())if(key(text).includes(key(person.name)))seen.add(person);
+  for(const person of seen)person.visits.push(i+1);
+  const detail=[...changes,action||story].filter(Boolean).join(' · ').slice(0,240);
+  timeline.push({turn:i+1,text:detail});
+  for(const phrase of text.split(/(?<=[.!?])\s+/)){
+   const debt=/\b(owe[sd]?|debt|dette|dois rembourser)\b/i.test(phrase);
+   if(!debt&&!/\b(promis(?:e[sd]?|es)?|promets|promesse|swear|pledge|je jure|engage à)\b/i.test(phrase))continue;
+   const payment=plain(action).match(/^(?:i promise|i owe|je promets|je dois) (?:to pay |de payer |de rembourser )?(.+?) (\d+) (?:credits?|coins?|pieces?|gold|or|chinyen|eurodollars?|silver pennies|funds)(?:\s|$)/);
+   const entry={id:String(turn.t)+'-'+i+'-'+tasks.length,turn:i+1,text:(debt?'Debt · ':'Promise · ')+phrase.slice(0,180)};
+   if(payment&&!tasks.some(x=>x.turn===i+1&&x.payment)&&Number.isSafeInteger(Number(payment[2]))&&Number(payment[2])>0)entry.payment={name:payment[1],amount:Number(payment[2])};
+   tasks.push(entry);
+  }
+ });
+ for(const n of gameState(c).npcs||[])update(n);
+ const next=turns.length+1;
+ const tracked=[...tasks,...(c.reminders||[]).filter(r=>!r.anchor||turns.some(t=>t.t===r.anchor))];
+ const active=tracked.filter(x=>!c.closedTasks?.includes(x.id)&&(!x.payment||(c.paidCommitments?.[x.id]||0)<x.payment.amount)&&(!x.due||x.due<=next));
+ const words=key(query).split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>3);
+ const score=t=>words.reduce((n,w)=>n+Number(key(t).includes(w)),0);
+ const npcs=[...people.values()].sort((a,b)=>Number(key(query).includes(key(b.name)))-Number(key(query).includes(key(a.name)))||(b.visits.at(-1)||0)-(a.visits.at(-1)||0));
+ const relevant=timeline.filter(x=>score(x.text)).reverse().sort((a,b)=>score(b.text)-score(a.text))[0];
+ const summary=[gameState(c).objective||goal,location,relevant?.text,timeline.at(-1)?.text].filter(Boolean).join(' · ').slice(0,350);
+ const recent=[
+  ...active.slice().reverse().sort((a,b)=>Number(!!b.due)-Number(!!a.due)||score(b.text)-score(a.text)).slice(0,2).map(x=>({kind:x.due?'due':'possible commitment',text:x.text+(x.payment?' · Remaining '+Math.max(0,x.payment.amount-(c.paidCommitments?.[x.id]||0)):'')})),
+  ...npcs.slice(0,2).map(n=>({kind:'contact',text:[n.name,n.role,n.attitude,n.relationship,n.goal,n.lastInteraction].filter(Boolean).join(' · ').slice(0,180)}))
+ ];
+ return {summary,timeline,npcs,tracked,recent,next};
+}
+function memoryContext(c,query=''){
+ const m=memoryOf(c),v=continuity(c,query);
+ const terms=String(query).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>3);
+ const score=f=>terms.reduce((n,w)=>n+Number(String(f.text).toLowerCase().includes(w)),0);
+ const relevant=m.facts.slice(0,-4).filter(f=>score(f)>0).sort((a,b)=>score(b)-score(a)).slice(0,2);
+ const mechanics=(c.journal||[]).filter(e=>['roll','damage','economy','inventory','heal','effect'].includes(e.kind)).slice(0,2).reverse().map(e=>({kind:'recorded consequence',text:[e.actor,e.text].filter(Boolean).join(' · ').slice(0,180)}));
+ const recent=[...relevant,...m.facts.slice(-2),...mechanics,...v.recent];
+ const result={pinned:m.notes.slice(0,12),checkpoints:v.summary?[{turn:v.next-1,scene:v.summary}]:[],recent:recent.slice(-8)};
+ gmLog('Memory · '+(hosted(c)?'Player AI':'Narrator')+' · '+v.npcs.length+' contacts · '+v.recent.length+' selected · '+JSON.stringify(result).length+' chars',false);
+ return result;
+}
+function memoryPanel(dialog,c){
+ const v=continuity(c),box=document.createElement('div');
+ gmLog('Memory · Open · '+v.tracked.length+' commitments',false);
+ const row=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;box.append(e);return e};
+ row('h3','Campaign summary');row('p',v.summary||'No recorded events yet.');
+ row('h3','Contacts & reputation');
+ for(const n of v.npcs)row('p',[n.name,n.role,n.attitude,n.relationship,n.goal,n.lastInteraction,n.visits.length?'Mentioned on turns '+n.visits.join(', '):''].filter(Boolean).join(' · '));
+ row('h3','Commitments & reminders');
+ row('p','Detected promises and debts are suggestions. Mark resolved or dismiss inaccurate entries. Reminders inform the narrator without changing stats.');
+ const closed=new Set(c.closedTasks||[]);
+ for(const x of v.tracked.slice().reverse()){
+  const line=row('label',''),check=document.createElement('input');check.type='checkbox';check.checked=closed.has(x.id)||Boolean(x.payment&&(c.paidCommitments?.[x.id]||0)>=x.payment.amount);if(x.payment&&(c.paidCommitments?.[x.id]||0)>=x.payment.amount)check.disabled=true;
+  check.onchange=()=>check.checked?closed.add(x.id):closed.delete(x.id);
+  line.append(check,document.createTextNode(' Resolved · '+(x.due?'Due turn '+x.due:'Turn '+x.turn)+' · '+x.text+(x.payment?' · Paid '+(c.paidCommitments?.[x.id]||0)+' / '+x.payment.amount:'')));box.append(document.createElement('br'));
  }
- return {pinned:m.notes.slice(0,12),checkpoints:checkpoints.slice(-6),recent:m.facts.slice(-24)}
+ const note=row('input','');note.placeholder='Future consequence';note.maxLength=180;
+ const delay=row('input','');delay.type='number';delay.min=1;delay.max=100;delay.value=1;delay.setAttribute('aria-label','Turns until due');
+ row('small','Turns until due · 1 means next turn');
+ const history=row('details','');const title=document.createElement('summary');title.textContent='Timeline · '+v.timeline.length;history.append(title);
+ for(const x of v.timeline.reverse()){const line=document.createElement('p');line.textContent='#'+x.turn+' · '+x.text;history.append(line)}
+ dialog.querySelector('section').before(box);
+ return ()=>{
+  if(note.value.trim()&&!delay.valueAsNumber){delay.focus();return false}
+  if(!delay.reportValidity())return false;
+  c.closedTasks=[...closed];
+  if(note.value.trim())c.reminders=[...(c.reminders||[]),{id:uid(),text:note.value.trim(),due:v.next-1+delay.valueAsNumber,anchor:(hosted(c)?c.hostTurns:c.scene)?.at(-1)?.t}];
+  return true;
+ };
 }
 function recordMemory(c,action,previous,patch){
  const m=memoryOf(c), facts=[...m.facts];
@@ -4458,7 +5420,8 @@ function recordMemory(c,action,previous,patch){
   if(npc.attitude&&old?.attitude!==npc.attitude)add('relationship',npc.name+' · '+npc.attitude+(npc.relationship?' · '+npc.relationship:''));
   else if(npc.relationship&&old?.relationship!==npc.relationship)add('relationship',npc.name+' · '+npc.relationship);
  }
- c.memory={...m,facts:facts.slice(-80)}
+ c.memory={...m,facts:facts.slice(-80)};
+ gmLog('Memory · Recorded · '+facts.length+' facts',false)
 }
 function npcRoster(c){
  const dialog=document.createElement('dialog');dialog.className='gm-memory gm-galaxy';
@@ -4485,6 +5448,7 @@ function editMemory(c){
  '<h3>Recent records</h3><section></section><footer><button class="gm-btn" data-save>Save memory</button></footer></article>';
  document.body.append(dialog);
  const m=memoryOf(c),input=dialog.querySelector('textarea'),list=dialog.querySelector('section');
+ const applyMemory=memoryPanel(dialog,c);
  input.value=m.notes.join('\n');
  for(const f of [...m.facts].reverse()){
   const row=document.createElement('p'),pin=document.createElement('button');
@@ -4494,19 +5458,31 @@ function editMemory(c){
  }
  dialog.querySelector('[data-close]').onclick=()=>dialog.close();
  dialog.querySelector('[data-save]').onclick=()=>{
-  const old=c.memory;
+  const old={...c};if(!applyMemory())return;
   c.memory={...memoryOf(c),notes:[...new Set(input.value.split('\n').map(x=>x.trim().slice(0,200)).filter(Boolean))].slice(0,12)};
-  if(!save()){c.memory=old;return}dialog.close();render()
+  if(!saveRoll(c,old,'Campaign memory'))return;dialog.close();render()
  };
  dialog.onclose=()=>dialog.remove();dialog.showModal()
 }
 // Turns append scenes and prepend journal entries. Never duplicate the campaign or portrait.
 function beforeAction(c,kind){
  return JSON.parse(JSON.stringify({
-   kind, sceneCount:c.scene?.length || 0, journalCount:c.journal.length,
-   memory:memoryOf(c), world:gameState(c), enemies:c.enemies, intent:c.intent, check:c.pendingCheck,
+   kind, hostCount:c.hostTurns?.length||0, sceneCount:c.scene?.length || 0, journalCount:c.journal.length,
+   memory:memoryOf(c), paidCommitments:c.paidCommitments||{}, world:gameState(c), enemies:c.enemies, intent:c.intent, check:c.pendingCheck,
    pressure:c.sheet.meters?.pressure,draft:campaignDraft(c).action || '', hp:c.sheet.hp
  }));
+}
+// Snapshot only mutable game fields. Scenes, maps and portraits stay shared.
+function rollSnapshot(c){
+ return {...cloneData(c),journal:c.journal.slice(),sheet:cloneData(c.sheet),
+   ...(c.enemies?{enemies:cloneData(c.enemies)}:{}),...(c.intent?{intent:cloneData(c.intent)}:{})};
+}
+function saveRoll(c,previous,operation='Dice result'){
+ if(save(operation))return true;
+ gmLog('Action · Rolled back after save failure');
+ for(const key of Object.keys(c))if(!Object.hasOwn(previous,key))delete c[key];
+ Object.assign(c,previous);
+ return false;
 }
 function rememberAction(c,point){
  point.damage=point.hp-c.sheet.hp;
@@ -4515,18 +5491,21 @@ function rememberAction(c,point){
 function undoAction(c){
  const point=c?.undoSteps?.at(-1);
  if(!point || ui.busy || ui.playing || c.intent)return;
+ if(point.hostCount!=null&&point.hostCount!==(c.hostTurns?.length||0)){ui.msg={bad:1,t:'Rewind the newer decision in History first.'};render();return}
  const added=c.journal.length-point.journalCount;
  if(added<0 || point.sceneCount>(c.scene?.length || 0))return;
- const prev={...c},hp=c.sheet.hp,inventory=c.sheet.inv.map(i=>({...i}));
+ const prev={...c,sheet:cloneData(c.sheet)},hp=c.sheet.hp;
  c.scene=(c.scene || []).slice(0,point.sceneCount);
  c.journal=c.journal.filter((entry,i)=>i>=added || entry.kind==='note');
  c.sheet.hp=Math.min(c.sheet.hpMax, Math.max(0,hp+point.damage));
+ if(point.resources){restoreResources(c,point.resources);if(isDn(c.sheet.system)&&!c.sheet.worn){delete c.sheet.baseProtection;restoreLoadout(c.sheet)}}
  if(point.usedItem){
   const entry=c.sheet.inv.find(i=>i.id===point.usedItem);
   if(entry)entry.qty++;else c.sheet.inv.push({id:point.usedItem,qty:1});
  }
  if(point.pressure!=null)c.sheet.meters.pressure=point.pressure;
  c.worldState=point.world;
+ if(point.paidCommitments)c.paidCommitments=point.paidCommitments;
  if(point.memory)c.memory=point.memory;else delete c.memory;
  c.enemies=point.enemies;
  c.pendingCheck=point.check || null;
@@ -4534,10 +5513,7 @@ function undoAction(c){
  c.resolved=undefined;
  c.recap='';
  c.undoSteps=c.undoSteps.slice(0,-1);
- if(!save()){
-   Object.assign(c,prev);
-   c.sheet.hp=hp;c.sheet.inv=inventory;
- }else{
+ if(saveRoll(c,prev,'Undo action')){
    const draft=campaignDraft(c);
    if(!draft.action)draft.action=point.draft;
    ui.msg={t:point.intent || point.check?'Roll undone. You can roll again.':'Last action undone.'};
@@ -4545,39 +5521,46 @@ function undoAction(c){
  render();
 }
 async function resolveAction(c){
- const plan=c.intent;
+ const plan=cloneData(c.intent);
  if(!plan || ui.playing || ui.busy) return;
- const point=beforeAction(c,'roll');
- const results=[];
+ const point=beforeAction(c,'roll'),previous=rollSnapshot(c);
+ point.resources=resources(c);
+ const staged=cloneData(c.sheet),journal=[];
+ const results=[],started=Date.now(),outcomes=[];
+ ui.busy=true;
  let animation;
- function roll(actor,label,bonus,dc,target){
-  const die=d(20),total=die+bonus;
-  const hit=target?die===20 || (die!==1 && total>=dc):total>=dc;
-  if(!animation) animation={label:actor+' · '+label,expr:'1d20 '+fmt(bonus),dice:[{sides:20,value:die}],modifier:bonus,total,dc,degree:hit?'success':'fail'};
-  let text=label+' · d20 ['+die+'] '+(bonus>=0?'+':'')+bonus+' = '+total+' vs '+dc+(hit?' · Success':' · Failure');
-  if(hit && target){
-   const damage=[d(target===c.sheet?6:8)];
-   if(die===20) damage.push(d(target===c.sheet?6:8));
-   target.hp=Math.max(0,target.hp-damage.reduce((a,b)=>a+b,0));
-   text+=' · '+target.name+' −'+damage.join(' −')+' HP → '+target.hp+' HP';
-  }
+ async function roll(actor,label,bonus,dc,target){
+  const before=target?.hp;
+  const {hit,text,display}=await actionCheck(actor,label,bonus,dc,target,staged);
+  if(!animation)animation=display;
   results.push(actor+' · '+text);
-  c.journal.unshift({kind:'roll',actor,degree:hit?'success':'fail',text,t:Date.now()});
+  const damage=target?before-target.hp:0,t=Date.now();
+  outcomes.push({actor,skill:label,hit,target:target?.name,damage,hpAfter:target?.hp});
+  const split=damage?text.lastIndexOf(' · '+target.name+' −'):-1;
+  journal.unshift({kind:'roll',actor,degree:hit?'success':'fail',text:split<0?text:text.slice(0,split),t});
+  if(damage)journal.unshift({kind:'damage',text:target.name+' −'+damage+' HP → '+target.hp+' HP',t});
+
   return hit;
  }
  const foe=plan.attack?plan.enemies[plan.target]:null;
- const success=roll(c.sheet.name,plan.skill,mod(c.sheet,plan.skill),foe?.defense || plan.dc || 12,foe);
- if(!success) c.worldState={...gameState(c),clock:Math.min(6,gameState(c).clock+1)};
- c.enemies=plan.enemies;
+ try{
+ const success=await roll(staged.name,plan.skill,mod(staged,plan.skill),foe?.defense || plan.dc || 12,foe);
+ const nextWorld=!success?{...gameState(c),clock:Math.min(6,gameState(c).clock+1)}:null;
  if(plan.attack || !success){
-  for(const enemy of c.enemies){
-   if(enemy.hp && c.sheet.hp) roll(enemy.name,'Counterattack',3,guard(c.sheet),c.sheet);
+  for(const enemy of plan.enemies){
+   if(enemy.hp && staged.hp) await roll(enemy.name,'Counterattack',3,guard(staged),staged);
   }
- }else if(plan.skill==='save_reflex') c.enemies=[];
- c.resolved={action:plan.action,results,success};
+ }
+ c.enemies=plan.skill==='save_reflex'&&!plan.attack&&success?[]:plan.enemies;
+ if(nextWorld)c.worldState=nextWorld;
+ if(plan.attack||outcomes.length>1)tickCover(staged);
+ Object.assign(c.sheet,staged);c.journal.unshift(...journal);
+ ui.busy=false;
+ c.resolved={action:plan.action,started,results,success,outcomes};
  delete c.intent;
  rememberAction(c,point);
- save();
+ if(!saveRoll(c,previous,'Resolve action')){render();return}
+ for(const row of outcomes)gmLog('Dice · '+(row.skill==='Counterattack'?'Counterattack':'Action')+' · '+(row.hit?'Success':'Failure')+' · Damage '+row.damage,false);
  ui.busy=true;
  root?.querySelectorAll('button,select').forEach(el=>el.disabled=true);
  try{await window.ViDice?.show(animation,{anchor:root?.querySelector('[data-act=resolve]')})}
@@ -4585,6 +5568,8 @@ async function resolveAction(c){
  finally{ui.busy=false}
  render();
  if(cur()===c && ui.view==='play' && c.resolved) return playTurn(c,plan.action);
+ }catch(e){ui.busy=false;ui.msg={bad:1,t:'Rules service unavailable. No action was applied.'};gmLog('Rules · Action failed');render()}
+
 }
 
 function atlasField(x){
@@ -4599,7 +5584,7 @@ async function attachAtlas(x,file){
   const bitmap=await createImageBitmap(file);bitmap.close();
   const key='atlas:'+crypto.randomUUID();
   await galaxyImage(key,file);x.atlasKey=key;x.atlasName=file.name;ui.msg=null
- }catch{ui.msg={bad:true,t:'Cannot store this map. Check the image format and local storage.'}}
+ }catch{gmLog('Map · Upload failed');ui.msg={bad:true,t:'Cannot store this map. Check the image format and local storage.'}}
  finally{ui.uploading=false;render()}
 }
 const mapName=c=>!c.setup?.world||c.setup.world==='starwars'?'Galaxy Map':'World Map';
@@ -4638,7 +5623,7 @@ async function loadMapThumb(id){
     canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
     return canvas.toDataURL('image/webp',.82);
    }finally{bitmap.close()}
-  })().catch(()=>{mapThumbCache.delete(id);return ''});
+  })().catch(()=>{gmLog('Map · Thumbnail failed');mapThumbCache.delete(id);return ''});
   if(mapThumbCache.size>=64)mapThumbCache.delete(mapThumbCache.keys().next().value);
   mapThumbCache.set(id,task);
  }
@@ -4654,7 +5639,15 @@ function hydrateMapThumbs(){
 function galaxyKey(c){
   return JSON.stringify([c.setup?.world || 'starwars', c.setup?.era?.[0] || (c.setup?'default':'Galactic Empire')]);
 }
-function galaxyImage(key,file){
+async function galaxyImage(key,file){
+ const start=Date.now(),label='Map · IndexedDB '+(file?'write':'read');
+ try{
+  const result=await gmMapStore(key,file);
+  gmLog(label+' · '+(Date.now()-start)+' ms · '+(result===undefined?'Empty':'OK'),false);
+  return result;
+ }catch(error){gmLog(label+' · Failed');throw error}
+}
+function gmMapStore(key,file){
   return new Promise((resolve,reject)=>{
     const open=indexedDB.open('vi-galaxy-maps',1);
     open.onupgradeneeded=()=>open.result.createObjectStore('maps');
@@ -4801,7 +5794,7 @@ async function openGalaxy(c,initialId){
   finally{input.disabled=type.disabled=false}
  };
  remove.onclick=()=>{
-  const id=list.value;if(!id||!confirm('Remove this map from the campaign?'))return;
+  const id=list.value;if(!id||!gmConfirm('Remove map','Remove this map from the campaign?'))return;
   try{persist(c.maps.filter(m=>m.id!==id));refresh()}catch(e){status.textContent=e.message}
  };
  dialog.showModal();
@@ -4827,7 +5820,7 @@ async function openGalaxy(c,initialId){
 function hosted(c){return c.setup?.profile?.role==='gm'}
 function startHostedGame(f){
   if(!f?.era || ui.playing)return;
-  if(['gemini','auto'].includes(f.answers.provider) && !confirm('Allow campaign context to be sent to configured cloud providers via Open WebUI? Provider charges may apply.'))return;
+  if(['gemini','auto'].includes(f.answers.provider) && !gmConfirm('Cloud access','Allow campaign context to be sent to configured cloud providers via Open WebUI? Provider charges may apply.'))return;
   const builder=cloneData(f);
   builder.arch=classesFor(builder).find(x=>x.id!=='custom').id;
   builder.name='AI party';builder.gender='Unspecified';
@@ -4841,7 +5834,7 @@ function startHostedGame(f){
 }
 function hostView(c){
   const d=c.hostDraft||{}, players=c.hostPlayers||[], waiting=Boolean(ui.playing);
-  const model=gmProvider()==='auto'?ui.models?.[0]:(ui.models?.includes(c.model)?c.model:ui.models?.[0]);
+  const model=gmProvider()==='auto'?ui.models?.[0]:(ui.models?.includes(c.model)?c.model:gmProvider()==='gemini'?'':ui.models?.[0]);
   const ready=!!model && !waiting && !ui.loadingModels && ui.playerSupport!==false;
   const field=(key,label,max,rows)=>'<label>'+label+'<textarea data-host-field="'+key+'" maxlength="'+max+'" rows="'+rows+'">'+esc(d[key]||'')+'</textarea></label>';
   const last=c.hostTurns?.at(-1), st=gameState(c);
@@ -4870,11 +5863,11 @@ function hostView(c){
     (c.hostCheck?'<p>'+esc(c.hostCheck.reason)+' · '+esc(c.hostCheck.result)+'</p>':'')+'</details></details>';
   const stateField=(key,label,value)=>'<label>'+label+'<input data-host-state="'+key+'" maxlength="180" value="'+esc(value||'')+'"></label>';
   return '<section class="gm-card gm-scene gm-form"><div class="gm-scene-head"><h3>You are the Game Master</h3>'+
-    '<select data-provider aria-label="Player AI provider"'+disabled(waiting)+'>'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Gemini'],['ollama','Local · Ollama']],gmProvider())+'</select>'+
+    '<select data-provider aria-label="Player AI provider"'+disabled(waiting)+'>'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Open WebUI'],['ollama','Local · Ollama']],gmProvider())+'</select>'+
     '<select data-gm-model aria-label="Player AI model"'+disabled(gmProvider()==='auto'||waiting)+'>'+opt([['','Choose a model'],...(ui.models||[]).map(m=>[m,m])],model||'')+'</select>'+
-    '<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels||waiting)+'>Refresh models</button></div>'+
-    '<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting)+'>Pause</button><button class="gm-btn" data-act="episode">Export Markdown</button></div>'+
-    (ui.rules?'<section class="gm-rulebox"><h4>Game rules</h4><p>'+esc(systems[c.sheet.system]?.rules||'Roll d20 plus the relevant modifier against the announced difficulty. The human GM adjudicates outcomes.')+'</p></section>':'')+
+    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels||waiting)+'>Refresh models</button></div>'+
+    '<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules">Rules</button><button class="gm-btn" data-act="host-rewind"'+disabled(waiting||!c.hostTurns?.length)+'>Rewind</button><button class="gm-btn" data-act="pause"'+disabled(waiting)+'>Pause</button><button class="gm-btn" data-act="episode">Export Markdown</button></div>'+
+    (ui.rules?'<section class="gm-rulebox"><h4>Game rules</h4><p>'+rulesText(c)+'</p></section>':'')+
     (gmProvider()!=='ollama'?'<p class="gm-muted">Cloud requests send campaign context to the configured provider and may incur charges.</p>':'')+
     (ui.playerSupport===false?'<p class="gm-err">The server does not support AI players yet. Fully restart Vi Studio after installing this update.</p>':
      !ui.loadingModels&&!model?'<p class="gm-muted">No model available. Refresh models or change provider. You can still write your scene below.</p>':'')+
@@ -4884,12 +5877,14 @@ function hostView(c){
     (last?'<details><summary>Last player decisions</summary>'+last.decisions.map((v,i)=>'<p><b>'+esc(players[i]?.name||'Player')+'</b> · '+esc(v.action)+' <small>'+esc(v.reason)+'</small></p>').join('')+'</details>':'')+
     '<h4>Describe the situation</h4>'+field('narration','Your narration',4000,6)+
     field('action','Action / adjudication',2000,3)+
+    (players.length?'<p class="gm-muted">Inventory · '+esc(players[Math.min(Math.max(0,ui.hostEffectTarget??ui.hostCharacterIndex??0),players.length-1)]?.name||'Player')+' · '+esc(((ui.hostEffectTarget===-1?[]:(Number(ui.hostEffectTarget??ui.hostCharacterIndex)||0)===0?c.sheet:players[Number(ui.hostEffectTarget??ui.hostCharacterIndex)||0]?.sheet)?.inv||[]).map(i=>item(i.id).name+' ×'+i.qty).join(', ')||(ui.hostEffectTarget===-1?'Each player uses their own inventory':'Empty'))+'</p>':'')+
+    '<div class="gm-row gm-apply-effects">'+(players.length?'<label>Apply to<select data-host-target aria-label="Apply effects to"'+disabled(waiting)+'>'+opt([...(players.length>1?[['-1','All players']]:[]),...players.map((p,i)=>[String(i),p.name])],String(ui.hostEffectTarget??Math.min(ui.hostCharacterIndex||0,players.length-1)))+'</select></label>':'')+'<button class="gm-btn" data-act="apply-effects"'+disabled(waiting||!players.length)+'>Apply effects</button><button class="gm-btn" data-act="undo-action"'+disabled(waiting||!c.undoSteps?.length)+'>Undo action</button></div>'+loadout(c.sheet)+
     '<p class="gm-muted">Record the NPC response, defense and consequences here. This is passed to the players with the scene.</p>'+
     [0,1,2,3].map(i=>field('choice'+i,'Choice '+(i+1),600,1)).join('')+
     '<p class="gm-muted">Each AI player chooses one option or invents a fifth. You decide the consequences.</p>'+
     '<button class="gm-btn primary" data-act="host-decide"'+disabled(!ready||!players.length)+'>Ask players</button>'+
     (waiting?'<p>Players are thinking…</p>':'')+
-    (ui.hostHistory && c.hostTurns?.length?'<button class="gm-btn" data-act="host-rewind"'+disabled(waiting)+'>Rewind last decision</button><h4>Session history</h4>'+c.hostTurns.slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.narration)+'</p>'+t.decisions.map((v,i)=>'<p>'+esc(players[i]?.name||'Player')+' · '+esc(v.action)+'</p>').join('')+'</article>').join(''):'')+
+    (ui.hostHistory && c.hostTurns?.length?'<h4>Session history</h4>'+c.hostTurns.slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.narration)+'</p>'+t.decisions.map((v,i)=>'<p>'+esc(players[i]?.name||'Player')+' · '+esc(v.action)+'</p>').join('')+'</article>').join(''):'')+
     '</section>';
 }
 function manualHostPlayers(c){
@@ -4932,38 +5927,95 @@ function hostAddEnemy(c){
 async function hostRequestRoll(c){
   if(!hosted(c)||ui.busy||ui.playing)return;
   const draft=c.hostDraft||{},reason=(draft.reason||'').trim();
-  if(!reason){ui.msg={bad:1,t:'Enter the reason for the check.'};render();return}
+  if(!reason){gmLog('Dice check · Missing reason',false);ui.msg={bad:1,t:'Enter the reason for the check.'};render();return}
   if(draft.checkType!=='custom'){
     if(!c.hostPlayers?.length){ui.msg={bad:1,t:'Create players before requesting a system check.'};render();return}
-    c.hostCheck={reason,result:'System check requested'};
-    await hostRoll(c);
-    const entry=c.journal[0];
-    if(entry?.kind==='roll'){entry.text+=' · '+reason;c.hostCheck.result=entry.text;save();render()}
-    return;
+    return hostRoll(c,reason);
   }
-  const match=/^(\d{1,2})d(\d{1,3})([+-]\d{1,3})?$/i.exec((draft.formula||'2d6').trim());
-  if(!match||+match[1]<1||+match[1]>20||+match[2]<2||+match[2]>100){ui.msg={bad:1,t:'Use 1–20 dice with 2–100 sides, e.g. 2d6+3.'};render();return}
-  const dice=Array.from({length:+match[1]},()=>({sides:+match[2],value:d(+match[2])}));
-  const modifier=Number(match[3]||0),total=dice.reduce((a,x)=>a+x.value,modifier);
-  const result=dice.map(x=>x.value).join(' + ')+fmt(modifier)+' = '+total;
-  c.hostCheck={reason,result};
+  let result;
+  try{result=(await api('/api/game-master/roll',{method:'POST',body:JSON.stringify({kind:'pool',formula:draft.formula||'2d6'})})).result}catch{}
+  if(!result){gmLog('Custom roll · Invalid formula');ui.msg={bad:1,t:'Use 1–20 dice with 2–100 sides, e.g. 2d6+3.'};render();return}
+  const previous=rollSnapshot(c);
+  c.hostCheck={reason,result,sourceAction:draft.action};
   c.journal.unshift({t:Date.now(),kind:'roll',text:(draft.formula||'2d6')+' · '+result+' · '+reason});
-  save();render();
+  saveRoll(c,previous,'Custom dice check');render();
 }
-async function hostRoll(c){
+async function prepareExchange(c,hit,critical){
+ const sh=c.sheet,enemy=c.enemies?.find(x=>x.hp>0)||{name:'Opponent',hp:8,defense:sh.system==='ad2'?7:13};
+ const result=await api('/api/game-master/roll',{method:'POST',body:JSON.stringify({
+  kind:'exchange',system:sh.system,hit,critical:!!critical,damage_die:sh.damage||6,
+  enemy_hp:enemy.hp,hp:sh.hp,ac:effectiveAC(sh)
+ })});
+ return {result,enemy};
+}
+function applyExchange(c,prepared){
+ const {result:r,enemy}=prepared,sh=c.sheet;
+ if(!c.enemies?.includes(enemy))c.enemies=[enemy];
+ enemy.hp=r.enemy_hp;sh.hp=r.hp;
+ const notes=['Damage '+r.damage+' · foe '+enemy.hp+' HP'];
+ if(r.counter){
+  const k=r.counter;
+  if(k.confirmation)notes.push('Foe confirmation · '+k.confirmation);
+  const text='Counterattack · d20 ['+k.face+'] '+fmt(k.bonus)+' vs '+k.target+' · −'+k.lost+' HP';
+  c.journal.unshift({kind:'roll',actor:enemy.name,text,t:Date.now(),degree:k.lost?'success':'fail'});notes.push(text);
+ }
+ return notes.join(' · ');
+}
+async function actionCheck(actor,label,bonus,dc,target,sheet){
+ const check={system:'starwars',action:true,skill:label,counter:label==='Counterattack',
+  target:dc,hasTarget:!!target,sheet:{attrs:sheet.attrs,skills:sheet.skills}};
+ const r=await api('/api/game-master/roll',{method:'POST',body:JSON.stringify({check})});
+ if(!Array.isArray(r.dice)||!Array.isArray(r.damage))throw Error('Invalid rules response.');
+ const hit=['success','strong','critical'].includes(r.degree);
+ const display={label:actor+' · '+label,expr:'1d20 '+fmt(r.modifier),dice:r.dice,modifier:r.modifier,total:r.total,dc,degree:r.degree};
+ let text=label+' · d20 ['+r.dice[0].value+'] '+fmt(r.modifier)+' = '+r.total+' vs '+dc+(hit?' · Success':' · Failure');
+ if(hit&&target){
+  target.hp=Math.max(0,target.hp-r.damage.reduce((a,b)=>a+b,0));
+  text+=' · '+target.name+' −'+r.damage.join(' −')+' HP → '+target.hp+' HP';
+ }
+ gmLog('Rules · starwars · '+label+' · Python · '+r.degree,false);
+ return {hit,text,display};
+}
+async function systemCheck(sh,skill,dc,options={}){
+ const {spec,label}=describeCheck(sh,skill,dc,options),started=Date.now();
+ const check={system:spec.system,skill,difficulty:dc,npc:!!options.npc,mode:options.mode||'',pending:!!options.pending,
+  sheet:{attrs:sh.attrs,skills:sh.skills,scores:sh.scores,bab:sh.bab,meters:sh.meters}};
+ try{
+  const result=await api('/api/game-master/roll',{method:'POST',body:JSON.stringify({check})});
+  if(!Array.isArray(result.dice)||!Number.isInteger(result.total)||!result.degree)throw Error('Invalid rules response.');
+  const expr=result.dice.map(d=>'1d'+d.sides).join('+')+' '+fmt(result.modifier)+(spec.mode?(spec.mode==='adv'?' with advantage':' with disadvantage'):'');
+  gmLog('Rules · '+spec.system+' · '+skill+' · Python · '+result.degree+' · '+(Date.now()-started)+' ms',false);
+  return {...result,label,expr};
+ }catch(e){
+  gmLog('Rules · '+spec.system+' · '+skill+' · Python unavailable',true);
+  throw Error('Rules service unavailable. No dice were applied. Try again.');
+ }
+}
+async function hostRoll(c,reason=''){
   if(!hosted(c)||ui.busy||ui.playing)return;
   const i=Math.min(Math.max(0,ui.hostRollPlayer||0),c.hostPlayers.length-1), sh=i===0?c.sheet:c.hostPlayers[i].sheet;
   const skills=checks({...c,sheet:sh}).filter(sk=>canRoll(sh,sk.id));
-  const skill=skills.find(x=>x.id===ui.hostRollSkill)?.id||skills[0]?.id, dc=ui.hostRollDc||Object.keys(PACK.dc)[1];
+  const skill=skills.find(x=>x.id===ui.hostRollSkill)?.id||skills[0]?.id, dc=ui.hostRollDc||'moderate';
   if(!skill)return;
   ui.busy=true;render();
   try{
-    const roll=isDn(sh.system)?diceTest(sh,skill,dc,null,''):sh.system?realmRoll(sh,skill,dc,null):check(sh,skill,dc,'');
-    if(window.ViDice)await window.ViDice.show(roll);
+    const roll=await systemCheck(sh,skill,dc);
+    try{if(window.ViDice)await window.ViDice.show(roll)}catch{gmLog('Dice · Animation failed')}
+    const previous=rollSnapshot(c);
     c.journal.unshift({t:Date.now(),kind:'roll',actor:sh.name,degree:roll.degree,text:skill+' · '+roll.dice.map(d=>d.value).join(' + ')+' '+fmt(roll.modifier||0)+' = '+roll.total+' vs '+roll.dc});
-    save();
-  }catch(e){ui.msg={bad:1,t:'Could not finish the roll.'}}
+    if(reason){
+      const entry=c.journal[0];
+      entry.text+=' · '+reason;
+      c.hostCheck={reason,result:entry.text,sourceAction:c.hostDraft?.action};
+    }
+    saveRoll(c,previous,'AI player check · '+roll.degree);
+  }catch(e){gmLog('AI player check · Failed');ui.msg={bad:1,t:'Could not finish the roll.'}}
   finally{ui.busy=false;render()}
+}
+function requestFromAction(text){
+ const match=/^(?:(?:you must|please|can you|you should)\s+)?(?:roll|request|make)\s+(?:(?:a|the)\s+)?(?:dice\s+check|check|dice|a d20)(?:\s+for\s+(.+?))?[.!?]*$/i.exec(text.trim())
+   || /^(?:fais|demande|lance) (?:un |le )?jet(?: de dés?)?(?: (?:de |pour )?(.+?))?[.!?]*$/i.exec(text.trim());
+ return match?(match[1]||text.trim()):'';
 }
 async function hostedRequest(c,op){
   if(!c || !hosted(c) || ui.playing)return;
@@ -4975,11 +6027,24 @@ async function hostedRequest(c,op){
   if(op==='player_decision' && choices.some(Boolean) && choices.some(x=>!x)){
     ui.msg={bad:1,t:'Leave all choices blank for a free reaction, or fill all four.'};render();return;
   }
+  const reason=op==='player_decision'&&requestFromAction(d.action||'');
+  if(reason && c.hostCheck?.sourceAction!==d.action){
+    d.reason=reason;d.checkType='skill';
+    ui.msg={t:'Choose the player and skill, then select Request and roll. Click Ask players again for their reaction.'};
+    render();
+    const input=root?.querySelector('[data-host-tool="reason"]');
+    if(input){
+      input.closest('.gm-host-tools').open=true;
+      input.closest('details').open=true;
+      input.focus();input.scrollIntoView({block:'center'});
+    }
+    return;
+  }
   const provider=gmProvider();
-  const selected=ui.models?.includes(c.model)?c.model:ui.models?.[0];
+  const selected=ui.models?.includes(c.model)?c.model:provider==='gemini'?'':ui.models?.[0];
   const candidates=provider==='auto'?(ui.models||[]).map(m=>[m.split('::')[0],m.split('::').slice(1).join('::')]):
     [[provider,selected]];
-  if(!candidates.length || !candidates[0][1])return;
+  if(!candidates.length || !candidates[0][1]){gmLog('AI player · No model selected');return}
   ui.playing=c.id;render();
   try{
     let result, failure;
@@ -4993,15 +6058,14 @@ async function hostedRequest(c,op){
       classes:classesFor(c.hostBuilder).filter(x=>x.id!=='custom').map(x=>[x.id,x.name]),species:origins(c.hostBuilder),
       players:(c.hostPlayers||[]).map(({name,concept,personality,goal,bio})=>({name,concept,personality,goal,bio})),
       narration:op==='player_decision'?d.narration:undefined,adjudication:op==='player_decision'?d.action||'':undefined,choices:op==='player_decision'?choices.filter(Boolean):undefined,
-      history:op==='player_decision'?(c.hostTurns||[]).slice(-4).map(t=>({narration:t.narration.slice(0,600),decisions:t.decisions})):undefined};
+      campaignMemory:op==='player_decision'?memoryContext(c,[d.action,d.narration].join(' ')):undefined,history:op==='player_decision'?(c.hostTurns||[]).slice(-4).map(t=>({narration:t.narration.slice(0,600),decisions:t.decisions})):undefined};
     for(const [p,m] of candidates){
       try{
-        const r=await api('/api/game-master',{method:'POST',body:JSON.stringify({op,provider:p,model:m,context})});
-        if(op==='players' ? !Array.isArray(r.players)||r.players.length!==count : !Array.isArray(r.decisions)||r.decisions.length!==count)throw Error('Invalid player response');
-        result=r;break;
-      }catch(e){failure=e;gmLog('AI player · '+(e.message||'Request failed'))}
+        result=await sceneRequest({op,provider:p,model:m,context},!!failure);break;
+      }catch(e){failure=e}
     }
     if(!result)throw failure||Error('No model available');
+    const rollback=rollSnapshot(c);
     if(op==='players'){
       const players=result.players.map(p=>{
         const f=cloneData(c.hostBuilder);
@@ -5012,23 +6076,42 @@ async function hostedRequest(c,op){
       });
       c.hostPlayers=players;c.sheet=players[0].sheet;c.name=players[0].name+' · '+c.setup.era[0];
     }else{
-      c.hostTurns??=[];c.hostTurns.push({t:Date.now(),narration:d.narration.trim(),adjudication:d.action||'',choices:choices.filter(Boolean),decisions:result.decisions});
-      c.journal.unshift({t:Date.now(),kind:'decision',text:result.decisions.map((v,i)=>c.hostPlayers[i].name+': '+v.action).join(' · ')});
-      c.hostDraft={};
+      const decisionId=uid();const decisionTime=Date.now();
+      c.hostTurns??=[];c.hostTurns.push({decisionId,record:{location:gameState(c).location,objective:gameState(c).objective,npcs:[]},t:decisionTime,narration:(d.narration||'').trim(),adjudication:d.action||'',choices:choices.filter(Boolean),decisions:result.decisions});
+      c.journal.unshift({t:decisionTime,decisionId,kind:'decision',text:result.decisions.map((v,i)=>c.hostPlayers[i].name+': '+v.action).join(' · ')});
+      c.hostDraft={};delete c.hostCheck;
     }
-    save();
-  }catch(e){ui.msg={bad:1,t:e.message||'AI player request failed. Your draft is preserved.'}}
+    if(!saveRoll(c,rollback,op==='players'?'AI party':'AI decision'))return;
+  }catch(e){gmLog('AI player · Operation failed');ui.msg={bad:1,t:e.message||'AI player request failed. Your draft is preserved.'}}
   finally{ui.playing=null;render()}
 }
+function rulesDescription(c){
+ const key=c.sheet.system||'starwars';
+ const descriptions={
+ starwars:'Vi Star Wars rules. Roll d20 + ability modifier + skill rank against the announced difficulty. A natural 20 is a critical success and doubles damage dice in combat. A natural 1 causes a complication. Equipped armor adds to Guard. A medpac restores up to 5 HP. The GM sets the stakes before each roll.',
+ me:'Vi Middle-Earth adaptation. Roll d12 + attribute + training. Trained heroes add a d6. Failure raises Shadow and Peril. At 3 Shadow, checks take −1. A successful Courage check removes one Shadow. Healing herbs restore up to 4 HP. Cover lasts two exchanges.',
+ br:'Vi Blade Runner adaptation. Roll 2d6 + attribute + training against the difficulty. Failure raises Stress and Exposure. At 3 Stress, checks take −1. Successful Empathy removes one Stress. Failed combat checks can cost HP. The published RPG uses a different dice system.',
+ nc:'Vi Cyberpunk 2077 adaptation. Roll d10 + attribute + training. The five attributes are Body, Reflexes, Technical Ability, Intelligence and Cool. Failure raises Heat and Exposure. At 3 Heat, checks take −1. Successful Stealth reduces Heat. Quickhacking requires a cyberdeck.',
+ ad2:'AD&D 2e inspired. Lower AC is better. Weapon attacks use d20 + bonus against 20 − target AC, reflecting THAC0. Other checks roll at or below an adjusted ability. Vi uses level-one story encounters and simplified damage.',
+ dd35:'D&D 3.5 inspired. Roll d20 + attack bonus against AC. A natural 20 threatens a critical and requires a confirmation roll. Skills and saves use their relevant modifiers. Vi uses simplified level-one encounters.',
+ dd5:'D&D 5e inspired. Roll d20 + ability modifier + proficiency when applicable against DC or AC. Advantage keeps the higher d20 and disadvantage the lower. A natural 20 weapon attack rolls damage dice twice. Vi uses simplified encounters.',
+ free20:'Custom d20 rules. Roll d20 + attribute + training against the selected difficulty. Failed checks raise Pressure. At 3 Pressure, checks take −1. Successful Empathy reduces Pressure.',
+ free10:'Custom d10 rules. Roll d10 + attribute + training against the selected difficulty. Failed checks raise Pressure. At 3 Pressure, checks take −1. Successful Empathy reduces Pressure.',
+ free6:'Custom 2d6 rules. Roll two d6 + attribute + training against the selected difficulty. Failed checks raise Pressure. At 3 Pressure, checks take −1. Successful Empathy reduces Pressure.'
+ };
+ return (descriptions[key]||'Use the campaign difficulty and skill settings.')+(c.setup?.setting?.rules?'\nSetting guidance · '+c.setup.setting.rules:'');
+}
+function rulesText(c){return esc(rulesDescription(c)).replace(/\n/g,'<br>')}
 function sceneView(c){
   if(hosted(c))return hostView(c)+manualHostForm(c);
   const story=c.scene || [];
   const last=story.at(-1);
-  const model=gmProvider()==='auto'?ui.models?.[0]:(c.model || (ui.models || [])[0]);
+  const model=gmProvider()==='auto'?ui.models?.[0]:(c.model || (gmProvider()==='gemini'?'':ui.models?.[0]));
   const waiting=Boolean(ui.playing);
   const draft=campaignDraft(c);
   const canPlay=model && (ui.models || []).includes(model) && !waiting && !ui.busy && !c.pendingCheck && !c.intent && !c.resolved && c.sheet.hp>0;
   const opening=!last && c.setup?.era && c.setup.profile;
+  const localTurn=gmProvider()==='ollama'||(gmProvider()==='auto'&&c.lastNarrator?.startsWith('ollama::'));
   const checkInfo=c.pendingCheck;
   const system=systems[c.sheet.system];
   const formula=checkInfo&&isDn(c.sheet.system)?(c.sheet.system==='ad2'&&!weapon(checkInfo.skill)?'d20 ≤ ':'d20 '+fmt(checkInfo.npc?3:mod(c.sheet,checkInfo.skill))+' ≥ '):checkInfo&&system?(system.die===6?'2d6':system.die===12&&!checkInfo.npc&&c.sheet.skills[checkInfo.skill]?'d12 + d6':'d'+system.die)+' '+fmt(checkInfo.npc?3:mod(c.sheet,checkInfo.skill))+' · ':'';
@@ -5039,26 +6122,45 @@ function sceneView(c){
     (turn.action?'<p class="gm-action">'+esc(turn.action)+'</p>':'')+
     '<p class="gm-narration">'+esc(readableScene(turn.narration)).replace(/\*([^*]+)\*/g,'<em>$1</em>')+'</p>'+ (turn.dialogue || []).map(line=>'<blockquote><strong>'+esc(line.npc.replace(/^world\.npcs\./i,''))+'</strong><p>'+esc(readableScene(line.line))+'</p></blockquote>').join('')+'</div>').join('');
   return '<section class="gm-card gm-scene"><div class="gm-scene-head"><h3>Scene</h3>'+
-    '<select data-provider aria-label="Game Master provider"'+disabled(waiting)+'>'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Gemini 3.5 Flash Lite'],['ollama','Local · Ollama']],gmProvider())+'</select>'+
+    '<select data-provider aria-label="Game Master provider"'+disabled(waiting)+'>'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Open WebUI'],['ollama','Local · Ollama']],gmProvider())+'</select>'+
     '<select data-gm-model aria-label="Game Master model"'+disabled(gmProvider()==='auto')+'>'+opt([['','Choose a model'],...(ui.models || []).map(m=>[m,m])],model || '')+'</select>'+
-    '<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Gemini via Open WebUI · Campaign context is sent to Google. Provider charges may apply.</p>':'')+storyActions+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'</p>':'')+recap+
+    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Campaign context goes to the selected Open WebUI model. Provider charges may apply.</p>':'')+storyActions+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'</p>':'')+recap+
     (ui.modelError?'<p class="gm-err" role="status">'+esc(ui.modelError)+'</p>':'')+
-    (!ui.loadingModels && !ui.modelError && ui.models?.length===0?(gmProvider()==='gemini'?'<p class="gm-muted">Gemini 3.5 Flash Lite was not found in Open WebUI. Check Assistant and refresh.</p>':'<p class="gm-muted">Install a local Ollama model to play with the GM.</p>'):'')+
-    (ui.rules?'<section class="gm-rulebox" id="gm-rules"><h4>Game rules</h4><p>'+(c.sheet.system?esc(systems[c.sheet.system].rules+' '+(c.setup?.setting?.rules||'')):'Star Wars combat · Defense 13, 8 HP per opponent. Counterattack +3, damage 1d6. Player damage 1d8. Natural 20 doubles damage dice. Other NPC checks use +0. Roll d20 + ability modifier + skill rank (or +2 for saves) against a DC announced before the roll. Natural 20 is critical and natural 1 is a complication. A failed story check raises the tension clock.')+'</p></section>':'')+
+    (!ui.loadingModels && !ui.modelError && ui.models?.length===0?(gmProvider()==='gemini'?'<p class="gm-muted">No chat model found in Open WebUI. Check Assistant and refresh.</p>':'<p class="gm-muted">Install a local Ollama model to play with the GM.</p>'):'')+
+    (ui.rules?'<section class="gm-rulebox" id="gm-rules"><h4>Game rules</h4><p>'+rulesText(c)+'</p></section>':'')+
     '<div class="gm-story" tabindex="0" aria-label="Scene narration">'+(turns || (opening?'<p class="gm-muted">'+(waiting?'The GM is writing your introduction…':'Choose a model and start your introduction.')+'</p>':'<p class="gm-muted">Start the scene or describe what your character does.</p>'))+'</div>'+
     (waiting?'<div class="gm-generation" role="progressbar" aria-label="Narrator generating"><span></span></div>':'')+
-    '<div class="gm-row"><button type="button" class="gm-btn" data-act="undo-action" title="Undo the last action and its consequences. Cancel any planned action first."'+disabled(waiting || ui.busy || c.intent || !c.undoSteps?.length)+'>↶ Undo action</button></div>'+
+    '<div class="gm-row"><button type="button" class="gm-btn" data-act="undo-action" title="Undo the last action and its consequences. Cancel any planned action first."'+disabled(waiting || ui.busy || c.intent || !c.undoSteps?.length)+'>↶ Undo action</button><button type="button" class="gm-btn" data-act="continue-story" title="Continue the scene without taking an action"'+disabled(!canPlay||!last)+'>Continue</button></div>'+
     checkBanner+combatPanel(c)+(c.sheet.hp===0?'<p class="gm-err">Incapacitated · recover vitality in Cheats before acting.</p>':'')+
-    (last?'<div class="gm-choices" aria-label="Suggested actions">'+last.choices.map((choice,i)=>
+    (last&&!localTurn&&last.choices?.length?'<div class="gm-choices" aria-label="Suggested actions">'+last.choices.map((choice,i)=>
       '<button class="gm-btn" data-act="choice" data-index="'+i+'"'+disabled(!canPlay)+'>'+esc(choice)+'</button>').join('')+'</div>':'')+
-    '<div class="gm-row gm-note"><textarea data-gm-draft="action" aria-label="Free action" rows="2" maxlength="1600" '+(opening?'hidden disabled':'')+' placeholder="What do you do?">'+esc(draft.action || '')+'</textarea>'+
+    '<div class="gm-row gm-note"><textarea data-gm-draft="action" aria-label="Free action" title="Enter to play · Shift+Enter for a new line" rows="2" maxlength="1600" '+(opening?'hidden disabled':'')+' placeholder="What do you do?">'+esc(draft.action || '')+'</textarea>'+
     '<button class="gm-btn primary" data-act="play"'+disabled(!canPlay)+'>'+
     (waiting?'GM is writing…':last?'Play action':opening?'Generate introduction':'Start scene')+'</button>'+
-    (last?'<button class="gm-btn" data-act="delay"'+disabled(!canPlay)+'>Wait · +1 tension</button>':'')+'</div></section>';
+    (last&&!localTurn?'<button class="gm-btn" data-act="delay"'+disabled(!canPlay)+'>Wait · +1 tension</button>':'')+'</div></section>';
 }
 
-async function playTurn(c, action){
-  const model=gmProvider()==='auto'?ui.models?.[0]:(c.model || ui.models?.[0]);
+function recentSpeakers(story){
+ const cast=new Map();
+ for(const turn of story.slice(-5)){
+  for(const entry of turn.dialogue||[]){
+   const name=String(entry.npc||'').trim();
+   if(!name)continue;
+   const key=name.toLowerCase(),first=cast.get(key)?.intro;
+   const text=readableScene(turn.narration),pos=text.toLowerCase().indexOf(key);
+   const intro=first||(pos<0?'':text.slice(Math.max(0,pos-35),pos+100));
+   cast.delete(key);
+   cast.set(key,{name,intro,lastLine:String(entry.line||'').slice(0,100)});
+  }
+ }
+ return [...cast.values()].slice(-4);
+}
+function continueStory(c){
+ if(!c?.scene?.length||hosted(c)||c.intent||c.resolved||c.pendingCheck||ui.busy||ui.playing||c.sheet.hp<=0)return;
+ return playTurn(c,'',true);
+}
+async function playTurn(c, action,continuing=false){
+  const model=gmProvider()==='auto'?ui.models?.[0]:(c.model || (gmProvider()==='gemini'?'':ui.models?.[0]));
   if(ui.playing || ui.busy || c.pendingCheck || !model || !ui.models?.includes(model)) return;
   const story=c.scene || [];
   const since=story.at(-1)?.t || 0;
@@ -5067,17 +6169,17 @@ async function playTurn(c, action){
   try{
     const point=!c.resolved && (story.length || action) ? beforeAction(c,'action') : null;
     const previousState=gameState(c);
-    const queued=(c.directorQueue||[]).slice();
+    const queued=continuing?[]:(c.directorQueue||[]).slice();
     const context={
       setting:c.setup?.setting?'Custom setting':c.sheet.system==='br'?'Blade Runner':c.sheet.system==='nc'?'Night City':worldOf(c)[0], era:c.setup?.era?.[0] || ((!c.setup || c.setup.world==='starwars')?PACK.era_default:''),
       campaignInstructions:c.directives,worldGuide:c.setup?.guide,settingGuide:c.setup?.setting?Object.fromEntries(['name','period','description','stakes','opening','rules','money','level','cost'].map(k=>[k,c.setup.setting[k]])):undefined,
-      resolution:c.resolved,enemies:c.enemies,defenses:defenses(c.sheet), attributes:c.sheet.attrs,
+      resolution:c.resolved,equipped:worn(c.sheet),cover:c.sheet.cover,enemies:c.enemies,defenses:defenses(c.sheet), attributes:c.sheet.attrs,
       tone:c.setup?.tone, duration:c.setup?.duration, boundaries:{lines:c.setup?.lines,veils:c.setup?.veils},
       opening:!story.length && Boolean(c.setup?.era && c.setup.profile),
       period:c.setup?.profile?.period, classDescription:c.sheet.job?.text||c.sheet.customClass?.description,
       species:c.sheet.species,gender:c.sheet.gender,abilityScores:c.sheet.scores,biography:c.sheet.bio,archetypeProfile:c.setup?.profile,training:c.sheet.skills,trait:classOf(c.sheet).trait.name,
-      campaignMemory:memoryContext(c),
-      directorInstructions:(c.directorQueue||[]).slice(),
+      campaignMemory:memoryContext(c,action),recentSpeakers:recentSpeakers(story),
+      directorInstructions:queued,
       worldState:{...previousState,npcs:previousState.npcs.slice(-6),factions:previousState.factions.slice(-6)}, 
       rules:{skills:checks(c).filter(sk=>canRoll(c.sheet,sk.id)).map(sk=>sk.id),difficulty:systems[c.sheet.system]?.dc||PACK.dc,system:systems[c.sheet.system]?.rules},lifepath:c.sheet.lifepath,
       turnsPlayed:story.length,
@@ -5086,10 +6188,10 @@ async function playTurn(c, action){
       vitality:c.sheet.hp, credits:c.sheet.credits, meters:c.sheet.meters,
       inventory:c.sheet.inv.slice(0,20).map(i=>[item(i.id).name,i.qty]),
       map:(c.map || '').slice(0,1200),
-      previous:story.slice(-2).map(t=>[t.action.slice(0,300),readableScene(t.narration).slice(-600)]),
-      journal:c.journal.filter(e=>e.kind!=='scene' && (e.kind!=='roll' || e.t>since))
+      previous:story.slice(-2).map(t=>[String(t.action||'').slice(0,300),readableScene(t.narration).slice(-600)]),
+      journal:c.journal.filter(e=>e.kind!=='scene' && (!['roll','damage'].includes(e.kind) || e.t>since))
         .slice(0,8).map(e=>[e.kind,(e.actor?e.actor+' · ':'')+e.text.slice(0,320)]),
-      action:action || (story.length?'Continue after the latest recorded roll.':'Open the first scene.'),
+      continuing,action:continuing?'Continue the current scene. No player action.':action || (story.length?'Continue after the latest recorded roll.':'Open the first scene.'),
     };
     let reply,activeModel=model;
     const automatic=gmProvider()==='auto';
@@ -5100,22 +6202,25 @@ async function playTurn(c, action){
       const provider=automatic?candidate.slice(0,split):gmProvider();
       const actual=automatic?candidate.slice(split+2):candidate;
       try{
-        reply=await sceneRequest({op:'turn',model:actual,provider,context});
+        reply=await sceneRequest({op:'turn',model:actual,provider,context},candidate!==candidates[0]);
         activeModel=candidate;break;
       }catch(error){
-        if(!automatic || (error.status && error.status<500 && ![408,429].includes(error.status) && !['gm_model','gm_key','openwebui_auth','credential_missing'].includes(error.code)))throw error;
+        if(error.code==='gm_repeat'||!automatic || (error.status && error.status<500 && ![408,429].includes(error.status) && !['gm_model','gm_key','openwebui_auth','credential_missing'].includes(error.code)))throw error;
       }
     }
     if(!reply)throw Error('All configured narrators are unavailable. Refresh models or try again later.');
     if(!S.campaigns.includes(c)) return;
-    if(automatic){c.lastNarrator=activeModel;gmLog('Narrator · '+activeModel,false)}
+    if(continuing&&readableScene(reply.narration).trim()===readableScene(story.at(-1).narration).trim())throw Error('The narrator repeated the scene. Try Continue again.');
+    if(automatic){c.lastNarrator=activeModel;gmLog('Narrator · '+gmModelName(activeModel),false)}
+    const rollback=rollSnapshot(c);
+    const rewindMeta={undoCount:(c.undoSteps||[]).length,queue:cloneData(c.directorQueue||[]),check:c.pendingCheck||null};
     if(queued.length){
       c.directorQueue=(c.directorQueue||[]).filter(v=>!queued.includes(v));
       for(const instruction of queued)c.journal.unshift({kind:'direction',t:Date.now(),text:instruction});
     }
     const t=Date.now();
     const worldPatch=reply.world || {};
-    recordMemory(c,action,previousState,worldPatch);
+    const memoryBefore=memoryOf(c);recordMemory(c,action,previousState,worldPatch);
     const facts=[];
     if(point&&point.hp!==c.sheet.hp)facts.push('Vitality '+point.hp+' → '+c.sheet.hp);
     if(c.resolved)facts.push('Resolution · '+JSON.stringify(c.resolved).slice(0,300));
@@ -5129,7 +6234,7 @@ async function playTurn(c, action){
       npcs.delete(key);npcs.set(key,next);
     }
     const factions=[...new Set([...previousState.factions,...(worldPatch.factions || [])])].slice(-12);
-    c.scene=[...story,{...reply,world:undefined,action,t,previousState,previousMemory:point?.memory}];
+    c.scene=[...story,{...reply,world:undefined,action,started:c.resolved?.started||t,t,previousState,previousMemory:memoryBefore,rewindMeta,record:{location:worldPatch.location,objective:worldPatch.objective,npcs:worldPatch.npcs||[]}}];
     c.worldState={...previousState,environment:worldPatch.location&&worldPatch.location!==previousState.location?'':previousState.environment,...worldPatch,npcs:[...npcs.values()].slice(-12),factions,clock:previousState.clock};
     const atlas=document.querySelector?.("dialog.gm-galaxy[open]");if(atlas&&atlas.dataset.location!==(c.worldState.location||""))atlas.close();
     c.pendingCheck=c.resolved || (!story.length && c.setup?.era && c.setup.profile)?null:reply.check || null;
@@ -5141,11 +6246,9 @@ async function playTurn(c, action){
     }
     if(action==='Wait and accept the delay.') c.worldState.clock=Math.min(6,c.worldState.clock+1);
     c.recap='';
-    if(!action) delete campaignDraft(c).action;
-    c.journal.unshift({kind:'scene',t,text:reply.narration});
+    c.journal.unshift({kind:'scene',t,text:[reply.narration,...(reply.dialogue||[]).map(line=>line.npc+' · '+line.line)].join('\n')});
     if(point)rememberAction(c,point);
-    if(campaignDraft(c).action===action) delete campaignDraft(c).action;
-    save();
+    if(saveRoll(c,rollback,continuing?'Continue narration':'Narration saved')&&campaignDraft(c).action===action)delete campaignDraft(c).action;
   }catch(error){
     if(cur()===c) ui.msg={bad:1,t:error.message};
   }finally{
@@ -5157,9 +6260,9 @@ async function playTurn(c, action){
 const widthKey='vi-studio-gm-panel-widths';
 const widths={};
 try{
- const saved=JSON.parse(localStorage.getItem(widthKey));
+ const saved=JSON.parse(localStorage.getItem(widthKey));gmLog('Layout · Read panel widths',false);
  for(const side of ['left','right'])if(Number.isFinite(saved?.[side]))widths[side]=saved[side];
-}catch{}
+}catch{gmLog('Layout · Cannot read panel widths')}
 function splitter(side){
  return '<div class="gm-split" role="separator" aria-orientation="vertical" aria-label="Resize '+side+' panel" tabindex="0" data-split="'+side+'" title="Drag to resize · Double-click to reset"></div>';
 }
@@ -5191,7 +6294,7 @@ function bindWidths(host){
    panelObserver.observe(host);
  }
  function saveWidths(){
-   try{localStorage.setItem(widthKey,JSON.stringify(widths))}catch{gmLog('Could not save panel widths')}
+   try{localStorage.setItem(widthKey,JSON.stringify(widths));gmLog('Layout · Panel widths saved',false)}catch{gmLog('Could not save panel widths')}
  }
  function resize(h,value){
    const side=h.dataset.split;
@@ -5251,9 +6354,9 @@ function vPlay(){
     (sh.force?adjust('Force pool',sh.force.pool,'force',[-1,1]):'')+
     (r?adjust(r.pressure,sh.meters.pressure,'pressure',[-1,1]):PACK.meters.map(m=>adjust(m.id==='attention'?'Faction attention':'Light and dark',fmt(sh.meters[m.id]),'m:'+m.id,[-1,1])).join(''))+
     '<h4>Skills</h4>'+(r?.skills||SK).map(skill=>adjust(skill.name,fmt(mod(sh,skill.id)),'skill:'+skill.id,[-1,1])).join('')+'</section>';
-  const inventory='<section class="gm-card"><h3>Inventory</h3><ul class="gm-inv">'+sh.inv.map(i=>'<li><span>'+esc(item(i.id).name)+(i.qty>1?' ×'+i.qty:'')+'</span><button class="gm-btn" data-act="idel" data-id="'+esc(i.id)+'" aria-label="Remove one '+esc(item(i.id).name)+'">Remove</button></li>').join('')+'</ul>'+
-    '<div class="gm-row"><select data-add>'+opt(r?.items||PACK.items.filter(i=>i.cost!=null).map(i=>[i.id,i.name]),'')+'</select><button class="gm-btn" data-act="iadd">Add</button></div>'+
-    '<div class="gm-row"><input data-c placeholder="Story item (a key, a map…)" maxlength="40"><button class="gm-btn" data-act="icustom">Add</button></div></section>';
+  const inventory='<section class="gm-card"><h3>Inventory</h3>'+(party.length>1?'<div class="gm-row gm-character-tabs">'+party.map((p,i)=>'<button class="gm-btn" data-act="host-character" data-id="'+i+'" aria-pressed="'+(i===pi)+'">'+esc(p.name)+'</button>').join('')+'</div>':'')+loadout(sh)+'<ul class="gm-inv">'+sh.inv.map(i=>'<li><span>'+esc(item(i.id).name)+(gear(sh,i.id).kind==='story'?' · Story item':'')+(i.qty>1?' ×'+i.qty:'')+'</span><button class="gm-btn" data-act="idel" data-id="'+esc(i.id)+'" aria-label="Remove one '+esc(item(i.id).name)+'">Remove</button></li>').join('')+'</ul>'+
+    '<div class="gm-row"><select data-add>'+opt(profile(sh).catalog.map(i=>[i.id,i.name+(i.cost?' · '+i.cost:'')]),'')+'</select><button class="gm-btn" data-act="iadd">Add</button></div>'+
+    '<div class="gm-row"><input data-c placeholder="Custom item (apple, key, map…)" maxlength="40"><button class="gm-btn" data-act="icustom">Add</button></div></section>';
   const participants=gameState(c).npcs;
   if(!participants.some(n=>n.name===ui.roller)) ui.roller='';
   const dice='<section class="gm-card"><h3>Roll a check</h3><p class="gm-muted">Optional manual roll for you or an NPC ('+(r?'+3':'+0')+'). Recorded in the journal. Resolve story checks in Scene.</p>'+
@@ -5273,7 +6376,7 @@ function vPlay(){
   const npcs=[...(c.hostEnemies||[]),...gameState(c).npcs];
   const ni=Math.min(ui.hostNpcIndex||0,Math.max(0,npcs.length-1)), npc=npcs[ni];
   const npcPanel='<section class="gm-card"><h3>NPCs</h3><div class="gm-row gm-character-tabs">'+npcs.map((n,i)=>'<button class="gm-btn" data-act="host-npc" data-id="'+i+'" aria-pressed="'+(i===ni)+'">'+esc(n.name)+'</button>').join('')+'</div>'+
-    (npc?'<h4>'+esc(npc.name)+'</h4>'+Object.entries(npc).filter(([k,v])=>k!=='name'&&v!==''&&v!=null).map(([k,v])=>'<p><b>'+esc(k)+'</b> · '+esc(typeof v==='object'?JSON.stringify(v):v)+'</p>').join(''):'<p>No NPCs yet. Add one using Game Master tools.</p>')+'</section>';
+    (npc?'<h4>'+esc(npc.name)+'</h4>'+(gameState(c).npcs.includes(npc)?'<button class="gm-btn" data-act="npc-vitals" data-id="'+gameState(c).npcs.indexOf(npc)+'"'+disabled(ui.playing||c.resolved||c.intent)+'>Set HP</button>':'')+Object.entries(npc).filter(([k,v])=>k!=='name'&&v!==''&&v!=null).map(([k,v])=>'<p><b>'+esc(k)+'</b> · '+esc(typeof v==='object'?JSON.stringify(v):v)+'</p>').join(''):'<p>No NPCs yet. Add one using Game Master tools.</p>')+'</section>';
   const history='<section class="gm-card"><h3>Session history</h3>'+(hosted(c)&&c.hostTurns?.length?'<button class="gm-btn" data-act="host-rewind">Rewind last decision</button>':'')+(
     hosted(c)?(c.hostTurns||[]).slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.narration||'')+'</p><p>'+esc(t.adjudication||'')+'</p>'+(t.decisions||[]).map((v,i)=>'<p>'+esc(c.hostPlayers?.[i]?.name||'Player')+' · '+esc(v.action)+'</p>').join('')+'</article>').join(''):
     (c.scene||[]).slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.action||'')+'</p><p>'+esc(readableScene(t.narration))+'</p></article>').join(''))+
@@ -5282,16 +6385,69 @@ function vPlay(){
   const sidebar=content?'<aside class="gm-col gm-panel" aria-label="'+viewTabs[tab]+'">'+content+'</aside>':'';
   return '<div class="gm-top"><button class="gm-btn" data-act="home">Campaigns</button><strong>'+esc(c.name)+'</strong><span class="gm-muted">'+esc(c.setup?.profile?.period || c.setup?.era?.[0] || (c.setup?worldOf(c)[0]:PACK.era_default))+'</span>'+gmVersion+tabs+'</div>'+msg()+
     '<div class="gm-grid gm-session'+(sidebar?' has-panel':'')+(leftOn?' show-log':' no-left')+'">'+(leftOn?'<aside class="gm-col gm-left">'+(stateOn?worldPanel(c):'')+(logOn?logView(c):'')+'</aside>'+splitter('left'):'')+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(sidebar?splitter('right')+sidebar:'')+'</div>'}
+function arrangePanels(c){
+ const session=root?.querySelector('.gm-session');if(!session)return;
+ const left=session.querySelector('.gm-left'), right=session.querySelector('.gm-panel');
+ const center=session.querySelector('.gm-play');if(!center)return;
+ const slots={};
+ for(const [side,anchor] of [['left',left],['right',right]]){
+  const col=document.createElement('aside');col.className='gm-col gm-arranged';col.dataset.side=side;
+  session.insertBefore(col,side==='left'?center:center.nextSibling);slots[side]=col;
+ }
+ if(left){while(left.firstChild)slots.left.append(left.firstChild);left.remove()}
+ if(right){while(right.firstChild)slots.right.append(right.firstChild);right.remove()}
+ session.querySelectorAll('.gm-split').forEach(x=>x.remove());
+ session.classList.add('gm-arranged-grid');
+ let layout=c.panelLayout||{};
+ const cards=[...slots.left.children,...slots.right.children];
+ const key=el=>el.dataset.panelKey||((el.textContent||'').trim().startsWith('Campaign state')?'state':(el.textContent||'').trim().startsWith('Journal')?'journal':right?.getAttribute('aria-label')||'');
+ for(const card of cards){
+  const id=key(card);if(!id)continue;
+  card.dataset.panelKey=id;card.draggable=false;
+  const heading=card.querySelector('h3,h4,header')||card.firstElementChild;
+  if(!heading)continue;
+  heading.draggable=true;heading.dataset.gmHandle=id;heading.title='Drag to move panel';
+  heading.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'});
+  if(layout[id])slots[layout[id].side==='left'?'left':'right'].append(card);
+ }
+ for(const [side,col] of Object.entries(slots)){
+  col.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/plain'))e.preventDefault()});
+  col.addEventListener('drop',e=>{
+   const id=e.dataTransfer.getData('text/plain'),card=cards.find(x=>x.dataset.panelKey===id);
+   if(!card)return;e.preventDefault();
+   const target=e.target.closest('[data-panel-key]');
+   if(target&&target!==card)col.insertBefore(card,target);else col.append(card);
+   const old=c.panelLayout;c.panelLayout={...old};
+   for(const [name,slot] of Object.entries(slots))[...slot.children].forEach((el,i)=>{if(el.dataset.panelKey)c.panelLayout[el.dataset.panelKey]={side:name,order:i}});
+   if(!save('Panel layout')){c.panelLayout=old;render()}
+  });
+  const ordered=[...col.children].sort((a,b)=>(layout[a.dataset.panelKey]?.order??999)-(layout[b.dataset.panelKey]?.order??999));
+  ordered.forEach(el=>col.append(el));
+ }
+}
+function arrangeSessionButtons(){
+ const session=root?.querySelector('.gm-session');if(!session)return;
+ const rewind=root.querySelector('[data-act="rewind"]'),undo=root.querySelector('[data-act="undo-action"]'),next=root.querySelector('[data-act="continue-story"]');
+ if(rewind){if(undo)rewind.after(undo);if(next)(undo||rewind).after(next)}
+ const glyphs={'host-rewind':'<path d="M9 5l-6 7 6 7M3 12h16"/>',rules:'<path d="M4 4h7v16H4zm9 0h7v16h-7z"/>',pause:'<path d="M8 5v14m8-14v14"/>',rewind:'<path d="M9 5l-6 7 6 7M3 12h16"/>','undo-action':'<path d="M9 5l-6 6 6 6M3 11h12a5 5 0 0 1 5 5"/>','continue-story':'<path d="M5 5l12 7-12 7z"/>',episode:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>'};
+ for(const id of Object.keys(glyphs)){
+  const b=root.querySelector('[data-act="'+id+'"]');if(!b)continue;
+  const label=b.textContent.trim().replace(/^[↶↩]\s*/,'');
+  b.setAttribute('aria-label',label);b.title=label;b.classList.add('gm-icon-btn');b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+glyphs[id]+'</svg>';
+ }
+}
 function render(){
   if(!root)return;
   const previous=root.querySelector('.gm-panel');
   const offset=previous?.scrollTop;
   const v=ui.view==='play'&&!cur()?'home':ui.view;
+  root.classList.toggle('gm-home-page',v==='home');
   root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='play'?vPlay():vHome();
   hydrateMapThumbs();
   const campaigns=root.querySelector('[data-campaigns]');
   if(campaigns)campaigns.ontoggle=()=>{if(campaigns.isConnected)campaignsExpanded=campaigns.open};
   sizePanels(root.querySelector('.gm-session'));
+  if(v==='play'){arrangeSessionButtons();arrangePanels(cur())}
   const panel=root.querySelector('.gm-panel');
   if(panel && previous?.getAttribute('aria-label')===panel.getAttribute('aria-label'))panel.scrollTop=offset;
   const story=root.querySelector('.gm-story');
@@ -5301,8 +6457,11 @@ function render(){
 }
 
 /* actions */
-function onClick(e){
-  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cur(),sh=c&&c.sheet;
+function hostedSafe(c){return !!c && hosted(c)}
+async function onClick(e){
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cur();
+  const index=hostedSafe(c)?Math.min(Math.max(0,ui.hostCharacterIndex||0),Math.max(0,(c.hostPlayers||[]).length-1)):0;
+  const sh=c&&(index&&['iadd','icustom','idel','adj'].includes(a)?c.hostPlayers[index].sheet:c.sheet);
   if(ui.busy||ui.uploading)return;
   if(a==='remove-photo'){ui.draft.photo='';render();return}
   if(a==='clear-atlas'){const x=ui.view==='stock'?ui.draft:ui.template;delete x.atlasKey;delete x.atlasName;render();return}
@@ -5312,20 +6471,34 @@ function onClick(e){
   if(a==='memory')return editMemory(c);
   if(a==='open-map')return openGalaxy(c,b.dataset.id);
   if(a==='galaxy') return openGalaxy(c);
-  if(a==='models') return loadGMModels();
+  if(a==='models') return loadGMModels(true);
+  if(a==='apply-effects'&&hosted(c)){
+   if(!await applyHostEffects(c)){ui.msg={bad:1,t:'Specify an item, transaction or cover action.'};render()}return
+  }
+  if(a==='npc-vitals'){
+   const npc=gameState(c).npcs[Number(b.dataset.id)];if(!npc)return;
+   const val=prompt('Current / maximum HP',String(npc.hp??'')+'/'+String(npc.hpMax??''));
+   if(!val)return;
+   const m=val.match(/^([0-9]{1,4}) *\/ *([1-9][0-9]{0,3})$/);
+   if(!m||+m[1]>+m[2]){ui.msg={bad:1,t:'Use HP like 4/12.'};render();return}
+   const previous=rollSnapshot(c),point=beforeAction(c,'action');
+   c.worldState=cloneData(gameState(c));Object.assign(c.worldState.npcs[Number(b.dataset.id)],{hp:+m[1],hpMax:+m[2]});
+   c.journal.unshift({kind:'event',text:npc.name+' · HP '+val,t:Date.now()});rememberAction(c,point);saveRoll(c,previous,'NPC health');render();return
+  }
   if(a==='undo-action')return undoAction(c);
   if(a==='resolve') return resolveAction(c);
+  if(a==='continue-story')return continueStory(c);
   if(a==='resolve-again' && !ui.busy && c.resolved) return playTurn(c,c.resolved.action);
-  if(a==='cancel-plan'){delete c.intent;save();render();return}
-  if(a==='cancel-test'&&c.pendingCheck?.action&&!ui.busy){c.pendingCheck=null;save();render();return}
+  if(a==='cancel-plan'){const previous=rollSnapshot(c);delete c.intent;saveRoll(c,previous,'Cancel plan');render();return}
+  if(a==='cancel-test'&&c.pendingCheck?.action&&!ui.busy){const previous=rollSnapshot(c);c.pendingCheck=null;saveRoll(c,previous,'Cancel test');render();return}
   if(a==='story-roll'){
     const check=c.pendingCheck;
     if(check) return doRoll(c,check);
     return;
   }
   if(a==='pause' && !ui.playing && !ui.busy){
-    c.recap=hosted(c)?(c.hostTurns||[]).at(-1)?.narration||'':episode(c);
-    save();
+    const previous=rollSnapshot(c);c.recap=hosted(c)?(c.hostTurns||[]).at(-1)?.narration||'':episode(c);
+    if(!saveRoll(c,previous,'Pause campaign')){render();return}
     ui.view='home';
     render();
     return;
@@ -5336,26 +6509,8 @@ function onClick(e){
     render();
     return;
   }
-  if(a==='host-rewind' && hosted(c)){
-    const last=c.hostTurns?.at(-1);if(!last||ui.playing||!confirm('Remove the last AI decision and restore your draft?'))return;
-    c.hostTurns.pop();c.hostDraft={narration:last.narration,action:last.adjudication||''};last.choices.forEach((v,i)=>c.hostDraft['choice'+i]=v);
-    save();render();return;
-  }
-  if(a==='rewind'){
-    const last=c.scene?.at(-1);
-    if(c.intent || c.resolved || ui.playing || ui.busy || !last?.previousState || !confirm('Rewind the last narrated turn? Recorded rolls and sheet edits are kept.')) return;
-    c.worldState={...last.previousState,clock:gameState(c).clock};
-    if(last.previousMemory)c.memory=last.previousMemory;else delete c.memory;
-    c.scene.pop();
-    delete c.undoSteps;
-    c.journal=c.journal.filter(entry=>!(['scene','event'].includes(entry.kind) && entry.t===last.t));
-    c.pendingCheck=null;
-    c.recap='';
-    campaignDraft(c).action=last.action;
-    save();
-    render();
-    return;
-  }
+  if(a==='host-rewind' && hosted(c))return rewindHost(c);
+  if(a==='rewind')return rewindScene(c);
   if(['add-setting','edit-setting','delete-setting','use-setting','add-job','remove-job','save-setting','try-setting'].includes(a))return settingAction(a,b.dataset.id);
   if(a==='preset' || a==='new'){
     if(a==='preset'){
@@ -5453,7 +6608,7 @@ function onClick(e){
     sheet.photo=f.photo;
     sheet.bio=(f.bio || '').trim();
     if(ui.view!=='new' || ui.playing || f.loading)return;
-    if(['gemini','auto'].includes(f.answers.provider) && !confirm('Allow your campaign context to be sent to configured cloud providers via Open WebUI? Provider charges may apply.'))return;
+    if(['gemini','auto'].includes(f.answers.provider) && !gmConfirm('Cloud access','Allow your campaign context to be sent to configured cloud providers via Open WebUI? Provider charges may apply.'))return;
     const prefs=f.setting?{world:'custom',setting:cloneData(f.setting),tone:f.setting.tone,duration:f.setting.duration,lines:f.setting.lines,veils:f.setting.veils}:{}; 
     const guide=changes(f.world);
     const camp=launchCampaign({...quick,...prefs,tone:f.answers.tone||prefs.tone||quick.tone,duration:f.answers.duration||prefs.duration||quick.duration,guide:guide.name?{name:guide.name,description:guide.description,rules:guide.rules,opening:guide.opening}:undefined,era:[f.era[0]],profile:{...f.answers}},sheet);
@@ -5473,11 +6628,12 @@ function onClick(e){
   if(a==='play' || a==='choice'){
     const action=a==='choice'?c.scene.at(-1).choices[Number(b.dataset.index)]:(campaignDraft(c).action || '').trim();
     if(!action && c.scene?.length && !c.journal.some(e=>e.kind==='roll' && e.t>c.scene.at(-1).t)){
-      ui.msg={bad:1,t:'Write an action, choose a suggestion, or roll a check first.'};
+      ui.msg={bad:1,t:'Write your action or roll a check first.'};
       render();
       return;
     }
-    if(medpacIntent(c,action)){if(c.resolved)return playTurn(c,action);return}
+    if(c.resolved||c.intent||c.pendingCheck||ui.playing)return;
+    if(await medpacIntent(c,action)){if(c.resolved)return playTurn(c,action);return}
     if(planAction(c,action)) return;
     return playTurn(c,action);
   }
@@ -5492,7 +6648,7 @@ function onClick(e){
     if(ui.panel==='map')discoverMaps(c);
     ui.showLog=false;
   }
-  else if(a==='save-map'){c.map=campaignDraft(c).map ?? c.map ?? ''; save(); ui.msg={t:'Map saved.'}}
+  else if(a==='save-map'){const previous=rollSnapshot(c);c.map=campaignDraft(c).map ?? c.map ?? ''; if(saveRoll(c,previous,'Map saved'))ui.msg={t:'Map saved.'}}
   else if(a==='home'){ui.roller='';ui.view='home'}
   
   else if(a==='classic'){ui.hero=null;ui.express=false;ui.form={camp:'',seed:PACK.scenario_seeds[0].id,name:'',arch:AR[0].id,attrs:preset(AR[0].id)};ui.view='new'}
@@ -5502,9 +6658,9 @@ function onClick(e){
     else{const seed=PACK.scenario_seeds.find(s=>s.id===f.seed),n=f.name.trim();
       const camp={id:uid(),name:f.camp.trim()||n+'’s story',created:Date.now(),seed:f.seed,sheet:newSheet(n,f.arch,Object.assign({},f.attrs)),journal:[]};
       if(seed)camp.journal.push({t:Date.now(),kind:'note',text:'Scenario: '+seed.title+'. '+seed.text});
-      S.campaigns.unshift(camp);S.current=camp.id;ui.view='play';save()}}
-  else if(a==='open'){S.current=b.dataset.id;ui.view='play';save()}
-  else if(a==='del'){if(confirm('Delete this campaign and its journal? This cannot be undone.')){commitLibrary({campaigns:S.campaigns.filter(x=>x.id!==b.dataset.id),current:S.current===b.dataset.id?null:S.current})}}
+      S.campaigns.unshift(camp);S.current=camp.id;ui.view='play';save('Create campaign')}}
+  else if(a==='open'){S.current=b.dataset.id;ui.hostCharacterIndex=0;ui.hostRollPlayer=0;ui.hostEffectTarget=undefined;ui.view='play';save('Open campaign')}
+  else if(a==='del'){if(gmConfirm('Delete campaign','Delete this campaign and its journal? This cannot be undone.')){commitLibrary({campaigns:S.campaigns.filter(x=>x.id!==b.dataset.id),current:S.current===b.dataset.id?null:S.current})}}
   else if(a==='adj'){const n=+b.dataset.n,k=b.dataset.k;
     if(k==='hp')sh.hp=Math.max(0,Math.min(sh.hpMax,sh.hp+n));
     else if(k==='pressure'&&sh.system)sh.meters.pressure=Math.max(0,sh.meters.pressure+n);else if(k==='credits')sh.credits=Math.max(0,sh.credits+n);
@@ -5514,19 +6670,19 @@ function onClick(e){
       if(checks(c).some(skill=>skill.id===id))sh.skills[id]=Math.max(0,(sh.skills[id]||0)+n);
     }
     else if(k.slice(0,2)==='m:'){const m=PACK.meters.find(x=>x.id===k.slice(2));sh.meters[m.id]=Math.max(m.min,Math.min(m.max,sh.meters[m.id]+n))}
-    save()}
+    save('Character adjustment')}
   else if(a==='skill'){ui.skill=b.dataset.id}
-  else if(a==='iadd'){const id=root.querySelector('[data-add]').value,r=sh.inv.find(i=>i.id===id);if(r)r.qty++;else sh.inv.push({id:id,qty:1});save()}
-  else if(a==='icustom'){const t=root.querySelector('[data-c]').value.trim().slice(0,40);if(t){const id='custom:'+t,r=sh.inv.find(i=>i.id===id);if(r)r.qty++;else sh.inv.push({id:id,qty:1});save()}}
-  else if(a==='idel'){const r=sh.inv.find(i=>i.id===b.dataset.id);if(r){r.qty--;sh.inv=sh.inv.filter(i=>i.qty>0);save()}}
+  else if(a==='iadd'){sh.worn={...worn(sh)};const id=root.querySelector('[data-add]').value,r=sh.inv.find(i=>i.id===id);if(r)r.qty++;else sh.inv.push({id:id,qty:1});save('Inventory change')}
+  else if(a==='icustom'){const t=root.querySelector('[data-c]').value.trim().slice(0,40);if(t){const id=!sh.system&&medpacName(t)?'medpac':'custom:'+t,r=sh.inv.find(i=>i.id===id);if(r)r.qty++;else sh.inv.push({id:id,qty:1});save('Inventory change')}}
+  else if(a==='idel'){sh.worn={...worn(sh)};const r=sh.inv.find(i=>i.id===b.dataset.id);if(r){r.qty--;if(!r.qty)for(const slot in sh.worn)if(sh.worn[slot]===r.id)delete sh.worn[slot];sh.inv=sh.inv.filter(i=>i.qty>0);save('Inventory change')}}
   else if(a==='direct'){
     const t=(campaignDraft(c).director||'').trim();
-    if(t){c.directorQueue=[...(c.directorQueue||[]),t].slice(0,12);delete campaignDraft(c).director;save()}
+    if(t){const previous=rollSnapshot(c);c.directorQueue=[...(c.directorQueue||[]),t].slice(0,12);if(saveRoll(c,previous,'Journal instruction'))delete campaignDraft(c).director}
   }
   else if(a==='unqueue'){c.directorQueue=(c.directorQueue||[]).filter((_,i)=>i!==Number(b.dataset.index));save()}
-  else if(a==='note'){const t=root.querySelector('[data-j]').value.trim();if(t){delete campaignDraft(c).note;c.journal.unshift({t:Date.now(),kind:'note',text:t});save()}}
+  else if(a==='note'){const t=root.querySelector('[data-j]').value.trim();if(t){const previous=rollSnapshot(c);c.journal.unshift({t:Date.now(),kind:'note',text:t});if(saveRoll(c,previous,'Journal note'))delete campaignDraft(c).note}}
   else if(a==='roll'){if(!c.intent && !c.resolved)return doRoll(c);return}
-  else if(a==='export'){return exportData()}
+  else if(a==='export-game'){return exportGame()}
   else if(a==='import'){return root.querySelector('[data-file]').click()}
   if(ui.view==='play' && (ui.models===undefined || ui.modelProvider!==gmProvider())) return loadGMModels();
   render()}
@@ -5548,7 +6704,7 @@ async function importCharacter(file){
     if(Array.isArray(source.inv)) sheet.inv=source.inv.slice(0,100).filter(entry=>entry
       && typeof entry.id==='string' && entry.id.length<64 && (entry.id.startsWith('custom:') || PACK.items.some(i=>i.id===entry.id))
       && Number.isInteger(entry.qty) && entry.qty>0).map(({id,qty})=>({id,qty}));
-    launchCampaign({...quick},sheet);
+    launchCampaign({...quick},sheet);gmLog('Import · Character read',false);
     if(ui.models===undefined || ui.modelProvider!==gmProvider()) await loadGMModels();
     else render();
   }catch{
@@ -5570,9 +6726,15 @@ function onInput(e){
   }
   const c=cur();
   if(c?.intent && t.hasAttribute('data-target')) c.intent.target=Number(t.value);
+  if(t.hasAttribute('data-gm-profile')){
+    if(e.type==='change'){
+      try{localStorage.setItem('vi.gm.profile',t.value)}catch{gmLog('Could not save generation profile.');render()}
+    }
+    return
+  }
   if(c && t.hasAttribute('data-provider')){
     if(e.type!=='change' || ui.playing) return;
-    if(t.value==='gemini' && !confirm('Send this campaign’s context, including recent notes and safety preferences, to Gemini via Open WebUI? Your provider may charge for use.')){
+    if(['gemini','auto'].includes(t.value) && !gmConfirm('Cloud access','Send this campaign’s context, including recent notes and safety preferences, to the selected Open WebUI model? Your provider may charge for use.')){
       t.value=gmProvider();
       return;
     }
@@ -5611,7 +6773,7 @@ function onInput(e){
     ui.hero.answers[t.dataset.brief]=t.value;
     if(t.dataset.brief==='role' && e.type==='change'){render();return}
   }
-  if(c && t.dataset.hostTool){c.hostDraft??={};c.hostDraft[t.dataset.hostTool]=t.value;save();return}
+  if(c && t.dataset.hostTool){c.hostDraft??={};c.hostDraft[t.dataset.hostTool]=t.value;save('draft');return}
   if(c && t.dataset.manualField){
     const p=c.hostManual?.[Number(t.dataset.manualIndex)];if(p){p[t.dataset.manualField]=t.value;save()}return;
   }
@@ -5622,14 +6784,17 @@ function onInput(e){
     return;
   }
   if(c && t.dataset.hostState && e.type==='change' && ['location','objective'].includes(t.dataset.hostState)){
-    c.worldState={...gameState(c),[t.dataset.hostState]:t.value.trim()};save();return;
+    c.worldState={...gameState(c),[t.dataset.hostState]:t.value.trim()};save('World updated');return;
   }
   if(c && t.dataset.hostField){
-    c.hostDraft??={};c.hostDraft[t.dataset.hostField]=t.value;save();return;
+    c.hostDraft??={};c.hostDraft[t.dataset.hostField]=t.value;save('draft');return;
+  }
+  if(c?.hostPlayers && t.hasAttribute('data-host-target')){
+    if(e.type==='change'){ui.hostEffectTarget=Number(t.value);render()}return;
   }
   if(c?.hostPlayers && t.dataset.hostHp!==undefined && e.type==='change'){
     const i=Number(t.dataset.hostHp), sh=i===0?c.sheet:c.hostPlayers[i]?.sheet;
-    if(sh){sh.hp=Math.max(0,Math.min(sh.hpMax,Number(t.value)||0));save();render()}return;
+    if(sh){sh.hp=Math.max(0,Math.min(sh.hpMax,Number(t.value)||0));save('Player HP adjusted');render()}return;
   }
   if(t.hasAttribute('data-hero')) ui.hero.name=t.value;
 
@@ -5637,11 +6802,11 @@ function onInput(e){
     if(e.type==='change' && t.files?.[0]) importCharacter(t.files[0]);
   }else if(t.dataset.quick){quick[t.dataset.quick]=t.value;if(t.dataset.quick==='world' && e.type==='change'){useWorld(t.value);render()}}
   else if(c && t.dataset.gmDraft) campaignDraft(c)[t.dataset.gmDraft]=t.value;
-  else if(c && t.hasAttribute('data-gm-model')){c.model=t.value;save();render()}
+  else if(c && t.hasAttribute('data-gm-model')){c.model=t.value;save('Select model');render()}
   else if(t.dataset.f&&ui.form){ui.form[t.dataset.f]=t.value;if(t.dataset.f==='arch'&&e.type==='change'){ui.form.attrs=preset(t.value);render()}}
   else if(t.dataset.a&&ui.form){ui.form.attrs[t.dataset.a]=+t.value}
   else if(t.dataset.r){ui[t.dataset.r]=t.value;if(t.dataset.r==='roller' && e.type==='change')render()}
-  else if(t.dataset.file&&t.files&&t.files[0]){importData(t.files[0]);t.value=''}}
+  else if(t.hasAttribute('data-file')&&t.files&&t.files[0]&&e.type==='change'){importData(t.files[0]);t.value=''}}
 async function doRoll(c, pending){
   if(!c||ui.busy||ui.playing)return;ui.busy=true;render();
   const point=beforeAction(c,'roll');
@@ -5650,12 +6815,22 @@ async function doRoll(c, pending){
   const npc=pending?pending.npc:ui.roller;
   const actor=npc || c.sheet.name;
   if(c.sheet.system&&!npc&&!canRoll(c.sheet,skill)){ui.busy=false;render();toast('Equip a cyberdeck first.');return}
-  const p=isDn(c.sheet.system)?diceTest(c.sheet,skill,dc,npc,ui.mode):c.sheet.system?realmRoll(c.sheet,skill,dc,npc):check(c.sheet,skill,dc,pending?'':ui.mode,npc?0:undefined);
+  let p;
+  try{p=await systemCheck(c.sheet,skill,dc,{npc,mode:ui.mode,pending:!!pending})}
+  catch(e){gmLog('Dice · Check failed');ui.busy=false;ui.msg={bad:1,t:e.message||'Check the skill and difficulty for this character.'};render();return}
+  let exchangeResult;
+  if(pending&&c.sheet.system&&isDn(c.sheet.system)&&weapon(skill)&&!npc){
+   try{exchangeResult=await prepareExchange(c,p.degree!=='fail',p.critical)}
+   catch{ui.busy=false;ui.msg={bad:1,t:'Rules service unavailable. No dice were applied.'};gmLog('Rules · Exchange failed');render();return}
+  }
   p.label=actor+' · '+p.label;
   root?.querySelectorAll('button,select').forEach(el=>el.disabled=true);
   try{if(window.ViDice)await window.ViDice.show(p,{anchor:pending?root?.querySelector('[data-act=story-roll]'):null})}catch(e){gmLog('Dice · Animation failed')}
+  const previous=rollSnapshot(c);
   const dice=p.dice.map(d=>d.value+(d.dropped?' (dropped)':'')).join(', ');
   c.journal.unshift({t:Date.now(),kind:'roll',actor,degree:p.degree,text:p.label.slice(actor.length+3)+' · ['+dice+'] '+(p.modifier===0?'+0':fmt(p.modifier))+' = '+p.total+(p.low?' · roll under or equal to ':' vs DC ')+p.dc+' · '+DEG[p.degree]+'.'+(pending?' Stakes: '+pending.stakes:'')});
+  if(p.confirmation)c.journal[0].text+=' · Confirmation d20 ['+p.confirmation+']';
+  gmLog('Rules · '+profile(c.sheet).id+' · '+skill+' · '+p.degree,false);
   if(pending){
     c.pendingCheck=null;
     if(!pending.npc && ['fail','complication'].includes(p.degree)){
@@ -5667,24 +6842,138 @@ async function doRoll(c, pending){
     if(!npc){
      if(failed){
       sh.meters.pressure++;
-      if(c.setup?.setting)sh.hp=Math.max(0,sh.hp-Number(c.setup.setting.cost));
-      else if(!isDn(sh.system)&&['melee','archery','firearms'].includes(skill))sh.hp=Math.max(0,sh.hp-2);
+      if(c.setup?.setting)sh.hp=Math.max(0,sh.hp-Math.max(0,Number(c.setup.setting.cost)-(['melee','ranged'].includes(skill)?coverBonus(sh):0)));
+      else if(!isDn(sh.system)&&['melee','archery','firearms'].includes(skill))sh.hp=Math.max(0,sh.hp-combatLoss(sh,2));
      }else if(skill===({me:'courage',br:'empathy',nc:'stealth'})[sh.system])sh.meters.pressure=Math.max(0,sh.meters.pressure-1);
-     if(isDn(sh.system)&&weapon(skill)){const entry=c.journal[0];entry.text+=' · '+exchange(c,!failed)}
+     if(!isDn(sh.system)&&['melee','archery','firearms','ranged'].includes(skill)){point.resources=resources(c);tickCover(sh)}
+     if(isDn(sh.system)&&weapon(skill)){point.resources=resources(c);const entry=c.journal[0];entry.text+=' · '+applyExchange(c,exchangeResult);tickCover(sh)}
      c.journal[0].text+=' · '+systems[sh.system].pressure+' '+sh.meters.pressure+' · HP '+sh.hp;
     }
-    c.resolved={action:pending.action||'Continue after the recorded check.',results:c.journal.slice(0,c.journal.length-point.journalCount).reverse().map(v=>v.actor+' · '+v.text),success:!failed};
+    c.resolved={action:pending.action||'Continue after the recorded check.',started:c.journal[0].t,results:c.journal.slice(0,c.journal.length-point.journalCount).reverse().map(v=>v.actor+' · '+v.text),success:!failed};
   }
-  rememberAction(c,point);save();ui.busy=false;render();
+  rememberAction(c,point);const saved=saveRoll(c,previous,'Dice check · '+p.degree);ui.busy=false;render();
+  if(!saved)return;
   if(pending&&c.sheet.system&&cur()===c&&ui.view==='play')return playTurn(c,c.resolved.action);
 }
-function exportData(){
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
-  a.download='vi-studio-gm-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+function rewindHost(c){
+ const last=c.hostTurns?.at(-1);if(!last||ui.playing||ui.busy||!gmConfirm('Undo decision','Remove the last AI decision and restore your draft?'))return;
+ const previous=rollSnapshot(c);
+ const text=(last.decisions||[]).map((v,i)=>(c.hostPlayers?.[i]?.name||'')+': '+v.action).join(' · ');
+ const index=c.journal.findIndex(e=>e.kind==='decision'&&(last.decisionId?e.decisionId===last.decisionId:e.text===text&&Math.abs(e.t-last.t)<1000));
+ c.hostTurns=c.hostTurns.slice(0,-1);if(index>=0)c.journal=c.journal.filter((_,i)=>i!==index);
+ c.hostDraft={narration:last.narration,action:last.adjudication||''};(last.choices||[]).forEach((v,i)=>c.hostDraft['choice'+i]=v);
+ saveRoll(c,previous,'Rewind AI decision');render();
+}
+function rewindScene(c){
+ const last=c.scene?.at(-1);
+ if(c.intent||c.resolved||ui.playing||ui.busy||!last?.previousState||!gmConfirm('Rewind','Rewind the last narrated turn? Recorded rolls and sheet edits are kept.'))return;
+ const previous=rollSnapshot(c),count=c.scene.length-1;
+ c.worldState={...last.previousState,clock:gameState(c).clock};
+ if(last.previousMemory)c.memory=last.previousMemory;else delete c.memory;
+ c.scene=c.scene.slice(0,-1);
+ // Retain earlier mechanical undo points; discard only points invalidated by the removed scene.
+ c.undoSteps=(c.undoSteps||[]).filter(p=>p.sceneCount<count||(p.sceneCount===count&&p.kind!=='action')); 
+ c.journal=c.journal.filter(e=>!(['scene','event'].includes(e.kind)&&e.t===last.t));
+ c.pendingCheck=last.rewindMeta?.check||null;c.recap='';
+ if(last.rewindMeta?.queue)c.directorQueue=[...new Set([...last.rewindMeta.queue,...(c.directorQueue||[])])].slice(0,12);
+ if(saveRoll(c,previous,'Rewind turn'))campaignDraft(c).action=last.action;
+ render();
+}
+function validateBackup(j){
+ if(!j||j.v!==1||!Array.isArray(j.campaigns))throw Error('Invalid backup');
+ const ids=new Set();
+ for(const c of j.campaigns){
+  if(!c||typeof c.id!=='string'||!c.id||ids.has(c.id)||!c.sheet||!c.sheet.attrs||typeof c.sheet.attrs!=='object'||!Array.isArray(c.journal)||!Array.isArray(c.sheet.inv)||!Number.isFinite(c.sheet.hp)||!Number.isFinite(c.sheet.hpMax)||c.sheet.hpMax<0||c.sheet.hp<0||c.sheet.hp>c.sheet.hpMax)throw Error('Invalid campaign');
+  ids.add(c.id);
+  for(const key of ['scene','hostTurns','undoSteps','maps'])if(c[key]!==undefined&&!Array.isArray(c[key]))throw Error('Invalid campaign history');
+  if(c.maps?.some(m=>!m||typeof m.id!=='string'||typeof m.name!=='string'))throw Error('Invalid map reference');
+ }
+ if(j.settings!==undefined&&(!Array.isArray(j.settings)||j.settings.some(x=>!validSetting(x))))throw Error('Invalid settings');
+ if(j.catalog!==undefined&&(!j.catalog||typeof j.catalog!=='object'||Array.isArray(j.catalog)))throw Error('Invalid catalog');
+ if(j.mapFiles!==undefined&&(!Array.isArray(j.mapFiles)||j.mapFiles.length>500))throw Error('Invalid map archive');
+}
+function backupMapKeys(j){
+ const keys=new Set();const add=k=>{if(typeof k==='string'&&k)keys.add(k)};
+ for(const x of [...Object.values(j.catalog||{}),...(j.settings||[])])add(x?.atlasKey);
+ for(const c of j.campaigns){for(const m of c.maps||[])add(m.id);add(c.setup?.setting?.atlasKey);add('session:'+c.id);if(mapName(c)==='Galaxy Map')add(galaxyKey(c))}
+ return keys;
+}
+async function collectBackupMaps(data){
+ const files=[];
+ for(const key of backupMapKeys(data)){
+  const file=await galaxyImage(key);if(!file)continue;
+  const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  files.push({key,name:file.name,type:file.type,lastModified:file.lastModified,data:btoa(binary)});
+ }
+ return files;
+}
+function exportGame(){
+ if(!S.campaigns.length||ui.uploading)return;
+ const dialog=document.createElement('dialog');dialog.className='gm-dialog gm-game-export';
+ dialog.innerHTML='<form method="dialog"><h3>Export game</h3><label>Campaign<select name="campaign">'+opt(S.campaigns.map(c=>[c.id,c.name]),S.current||S.campaigns[0].id)+'</select></label><label>Format<select name="format"><option value="json">JSON · Full game</option><option value="md">Markdown · Story and full game</option></select></label><div class="gm-row"><button type="button" data-cancel>Cancel</button><button type="submit" class="gm-btn primary">Export</button></div></form>';
+ document.body.append(dialog);
+ dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+ dialog.onclose=()=>dialog.remove();
+ dialog.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();const f=new FormData(e.target),c=S.campaigns.find(x=>x.id===f.get('campaign'));
+  if(!c)return;
+  const format=f.get('format');dialog.close();
+  if(format==='md')return exportEpisode(c);
+  ui.uploading=true;
+  try{
+   const data={v:1,campaigns:[cloneData(c)],settings:c.setup?.setting?[cloneData(c.setup.setting)]:[]};
+   data.mapFiles=await collectBackupMaps(data);
+   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download=(c.name.replace(/[^\p{L}\p{N}-]+/gu,'-')||'game')+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+   gmLog('Export game · Full campaign · OK',false);
+  }catch{gmLog('Export game · Failed');ui.msg={bad:1,t:'Could not export the complete game.'}}
+  finally{ui.uploading=false;render()}
+ };
+ dialog.showModal();
+}
+async function exportData(){
+ if(ui.uploading||ui.playing||ui.busy)return;ui.uploading=true;
+ try{
+  const data=cloneData(S);data.mapFiles=await collectBackupMaps(data);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
+  a.download='vi-studio-gm-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);gmLog('Export · Backup with '+data.mapFiles.length+' maps · OK',false);
+ }catch(e){gmLog('Export · Failed');ui.msg={bad:1,t:'Could not export complete backup: '+e.message}}
+ finally{ui.uploading=false;render()}
+}
+async function restoreBackupMaps(j){
+ const keys=backupMapKeys(j),seen=new Set(),files=[];
+ for(const m of j.mapFiles||[]){
+  if(!m||!keys.has(m.key)||seen.has(m.key)||typeof m.name!=='string'||!['image/png','image/jpeg','image/webp'].includes(m.type)||typeof m.data!=='string'||m.data.length>40000000)throw Error('Invalid map data');
+  seen.add(m.key);const bytes=Uint8Array.from(atob(m.data),c=>c.charCodeAt(0));const file=new File([bytes],m.name,{type:m.type,lastModified:m.lastModified});
+  const bitmap=await createImageBitmap(file);bitmap.close();files.push([m.key,file]);
+ }
+ for(const [key,file] of files){const old=await galaxyImage(key);if(old){const a=new Uint8Array(await old.arrayBuffer()),b=new Uint8Array(await file.arrayBuffer());if(a.length!==b.length||a.some((v,i)=>v!==b[i]))throw Error('Map conflict: existing map preserved');}}
+ const missing=[];for(const [key,file] of files)if(!await galaxyImage(key))missing.push([key,file]);
+ if(missing.length)await new Promise((resolve,reject)=>{const open=indexedDB.open('vi-galaxy-maps',1);open.onupgradeneeded=()=>open.result.createObjectStore('maps');open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,tx=db.transaction('maps','readwrite');tx.oncomplete=()=>{db.close();resolve()};tx.onabort=()=>{db.close();reject(tx.error)};for(const [key,file] of missing)tx.objectStore('maps').add(file,key)}});
+}
 function importData(file){
-  file.text().then(txt=>{
-    const j=JSON.parse(txt);if(!j||j.v!==1||!Array.isArray(j.campaigns))throw new Error('x');
+  if(ui.uploading||ui.playing||ui.busy)return;ui.uploading=true;
+  return file.text().then(async txt=>{
+    let j;
+    if(/\.(md|markdown)$/i.test(file.name||'')){
+      const match=txt.match(/<!-- vi-studio-gm-state-v1:([A-Za-z0-9+/=]+) -->/);
+      if(match)j=decodeCampaign(match[1]);
+      else{
+        const title=txt.match(/^#\s+(.+)$/m)?.[1]?.trim()||file.name.replace(/\.[^.]+$/,'');
+        const prose=txt.trim();if(!prose)throw Error('Empty Markdown');
+        if(!gmConfirm('Import narrative','This Markdown has no campaign data. Create a new Star Wars campaign with a default character and the text as a journal note?'))return;
+        const t=Date.now(),sheet=newSheet('Imported character',AR[0].id,preset(AR[0].id));
+        j={v:1,campaigns:[{id:uid(),name:title.slice(0,100),created:t,sheet,setup:{world:'starwars'},provider:'ollama',scene:[],journal:[{t,kind:'note',text:prose}],worldState:{location:'',objective:'',npcs:[],factions:[],keys:[],clock:0}}]};
+      }
+    }else j=JSON.parse(txt);
+    validateBackup(j);
+    await restoreBackupMaps(j);
+    const previous=cloneData(S);
+    const duplicates=j.campaigns.filter(c=>S.campaigns.some(x=>x.id===c.id));
+    if(duplicates.length && gmConfirm('Import duplicate','Create separate copies of the matching campaigns? Existing campaigns will be kept.')){
+      const ids=new Set([...S.campaigns,...j.campaigns].map(c=>c.id));
+      for(const c of duplicates){let id;do{id=uid()}while(ids.has(id));ids.add(id);c.id=id;c.name=(c.name||'Campaign')+' (imported)';}
+    }
     let n=0;
     if(!S.cardOrder&&Array.isArray(j.cardOrder))S.cardOrder=j.cardOrder.filter(k=>typeof k==='string');
     for(const [key] of gmCards){
@@ -5697,8 +6986,8 @@ function importData(file){
       if(validSetting(x)&&/^set_[a-z0-9]+$/.test(x.id)&&!settingsList().some(y=>y.id===x.id)){(S.settings??=[]).push(x);n++}
     }
     j.campaigns.forEach(c=>{if(c&&typeof c.id==='string'&&c.sheet&&c.sheet.attrs&&Array.isArray(c.journal)&&!S.campaigns.some(x=>x.id===c.id)){S.campaigns.push(c);n++}});
-    save();ui.msg={t:n?'Imported '+n+' item'+(n>1?'s':'')+'.':'Nothing new to import.'};render()
-  }).catch(()=>{gmLog('Import · Invalid campaign backup');ui.msg={bad:1,t:'This file is not a Vi Studio Game Master backup.'};render()})}
+    if(!save('Backup import')){Object.assign(S,previous);for(const k of Object.keys(S))if(!Object.hasOwn(previous,k))delete S[k];render();return}gmLog('Import · '+n+' items · OK',false);ui.msg={t:n?'Imported '+n+' item'+(n>1?'s':'')+'.':'Nothing new to import. Matching campaigns may already exist in My campaigns.'};render()
+  }).catch(error=>{gmLog('Import · Failed · '+(error instanceof SyntaxError?'Invalid JSON or Markdown':'Invalid campaign data'));ui.msg={bad:1,t:'Could not import this campaign. Check the file format and campaign data.'};render()}).finally(()=>{ui.uploading=false;render()})}
 
 /* mount: replaces the placeholder whenever the Game Master page is shown */
 const route=()=>{const n=document.querySelector('#primary-nav .nav-item.active');return n&&n.dataset.route};
@@ -5716,6 +7005,28 @@ function sync(){
     if(ui.models===undefined || ui.modelProvider!==gmProvider()) loadGMModels();
     else render();
   });
+  root.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!event.defaultPrevented&&!event.isComposing&&event.keyCode!==229&&
+       !event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+      const field=event.target;
+      const key=field.dataset?.gmDraft;
+      if(field.matches('textarea[data-gm-draft="note"],textarea[data-gm-draft="director"]')){
+        event.preventDefault();event.stopPropagation();
+        if(event.repeat||ui.playing||ui.busy)return;
+        const button=root.querySelector('button[data-act="'+(key==='note'?'note':'direct')+'"]');
+        if(button&&!button.disabled)button.click();
+        return;
+      }
+    }
+    if(event.key!=='Enter'||event.defaultPrevented||event.isComposing||event.keyCode===229||
+       event.shiftKey||event.ctrlKey||event.metaKey||event.altKey||
+       !event.target.matches('textarea[data-gm-draft="action"]'))return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(event.repeat||ui.playing||ui.busy)return;
+    const play=root.querySelector('button[data-act="play"]');
+    if(play&&!play.disabled)play.click();
+  });
   root.addEventListener('click',onClick);root.addEventListener('input',onInput);root.addEventListener('change',onInput);
   const soon=document.querySelector('[data-route="game-master"] .nav-soon');if(soon)soon.remove();
   bindCardDrag(root);bindWidths(root);
@@ -5729,14 +7040,14 @@ function sync(){
     const alert=document.createElement('p');
     alert.className='gm-err';
     alert.setAttribute('role','alert');
-    alert.textContent='GM 13.45 · '+detail+' Fully stop Vi Studio, then relaunch it.';
+    alert.textContent='GM 15.1.2 · '+detail+' Fully stop Vi Studio, then relaunch it.';
     host.prepend(alert);
     gmLog(detail);
   }
-  if(getComputedStyle(host).getPropertyValue('--gm-build').trim()!=='13')warn('Different stylesheet loaded.');
+  if(getComputedStyle(host).getPropertyValue('--gm-build').trim()!=='14')warn('Different stylesheet loaded.');
   api('/api/build').then(info=>{
-    if(info.game_master!=='GM13')warn('Previous server still running.');
-    else if(host.isConnected && !warned)gmLog('GM 13.45 · Interface and server ready',false);
+    if(info.game_master!=='GM15.4')warn('Previous server still running.');
+    else if(host.isConnected && !warned)gmLog('GM 15.4 · Interface and server ready',false);
   }).catch(()=>warn('Server version unavailable.'));
 }
 let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(sync,40)};
@@ -5760,21 +7071,26 @@ if(!start())document.addEventListener('DOMContentLoaded',start);
   mounted=true;
   const tabs=document.createElement('div'),term=document.createElement('section'),out=document.createElement('pre'),input=document.createElement('textarea');
   tabs.className='vx-modes';term.className='vx-terminal';term.hidden=true;
-  const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b};
+  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;
+   const icon=({'Start Shell':'playNext','Close Shell':'stop'})[label];if(icon)iconButtonLabel(b,icon,label);return b};
   const logs=button('Logs',()=>show(false)),terminal=button('Terminal',()=>show(true));
-  tabs.append(logs,terminal);panel.querySelector('header').after(tabs);
+  const copy=document.getElementById('vx-copy'),clear=document.getElementById('vx-clear'),copyLog=copy.onclick,clearLog=clear.onclick;
+  tabs.append(logs,terminal,copy,clear);
+  copy.onclick=async e=>{if(term.hidden)return copyLog(e);try{await navigator.clipboard.writeText(out.textContent);toast('Copied')}catch{toast('Copy unavailable')}};
+  clear.onclick=()=>{if(term.hidden)clearLog();else out.textContent=''};panel.querySelector('header').after(tabs);
   out.className='vx-terminal-output';out.tabIndex=0;
   input.rows=3;input.placeholder='Enter a shell command or paste Python code…';input.setAttribute('aria-label','Terminal input');
-  const controls=document.createElement('div');
-  const start=button('Start shell',async()=>{
+  const controls=document.createElement('div');controls.className='vx-shell-controls';
+  const start=button('Start Shell',async()=>{
    if(!confirm('Start a local shell with your user permissions? Commands can modify your files.'))return;
    try{id=(await call('start')).id;start.disabled=true;poll();timer=setInterval(poll,700)}catch(e){out.textContent+=e.message+'\n'}
   });
   const sendCommand=async()=>{if(!id)return;try{await call('input',{text:input.value+'\n'});input.value=''}catch(e){out.textContent+=e.message+'\n'}};
-  const stop=button('Close shell',async()=>{if(id)try{await call('close')}catch{};id=null;clearInterval(timer);start.disabled=false});
+  const stop=button('Close Shell',async()=>{if(id)try{await call('close')}catch{};id=null;clearInterval(timer);start.disabled=false});
   const interrupt=button('Ctrl+C',async()=>{if(id)await call('input',{text:'\x03'})});
-  controls.append(start,interrupt,stop);term.append(out,input,controls);panel.append(term);
-  function show(t){term.hidden=!t;for(const x of ['vx-list','vx-filter','vx-copy','vx-clear'])document.getElementById(x).hidden=t;terminal.setAttribute('aria-pressed',String(t));logs.setAttribute('aria-pressed',String(!t));if(t)input.focus()}
+  input.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key.toLowerCase()==='c'&&input.selectionStart===input.selectionEnd){e.preventDefault();interrupt.onclick().catch(e=>toast(e.message))}});
+  controls.append(start,stop);term.append(out,input,controls);panel.append(term);
+  function show(t){term.hidden=!t;for(const x of ['vx-list','vx-filter'])document.getElementById(x).hidden=t;terminal.setAttribute('aria-pressed',String(t));logs.setAttribute('aria-pressed',String(!t));if(t)input.focus()}
   async function poll(){
    if(!id)return;
    try{const r=await call('poll');if(r.output){const bytes=Uint8Array.from(atob(r.output),c=>c.charCodeAt(0));
@@ -5858,15 +7174,27 @@ if(!start())document.addEventListener('DOMContentLoaded',start);
   button.id='workspace-release';button.type='button';
   button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="2"/><path d="M8 3v3m4-3v3m4-3v3M8 18v3m4-3v3m4-3v3M8 10h8m-8 4h8"/></svg>';
   button.title='Unload local Ollama models';button.setAttribute('aria-label','Free local model memory');
-  pocket.prepend(button);
-  button.onclick=async()=>{
-   if(!await confirmAction('Free local model memory?','Unload all currently loaded Ollama models? Active generations may be interrupted. Models reload when needed.'))return;
-   button.disabled=true;
+  const clock=document.createElement('time');clock.id='studio-clock';
+  const date=document.createElement('span'),time=document.createElement('span');
+  date.className='studio-date';time.className='studio-time';clock.append(date,time);
+  const tick=()=>{const d=new Date(),two=n=>String(n).padStart(2,'0');
+   const day=[two(d.getDate()),two(d.getMonth()+1),two(d.getFullYear()%100)].join('-');
+   const hours=[two(d.getHours()),two(d.getMinutes()),two(d.getSeconds())].join(':');
+   if(date.textContent!==day)date.textContent=day;
+   if(time.textContent!==hours)time.textContent=hours;
+   clock.title=day+'  '+hours;clock.dateTime=d.toISOString()
+  };
+  tick();setInterval(tick,1000);pocket.prepend(clock,button);
+  button.onclick=()=>window.viUnload().catch(()=>{});
+  window.viUnload=async()=>{
+   if(button.disabled)return 'Unload in progress.';
+   const start=performance.now();viFx.log('Unload · requested');button.disabled=true;
    try{
     const r=await api('/api/workspace/release',{method:'POST',body:JSON.stringify({})});
-    toast(r.released.length?'Unloaded: '+r.released.join(', '):'No Ollama models were loaded.');
-    if(typeof watcherSnapshot==='function')watcherSnapshot();
-   }catch(e){toast(e.message)}finally{button.disabled=false}
+    const result=(r.released.length?'Unloaded: '+r.released.join(', '):'No Ollama models were loaded.');
+    viFx.log('Unload · '+result+' · '+Math.round(performance.now()-start)+' ms');toast(result);
+    if(typeof watcherSnapshot==='function')watcherSnapshot();return result;
+   }catch(e){viFx.log('Unload · '+e.message,true);toast(e.message);throw e}finally{button.disabled=false}
   };
  }
  const observer=new MutationObserver(mount);observer.observe(document.documentElement,{childList:true,subtree:true});mount();
@@ -5884,3 +7212,93 @@ function updateWorkspaceMemory(data){
   'Unload Ollama models · RAM/VRAM peak '+Math.round(level*100)+'%';
 }
 /* <<< vi-gm */
+
+// Speech endpoint detection for the opt-in conversation mode.
+function watchSpeechEnd(analyser,onEnd,isActive){
+ const samples=new Float32Array(analyser.fftSize);
+ const started=performance.now();let lastVoice=started,voiceSince=0,heard=false;
+ function tick(){
+  if(!isActive())return;
+  analyser.getFloatTimeDomainData(samples);
+  const rms=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length);
+  const now=performance.now();
+  if(rms>0.018){if(!voiceSince)voiceSince=now;if(now-voiceSince>120)heard=true;lastVoice=now}
+  else voiceSince=0;
+  if((heard&&now-lastVoice>1100)||now-started>30000){onEnd(heard);return}
+  setTimeout(tick,80);
+ }
+ tick();
+}
+
+// Reorder status controls without changing their click handlers.
+(function(){
+ const ids=['studio-clock','workspace-release','quick','vi','vx-toggle'];
+ function init(){
+  const pocket=document.getElementById('vi-pocket');
+  if(!pocket)return false;
+  const quick=pocket.querySelector('[aria-label="Quick Note"]');
+  const vi=pocket.querySelector('[aria-label="Vi"]');
+  const items=[document.getElementById(ids[0]),document.getElementById(ids[1]),quick,vi,document.getElementById(ids[4])];
+  if(items.some(x=>!x))return false;
+  const map=new Map(ids.map((id,i)=>[id,items[i]]));
+  let order=ids.slice();
+  try{const saved=JSON.parse(localStorage.getItem('vi-status-order'));if(Array.isArray(saved))order=[...new Set([...saved.filter(x=>map.has(x)),...ids])]}catch{}
+  function apply(){order.forEach(id=>{const el=map.get(id);el.style.order="0";pocket.append(el)})}
+  apply();
+  let dragged=null;
+  for(const [id,el] of map){
+   el.draggable=true;el.title=(el.title||id)+' · Drag to reorder';
+   el.addEventListener('dragstart',e=>{dragged=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'});
+   el.addEventListener('dragover',e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move'}});
+   el.addEventListener('drop',e=>{
+    if(!dragged)return;e.preventDefault();
+    if(dragged!==id){
+     order=order.filter(x=>x!==dragged);
+     const rect=el.getBoundingClientRect();
+     const index=order.indexOf(id)+(e.clientX>rect.left+rect.width/2?1:0);
+     order.splice(index,0,dragged);apply();
+     try{localStorage.setItem('vi-status-order',JSON.stringify(order))}catch{}
+    }
+    dragged=null;
+   });
+   el.addEventListener('dragend',()=>dragged=null);
+  }
+  return true;
+ }
+ if(!init()){
+  const observer=new MutationObserver(()=>{if(init())observer.disconnect()});
+  observer.observe(document.documentElement,{childList:true,subtree:true});
+ }
+})();
+
+(function(){
+ function init(){
+  const watcher=document.getElementById('watcher-open'),chevron=watcher?.querySelector('em');
+  if(!chevron)return;
+  const menu=document.createElement('div');menu.id='watcher-mode-menu';menu.hidden=true;
+  menu.setAttribute('role','menu');document.body.append(menu);
+  chevron.setAttribute('role','button');chevron.tabIndex=0;
+  chevron.setAttribute('aria-label','Watcher display mode');
+  chevron.setAttribute('aria-expanded','false');
+  function close(){menu.hidden=true;chevron.setAttribute('aria-expanded','false')}
+  function toggle(e){
+   e.preventDefault();e.stopPropagation();
+   if(!menu.hidden){close();return}
+   const r=chevron.getBoundingClientRect();
+   menu.style.left=Math.max(8,Math.min(innerWidth-160,r.left))+'px';
+   menu.style.bottom=(innerHeight-r.top+6)+'px';
+   for(const b of menu.querySelectorAll('button'))b.setAttribute('aria-checked',String(b.dataset.mode===dockPrefs.mode));
+   menu.hidden=false;chevron.setAttribute('aria-expanded','true');
+  }
+  for(const mode of ['minimal','standard','expanded']){
+   const b=document.createElement('button');b.type='button';b.textContent=mode[0].toUpperCase()+mode.slice(1);
+   b.dataset.mode=mode;b.setAttribute('role','menuitemradio');
+   b.onclick=()=>{dockMode(mode);close()};menu.append(b);
+  }
+  chevron.addEventListener('click',toggle);
+  chevron.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')toggle(e)});
+  document.addEventListener('click',e=>{if(!menu.contains(e.target)&&e.target!==chevron)close()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
