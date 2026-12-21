@@ -1,7 +1,7 @@
 """Game Master rules: pack loading, characters, checks and state changes.
 
-The backend rolls the dice and validates every change. The model only narrates.
-check_payload() results can be passed straight to ViDice.show() in the web UI.
+Legacy Python reference for pack experiments. Live campaigns use web/gm-rules.js.
+The narrative API does not invoke this module.
 """
 import copy
 import json

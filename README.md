@@ -44,3 +44,7 @@ python3 -m py_compile backend/app.py tests/test_app.py
 ```
 
 The tests use temporary databases and mocked local-service responses. The Open WebUI tool payload, Bridge application allowlist, Whisper bearer forwarding, and Kokoro route adapter are covered with dummy fixtures; these tests do not prove compatibility with the running services. The encrypted-vault test uses the real local cryptographic implementation and a temporary dummy credential to exercise create, encrypt, lock, unlock, retrieve and delete on disk. Tests do not need a real API key, network service or the original widget's local storage.
+
+## Game Master 14.0
+
+See [Game Master rules and tests](GM-14.md). The live rules run in web/gm-rules.js. backend/gm_rules.py is a legacy pack reference.

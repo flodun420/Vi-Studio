@@ -1,0 +1,203 @@
+"""GM 14.3. Transient scene cues and narrator checks. Never change a roll or campaign."""
+import re
+
+TRADE = r"\b(?:merchant|trader|vendor|marchand[e]?|vendeur|vendeuse)\b"
+WEAPON = r"\b(?:shoot|fire|attack|strike|blast|tire|tirer|attaque|abats|frappe)\b"
+TECHNICAL = re.compile(
+    r"\b(?:hp|pv|hit points?|health points?|points? de vie|d20|DC\s*\d+)\b|"
+    r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|un|deux|trois|quatre|cinq) "
+    r"(?:points? (?:of |de )?)?(?:damage|dégâts?)\b|"
+    r"\b(?:health|vitality|vitalité|santé) (?:to |à |is |at )?(?:\d+|one|two|three|four|five)\b", re.I)
+PLACEHOLDER = re.compile(r"\b(?:Opponent|Adversaire)\s*#?\d+\b", re.I)
+GENERIC = "Second person (you/tu). Respect player intent and refusals. Never add player decisions, speech or attacks. Keep place, cast and threats stable. Describe physical effects, no stats or placeholder names. Finish all quotes."
+
+
+def french(ctx):
+    profile = ctx.get("archetypeProfile")
+    language = profile.get("language") if isinstance(profile, dict) else None
+    if language in ("English", "Français"):
+        return language == "Français"
+    return bool(re.search(r"\b(?:je|j['’]|moi|mon|ma|une|les|le|du|des)\b", str(ctx.get("action","")), re.I))
+
+
+def facts(ctx):
+    state = ctx.get("worldState")
+    state = state if isinstance(state,dict) else {}
+    previous = ctx.get("previous")
+    last = previous[-1] if isinstance(previous,list) and previous else []
+    recent = str(last[1]) if isinstance(last,list) and len(last)>1 else ""
+    place = " ".join(str(state.get(k,"")) for k in ("location","environment"))
+    action = str(ctx.get("action",""))
+    setting = place+" "+recent
+    bridge = re.search(r"\b(?:command deck|bridge of|ship.s bridge|starship bridge|command bridge|bridge deck|passerelle|pont de commandement)\b",setting,re.I)
+    danger = re.search(r"\b(?:klaxon|alarms?|attack\w*|under fire|enemy fire|combat|alerte|attaqu\w*|tirs?)\b",setting,re.I)
+    speakers = ctx.get("recentSpeakers")
+    speakers = speakers if isinstance(speakers,list) else []
+    # Only an established speaker or a visible NPC can anchor an interaction.
+    present = setting+" "+" ".join(str(s.get("intro","")) for s in speakers[-1:] if isinstance(s,dict))
+    npcs = state.get("npcs")
+    if isinstance(npcs,list):
+        for npc in npcs:
+            if isinstance(npc,dict) and npc.get("name") and str(npc["name"]).casefold() in setting.casefold():
+                present += " "+str(npc.get("name",""))+" "+str(npc.get("relationship",""))
+    approach = re.search(r"\b(?:approach|walk to|go to|speak to|talk to|approche|aborde|parle à)\b",action,re.I)
+    missing = (bridge and danger and approach and re.search(TRADE,action,re.I) and not re.search(TRADE,present,re.I)
+               and not re.search(r"\b(?:leave|travel|comm|call|radio|quitte|appelle|contact\w*|refuse|not|pas)\b",action,re.I))
+    enemies = ctx.get("enemies")
+    active = isinstance(enemies,list) and any(isinstance(e,dict) and e.get("hp") != 0 for e in enemies)
+    mode = "combat" if active or (bridge and danger) else "conversation" if re.search(
+        r"\b(?:ask|tell|talk|say|refuse|demande|parle|dis|refuse)\b",action,re.I) else "exploration"
+    return mode, bool(missing)
+
+
+def guidance(ctx):
+    mode, missing = facts(ctx)
+    hint = GENERIC
+    if not ctx.get("opening"):
+        hint += " Scene: " + mode + "."
+    if missing:
+        hint += " No trader established on this bridge under attack. Explain the obstacle, stay here."
+    if ctx.get("resolution"):
+        hint += " Outcomes bind each named target. A person's injuries never affect a ship."
+    return hint
+
+
+def anchor(ctx):
+    """Prioritize the current interlocutor and living actors without importing new facts."""
+    current = {}
+    previous = ctx.get("previous")
+    if isinstance(previous,list) and previous and isinstance(previous[-1],list) and len(previous[-1]) >= 2:
+        last = str(previous[-1][1])
+        speakers = ctx.get("recentSpeakers")
+        if isinstance(speakers,list) and speakers and isinstance(speakers[-1],dict):
+            name = speakers[-1].get("name")
+            if isinstance(name,str) and name and name.casefold() in last.casefold():
+                current["lastSpeaker"] = name[:60]
+        state = ctx.get("worldState")
+        npcs = state.get("npcs") if isinstance(state,dict) else None
+        if isinstance(npcs,list):
+            visible = [npc["name"][:60] for npc in npcs if isinstance(npc,dict)
+                       and isinstance(npc.get("name"),str) and npc["name"]
+                       and npc["name"].casefold() in last.casefold()]
+            if visible:
+                current["recentCast"] = visible[-4:]
+    if current:
+        return dict(ctx,sceneFocus=current)
+    return ctx
+
+
+def finish(text, *, prose=True):
+    """Drop an unfinished tail only when there is a safe sentence boundary."""
+    text = text.strip()
+    opened = None
+    ends = []
+    for i, char in enumerate(text):
+        if char in '"“«‘' and opened is None:
+            opened = {'"':'"', '“':'”', '«':'»', '‘':'’'}[char]
+        elif opened and char == opened:
+            if char != '’' or not (i and text[i-1].isalnum() and text[i+1:i+2].isalnum()):
+                opened = None
+        if opened is None and (i+1 == len(text) or text[i+1].isspace()):
+            if char in '.!?…' or (char in '"”»’*' and text[:i].rstrip().endswith(('.','!','?','…'))):
+                ends.append(i+1)
+    if opened and not ends:
+        raise ValueError("Unfinished dialogue")
+    if ends and ends[-1] != len(text):
+        fragment = text[ends[-1]:].strip()
+        if opened or re.search(r"(?:\b(?:do you|would you|will you|voulez-vous|veux-tu)\b|[,:;-]$|\b(?:and|the|to|but|as|et|mais|le|la|une|de|du|que)$)",fragment,re.I):
+            text = text[:ends[-1]]
+        elif text[-1] not in '"”»’*':
+            text += "."
+    elif not ends and text and text[-1] not in '"”»’*':
+        if re.search(r"\b(?:and|the|to|but|as|et|mais|le|la|une|de|du|que|do you)$|[,:;-]$",text,re.I):
+            raise ValueError("Incomplete sentence")
+        text += "."
+    # Preserve the first occurrence of consecutive repeated sentences.
+    sentences = re.split(r"(?<=[.!?…])\s+", text)
+    if prose and any(a.casefold()==b.casefold() for a,b in zip(sentences,sentences[1:])):
+        text = " ".join(s for i,s in enumerate(sentences) if not i or s.casefold()!=sentences[i-1].casefold())
+    return text
+
+
+def combat_prose(rows, fr):
+    """Use only the resolved Star Wars encounter when the model emits a stat block."""
+    parts = []
+    for i, row in enumerate(rows):
+        if not isinstance(row,dict) or type(row.get("hit")) is not bool:
+            return None
+        if i and row.get("skill") != "Counterattack":
+            return None
+        if i:
+            if not row["hit"]:
+                line = ("La riposte te manque.", "The counterattack misses you.")
+            elif row.get("hpAfter") == 0:
+                line = ("La riposte te met hors de combat.", "The counterattack takes you out of the fight.")
+            else:
+                line = ("La riposte te blesse.", "You take a hit as the enemy strikes back.")
+        elif row["skill"] == "melee":
+            line = ("Ton coup atteint sa cible.", "Your blow lands.") if row["hit"] else ("Ton coup manque sa cible.", "Your blow misses.")
+        else:
+            line = ("Ton tir atteint sa cible.", "Your shot finds its mark.") if row["hit"] else ("Ton tir manque sa cible.", "Your shot misses its mark.")
+        if not i and row.get("hpAfter") == 0 and row["hit"]:
+            line = ("Ton adversaire est hors de combat.", "Your opponent falls out of the fight.")
+        parts.append(line[0 if fr else 1])
+    return " ".join(parts)
+
+
+def review(ctx, text, lines):
+    """Return display text, dialogue, a repair code and a possible rejection reason."""
+    fr = french(ctx)
+    action = str(ctx.get("action",""))
+    character = str(ctx.get("character","")).strip()
+    actor = r"(?:you|tu|vous" + ("|"+re.escape(character) if character else "") + ")"
+    source = " ".join([text]+[line["line"] for line in lines])
+    resolution = ctx.get("resolution")
+    rows = resolution.get("outcomes") if isinstance(resolution,dict) else None
+    first = rows[0] if isinstance(rows,list) and rows and isinstance(rows[0],dict) else {}
+    if (facts(ctx)[1] and not resolution and
+            not re.search(r"\b(?:no|aucun|aucune|not a|pas de) (?:merchant|trader|marchand|vendeur)\b",text,re.I)):
+        obstacle = ("Aucun marchand en vue sur la passerelle. Le combat fait toujours rage."
+                    if fr else "There is no merchant in sight on the bridge. The battle is still raging.")
+        return obstacle, [], "obstacle", ""
+    if first.get("skill") in ("blasters","melee") and first.get("target"):
+        vessel = re.search(r"\b(?:vessel|ship|cruiser|vaisseau|croiseur)\b",source,re.I)
+        mismatch = vessel and not re.search(r"\b(?:vessel|ship|cruiser|vaisseau|croiseur)\b",str(first["target"]),re.I) and re.search(r"damage|hit|health|dégâts|touche",source,re.I)
+        if TECHNICAL.search(source) or mismatch:
+            clean = combat_prose(rows,fr)
+            if clean:
+                return clean, [], "combat", ""
+    if TECHNICAL.search(source):
+        return text, lines, "", "Describe physical consequences without numbers, HP, dice or stats."
+    attack = re.search(r"\b"+actor+r"\s+(?:(?:suddenly|then|alors) )?(?:shoots?|fires?|attacks?|shot|fired|attacked|tires?|attaques?)\b",text,re.I)
+    refused = re.search(r"\b(?:do not|don.t|refuse to|never|sans|ne.+pas)\b",action,re.I)
+    if attack and not resolution and (refused or not re.search(WEAPON,action,re.I)):
+        return text, lines, "", "No player attack was requested. Respect the action."
+    if first.get("hit") is True and first.get("skill") in ("blasters","melee") and re.search(
+            r"\b(?:your (?:shot|bolt|strike|blow)|ton (?:tir|coup)) (?:misses|goes wide|manque|rate)\b",text,re.I):
+        return text, lines, "", "The recorded attack hit. Keep that outcome."
+    if character and re.search(r"(?:^|[.!?]\s+)"+re.escape(character)+r"\s+(?:stood|sprinted|approached|walked|drew|says|said|runs|fires|se tient|avance|tire|dit)\b",text,re.I):
+        return text, lines, "", "Address the player in second person. Do not speak for them."
+    # Do not let a direct follow-up acquire a different speaker without an entrance.
+    focus = ctx.get("sceneFocus")
+    if isinstance(focus,dict) and focus.get("lastSpeaker") and len(lines)==1:
+        last = str(focus["lastSpeaker"])
+        other = lines[0]["npc"]
+        if (re.search(r"\b(?:ask (?:him|her|them)|reply to (?:him|her)|lui demande|lui réponds)\b",action,re.I)
+                and last.casefold()!=other.casefold() and other.casefold() not in text.casefold()
+                and other.casefold() not in action.casefold()):
+            return text, lines, "", "Keep the last speaker unless the player changes addressee."
+    if not ctx.get("opening") and re.search(r"\b(?:you (?:accept|agree|pay|hand over)|tu (?:acceptes|paies|donnes))\b",text,re.I) and re.search(r"\b(?:refuse|decline|reject|refusez|refuses|rejette)\b",action,re.I):
+        return text, lines, "", "The player refused. Do not accept the deal."
+    alias = "l’adversaire" if fr else "the opponent"
+    def replace(name):
+        return re.sub(r"\b(?:[Tt]he )?"+PLACEHOLDER.pattern,
+                      lambda m:alias.capitalize() if m.start()==0 else alias, name, flags=re.I)
+    prose = finish(replace(text))
+    dialogue = []
+    for line in lines:
+        if not line["line"].strip():
+            continue
+        spoken = finish(replace(line["line"]),prose=False)
+        if spoken.rstrip(".!?…").casefold() not in prose.casefold():
+            dialogue.append(dict(npc=replace(line["npc"]),line=spoken))
+    return prose, dialogue, "cleaned" if prose!=text or dialogue!=lines else "", ""
