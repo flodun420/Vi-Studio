@@ -3172,12 +3172,14 @@ function bindNotes(){
  const svg=viFx.portrait.slice(viFx.portrait.indexOf('<svg'),viFx.portrait.indexOf('</svg>')+6).replaceAll('vx','pocketVX').replace('0 0 480 260','104 0 272 260');
  box.querySelector('.mini-vi').innerHTML=svg;
  const pane=box.querySelector('.capture'),chat=box.querySelector('.companion'),title=pane.querySelector('input'),body=pane.querySelector('textarea'),dest=pane.querySelector('select'),info=pane.querySelector('small'),thread=chat.querySelector('.thread'),msg=chat.querySelector('textarea'),model=chat.querySelector('select'),mood=chat.querySelector('small');
+
+ // Interactive Markdown preview for Quick Note drafts and saved notes.
  const askBox=document.createElement('section');
  askBox.id='ask-vi-panel';askBox.hidden=true;askBox.setAttribute('aria-label','Vi');
  askBox.append(box.querySelector('header').cloneNode(true),chat);
  askBox.querySelector('strong').textContent='Vi';chat.hidden=false;app.append(askBox);
 
- const [clear,commit]=pane.querySelectorAll('button'),reset=chat.querySelector('[data-vi-clear]'),edit=chat.querySelector('[data-vi-edit]'),send=chat.querySelector('[data-vi-send]');
+ const clear=pane.querySelector('[data-note-clear]'),commit=pane.querySelector('button[title="Continue to Quick Note"]'),reset=chat.querySelector('[data-vi-clear]'),edit=chat.querySelector('[data-vi-edit]'),send=chat.querySelector('[data-vi-send]');
  const forwardIcon=widgetActionIcon('continue');
  commit.innerHTML=forwardIcon;
  box.querySelector('header [aria-label="Minimize"]').before(commit);
@@ -3889,7 +3891,7 @@ async function init(){
     api("/api/build").then(result=>{
       if(result.build!=="vi-studio-23")throw Error();
       const mark=document.createElement("small");
-      mark.textContent=" · Studio 3.0.22 · Core 2.2.4";
+      mark.textContent=" · Studio 3.0.27 · Core 2.2.4";
       $(".brand span").append(mark);
     }).catch(()=>toast("Restart Vi Studio to load R2.3."));
     render();

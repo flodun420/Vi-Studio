@@ -3390,7 +3390,7 @@ class Handler(BaseHTTPRequestHandler):
             locked=getattr(store,"mode",None)=="encrypted_vault" and vault and vault.exists and not vault.unlocked
             return self.json_response(200,{"locked":bool(locked),"ready":False if locked else bool(store.get("open-webui"))})
         if self.path == "/api/build":
-            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.0.22","build":"vi-studio-23","game_master":"GM15.4","workspace":"2.9","vi_core":"2.2.4"})
+            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.0.27","build":"vi-studio-23","game_master":"GM15.4","workspace":"2.9","vi_core":"2.2.4"})
         if self.path in ("/", "/index.html"):
             return self.static("index.html", "text/html; charset=utf-8")
         if self.path == "/app.css":
