@@ -14,6 +14,8 @@ class Repair(unittest.TestCase):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.state=StudioState(temp.name, Credentials())
+        # These command tests describe models that run on this computer.
+        self.state.is_local_model=lambda name:True
         self.state.save_settings({'selected_model':'vi','model_tool_permissions':{'vi':dict(application_control=True,system_monitor=True)}})
         self.state.services=Mock()
         self.state.services.bridge_snapshot.return_value=({'gpu':{'gpu_usage_percent':37},'system':{'ram_used_percent':45}}, {})

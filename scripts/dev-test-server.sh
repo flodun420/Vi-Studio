@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p .dev-data/test .dev-run
-chmod 700 .dev-data .dev-data/test .dev-run
-export VI_STUDIO_DATA_DIR="$PWD/.dev-data/test"
-export VI_STUDIO_PORT=8777
+port="${VI_TEST_PORT:-8777}"
+# Each port owns its database, so separate groups can run at the same time.
+data=".dev-data/test"; [ "$port" = 8777 ] || data=".dev-data/test-$port"
+mkdir -p "$data" .dev-run
+chmod 700 .dev-data "$data" .dev-run
+export VI_STUDIO_DATA_DIR="$PWD/$data"
+export VI_STUDIO_PORT="$port"
 exec python3 backend/app.py

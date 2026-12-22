@@ -83,6 +83,25 @@
    emit('command.finished',{command,ok:true});return result;
   }catch(error){emit('command.finished',{command,ok:false});throw error}
  }
- window.viCore=Object.freeze({catalog,on,register,track,route,setMode,setWidgetMode,bind,run,
+ // Match standalone page requests typed or spoken by the user. Anything else stays a message.
+ const pageNames={
+  dashboard:'dashboard|home|accueil|tableau de bord',assistant:'assistant',writer:'writer',
+  'game-master':'game[ -]?master',library:'builder|library|bibliotheque',settings:'settings|parametres|reglages'
+ };
+ const pageRequest=new RegExp('^(?:go(?: back)?(?: to)?|open|show(?: me)?|(?:take|bring) me(?: back)? to|switch to|'+
+  'ouvre|ouvrir|vas?|aller|retourne|reviens|affiche|montre(?:[- ]moi)?|(?:em|ra|a)mene[- ]moi|m\'(?:em|a)mener)'+
+  '(?: (?:to|a|au|aux|dans|sur|vers))?(?: (?:the|le|la|les)(?= )| (?=l\'))?(?: page(?: d[eu])?)?(?: | l\')'+
+  '('+Object.values(pageNames).join('|')+')(?: (?:page|tab))?$');
+ function pageCommand(text){
+  if(typeof text!=='string'||text.length>200)return null;
+  const request=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/’/g,"'")
+   .replace(/\s+/g,' ').trim().replace(/^\//,'').replace(/[ .!?]+$/,'')
+   .replace(/^(?:hey )?vi[, ]+/,'').replace(/^(?:(?:can|could|would) you |peux-tu |tu peux |pourrais-tu )/,'')
+   .replace(/^please /,'').replace(/,? (?:please|stp|s'il te plait)$/,'');
+  const name=request.match(pageRequest)?.[1];
+  const page=name&&Object.keys(pageNames).find(key=>new RegExp('^(?:'+pageNames[key]+')$').test(name));
+  return page&&shortcuts.has('/go '+page)?'/go '+page:null;
+ }
+ window.viCore=Object.freeze({catalog,pageCommand,on,register,track,route,setMode,setWidgetMode,bind,run,
   snapshot:()=>Object.freeze({...current,widgets:Object.freeze(Object.fromEntries([...modules].map(([key,m])=>[key,m.phase])))})});
 })();

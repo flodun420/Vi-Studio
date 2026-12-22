@@ -18,7 +18,7 @@ function confirmAction(title,message){
     dialog.showModal();
   });
 }
-async function loadSettings(){try{const s=await api("/api/settings");state.model=s.selected_model||"";state.modelToolPermissions=s.model_tool_permissions||{};state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#watcher-state").textContent=s.watcher_enabled?"Enabled":"Paused";$("#status-watcher").textContent=`Watcher · ${s.watcher_enabled?"Enabled":"Paused"}`;$("#watcher-dot").className="status-dot";if(s.watcher_enabled)startWatcherPolling();else stopWatcherPolling()}catch(e){toast(e.message)}}
+async function loadSettings(){try{const s=await api("/api/settings");state.model=s.selected_model||"";state.modelToolPermissions=s.model_tool_permissions||{};state.viLocalModel=s.vi_local_model||'';window.viContext.sync(api,s).catch(()=>{});state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#watcher-state").textContent=s.watcher_enabled?"Enabled":"Paused";$("#status-watcher").textContent=`Watcher · ${s.watcher_enabled?"Enabled":"Paused"}`;$("#watcher-dot").className="status-dot";if(s.watcher_enabled)startWatcherPolling();else stopWatcherPolling()}catch(e){toast(e.message)}}
 let viBackendOnline=null;
 async function health(){try{const h=await api("/api/health");viBackendOnline=h.openwebui.status==="online";$("#status-overall").innerHTML=`<i class="status-dot ${h.openwebui.status==="online"?"online":"offline"}"></i> Open WebUI · ${h.openwebui.status==="online"?"Online":"Unavailable"}`}catch{viBackendOnline=false;$("#status-overall").innerHTML='<i class="status-dot offline"></i> Local services unavailable'}finally{if(!state.sending&&state.voiceMode==="idle"&&(!state.audio||state.audio.paused))setOrbState("idle")}}
 async function refreshModels(show=true){try{const result=await api("/api/models");state.models=result.models||[];if(state.model&&!state.models.some(m=>m.id===state.model)){state.models.unshift({id:state.model,name:`${state.model} (currently selected)`})}updateModelSelects();if(show)toast(`Model list refreshed · ${result.models.length} model${result.models.length===1?"":"s"} available.`);return result.models}catch(e){if(show)toast(e.message);throw e}}
@@ -129,7 +129,7 @@ function briefingChoices(host){
   box.type='checkbox';box.checked=getBriefingSources().includes(id);box.value=id;
   box.onchange=()=>{
    const selected=[...group.querySelectorAll('input:checked')].map(b=>b.value);
-   try{localStorage.setItem(briefingKey,JSON.stringify(selected))}catch{box.checked=!box.checked;toast('Could not save briefing settings.')}
+   try{localStorage.setItem(briefingKey,JSON.stringify(selected));window.viContext.share(api,'briefing_sources').catch(e=>toast(e.message))}catch{box.checked=!box.checked;toast('Could not save briefing settings.')}
   };
   label.append(box,document.createTextNode(' '+title));group.append(label);
  }
@@ -244,7 +244,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
      const lat=window.prompt('Latitude (for example 43.88)');if(lat===null)return;
      const lon=window.prompt('Longitude (for example 4.85)');if(lon===null)return;
      if(!lat.trim()||!lon.trim()||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180){toast('Invalid coordinates.');return}
-     localStorage.setItem('vi.weather.location',JSON.stringify({name:name.slice(0,80),lat:Number(lat),lon:Number(lon)}));await refresh(r);return;
+     localStorage.setItem('vi.weather.location',JSON.stringify({name:name.slice(0,80),lat:Number(lat),lon:Number(lon)}));window.viContext.share(api,'weather_location').catch(e=>toast(e.message));await refresh(r);return;
     }
     if(r.id==='loulou'){louOpen(()=>refresh(r));return}
     if(['planner','tasks'].includes(r.id)){window.viPlanner.open(api,r.id,()=>rows.filter(x=>['planner','tasks'].includes(x.id)).forEach(refresh));return}
@@ -365,11 +365,12 @@ function organizeSettingsTabs(){
   const tab=document.createElement('button');tab.type='button';tab.id='settings-tab-'+i;tab.textContent=name;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','settings-panel-'+i);
   const panel=document.createElement('section');panel.id='settings-panel-'+i;panel.className='settings-tabpanel';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);
   if(i===4){
-   panel.innerHTML='<section class="card core-overview"><h2>Vi Core</h2><p>Local command registry · 1.8</p><div class="core-summary"></div><h3>Widget lifecycle</h3><dl class="core-widgets"></dl><h3>Interface commands</h3><dl class="core-commands"></dl><h3>Model permissions</h3><p>Each model uses its own grants in Assistant → Vi tools.</p><dl class="core-grants"></dl></section>';
+   panel.innerHTML='<section class="card core-overview"><h2>Vi Core</h2><div class="core-reading"></div><h3>Status</h3><div class="core-summary"></div><h3>Widget lifecycle</h3><dl class="core-widgets"></dl><h3>Interface commands</h3><dl class="core-commands"></dl><h3>Model permissions</h3><p>Each model uses its own grants in Assistant → Vi tools.</p><dl class="core-grants"></dl></section>';
    const row=(list,key,value)=>{
     const label=document.createElement('dt'),data=document.createElement('dd');
     label.textContent=key;data.textContent=value;list.append(label,data);
    };
+   window.viContext.panel(panel.querySelector('.core-reading'),{api,toast,all:state.models,permission:id=>state.modelToolPermissions[id],onChange:({auto,local})=>{if(auto!==undefined)state.model=auto;if(local!==undefined)state.viLocalModel=local}});
    const core=window.viCore;
    for(const cap of core.catalog){
     if(cap.shortcut)row(panel.querySelector('.core-commands'),cap.title,cap.shortcut);
@@ -478,7 +479,7 @@ function iconSvg(name){const paths={
  projectMemory:'<path d="M6 4h12v17l-6-4-6 4zM9 10h6m-3-3v6"/>',copy:'<rect x="4" y="4" width="12" height="14" rx="2"/><path d="M8 4V3a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>',check:'<path d="m4 12 5 5L20 6"/>',listen:'<path d="M3 10v4h4l5 4V6l-5 4H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18 5a10 10 0 0 1 0 14"/>',pause:'<path d="M8 5v14M16 5v14"/>',play:'<path d="m7 4 13 8-13 8V4Z"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',regen:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/>',edit:'<path d="m4 16-.8 4.8L8 20l11-11-4-4L4 16Z"/><path d="m13.10 6.5 4 4"/>',resend:'<path d="M4 12V8a3 3 0 0 1 3-3h12"/><path d="m15 2 4 3-4 3M20 12v4a3 3 0 0 1-3 3H5"/><path d="m9 22-4-3 4-3"/>',left:'<path d="m14 5-7 7 7 7"/>',right:'<path d="m10 5 7 7-7 7"/>',refresh:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',down:'<path d="m6 9 6 6 6-6"/>'};return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||""}</svg>`}
 function iconButton(icon,label,action){const button=document.createElement("button");button.type="button";button.className="message-action";button.dataset.action=action;button.title=label;button.setAttribute("aria-label",label);button.innerHTML=iconSvg(icon);return button}
 async function copyMessage(text,button){try{await navigator.clipboard.writeText(text);button.innerHTML=iconSvg("check");button.title="Copied";button.setAttribute("aria-label","Copied");button.classList.add("copied");setTimeout(()=>{if(button.isConnected){button.innerHTML=iconSvg("copy");button.title="Copy message";button.setAttribute("aria-label","Copy message");button.classList.remove("copied")}},1400)}catch{toast("Clipboard access is unavailable in this browser.")}}
-function messageHasSideEffects(message){return message.side_effects_possible===true||message.tool_actions?.length>0||state.modelToolPermissions[state.model]?.application_control===true}
+function messageHasSideEffects(message){return message.side_effects_possible===true||window.viContext.effects(message.tool_actions)||[state.model,state.viLocalModel].some(id=>state.modelToolPermissions[id]?.application_control===true)}
 async function confirmRepeat(message){return !messageHasSideEffects(message)||await confirmAction("Repeat desktop action?","This conversation may have opened or closed an application. Continue and allow the action to run again?")}
 async function selectMessageVersion(messageId,index){try{const result=await api(`/api/chats/${encodeURIComponent(state.chat.id)}/messages/${messageId}/version`,{method:"POST",body:JSON.stringify({version_index:index})});state.chat=result.chat;renderMessages()}catch(e){toast(e.message)}}
 function beginMessageEdit(message,node){const body=node.querySelector(".message-content"),toolbar=node.querySelector(".message-toolbar"),form=document.createElement("div"),textarea=document.createElement("textarea"),actions=document.createElement("div"),save=document.createElement("button"),cancel=document.createElement("button");textarea.className="message-edit-input";textarea.value=message.content;textarea.rows=Math.max(2,Math.min(8,message.content.split("\n").length));textarea.setAttribute("aria-label","Edit your message");save.type=cancel.type="button";save.className="button primary compact";save.textContent="Save";cancel.className="button secondary compact";cancel.textContent="Cancel";actions.className="message-edit-actions";actions.append(save,cancel);form.className="message-edit-form";form.append(textarea,actions);body.replaceWith(form);toolbar.hidden=true;textarea.focus();textarea.setSelectionRange(textarea.value.length,textarea.value.length);const close=()=>renderMessages();const submit=async()=>{const text=textarea.value.trim();if(!text){toast("Messages cannot be empty.");return}if(text===message.content){close();return}if(!await confirmRepeat(message))return;save.disabled=true;try{const branch=await api(`/api/chats/${encodeURIComponent(state.chat.id)}/messages/${message.id}/branch`,{method:"POST",body:JSON.stringify({model_id:state.model,confirmed_repeat:messageHasSideEffects(message)})});state.chat=branch.chat;renderMessages();await loadChats();await sendMessage(null,text)}catch(e){save.disabled=false;toast(e.message)}};save.onclick=submit;cancel.onclick=close;textarea.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();close()}else if(event.key==="Enter"&&event.ctrlKey&&!event.isComposing){event.preventDefault();submit()}})}
@@ -518,7 +519,7 @@ async function replay(m,kind){
     await sendMessage(null,m.content,{type:kind});
   }
 }
-function renderMessages(){globalThis.viRefreshLinked?.();const host=$("#chat-messages");if(!host)return;followupNote();host.replaceChildren();const messages=state.chat?.messages||[];if(!messages.length){host.innerHTML='<div class="empty-state">Choose a model and send a message to begin.</div>';return}for(const m of messages){const node=document.createElement("article");node.className=`message ${m.role}`;node.dataset.messageId=m.id;const role=document.createElement("div");role.className="role";role.textContent=m.role==="assistant"?(state.models.find(o=>o.id===m.model_id)?.name?.replace(/^Vi \(Clone\)$/i,'Vi')||m.model_id||'Vi'):'You' ;const body=document.createElement("div");body.className="message-content";body.textContent=m.content;if(m.role==="assistant")formatted27(body,m.content);node.append(role,body);const toolbar=document.createElement("div");toolbar.className="message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label",m.role==="assistant"?"Assistant message actions":"Your message actions");const copy=iconButton("copy","Copy message","copy");copy.onclick=()=>copyMessage(m.content,copy);toolbar.append(copy);
+function renderMessages(){globalThis.viRefreshLinked?.();const host=$("#chat-messages");if(!host)return;followupNote();host.replaceChildren();const messages=state.chat?.messages||[];if(!messages.length){host.innerHTML='<div class="empty-state">Choose a model and send a message to begin.</div>';return}for(const m of messages){const node=document.createElement("article");node.className=`message ${m.role}`;node.dataset.messageId=m.id;const role=document.createElement("div");role.className="role";role.textContent=m.role==="assistant"?(state.models.find(o=>o.id===m.model_id)?.name?.replace(/^Vi \(Clone\)$/i,'Vi')||m.model_id||'Vi'):'You' ;const body=document.createElement("div");body.className="message-content";body.textContent=m.content;if(m.role==="assistant")formatted27(body,m.content);node.append(role,body);const readNote=window.viContext.label(m.tool_actions);if(readNote)node.append(readNote);const toolbar=document.createElement("div");toolbar.className="message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label",m.role==="assistant"?"Assistant message actions":"Your message actions");const copy=iconButton("copy","Copy message","copy");copy.onclick=()=>copyMessage(m.content,copy);toolbar.append(copy);
  const remember=iconButton('projectMemory','Remember in project','project-memory');
  remember.onclick=()=>editProject(state.chat.project_id||'personal',m.content);
  toolbar.append(remember);if(m.role==="assistant"){attachAudioControls(node,{...m,content:sourceLinks(body,m.content)},toolbar);const regenerate=iconButton("regen","Regenerate response","regenerate");regenerate.onclick=()=>runMessageAction(regenerate,"Regenerating…",()=>replay(m,"regenerate"));toolbar.append(regenerate);const versions=m.versions||[];if(versions.length>1){const versionNav=document.createElement("span");versionNav.className="message-version-nav";const previous=iconButton("left","Previous response version","previous-version"),next=iconButton("right","Next response version","next-version"),label=document.createElement("span");previous.disabled=m.active_version<=0;next.disabled=m.active_version>=versions.length-1;label.textContent=`${m.active_version+1} / ${versions.length}`;previous.onclick=()=>selectMessageVersion(m.id,m.active_version-1);next.onclick=()=>selectMessageVersion(m.id,m.active_version+1);versionNav.append(previous,label,next);toolbar.append(versionNav)}}else{const edit=iconButton("edit","Edit message","edit"),resend=iconButton("resend","Resend message","resend");edit.onclick=()=>beginMessageEdit(m,node);resend.onclick=()=>runMessageAction(resend,"Resending…",()=>replay(m,"resend"));toolbar.append(edit,resend)}node.append(toolbar);host.append(node)}host.scrollTop=host.scrollHeight}
@@ -854,8 +855,8 @@ async function deleteChat(id){endTalk();const chat=state.chats.find(c=>c.id===id
 function studioShortcut(raw){
  const t=raw.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^\//,'').replace(/^(?:hey )?vi[, ]+/,'').replace(/[.!?]+$/,'').trim().replace(/\s+/g,' ');
  const alias={'go builder':'go library','aller a builder':'go library','aller a game master':'go game-master','go to game master':'go game-master','ouvre le journal':'log all','affiche le journal':'log all','montre les logs':'log all','ouvre une note rapide':'note','ouvre une nouvelle note':'note','nouvelle note':'note','ouvre les parametres':'go settings','go library':'go library','ouvre la bibliotheque':'go library','ouvre la bibliotheque de vi':'go library','ouvrir game master':'go game-master','va sur game master':'go game-master','ouvre vi watcher':'watcher','affiche vi watcher':'watcher','show vi watcher':'watcher','open watcher':'watcher','open quick notes':'note','sauvegarde':'save','decharge les modeles':'unload','ouvre les commandes':'help','commandes':'help','commands':'help','game master':'go game-master','go game master':'go game-master','open quick note':'note','ouvre une note':'note','ouvre quick note':'note','open vi':'ask','ouvre vi':'ask','show logs':'log all','open logs':'log all','ouvre les logs':'log all','affiche les logs':'log all','show watcher':'watcher','ouvre watcher':'watcher','free memory':'unload','libere la memoire':'unload','new conversation':'new','nouvelle conversation':'new','save document':'save','enregistre le document':'save','aide':'help','recherche':'search','affiche les erreurs':'log errors'};
- const m=t.match(/^(?:go(?: to)?|open|ouvre|va|aller)(?: a| au| dans)? (?:l['’]|le )?(game[ -]master|writer|assistant|settings|parametres|dashboard|accueil)$/);
- if(m)return '/go '+({parametres:'settings',accueil:'dashboard','game master':'game-master'}[m[1]]||m[1]);
+ const page=window.viCore.pageCommand(raw);
+ if(page)return page;
  if(Object.hasOwn(alias,t))return '/'+alias[t];
  return /^(help|note|ask|save|search|log errors|log all|watcher|unload|new)$/.test(t)?'/'+t:null
 }
@@ -867,6 +868,7 @@ async function viShortcut(cmd){
 async function reviewStudioCommand(text,approved=false){
  await window.viPermissionQueue;
  const plan=await api('/api/commands/preview',{method:'POST',body:JSON.stringify({text})});
+ if(plan.kind==='file_unavailable'){toast('Vi cannot open files yet.');return false}
  if(plan.kind==='typing_unavailable'){
   toast('Text input requires a verified Vi Bridge typing integration.');return false;
  }
@@ -894,7 +896,7 @@ viFx.log(kind+' requested · '+viFx.name(state.model));const requestId=state.cha
  if(!input.value&&!regenerate)input.value=text;
  await checkAccess();viFx.log("Chat · Open WebUI key unavailable. Check the vault.",true)
 }
-throw Object.assign(new Error(err.error?.message||`Request failed (${response.status}).`),{status:response.status,code:err.error?.code})}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="";const consumePacket=packet=>{const line=packet.split("\n").find(x=>x.startsWith("data: "));if(!line)return;const item=JSON.parse(line.slice(6));if(item.type==="delta"){assistantText+=item.text;const content=assistantNode.querySelector(".message-content");content.textContent=assistantText}if(item.type==="error")throw new Error(item.message);if(item.type==="web_sources")viFx.log("Web search · "+Number(item.read||0)+" article excerpts / "+Number(item.count)+" sources");if(item.type==="action")setOrbState("executing")};while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const packets=buffer.split("\n\n");buffer=packets.pop()||"";for(const packet of packets)consumePacket(packet)}buffer+=decoder.decode();if(buffer.trim())consumePacket(buffer);if(!assistantText.trim())throw new Error("Open WebUI completed the request without returning a response. Check that the selected model has its authorized tool enabled.");const updated=(await api("/api/chats/"+encodeURIComponent(requestId))).chat;
+throw Object.assign(new Error(err.error?.message||`Request failed (${response.status}).`),{status:response.status,code:err.error?.code})}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="";const consumePacket=packet=>{const line=packet.split("\n").find(x=>x.startsWith("data: "));if(!line)return;const item=JSON.parse(line.slice(6));if(item.type==="delta"){assistantText+=item.text;const content=assistantNode.querySelector(".message-content");content.textContent=assistantText}if(item.type==="error")throw new Error(item.message);if(item.type==="web_sources")viFx.log("Web search · "+Number(item.read||0)+" article excerpts / "+Number(item.count)+" sources");if(item.type==="action"&&item.action!=="vi_core.read")setOrbState("executing")};while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const packets=buffer.split("\n\n");buffer=packets.pop()||"";for(const packet of packets)consumePacket(packet)}buffer+=decoder.decode();if(buffer.trim())consumePacket(buffer);if(!assistantText.trim())throw new Error("Open WebUI completed the request without returning a response. Check that the selected model has its authorized tool enabled.");const updated=(await api("/api/chats/"+encodeURIComponent(requestId))).chat;
 viFx.log('Reply received · '+((performance.now()-started)/1000).toFixed(1)+' s · '+assistantText.length+' characters');
 const latest=regenerate?updated.messages.find(m=>m.id===operation.message_id):updated.messages.at(-1);
 if(Array.isArray(latest?.tool_actions))latest.tool_actions.forEach(viFx.action);
@@ -3694,6 +3696,7 @@ function bindNotes(){
   thread.replaceChildren();
   // Keep the conversation area empty until the first message.
   for(let i=0;i<session.turns.length;i++){
+   const readNote=window.viContext.label(session.records?.[i]?session.records[i].tool_actions:session.metadata?.[i]?.actions);
    const reply=session.records?.[i]?session.records[i].role==='assistant':!!(i%2);
    const item=document.createElement('article');item.className='vi-message '+(reply?'reply':'prompt');
    const label=document.createElement('small');label.textContent=reply?'Vi':'You';
@@ -3725,7 +3728,7 @@ function bindNotes(){
      toast('Review and send the message.')
     });
    }
-   item.append(label,body,bar);thread.append(item)
+   item.append(label,body);if(readNote)item.append(readNote);item.append(bar);thread.append(item)
   }
   thread.scrollTop=thread.scrollHeight;mood.textContent=session.status;
   const face=askBox.querySelector('.mini-vi');if(face)face.dataset.mode=session.waiting?'thinking':session.status==='Listening'?'listening':session.status==='Speaking'?'speaking':/unavailable/i.test(session.status)?'offline':/failed|error/i.test(session.status)?'error':'idle';
@@ -4220,7 +4223,8 @@ function bindNotes(){
   if(shortcut&&s.chatId){if(await viShortcut(shortcut)){s.draft=msg.value='';controls();return 'Command completed.'}return}
   if(s.chatId&&text.startsWith('/'))return toast('Unknown command.');
   const actions=[];s.metadata??=[];
-  const mark=()=>s.metadata.push({model:modelId,effect:!!actions.length},{model:modelId,actions});
+  let answeredBy='';
+const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(actions)},{model:answeredBy||actions.find(a=>a.model)?.model||modelId,actions});
 
   if(shortcut||text.startsWith('/')){
    const start=performance.now();viFx.log('Vi command requested · '+text.split(' ')[0]);
@@ -4244,14 +4248,15 @@ function bindNotes(){
   let answer='',done=false;
   try{
    const response=await fetch(s.chatId?'/api/chat/stream':'/api/widget/stream',{method:'POST',headers:{'Content-Type':'application/json'},signal:pendingController.signal,
-    body:JSON.stringify({chat_id:s.chatId,turns:s.chatId?undefined:previous,model_id:modelId,message:text,direct_bridge:!text.startsWith('Analyze this performance snapshot.')})});
+    body:JSON.stringify({chat_id:s.chatId,turns:s.chatId?undefined:previous,model_id:modelId,message:text,personal:window.viContext.personal(s.metadata),history:s.metadata?.map(m=>({model:m.model,read:window.viContext.reads(m.actions)})),direct_bridge:!text.startsWith('Analyze this performance snapshot.')})});
    if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.error?.message||'Request failed ('+response.status+').')}
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
    function consume(packet){
     const line=packet.split('\n').find(x=>x.startsWith('data: '));if(!line)return;
     const item=JSON.parse(line.slice(6));
     if(item.type==='delta'){answer+=item.text;s.status='Responding…';}
-    if(item.type==='action'){actions.push(item);s.status='Executing';viFx.log('Vi tool · '+(item.action||'tool')+' · '+(item.status||'result')+(item.application?' · '+item.application:''),item.status==='failed');}
+    if(item.type==='done')answeredBy=item.model||'';
+    if(item.type==='action'){actions.push(item);s.status=item.action==='vi_core.read'?'Reading…':'Executing';viFx.log('Vi tool · '+(item.action||'tool')+' · '+(item.status||'result')+(item.application?' · '+item.application:''),item.status==='failed');}
     if(item.type==='error')throw Error(item.message);
     if(item.type==='done')done=item.status==='complete';
    }
@@ -4573,6 +4578,8 @@ function gmDraftSaved(){
  clearTimeout(draftTimer);
  draftTimer=setTimeout(()=>{gmLog('Draft · '+draftWrites+' local writes · OK',false);draftWrites=0},800);
 }
+let gmBatch=false;
+const store=window.viGameStore({key:KEY,api,log:gmLog,notify:toast,newId:uid,busy:()=>gmBatch||!!(ui.busy||ui.playing||ui.uploading)});
 let S=load(),root=null,ui={view:'home',form:null,msg:null,skill:'stealth',dc:'moderate',mode:'',busy:false};
 function gmConfirm(operation,prompt){
  const approved=confirm(prompt);
@@ -4582,13 +4589,12 @@ function gmConfirm(operation,prompt){
 function gmLog(label,bad=true){
   try{if(typeof viFx!=='undefined')viFx.log('Game Master · '+label,bad,true)}catch{/* Logs never block a save. */}
 }
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1&&Array.isArray(s.campaigns)){gmLog('Campaigns · Read local storage · OK',false);return s}
+function load(){try{const s=store.load();if(s&&s.v===1&&Array.isArray(s.campaigns)){gmLog('Campaigns · Read local storage · OK',false);return s}
  if(s)gmLog('Campaigns · Invalid local data');else gmLog('Campaigns · Empty local storage',false)}catch(e){gmLog('Campaigns · Could not read browser storage')}return{v:1,campaigns:[],current:null}}
-let gmBatch=false;
 function save(operation='Campaign save'){
  if(gmBatch)return true;
  const started=Date.now();
- try{localStorage.setItem(KEY,JSON.stringify(S));
+ try{store.write(S);
   if(operation==='draft')gmDraftSaved();
   else gmLog((typeof operation==='string'?operation:'Campaign save')+' · Local · '+(Date.now()-started)+' ms · OK',false);
   return true}catch(e){gmLog(e.name==='QuotaExceededError'?'Save · Browser storage full':'Save · Browser storage unavailable');ui.msg={bad:1,t:'Could not save: browser storage is unavailable.'}}}
@@ -7577,7 +7583,7 @@ function importData(file){
 /* mount: replaces the placeholder whenever the Game Master page is shown */
 const route=()=>{const n=document.querySelector('#primary-nav .nav-item.active');return n&&n.dataset.route};
 function sync(){
-  const v=document.getElementById('view');if(route()!=='game-master'){stopGMSpeech();return}if(!v||v.querySelector('#gm-root'))return;
+  const v=document.getElementById('view');if(route()!=='game-master'){stopGMSpeech();return}store.connect(S,()=>{if(root?.isConnected)render()});if(!v||v.querySelector('#gm-root'))return;
   root=document.createElement('div');root.id='gm-root';root.className='gm-root';
   root.addEventListener('submit',event=>{
     if(!event.target.matches('[data-gm-express]')) return;

@@ -16,6 +16,8 @@ const http=fetch;
 const cookie=http(url+'/').then(r=>r.headers.get('set-cookie').split(';')[0]);
 global.fetch=async(path,opt)=>http(url+path,{...opt,headers:{...opt?.headers,Cookie:await cookie,Origin:url}});
 global.chatId=chat;
+global.window??=global;global.localStorage??={getItem:()=>null,setItem(){},removeItem(){}};
+vm.runInThisContext(fs.readFileSync('web/vi-context.js','utf8'));
 vm.runInThisContext(fs.readFileSync('web/app.js','utf8').split('async function init()')[0]);
 (async()=>{
  state.route="assistant";state.models=[{id:"vi"}];state.model="vi";
@@ -32,4 +34,4 @@ vm.runInThisContext(fs.readFileSync('web/app.js','utf8').split('async function i
  await click('resend','yes');assert.notEqual(state.chat.id,chatId);
  assert.equal(state.chat.messages[1].content,'Response 3');
  clearTimeout(state.toastTimer)
-})().catch(err=>{console.error(err);process.exit(1)});
+})().then(()=>process.exit(0)).catch(err=>{console.error(err);process.exit(1)});

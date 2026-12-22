@@ -29,11 +29,12 @@ print(json.dumps(r))`],{cwd:require('node:path').join(__dirname,'..'),input:JSON
   faces.splice(0,(result.dice?.length||0)+(result.confirmation?1:0)+(Array.isArray(result.damage)?result.damage.length:0));
   return result;
  };
- const ctx=vm.createContext({api,TextEncoder,TextDecoder,Uint8Array,btoa,atob,AbortController,setTimeout,clearTimeout,window:{},document:{},confirm:()=>approve,viFx:{log:(...row)=>events.push(row)},localStorage:{
+ const ctx=vm.createContext({api,TextEncoder,TextDecoder,Uint8Array,btoa,atob,AbortController,setTimeout,clearTimeout,window:{},document:{},confirm:()=>approve,toast:()=>{},viFx:{log:(...row)=>events.push(row)},localStorage:{
   getItem:k=>storage.get(k),setItem:(k,v)=>{if(blocked)throw Error('quota');storage.set(k,v)}
  },crypto:{getRandomValues(a){assert(faces.length,'unexpected die');a[0]=faces.shift()-1;return a}}});
  const modern=fs.existsSync(path.join(dir,'gm-rules.js'));
  if(modern)vm.runInContext(read('gm-rules.js'),ctx);
+ if(fs.existsSync(path.join(dir,'gm-store.js')))vm.runInContext(read('gm-store.js'),ctx);
  const legacy="(sh,id,dc,{npc,mode,pending}={})=>isDn(sh.system)?diceTest(sh,id,dc,npc,mode):sh.system?realmRoll(sh,id,dc,npc):check(sh,id,dc,pending?'':mode,npc?0:undefined)";
  vm.runInContext("(()=>{'use strict';"+src.slice(start,end)+
   "globalThis.game={applyHostEffects,encodeCampaign,decodeCampaign,rewindHost,rewindScene,importData,validateBackup,backupMapKeys,continuity,memoryContext,systemCheck,effectiveAC,restoreLoadout,realmSheet,diceSheet,isDn,validateStar,combatLoss,continueStory,campaignDraft,gear,profile,tickCover,validateProfile,sceneRequest,PACK,systems,S,ui,sceneView,resolveAction,planAction,journalEvents,recentSpeakers,cur,save,launchCampaign,preset,newSheet,guard,canRoll,doRoll,undoAction,medpacIntent,hostedRequest,hostRequestRoll,rollCheck:"+(modern?'rollCheck':legacy)+"}})()",ctx);
