@@ -1,6 +1,6 @@
 # Vi Studio development preview
 
-Vi Studio is a separate, manually started local project. It does not replace or edit Vi Desktop Widget. This milestone uses Python's standard library, a local HTML/CSS/JavaScript interface and SQLite; it is not a packaged desktop application.
+Vi Studio is a separate, manually started local project. It does not replace or edit Vi Desktop Widget. It uses Python's standard library, a local HTML/CSS/JavaScript interface and SQLite; it is not a packaged desktop application.
 
 ## Start
 
@@ -28,23 +28,37 @@ bash scripts/npm.sh run lint
 
 Open WebUI must be available at `127.0.0.1:3000`. Add its API key under Settings. Credential Storage defaults to the encrypted local vault. In Settings you can explicitly select the optional system keyring (KDE Wallet / Secret Service); the selected store is used exclusively and Vi Studio does not fall back, copy, or migrate credentials between stores. The local vault uses scrypt and AES-256-GCM, stores only ciphertext in `credentials.vault`, and asks for its master password once after each backend start. The master password is held only in process memory while the vault is unlocked. Credentials never enter browser storage, the SQLite database, application logs or URLs. Vi Studio does not change KDE Wallet settings or wallet files. Watcher is opt-in and reads only the documented local Vi Bridge endpoints on port 8765.
 
+## Features and local data
+
+- **Dashboard and Assistant** provide local chat history, streaming, model permissions, and optional Watcher integration. Desktop actions use the live Vi Bridge catalog and its allowlist.
+- **Writer and Game Master** keep documents and campaign state local. Game Master campaign data is stored in browser local storage; use its export controls to make a portable copy.
+- **Music** indexes MP3 files only inside folders the user adds. It stores track metadata, favorites, and playlists in the Vi Studio SQLite database; audio files stay in their original folders. See [Music 2.5](MUSIC-2.5.md).
+- **Planner** stores events, tasks, reminders, and history in SQLite. Calendar import and export use ICS files. See [Planner 2.7](PLANNER-2.7.md).
+- **Global Search** searches local Studio records and locally stored Game Master campaign names. Search results stay in the local app.
+- **LouLou** stores a local pet-care journal and supports CSV export.
+- **Weather** requests a short forecast from Open-Meteo and needs network access.
+- **Vi Core** defines the stable interface shortcuts and per-model monitoring/application permissions. See [Vi Core 1.8](VI-CORE-1.8.md).
+
+The Logs panel includes an optional interactive shell. It starts only after the user selects **Start Shell** and confirms the prompt; commands run as the Vi Studio user and can change that user's files. Model output cannot start or send commands to this shell. Close it when finished.
+
 ## Legacy chat history
 
 See [LEGACY-IMPORT.md](LEGACY-IMPORT.md) for a manual browser-console export from the original widget. The export contains chat records only. Do not copy the widget's `vi-cfg` setting or browser profile. Importing creates a SQLite backup and skips duplicate source IDs.
 
 ## Scope and limits
 
-Dashboard, Assistant, Settings, local streaming, SQLite chat persistence, legacy import and read-only Watcher are implemented for development. Settings now includes model-specific tool permissions, fixed-route Bridge application controls, Kokoro voice settings, and microphone transcription through local Open WebUI. Game Master supports campaigns, character sheets, dice checks and journals. No server-side Open WebUI changes are made. The mock model names in the supplied reference are not treated as actual models: the UI displays exact IDs and names returned by Open WebUI.
+Vi Studio remains a local development preview. Service integrations require the corresponding local services and are not proven by mocked tests. Music, Planner, LouLou, Writer and Game Master state is local; cloud model requests, when configured by the user, are sent through Open WebUI. No server-side Open WebUI changes are made. Model IDs and names come from Open WebUI rather than the static visual reference.
 
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -v
-python3 -m py_compile backend/app.py tests/test_app.py
+bash scripts/npm.sh run test:backend
+bash scripts/npm.sh run test:frontend
+bash scripts/npm.sh run lint
 ```
 
-The tests use temporary databases and mocked local-service responses. The Open WebUI tool payload, Bridge application allowlist, Whisper bearer forwarding, and Kokoro route adapter are covered with dummy fixtures; these tests do not prove compatibility with the running services. The encrypted-vault test uses the real local cryptographic implementation and a temporary dummy credential to exercise create, encrypt, lock, unlock, retrieve and delete on disk. Tests do not need a real API key, network service or the original widget's local storage.
+The wrappers use the project-pinned Node runtime under `.tools/`. Backend and frontend tests use isolated data and dummy credentials; they do not prove compatibility with running Open WebUI, Vi Bridge, Whisper, Kokoro, microphone permissions, or visual behavior in the user's browser session. `bash scripts/npm.sh run dev:browser` checks a separate development instance and captures a Dashboard screenshot. Tests do not need real API keys, production conversations, or the original widget's local storage.
 
-## Game Master 14.0
+## Game Master
 
-See [Game Master rules and tests](GM-14.md). The live rules run in web/gm-rules.js. backend/gm_rules.py is a legacy pack reference.
+The Python service in `backend/gm_checks.py` resolves live checks, dice pools and counter-results; if it is unavailable, there is no JavaScript fallback. `web/gm-rules.js` remains for campaign UI helpers and regression comparison. See [Game Master 15.2](GM-15.2.md); older GM-14 documents are retained as version references. `backend/gm_rules.py` is a legacy pack reference.

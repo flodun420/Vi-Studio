@@ -94,7 +94,8 @@ test("Persistent shell preserves navigation and controls across pages and viewpo
   }
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.locator('#primary-nav [data-route="writer"]').click();
-  await page.keyboard.press("Control+x");
+  await expect(page.locator('.writer-search-shortcut')).toBeVisible();
+  await page.locator('.writer-search-shortcut').click();
   await expect(page.locator("#wsearch")).toBeVisible();
   await page.keyboard.press("Escape");
   const watcher = page.locator("#watcher-open");

@@ -5,6 +5,9 @@ const targetURL = process.env.VI_STUDIO_URL;
 export default defineConfig({
   testDir: "./tests-frontend",
   fullyParallel: false,
+  // Every spec uses the same isolated SQLite test database through one backend.
+  // Keep workers serial so tests cannot overwrite each other's local fixtures.
+  workers: 1,
   reporter: "list",
   outputDir: "./test-results",
   use: {
