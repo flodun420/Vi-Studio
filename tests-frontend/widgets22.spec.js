@@ -13,7 +13,7 @@ test('Widget layout, local failure, pause and restore',async({page})=>{
  await page.getByRole('button',{name:'Move right · Writer'}).click();
  const right=page.locator('.daily-column').last();
  await expect(right.locator('[data-widget=writer]')).toBeVisible();
- const line=page.locator('.dw-line').filter({hasText:'Writer'});
+ const line=page.locator('[data-widget-config=writer]');
  await line.locator('summary').click();
  await line.getByLabel('Size').selectOption('roomy');
  await line.getByLabel('Refresh',{exact:true}).selectOption('60');
