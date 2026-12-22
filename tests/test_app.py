@@ -298,6 +298,7 @@ class IntegrationTests(unittest.TestCase):
         credentials = FakeCredentials(); credentials.put("open-webui", "dummy-openwebui-key")
         with tempfile.TemporaryDirectory() as temp:
             state = StudioState(temp, credentials, opener)
+            state.is_local_model = lambda name: True
             state.save_settings({
                 "selected_model": "vi-clone:latest",
                 "desktop_action_model": "council:latest",
@@ -338,6 +339,7 @@ class IntegrationTests(unittest.TestCase):
         credentials = FakeCredentials(); credentials.put("open-webui", "dummy-openwebui-key"); credentials.put("vi-bridge", "dummy-bridge-key")
         with tempfile.TemporaryDirectory() as temp:
             state = StudioState(temp, credentials, opener)
+            state.is_local_model = lambda name: True
             state.save_settings({"model_tool_permissions": {"vi:latest": {"system_monitor": True, "application_control": True}}})
             chat = state.create_chat("vi:latest")
             handler = object.__new__(Handler)

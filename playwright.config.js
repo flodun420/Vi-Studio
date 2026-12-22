@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const targetURL = process.env.VI_STUDIO_URL;
+const testURL = "http://127.0.0.1:" + (process.env.VI_TEST_PORT || "8777");
 
 export default defineConfig({
   testDir: "./tests-frontend",
@@ -9,9 +10,9 @@ export default defineConfig({
   // Keep workers serial so tests cannot overwrite each other's local fixtures.
   workers: 1,
   reporter: "list",
-  outputDir: "./test-results",
+  outputDir: process.env.VI_TEST_PORT ? "./test-results/" + process.env.VI_TEST_PORT : "./test-results",
   use: {
-    baseURL: targetURL || "http://127.0.0.1:8777",
+    baseURL: targetURL || testURL,
     browserName: "chromium",
     headless: true,
     viewport: { width: 1440, height: 1000 },
@@ -21,7 +22,7 @@ export default defineConfig({
   },
   webServer: targetURL ? undefined : {
     command: "bash scripts/dev-test-server.sh",
-    url: "http://127.0.0.1:8777",
+    url: testURL,
     reuseExistingServer: false,
     timeout: 30_000,
     stdout: "ignore",

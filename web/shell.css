@@ -824,3 +824,17 @@
 @media(max-width:680px){.lou-content,.lou-header{padding:12px}.lou-charts,.lou-health,.lou-fields{grid-template-columns:1fr}.lou-list li{flex-wrap:wrap}.lou-header h2{font-size:19px}}
 .lou-dialog input,.lou-dialog select,.lou-dialog textarea{background:#0e1926;color:#e3edf6;border:1px solid #344d60;border-radius:6px;padding:8px;font:inherit;color-scheme:dark}
 .lou-dialog .lou-due{color:#f1bd86}
+
+/* Vi Core reading */
+#view .core-switch {display:flex;align-items:center;gap:8px;font-weight:600;min-height:36px}
+#view .core-sources {margin:8px 0}
+#view .core-sources > div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--vi-border);font-size:13px}
+#view .core-sources label {display:flex;align-items:center;gap:8px;flex:1;min-height:36px}
+#view .core-sources label.core-cloud {flex:0 0 auto}
+#view .core-model {font-size:13px}
+#view .core-preview {white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;padding:12px;border:1px solid var(--vi-border);border-radius:8px;font-size:12px}
+.vi-read-note {display:block;margin-top:6px;font-size:12px;color:var(--vi-accent)}
+#view .core-model-choice {display:grid;grid-template-columns:8rem minmax(0,1fr);gap:4px 12px;align-items:center;margin:10px 0;font-size:13px;font-weight:600}
+#view .core-model-choice select {min-height:36px;min-width:0}
+#view .core-model-choice small {grid-column:2;font-weight:400;opacity:.75}
+@media (max-width:520px) {#view .core-model-choice {grid-template-columns:minmax(0,1fr)} #view .core-model-choice small {grid-column:1}}
