@@ -559,8 +559,8 @@ main:has(#assistant-layout){padding-top:2px}
 #composer .composer-start .button,#composer #vi-talk,#composer #voice-record{display:inline-flex;align-items:center;justify-content:center;height:31px;min-height:0;width:31px;padding:0;color:#afe3e6}
 #composer :is(.composer-start,#vi-talk,#voice-record) svg{width:17px;height:17px}
 #composer #vi-talk[aria-pressed=true]{background:#473369;color:white}
-.vi-point{position:relative;padding-left:1.75em;margin:5px 0}
-.vi-point:before{content:attr(data-marker);position:absolute;left:0;color:#9be2e4}
+.message-list-point{position:relative;padding-left:1.75em;margin:5px 0}
+.message-list-point:before{content:attr(data-marker);position:absolute;left:0;color:#9be2e4}
 .vi-break{height:.65em}
 .vi-subhead{font-weight:600}
 @media(max-width:760px){
@@ -2069,3 +2069,29 @@ html,body{height:100%;margin:0}
 }
 #app>.rail .brand svg{filter:drop-shadow(0 0 5px #9a8cff66)}
 #assistant-layout .chat-head #new-project{color:#8dbbff!important;background:#17283f;border:1px solid #416493}
+
+/* Vi Studio 1.2 — shared visual foundations */
+:root{
+ --vi-surface:#101b29;
+ --vi-surface-raised:#152232;
+ --vi-border:#293c4d;
+ --vi-text:#e5edf8;
+ --vi-muted:#9aabba;
+ --vi-accent:#71dcd7;
+ --vi-violet:#aca3e6;
+ --vi-radius:10px;
+}
+.card,.dialog-card{
+ border-color:var(--vi-border);
+ border-radius:var(--vi-radius);
+}
+.card{background:var(--vi-surface);box-shadow:0 10px 24px #03070c26}
+.button,.icon-button{border-color:var(--vi-border)}
+.button:hover:not(:disabled),.icon-button:hover:not(:disabled){border-color:#568d96}
+:where(button,a,input,textarea,select):focus-visible{
+ outline:2px solid var(--vi-accent);
+ outline-offset:2px;
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}

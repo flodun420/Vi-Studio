@@ -19,18 +19,337 @@ function confirmAction(title,message){
   });
 }
 async function loadSettings(){try{const s=await api("/api/settings");state.model=s.selected_model||"";state.modelToolPermissions=s.model_tool_permissions||{};state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#watcher-state").textContent=s.watcher_enabled?"Enabled":"Paused";$("#status-watcher").textContent=`Watcher · ${s.watcher_enabled?"Enabled":"Paused"}`;$("#watcher-dot").className="status-dot";if(s.watcher_enabled)startWatcherPolling();else stopWatcherPolling()}catch(e){toast(e.message)}}
-async function health(){try{const h=await api("/api/health");$("#status-overall").innerHTML=`<i class="status-dot ${h.openwebui.status==="online"?"online":"offline"}"></i> Open WebUI · ${h.openwebui.status==="online"?"Online":"Unavailable"}`}catch{$("#status-overall").innerHTML='<i class="status-dot offline"></i> Local services unavailable'}}
+let viBackendOnline=null;
+async function health(){try{const h=await api("/api/health");viBackendOnline=h.openwebui.status==="online";$("#status-overall").innerHTML=`<i class="status-dot ${h.openwebui.status==="online"?"online":"offline"}"></i> Open WebUI · ${h.openwebui.status==="online"?"Online":"Unavailable"}`}catch{viBackendOnline=false;$("#status-overall").innerHTML='<i class="status-dot offline"></i> Local services unavailable'}finally{if(!state.sending&&state.voiceMode==="idle"&&(!state.audio||state.audio.paused))setOrbState("idle")}}
 async function refreshModels(show=true){try{const result=await api("/api/models");state.models=result.models||[];if(state.model&&!state.models.some(m=>m.id===state.model)){state.models.unshift({id:state.model,name:`${state.model} (currently selected)`})}updateModelSelects();if(show)toast(`Model list refreshed · ${result.models.length} model${result.models.length===1?"":"s"} available.`);return result.models}catch(e){if(show)toast(e.message);throw e}}
 function updateModelSelects(){const select=$("#assistant-model");if(select){const old=state.model;select.innerHTML=state.models.length?state.models.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join(""):'<option value="">No models available</option>';select.value=old;select.disabled=!state.models.length}$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 async function persistModel(){const select=$("#assistant-model");state.model=select.value;await api("/api/settings",{method:"POST",body:JSON.stringify({selected_model:state.model})});$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 function pageHead(kicker,title,description,action=""){return `<div class="page-heading"><div><span class="eyebrow">${kicker}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`}
-function dashboard(){return `${pageHead("PERSONAL WORKSPACE","A quieter space to think.","Your local creative studio, ready when you are.")}<section class="card hero"><div class="hero-copy"><span class="eyebrow">VI STUDIO · PREVIEW</span><h1>Make room for the next idea.</h1><p>Bring your local models and creative work into one calm, focused workspace.</p><button class="button primary" data-route="assistant">Open Assistant</button></div><div class="orb" data-orb data-state="idle" role="img" aria-label="Abstract cyan and violet holographic orb"></div></section><div class="grid quick-grid"><article class="card quick-card" data-route="assistant"><span class="card-kicker">CONVERSATION</span><h2>Assistant</h2><p>Continue a thought or start a new conversation.</p></article><article class="card quick-card" data-route="settings"><span class="card-kicker">CONNECTIONS</span><h2>Local services</h2><p>Open WebUI and Watcher connection settings.</p></article><article class="card quick-card" data-route="writer"><span class="card-kicker">IN DEVELOPMENT</span><h2>Writer</h2><p>A focused space for long-form work.</p></article><article class="card quick-card" data-route="game-master"><span class="card-kicker">TABLETOP</span><h2>Game Master</h2><p>Run campaigns, manage characters and resolve dice checks.</p></article></div>`}
-function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.",'<button class="button secondary action-icon" id="history-toggle" type="button" title="History" aria-label="History">'+iconSvg('notes')+'</button>')}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label><div class="composer-start"><input type="file" id="vi-file" hidden multiple accept=".txt,.md,.csv,.log,.json,.srt"><button class="button" id="vi-attach" type="button" title="Add text files · TXT, MD, CSV, LOG, JSON, SRT" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" id="vi-emoji" title="Emoji" aria-label="Emoji" aria-controls="emoji-picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button> </div><textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea><div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div></form><div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section></section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-move>Move to project…</button><button data-remove>Delete…</button></div><div id="history-list" class="history-list"></div></aside></div>`}
+let disposeDashboard;
+/* LouLou: local journal, opened from the dashboard widget. */
+const louKinds={walk:'Walk',meal:'Meal',mood:'Mood',weight:'Weight',vet:'Vet reminder'};
+const louMoods=['Very low','Low','Okay','Good','Great'];
+function louNow(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
+function louShift(day,offset){const d=new Date(day+'T12:00');d.setDate(d.getDate()+offset);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function louDuration(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+'m '+String(n%60).padStart(2,'0')+'s'}
+function louRead(day=louNow().slice(0,10),signal){return api('/api/loulou?day='+encodeURIComponent(day),{signal})}
+function louWrite(data){return api('/api/loulou',{method:'POST',body:JSON.stringify(data)})}
+function louSummary(data){const due=data.reminders.filter(e=>e.moment<=louNow()).length;return (data.active?'Walk in progress · ':'')+data.walks+(data.walks===1?' walk · ':' walks · ')+Math.round((data.totals.walk||0)/60)+' min · '+(data.totals.meal||0)+' g'+(due?' · '+due+' due':data.reminders.length?' · Next vet '+data.reminders[0].moment.slice(5,10):'')}
+function louEntryValue(e){return e.kind==='walk'?louDuration(e.value):e.kind==='meal'?e.value+' g':e.kind==='weight'?e.value+' kg':e.kind==='mood'?louMoods[e.value-1]:e.done?'Done':'Reminder'}
+function louOpen(onClose){
+ const dialog=document.createElement('dialog');dialog.className='lou-dialog';dialog.setAttribute('aria-labelledby','lou-title');
+ dialog.innerHTML='<header class="lou-header"><div><span class="eyebrow">PERSONAL DASHBOARD</span><h2 id="lou-title">LouLou Tracker</h2></div><div class="lou-actions"><a class="button secondary" href="/api/loulou/export.csv" download>Export CSV</a><button type="button" class="button secondary" data-lou-close aria-label="Close LouLou Tracker">×</button></div></header><div class="lou-content"><p role="status">Loading…</p></div>';
+ document.body.append(dialog);dialog.showModal();
+ const host=dialog.querySelector('.lou-content');let selected=louNow().slice(0,10),view='today',data=null,edit=null,request=null,busy=false,timer=null;
+ dialog.querySelector('[data-lou-close]').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visibility);request?.abort();dialog.remove();onClose?.()},{once:true});
+ function tick(){if(document.hidden||!data)return;const node=host.querySelector('[data-lou-timer]');if(node&&data.active)node.textContent=louDuration(Date.now()/1000-data.active.started);const due=host.querySelector('[data-lou-due]');if(due){const count=data.reminders.filter(e=>e.moment<=louNow()).length;due.textContent=count+' due reminders';due.classList.toggle('lou-due',count>0)}}
+ function visibility(){clearInterval(timer);if(!document.hidden){tick();timer=setInterval(tick,1000)}}
+ document.addEventListener('visibilitychange',visibility);visibility();
+ const esc=escapeHtml;
+ const btn=(label,action,cls='secondary')=>'<button type="button" class="button '+cls+'" data-lou="'+action+'"'+(action==='prev'?' aria-label="Previous period"':action==='next'?' aria-label="Next period"':'')+'>'+label+'</button>';
+ function entry(e){
+  return '<li><div><strong>'+esc(louKinds[e.kind])+' · '+esc(louEntryValue(e))+'</strong><small>'+esc(e.moment.replace('T',' · '))+'</small>'+(e.note?'<p>'+esc(e.note)+'</p>':'')+'</div><div class="lou-actions">'+(e.kind==='vet'?btn(e.done?'Reopen':'Done','done:'+e.id):'')+btn('Edit','edit:'+e.id)+btn('Delete','delete:'+e.id)+'</div></li>';
+ }
+ function list(entries,empty){return entries.length?'<ul class="lou-list">'+entries.map(entry).join('')+'</ul>':'<p class="lou-empty">'+empty+'</p>'}
+ function graph(){
+  const days=Array.from({length:7},(_,i)=>louShift(selected,i-6));
+  const stats=days.map(day=>({day,walk:Math.round(data.entries.filter(e=>e.kind==='walk'&&!e.started&&e.moment.startsWith(day)).reduce((a,e)=>a+e.value,0)/60),meal:data.entries.filter(e=>e.kind==='meal'&&e.moment.startsWith(day)).reduce((a,e)=>a+e.value,0),mood:data.entries.find(e=>e.kind==='mood'&&e.moment.startsWith(day))?.value}));
+  return ['walk','meal','mood'].map(kind=>{
+   const max=kind==='mood'?5:Math.max(1,...stats.map(d=>d[kind]||0));
+   return '<section class="lou-chart"><h3>'+({walk:'Walk minutes',meal:'Food · g',mood:'Mood · /5'}[kind])+'</h3><div class="lou-bars">'+stats.map(d=>'<div><span>'+esc(d[kind]??'–')+'</span><i style="height:'+((d[kind]||0)/max*100)+'%"></i><small>'+d.day.slice(5)+'</small></div>').join('')+'</div></section>';
+  }).join('');
+ }
+ function weights(){
+  const rows=[...data.weights].reverse();if(!rows.length)return '<p class="lou-empty">No weight measurements yet.</p>';
+  const lo=Math.min(...rows.map(e=>e.value)),hi=Math.max(...rows.map(e=>e.value)),points=rows.map((e,i)=>[rows.length===1?150:12+i*276/(rows.length-1),hi===lo?55:100-(e.value-lo)/(hi-lo)*90]);
+  return '<div class="lou-weight"><strong>'+rows.at(-1).value+' kg</strong><small>Latest measurement · '+esc(rows.at(-1).moment.slice(0,10))+'</small><svg viewBox="0 0 300 110" role="img" aria-label="Weight history"><path d="M12 100H288 M12 55H288 M12 10H288" stroke="#304655" fill="none"/><polyline points="'+points.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#8bded7" stroke-width="2"/>'+points.map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#8bded7"/>').join('')+'</svg><small>'+lo+'–'+hi+' kg · '+rows.length+' measurement(s)</small></div>';
+ }
+ function editor(){
+  if(!edit)return '';
+  const k=edit.kind, value=edit.value??'', when=edit.moment||selected+louNow().slice(10),unit={walk:'Duration (minutes)',meal:'Quantity (g)',mood:'Mood',weight:'Weight (kg)'}[k];
+  const field=k==='vet'?'':k==='mood'?'<label>Mood<select name="value" aria-label="Mood">'+louMoods.map((m,i)=>'<option value="'+(i+1)+'" '+(Number(value)===i+1?'selected':'')+'>'+m+'</option>').join('')+'</select></label>':'<label>'+unit+'<input name="value" type="number" min="'+(k==='walk'?0.016:0.01)+'" step="any" required value="'+esc(k==='walk'&&value!==''?Number((value/60).toFixed(3)):value)+'"></label>';
+  return '<form class="lou-editor"><div class="lou-section-title"><h3>'+(edit.id?'Edit ':'Add ')+louKinds[k]+'</h3>'+btn('Cancel','cancel')+'</div><div class="lou-fields"><label>Date and time<input name="moment" type="datetime-local" required value="'+esc(when)+'"></label>'+field+'</div>'+(k==='meal'?'<div class="lou-actions lou-presets">'+[50,100,150].map(n=>btn(n+' g','portion:'+n)).join('')+'</div>':'')+'<label>'+(k==='vet'?'Appointment / reminder':'Notes')+'<textarea name="note" rows="2" maxlength="2000" '+(k==='vet'?'required':'')+'>'+esc(edit.note||'')+'</textarea></label><button class="button" type="submit">Save entry</button></form>';
+ }
+ function draw(){
+  if(!data)return;
+  const today=view==='today',health=view==='health';
+  const entries=data.entries.filter(e=>!e.started&&(today?e.moment.startsWith(selected):true));
+  const due=data.reminders.filter(e=>e.moment<=louNow()).length;
+  host.innerHTML='<div class="lou-toolbar"><div class="lou-tabs" role="group" aria-label="Journal view">'+['today','week','health'].map(v=>'<button type="button" class="button secondary" data-lou="view:'+v+'" aria-pressed="'+(view===v)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><div class="lou-actions">'+btn('‹','prev')+'<input type="date" aria-label="Journal date" value="'+selected+'">'+btn('›','next')+'</div></div><div class="lou-metrics"><article><small>Walks</small><strong>'+data.walks+'</strong><small>'+louDuration(data.totals.walk||0)+'</small></article><article><small>Food</small><strong>'+(data.totals.meal||0)+' <span>g</span></strong><small>Daily total</small></article><article><small>Mood</small><strong>'+esc(louMoods[(data.totals.mood||0)-1]||'—')+'</strong><small data-lou-due class="'+(due?'lou-due':'')+'">'+due+' due reminders</small></article></div><div class="lou-walk"><div><strong>'+(data.active?'Walk in progress':'Walk timer')+'</strong><p data-lou-timer>'+(data.active?louDuration(Date.now()/1000-data.active.started):'Ready when you are.')+'</p></div>'+btn(data.active?'End walk':'Start walk',data.active?'end':'start','primary')+'</div><div class="lou-actions lou-quick">'+btn('+ Walk','add:walk')+btn('+ 15 min walk','quickwalk')+btn('+ Meal','add:meal')+btn('+ Mood','add:mood')+btn('+ Weight','add:weight')+btn('+ Vet reminder','add:vet')+'</div><div class="lou-error" role="alert"></div>'+editor()+(view==='week'?'<div class="lou-charts">'+graph()+'</div>':'')+(health?'<div class="lou-health"><section><h3>Weight history</h3>'+weights()+'</section><section><h3>Open reminders</h3>'+list(data.reminders,'No open reminders.')+'</section></div>':'')+'<h3>'+(health?'Health journal':today?'Daily journal':'Seven-day journal')+'</h3>'+list(entries.filter(e=>!health||e.kind==='weight'||e.kind==='vet'),'No entries for this period.')+(data.truncated?'<p>Showing the latest 2,000 entries. Export CSV for the full journal.</p>':'');
+  if(edit)host.querySelector('.lou-editor input, .lou-editor select')?.focus();
+ }
+ async function load(){
+  request?.abort();const job=request=new AbortController();
+  try{const result=await louRead(selected,job.signal);if(!job.signal.aborted&&dialog.open){data=result;draw()}}
+  catch(e){if(!job.signal.aborted&&dialog.open){host.innerHTML='<p role="alert">'+esc(e.message)+'</p>'+btn('Retry','retry')}}
+ }
+ function error(e){const node=host.querySelector('.lou-error');if(node)node.textContent=e.message;else toast(e.message)}
+ async function mutate(payload){if(busy)return;busy=true;try{await louWrite(payload);edit=null;await load()}catch(e){error(e)}finally{busy=false}}
+ host.addEventListener('change',e=>{if(e.target.type==='date'){if(!busy&&e.target.value){selected=e.target.value;edit=null;load()}}});
+ host.addEventListener('submit',e=>{if(!e.target.matches('.lou-editor'))return;e.preventDefault();const f=new FormData(e.target);let value=Number(f.get('value'));if(edit.kind==='walk')value=Math.round(value*60);mutate({op:'save',id:edit.id,kind:edit.kind,moment:f.get('moment'),note:f.get('note'),value})});
+ host.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-lou]');if(!b||busy)return;const [action,arg]=b.dataset.lou.split(':');
+  if(action==='retry')return load();
+  if(action==='prev'||action==='next'){selected=louShift(selected,(action==='prev'?-1:1)*(view==='week'?7:1));edit=null;return load()}
+  if(action==='view'){view=arg;edit=null;return draw()}
+  if(action==='cancel'){edit=null;return draw()}
+  if(action==='portion'){host.querySelector('[name=value]').value=arg;return}
+  if(action==='start'||action==='end')return mutate({op:action,moment:louNow()});
+  if(action==='quickwalk')return mutate({op:'save',kind:'walk',moment:selected+louNow().slice(10),value:900});
+  if(action==='add'){edit=arg==='mood'?data.entries.find(x=>x.kind==='mood'&&x.moment.startsWith(selected))||{kind:arg,value:3}:{kind:arg};return draw()}
+  if(action==='edit'){edit=[...data.entries,...data.reminders,...data.weights].find(x=>x.id===arg);return draw()}
+  if(action==='done')return mutate({op:'done',id:arg});
+  if(action==='delete'&&window.confirm('Delete this LouLou entry?'))return mutate({op:'delete',id:arg});
+ });
+ load();
+}
+
+const dashboardModules=[
+ {id:'weather',title:'Weather',side:0,source:'weather',actions:['configure-weather'],label:'Set location',permissions:['weather'],interval:1800},
+ {id:'briefing',title:'Daily Briefing',side:0,source:'clock',actions:['/go assistant'],label:'Open Assistant',permissions:['clock','navigate'],interval:60},
+ {id:'writer',title:'Writer',side:0,source:'documents',actions:['/go writer'],label:'Open Writer',permissions:['documents','navigate'],interval:0},
+ {id:'game',title:'Game Master',side:1,source:'campaigns',actions:['/go game-master'],label:'Open Game Master',permissions:['campaigns','navigate'],interval:0},
+ {id:'loulou',title:'LouLou Tracker',side:0,source:'loulou',actions:['open-loulou'],label:'Open tracker',permissions:['loulou'],interval:60},
+ {id:'planner',title:'Planner',side:1,source:'planner',actions:['open-planner'],label:'Open planner',permissions:['planner'],interval:60},
+ {id:'tasks',title:'Tasks',side:1,source:'tasks',actions:['open-tasks'],label:'Open tasks',permissions:['tasks'],interval:60},
+ {id:'note',title:'Quick Note',side:1,source:'capture',actions:['/note'],label:'Open Quick Note',permissions:['capture','note'],interval:0}
+];
+const briefingSources=[['planner','Agenda'],['tasks','Tasks'],['writer','Writer'],['game','Game Master'],['loulou','LouLou Tracker'],['weather','Weather']];
+const briefingKey='vi.briefing.sources.v1';
+function getBriefingSources(){
+ try{const saved=JSON.parse(localStorage.getItem(briefingKey));if(Array.isArray(saved))return saved.filter(id=>briefingSources.some(([k])=>k===id))}catch{}
+ return ['planner','tasks','writer','game'];
+}
+function briefingChoices(host){
+ const group=document.createElement('fieldset'),legend=document.createElement('legend');
+ group.className='briefing-choices';legend.textContent='Briefing sources';group.append(legend);
+ for(const [id,title] of briefingSources){
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.checked=getBriefingSources().includes(id);box.value=id;
+  box.onchange=()=>{
+   const selected=[...group.querySelectorAll('input:checked')].map(b=>b.value);
+   try{localStorage.setItem(briefingKey,JSON.stringify(selected))}catch{box.checked=!box.checked;toast('Could not save briefing settings.')}
+  };
+  label.append(box,document.createTextNode(' '+title));group.append(label);
+ }
+ host.append(group);
+}
+function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
+ const columns=[...root.querySelectorAll('.daily-column')],key='vi.dashboard.layout.v1';
+ const sources={
+  weather:async signal=>{const loc=JSON.parse(localStorage.getItem('vi.weather.location')||'null');if(!loc)return 'Set your location to see the forecast.';const d=await api('/api/weather?lat='+encodeURIComponent(loc.lat)+'&lon='+encodeURIComponent(loc.lon),{signal});const c=d.current,days=d.daily;if(!c||!days)throw Error('Weather unavailable');return loc.name+' · '+Math.round(c.temperature_2m)+' °C · Today '+Math.round(days.temperature_2m_min[0])+'–'+Math.round(days.temperature_2m_max[0])+' °C · Rain '+days.precipitation_probability_max[0]+'%';},
+  clock:()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · '+(viBackendOnline===false?'Open WebUI offline':viBackendOnline?'Open WebUI online':'Checking services…'),
+  documents:async signal=>{
+   const data=await api('/api/writer',{method:'POST',body:JSON.stringify({op:'catalog'}),signal});
+   const docs=data.docs.filter(d=>!d.deleted&&!d.attachment);
+   return docs.length?docs.length+' saved '+(docs.length===1?'document':'documents'):'No documents yet';
+  },
+  campaigns:()=>{
+   const runs=JSON.parse(localStorage.getItem('vi-studio-gm-v1')||'{}').campaigns||[];
+   const n=runs.filter(c=>!c.archivedAt).length;
+   return n?n+' saved '+(n===1?'campaign':'campaigns'):'No campaigns yet';
+  },
+  loulou:signal=>louRead(undefined,signal),
+  planner:signal=>api('/api/planner?mode=summary&day='+louNow().slice(0,10),{signal}),
+  tasks:signal=>api('/api/planner?mode=tasks_summary&day='+louNow().slice(0,10),{signal}),
+  capture:()=>'Capture an idea.'
+ };
+ let saved=[],legacy=[],drag=null,dead=false;
+ try{const data=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(data))saved=data;else legacy=JSON.parse(localStorage.getItem('vi.dashboard.hidden')||'[]')}catch{}
+ const rows=modules.map((m,i)=>{
+  const v=saved.find(r=>r?.id===m.id)||{};
+  return {m,id:m.id,side:[0,1].includes(v.side)?v.side:m.side,hidden:v.hidden??(Array.isArray(legacy)&&legacy.includes(m.id)),fold:v.fold===true,
+   size:v.size==='roomy'?'roomy':'compact',interval:[0,60,300].includes(v.interval)?v.interval:m.interval,
+   rank:saved.includes(v)?saved.indexOf(v):saved.length+i};
+ }).sort((a,b)=>a.rank-b.rank);
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(rows.map(({id,side,hidden,fold,size,interval})=>({id,side,hidden,fold,size,interval}))))}catch{toast('Could not save dashboard settings.')}};
+ function stop(r){clearTimeout(r.timer);r.request?.abort();r.request=null}
+ async function refresh(r){
+  stop(r);
+  if(dead||document.hidden||r.hidden||r.fold||!root.isConnected)return;
+  const job=r.request=new AbortController();
+  r.card.dataset.state='loading';
+  try{
+   if(!r.m.permissions.includes(r.m.source)||!Object.hasOwn(sources,r.m.source))throw Error();
+   const text=await sources[r.m.source](job.signal);
+   if(job.signal.aborted)return;
+   r.body.textContent=r.id==='loulou'?louSummary(text):['planner','tasks'].includes(r.id)?window.viPlanner.summary(r.id,text):text;
+   if(r.id==='loulou'){r.quick.hidden=false;r.quick.textContent=text.active?'End walk':'Start walk';r.quick.dataset.running=String(!!text.active)}
+   r.card.dataset.state='ready';r.retry.hidden=true;
+  }catch{
+   if(job.signal.aborted)return;
+   if(r.quick)r.quick.hidden=true;
+   r.body.textContent='Data unavailable.';r.card.dataset.state='error';r.retry.hidden=false;
+  }
+  if(r.interval&&!job.signal.aborted)r.timer=setTimeout(()=>refresh(r),r.interval*1000);
+ }
+ function sync(r){
+  r.card.hidden=!!r.hidden;r.card.open=!r.fold;r.card.dataset.size=r.size;
+  r.life.setOpen(!r.hidden&&!r.fold);
+ }
+ function move(r,side,before){
+  if(before===r)return;
+  rows.splice(rows.indexOf(r),1);r.side=side;
+  rows.splice(before?rows.indexOf(before):rows.length,0,r);
+  columns[side].insertBefore(r.card,before?.card||null);save();controls();
+ }
+ function button(parent,name,fn){
+  const b=document.createElement('button');b.type='button';b.textContent=name;b.className='dashboard-link';b.onclick=fn;parent.append(b);return b;
+ }
+ function controls(){
+  options.replaceChildren();
+  for(const r of rows){
+   const line=document.createElement('div');line.className='dw-line';line.dataset.widgetConfig=r.id;options.append(line);
+   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!r.hidden;
+   check.onchange=()=>{r.hidden=!check.checked;sync(r);save()};
+   label.append(check,document.createTextNode(r.m.title));line.append(label);
+   const group=rows.filter(x=>x.side===r.side),i=group.indexOf(r);
+   function shift(name,fn,disabled){
+    const b=button(line,name,()=>{fn();options.querySelector('[data-focus="'+r.id+'"]')?.focus()});
+    b.disabled=disabled;b.setAttribute('aria-label',name+' · '+r.m.title);return b;
+   }
+   shift(r.side?'Move left':'Move right',()=>move(r,1-r.side)).dataset.focus=r.id;
+   shift('Up',()=>move(r,r.side,group[i-1]),!i);
+   shift('Down',()=>move(r,r.side,group[i+2]),i===group.length-1);
+   const config=document.createElement('details');config.innerHTML='<summary>Settings</summary>';line.append(config);
+   function select(title,values,value,change){
+    const l=document.createElement('label'),s=document.createElement('select');
+    s.setAttribute('aria-label',title);for(const [v,t] of values)s.add(new Option(t,v));s.value=String(value);s.onchange=()=>{change(s.value);save()};
+    l.append(document.createTextNode(title),s);config.append(l);
+   }
+   if(r.id==='briefing')briefingChoices(config);
+   select('Size',[['compact','Compact'],['roomy','Roomy']],r.size,v=>{r.size=v;sync(r)});
+   select('Refresh',[['0','On open'],['60','Every minute'],['300','Every 5 minutes']],r.interval,v=>{r.interval=Number(v);refresh(r)});
+   button(config,r.fold?'Expand':'Collapse',()=>{r.fold=!r.fold;sync(r);save();controls()});
+   button(config,'Refresh now',()=>refresh(r));
+  }
+  button(options,'Restore defaults',()=>{
+   rows.sort((a,b)=>modules.indexOf(a.m)-modules.indexOf(b.m));
+   for(const r of rows){Object.assign(r,{hidden:false,fold:false,side:r.m.side,size:'compact',interval:r.m.interval});columns[r.side].append(r.card);stop(r);r.life.setOpen(false);sync(r)}
+   save();controls();toggle.focus();
+  });
+ }
+ for(const r of rows){
+  const card=r.card=document.createElement('details');card.className='daily-widget';card.dataset.widget=r.id;
+  const title=document.createElement('summary');title.textContent=r.m.title;title.draggable=true;title.title='Drag to move or use Customize';
+  title.ondragstart=e=>{drag=r;e.dataTransfer.setData('text/plain',r.id);root.classList.add('dw-moving')};
+  title.ondragend=()=>{drag=null;root.classList.remove('dw-moving')};
+  r.body=document.createElement('p');r.body.textContent='Loading…';card.append(title,r.body);
+  r.retry=button(card,'Retry',()=>refresh(r));r.retry.hidden=true;
+  const action=button(card,r.m.label,async()=>{
+   try{
+    if(r.id==='weather'){
+     const name=window.prompt('Location name (coordinates are sent to Open-Meteo)');if(!name)return;
+     const lat=window.prompt('Latitude (for example 43.88)');if(lat===null)return;
+     const lon=window.prompt('Longitude (for example 4.85)');if(lon===null)return;
+     if(!lat.trim()||!lon.trim()||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180){toast('Invalid coordinates.');return}
+     localStorage.setItem('vi.weather.location',JSON.stringify({name:name.slice(0,80),lat:Number(lat),lon:Number(lon)}));await refresh(r);return;
+    }
+    if(r.id==='loulou'){louOpen(()=>refresh(r));return}
+    if(['planner','tasks'].includes(r.id)){window.viPlanner.open(api,r.id,()=>rows.filter(x=>['planner','tasks'].includes(x.id)).forEach(refresh));return}
+    const cmd=r.m.actions[0];
+    if(!r.m.permissions.includes(cmd==='/note'?'note':'navigate')||!['/go writer','/go assistant','/go game-master','/note'].includes(cmd))throw Error();
+    await window.viCore.run(cmd,'widget');
+   }catch{toast('Widget action unavailable.')}
+  });
+  if(r.id==='loulou'){
+   r.quick=button(card,'Start walk',async()=>{
+    r.quick.disabled=true;
+    try{await louWrite({op:r.quick.dataset.running==='true'?'end':'start',moment:louNow()});await refresh(r)}catch(e){toast(e.message)}finally{r.quick.disabled=false}
+   });r.quick.hidden=true;
+  }
+  if(r.id==='briefing'){
+   const read=button(card,'Read briefing',async()=>{
+    if(read.dataset.epoch===String(playbackEpoch)){stopAssistantAudio();return}
+    const date=new Intl.DateTimeFormat('en',{weekday:'long',month:'long',day:'numeric'}).format(new Date());
+    const time=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+    const selected=getBriefingSources();
+    read.disabled=true;read.textContent='Preparing briefing…';
+    const mapping={planner:'planner',tasks:'tasks',writer:'documents',game:'campaigns',loulou:'loulou',weather:'weather'};
+    const summary=await Promise.all(selected.map(async id=>{
+     const title=briefingSources.find(([k])=>k===id)?.[1];
+     try{
+      const data=await sources[mapping[id]](window.AbortSignal.timeout(10000));
+      const text=id==='loulou'?louSummary(data):['planner','tasks'].includes(id)?window.viPlanner.summary(id,data):data;
+      return title+'. '+text;
+     }catch{return title+' is unavailable.'}
+    }));
+    read.disabled=false;read.textContent='Read briefing';
+    if(dead||document.hidden||window.viAudio.capturing())return;
+    const task=playAssistantAudio(['Hello Flo. Today is '+date+'. It is '+time+'.',...summary].join(' '),state.model,null,null,null,'briefing');
+    if(!window.viAudio.capturing()){
+     read.dataset.epoch=String(playbackEpoch);read.textContent='Stop briefing';
+     const reset=()=>{delete read.dataset.epoch;read.textContent='Read briefing'};
+     briefingReset=reset;
+    }
+    await task;
+   });
+  }
+  if(r.id==='note')action.id='dashboard-note';
+  columns[r.side].append(card);
+  r.life=window.viCore.register('dashboard.'+r.id,{open:()=>refresh(r),close:()=>stop(r),suspend:()=>stop(r),resume:()=>refresh(r),dispose:()=>stop(r)});
+  card.ontoggle=()=>{if(dead||card.open===!r.fold)return;r.fold=!card.open;sync(r);save();if(!options.hidden)controls()};
+  sync(r);
+ }
+ columns.forEach((col,side)=>{
+  col.ondragover=e=>{if(drag)e.preventDefault()};
+  col.ondrop=e=>{
+   if(!drag)return;e.preventDefault();
+   const before=rows.find(x=>x!==drag&&x.side===side&&!x.hidden&&e.clientY<x.card.getBoundingClientRect().top+x.card.offsetHeight/2);
+   move(drag,side,before);drag=null;root.classList.remove('dw-moving');
+  };
+ });
+ controls();
+ function close(){options.hidden=true;toggle.setAttribute('aria-expanded','false')}
+ function outside(e){if(!options.contains(e.target)&&!toggle.contains(e.target))close()}
+ function escape(e){if(e.key==='Escape'&&!options.hidden){close();toggle.focus()}}
+ document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
+ return ()=>{dead=true;document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
+}
+function dashboard(){
+ const date=new Intl.DateTimeFormat('en',{weekday:'long',month:'long',day:'numeric'}).format(new Date());
+ const portrait=viFx.portrait.slice(viFx.portrait.indexOf("<svg"),viFx.portrait.indexOf("</svg>")+6).replaceAll("vxGradient","dashboardGradient");
+ return `<div class="daily-dashboard"><header class="daily-head"><div><h1>Welcome back, Flo</h1><p>${escapeHtml(date)}</p></div><button class="button secondary" id="dashboard-customize" aria-expanded="false" aria-controls="dashboard-options">Customize</button><div id="dashboard-options" class="dashboard-options" hidden></div></header>
+ <div class="daily-grid"><aside class="daily-column"></aside>
+ <section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div></section>
+ <aside class="daily-column"></aside></div>
+ <form id="dashboard-compose" class="dashboard-compose"><button type="button" class="button secondary" data-dash-action="vi-attach" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" data-dash-action="vi-emoji" aria-label="Emoji"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button><label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea><button type="button" class="button secondary" data-dash-action="vi-web">Web search</button><button type="button" class="button secondary" data-dash-action="vi-engine-menu" aria-label="Choose search engine"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="button secondary" data-dash-action="voice-record" aria-label="Record a voice message">${line27("mic")}</button><button type="button" class="button secondary" data-dash-action="vi-talk" aria-label="Voice chat">${line27("talk")}</button><button class="button primary" type="submit">Send</button></form></div>`
+}
+function bindDashboard(){
+ const form=$('#dashboard-compose'),input=$('#dashboard-message'),options=$('#dashboard-options'),toggle=$('#dashboard-customize');
+ disposeDashboard=mountDashboardWidgets($('.daily-dashboard'),options,toggle);
+ for(const button of form.querySelectorAll('[data-dash-action]')){
+  button.onclick=()=>{
+   if(state.sending||state.replaying){toast('Finish the current request first.');return}
+   const action=button.dataset.dashAction,draft=input.value;
+   state.route='assistant';render();
+   const target=$('#'+action),composer=$('#message-input');
+   if(composer){composer.value=draft;composer.dispatchEvent(new Event('input',{bubbles:true}))}
+   if(target)target.click();else composer?.focus();
+  };
+ }
+ toggle.onclick=()=>{options.hidden=!options.hidden;toggle.setAttribute('aria-expanded',String(!options.hidden))};
+
+ form.onsubmit=async e=>{
+  e.preventDefault();const text=input.value.trim();if(!text)return;
+  if(state.sending||state.replaying){toast('Finish the current request first.');return}
+  state.route='assistant';render();const draft=$('#message-input');draft.value=text;draft.dispatchEvent(new Event('input',{bubbles:true}));
+  const previous=state.chat;state.chat=null;
+  await createChat();
+  if(!state.chat){state.chat=previous;renderMessages();toast('Could not create a conversation. Your message is kept in the composer.');return}
+  if($("#vi-access")&&!$("#vi-access").hidden){toast("Unlock the vault before sending. Your message is ready in Assistant.");return}
+  await sendMessage(null);
+ };
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}});
+}
+
+function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label><div class="composer-start"><input type="file" id="vi-file" hidden multiple accept=".txt,.md,.csv,.log,.json,.srt"><button class="button" id="vi-attach" type="button" title="Add text files · TXT, MD, CSV, LOG, JSON, SRT" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" id="vi-emoji" title="Emoji" aria-label="Emoji" aria-controls="emoji-picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button> </div><textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea><div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div></form><div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section></section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-move>Move to project…</button><button data-remove>Delete…</button></div><div id="history-list" class="history-list"></div></aside></div>`}
 function organizeSettingsTabs(){
  const view=$('#view'), groups=[...view.querySelectorAll('.settings-group')];
  if(!groups.length)return;
  const cards=groups.flatMap(g=>[...g.querySelector('.settings-grid').children]);
- const names=['Appearance','Assistant','Connections','Workplace and data'];
+ const names=['Appearance','Assistant','Connections','Workplace and data','Vi Core'];
  const headings=[[],['Web search','Kokoro playback','Vi tools'],['Model connection','Local services','Vi Watcher'],['Game Master','Watcher panel','Conversation history','Project context']];
  const assigned=new Map();
  for(const card of cards){
@@ -45,10 +364,34 @@ function organizeSettingsTabs(){
  names.forEach((name,i)=>{
   const tab=document.createElement('button');tab.type='button';tab.id='settings-tab-'+i;tab.textContent=name;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','settings-panel-'+i);
   const panel=document.createElement('section');panel.id='settings-panel-'+i;panel.className='settings-tabpanel';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);
-  if(i===0){
+  if(i===4){
+   panel.innerHTML='<section class="card core-overview"><h2>Vi Core</h2><p>Local command registry · 1.8</p><div class="core-summary"></div><h3>Widget lifecycle</h3><dl class="core-widgets"></dl><h3>Interface commands</h3><dl class="core-commands"></dl><h3>Model permissions</h3><p>Each model uses its own grants in Assistant → Vi tools.</p><dl class="core-grants"></dl></section>';
+   const row=(list,key,value)=>{
+    const label=document.createElement('dt'),data=document.createElement('dd');
+    label.textContent=key;data.textContent=value;list.append(label,data);
+   };
+   const core=window.viCore;
+   for(const cap of core.catalog){
+    if(cap.shortcut)row(panel.querySelector('.core-commands'),cap.title,cap.shortcut);
+    else row(panel.querySelector('.core-grants'),cap.id,cap.permission.replaceAll('_',' '));
+   }
+   function refreshCore(){
+    const snapshot=core.snapshot(),list=panel.querySelector('.core-widgets');
+    panel.querySelector('.core-summary').textContent='Vi · '+snapshot.mode+'  /  Widget · '+snapshot.widgetMode+'  /  '+snapshot.route;
+    list.replaceChildren();
+    for(const [name,phase] of Object.entries(snapshot.widgets))row(list,name.replaceAll('-',' '),phase);
+   }
+   refreshCore();
+   const remove=[core.on('state',refreshCore),core.on('lifecycle',refreshCore)];
+   const teardown=new MutationObserver(()=>{if(!panel.isConnected){teardown.disconnect();remove.forEach(off=>off())}});
+   teardown.observe(view,{childList:true});
+  }else if(i===0){
    const placeholder=document.createElement('div');placeholder.className='card appearance-placeholder';
    placeholder.innerHTML='<span class="eyebrow">APPEARANCE</span><h2>Appearance</h2><p>App colors, typography and text sizes will be customizable here in a future update.</p>';
    panel.append(placeholder);
+   const library=document.createElement('details');library.className='card builder-config';
+   library.innerHTML='<summary>Widget library</summary><div class="grid">'+dashboardModules.map(m=>`<article class="card"><h3>${escapeHtml(m.title)}</h3><details class="builder-config"><summary>Configure widget</summary><div data-config-widget="${m.id}"></div></details></article>`).join('')+'</div>';
+   panel.append(library);
   }else{
    const grid=document.createElement('div');grid.className='grid settings-grid';
    for(const [card,index] of assigned)if(index===i)grid.append(card);
@@ -73,8 +416,32 @@ function organizeSettingsTabs(){
  select(initial);
 }
 function settings(){return `${pageHead("PREFERENCES","Settings","Configure local connections and privacy controls.")}<div class="callout" id="vault-notice" hidden><strong>Vault locked</strong> · Your saved keys cannot be checked yet. <button class="button secondary" type="button">Go to unlock</button></div><section class="settings-group" aria-labelledby="sg-connections"><div class="settings-group-head"><h2 id="sg-connections">Connections</h2><p>Services Vi Studio uses on this computer.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">OPEN WEBUI</span><h2>Model connection</h2><p>Connect to Open WebUI running locally at 127.0.0.1:3000.</p><div class="field"><label for="owui-key">API key</label><input id="owui-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("openwebui")}" aria-describedby="owui-note"></div><div id="owui-note" class="callout">Choose where credentials are stored below. Keys are never saved in browser storage or chat history.</div><div class="field"><label for="credential-storage">Credential storage</label><select id="credential-storage" class="text-input"><option value="encrypted_vault">Encrypted local vault (recommended)</option><option value="system_keyring">System keyring (KDE Wallet / Secret Service)</option></select><small class="muted">The selected storage is used exclusively. Vi Studio will not copy credentials between storage options.</small></div><section class="vault-box" aria-labelledby="vault-heading"><span class="eyebrow">ENCRYPTED LOCAL VAULT</span><h3 id="vault-heading">Credential vault</h3><p class="muted">The master password is never saved. Use at least 12 characters. Unlock once after each Vi Studio server restart; it stays unlocked for that server session.</p><div class="field"><label for="vault-password">Vault master password</label><input id="vault-password" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div id="vault-confirm-wrap" class="field"><label for="vault-password-confirm">Confirm master password</label><input id="vault-password-confirm" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div class="inline-actions"><button id="vault-create" class="button secondary" type="button">Create encrypted vault</button><button id="vault-unlock" class="button secondary" type="button">Unlock vault</button><button id="vault-lock" class="button secondary" type="button">Lock vault</button></div><label class="check-row"><input id="vault-remember" type="checkbox"> Unlock automatically at startup</label><small>Uses your system keyring. Vi Studio asks for the vault password again if the keyring is unavailable.</small><div id="vault-status" class="callout" role="status" aria-live="polite" style="margin-top:12px"></div></section><div class="inline-actions"><button id="save-owui" class="button primary" type="button">Save API key</button><button id="clear-owui" class="button secondary" type="button">Remove saved key</button><button id="settings-refresh-models" class="button secondary" type="button">Refresh models</button></div><div id="model-summary" class="muted" style="margin-top:14px"></div></section>${serviceUI.card}<section class="card"><span class="eyebrow">READ-ONLY TELEMETRY</span><h2>Vi Watcher</h2><p>Read local system metrics through Vi Bridge. No screen capture, app control or external transmission.</p><label class="check-row"><input id="watcher-enabled" type="checkbox"> Enable Watcher polling</label><div class="field"><label for="bridge-key">Vi Bridge API key</label><input id="bridge-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("bridge")}"></div><div class="inline-actions"><button id="save-bridge" class="button primary" type="button">Save API key</button><button id="clear-bridge" class="button secondary" type="button">Remove saved key</button></div><div class="callout" style="margin-top:14px">Polling runs every 60 seconds only while enabled. Requests are limited to read-only report, system, GPU and temperature endpoints.</div></section></div></section><section class="settings-group" aria-labelledby="sg-assistant"><div class="settings-group-head"><h2 id="sg-assistant">Assistant</h2><p>How replies are found, spoken and allowed to act.</p></div><div class="grid settings-grid"><section class="card vi-search-settings"><span class="eyebrow">ASSISTANT</span><h2>Web search</h2><label class="field">Search engine<select id="search-engine"><option value="news">Google News · dated headlines</option><option value="duckduckgo">DuckDuckGo</option><option value="google">Google via Serper</option><option value="openwebui">Open WebUI</option></select></label><p id="search-note"></p><div id="serper-fields" hidden><label class="field">Serper API key<input id="serper-key" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="serper-save">Save key</button> <button class="button secondary" id="serper-remove">Remove key</button></div><p>When Follow-up is visible, the search uses terms from the last web exchange and your reply. Choose New topic to start fresh. Web search contacts the selected provider and public source sites. General US news requests also check US publisher feeds. Paste a public HTTPS article URL alone to read it directly. The selected model receives extracted passages. Switch off Web search before sending private information or desktop commands.</p></section><section class="card"><span class="eyebrow">VOICE</span><h2>Kokoro playback</h2><label class="check-row"><input id="voice-auto-play" type="checkbox"> Automatically play assistant responses</label><div class="field"><label for="voice-assistant">Assistant voice profile</label><select id="voice-assistant" class="text-input"></select></div><div class="field"><label for="voice-select">Kokoro voice</label><select id="voice-select" class="text-input"><option>Loading voices…</option></select></div><div class="field"><label for="voice-speed">Playback speed</label><select id="voice-speed" class="text-input"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div class="inline-actions"><button id="voice-preview-button" class="button secondary" type="button">Preview voice</button></div><div id="voice-settings-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Voice services are checked when settings are opened.</div></section><section class="card"><span class="eyebrow">TOOLS & PERMISSIONS</span><h2>Vi tools</h2><p>Read-only monitoring and desktop actions have separate per-model permissions. New models start with both disabled. Desktop actions use only the allowlisted Vi Bridge application API.</p><div class="inline-actions"><button id="tools-refresh" class="button secondary" type="button">Refresh available tools</button><button id="tools-test" class="button secondary" type="button">Test connections</button></div><div id="diagnostic-list" class="diagnostic-list" aria-live="polite"><div class="empty-state">Connection status has not been tested.</div></div><div id="tools-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Use Refresh available tools to inspect Open WebUI and Vi Bridge.</div><div id="tool-model-permissions" class="tool-permissions"></div><div class="field"><label for="tool-model">Model for desktop actions</label><select id="tool-model" class="text-input"></select></div><div class="field"><label for="tool-application">Available application</label><select id="tool-application" class="text-input"><option value="">Refresh tools to load applications</option></select></div><div class="inline-actions"><button id="app-open" class="button secondary" type="button">Open application</button><button id="app-close" class="button secondary" type="button">Close application</button></div><div id="app-action-status" class="muted" aria-live="polite"></div></section></div></section><section class="settings-group" aria-labelledby="sg-workspace"><div class="settings-group-head"><h2 id="sg-workspace">Workplace and data</h2><p>Interface, history and local storage.</p></div><div class="grid settings-grid"><section class="card" aria-labelledby="sg-gm"><h2 id="sg-gm">Game Master</h2><label>Generation profile<select id="gm-profile"><option>Fast</option><option selected>Balanced</option><option>Immersive</option></select></label><label>Auto routing<select id="gm-auto-order"><option value="cloud">Cloud first</option><option value="local">Local first</option><option value="local-only">Local only</option></select></label><p>Auto uses the available preferred models. Cloud fallback may send campaign context to Open WebUI.</p><p>Fast for short turns · Balanced for everyday play · Immersive for more detail. Applies to all campaigns on this device.</p></section><section class="card vi-search-settings"><span class="eyebrow">Appearance</span><h2>Watcher panel</h2><label class="field">Display mode<select id="wt-mode"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="expanded">Expanded</option></select></label></section><section class="card"><span class="eyebrow">PORTABILITY</span><h2>Conversation history</h2><p>Import a JSON export created from your original Vi widget. Imported conversations are deduplicated and a database backup is created first.</p><div class="inline-actions"><button id="import-legacy" class="button secondary" type="button">Import Vi history export</button><button id="export-legacy-help" class="button secondary" type="button">How to export</button></div></section><section class="card"><span class="eyebrow">LOCAL STORAGE</span><h2>Project context</h2><p>Chats belong to the Personal workspace. Each conversation keeps its exact model identifier and project context in SQLite.</p><div class="stat-line"><span>Database</span><strong>~/.local/share/vi-studio</strong></div><div class="stat-line"><span>Application ID</span><strong>org.vi.studio</strong></div><div class="callout">This is a manual-start development preview. It does not configure boot autostart.</div></section></div></section>`}
-function featurePage(route){if(route==='game-master')return '';const names={writer:["WRITER","A considered place for your words.","Document editing and model-assisted suggestions will be developed in this workspace."],library:["BUILDER","Build and test ideas.","Prototype features here before integrating them into Vi Studio."]};const [name,headline,description]=names[route];return `${pageHead(name,headline,description)}<section class="card feature-placeholder"><div><strong>PLANNED MILESTONE</strong><p>This area is a preview placeholder. No sample content is presented as saved work.</p></div></section>`}
-function render(){endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();const title=({"game-master":"Game Master",library:"Builder"}[state.route]||state.route[0].toUpperCase()+state.route.slice(1));$("#page-title").textContent=title;$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-toggle").addEventListener("click",()=>$("#vi-history").click());$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="settings"){organizeSettingsTabs();bindSettings()}if(state.route==="writer")setupNotes()}
+function featurePage(route){if(route==='game-master')return '';if(route==='library')return `<div class="builder-page"><header class="builder-head"><div><h1>Builder</h1><p>Create tools for Vi Studio.</p></div><span class="builder-status">Coming soon</span></header><section class="card"><h2>Your tools</h2><p>Custom tool creation will be available in a future update.</p></section></div>`;const names={writer:["WRITER","A considered place for your words.","Document editing and model-assisted suggestions will be developed in this workspace."],library:["BUILDER","Build and test ideas.","Prototype features here before integrating them into Vi Studio."]};const [name,headline,description]=names[route];return `${pageHead(name,headline,description)}<section class="card feature-placeholder"><div><strong>PLANNED MILESTONE</strong><p>This area is a preview placeholder. No sample content is presented as saved work.</p></div></section>`}
+function bindWidgetLibrary(){
+  for(const host of document.querySelectorAll('[data-config-widget]')){
+   const id=host.dataset.configWidget,key='vi.dashboard.layout.v1',m=dashboardModules.find(x=>x.id===id);
+   let rows=[];try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
+   if(!rows.length)rows=dashboardModules.map(x=>({id:x.id,side:x.side,hidden:false,fold:false,size:'compact',interval:x.interval}));
+   let row=rows.find(x=>x.id===id);if(!row){row={id,side:m.side,size:'compact',interval:m.interval};rows.push(row)}
+   const save=()=>{try{localStorage.setItem(key,JSON.stringify(rows))}catch{toast('Could not save widget settings.')}};
+   const field=(label,values,value,change)=>{
+    const l=document.createElement('label'),select=document.createElement('select');
+    l.append(document.createTextNode(label+' '),select);
+    for(const [v,t] of values)select.add(new Option(t,v));select.value=String(value);
+    select.onchange=()=>{change(select.value);save()};host.append(l);
+   };
+   const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!row.hidden;
+   check.onchange=()=>{row.hidden=!check.checked;save()};l.append(check,document.createTextNode(' Show on Dashboard'));host.append(l);
+   if(id==='briefing')briefingChoices(host);
+   field('Size',[['compact','Compact'],['roomy','Roomy']],row.size,v=>row.size=v);
+   field('Position',[['0','Left'],['1','Right']],row.side,v=>row.side=Number(v));
+   field('Refresh',[['0','On open'],['60','Every minute'],['300','Every 5 minutes']],row.interval,v=>row.interval=Number(v));
+   const fold=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=!!row.fold;
+   box.onchange=()=>{row.fold=box.checked;save()};fold.append(box,document.createTextNode(' Start collapsed'));host.append(fold);
+  }
+
+}
+function render(){if(briefingReset)stopAssistantAudio();disposeDashboard?.();disposeDashboard=null;endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();const title=({"game-master":"Game Master",library:"Builder"}[state.route]||state.route[0].toUpperCase()+state.route.slice(1));$("#page-title").textContent=title;$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="dashboard")bindDashboard();if(state.route==="settings"){organizeSettingsTabs();bindWidgetLibrary();bindSettings()}if(state.route==="writer")setupNotes()}
 function iconButtonLabel(button,icon,label){
  button.innerHTML=iconSvg(icon);button.title=label;button.setAttribute('aria-label',label);button.classList.add('action-icon');
 }
@@ -87,6 +454,7 @@ function widgetActionIcon(name){
 function iconSvg(name){const paths={
  fileAdd:'<path d="M5 3h10l4 4v5M5 3v18h9M14 3v5h5m-1 7v7m-3.5-3.5h7"/>',
  projectAdd:'<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v3M3 7v12h10M18 15v7m-3.5-3.5h7"/>',
+ more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
  chatAdd:'<path d="M20 11V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2l-1 4 6-4h2M19 14v8m-4-4h8"/>',
  chat:'<path d="M20 15a3 3 0 0 1-3 3h-5l-5 4v-4H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z"/>',
  x:'<path d="m6 6 12 12M18 6 6 18"/>',
@@ -384,7 +752,7 @@ function formatted27(body,text){
  body.replaceChildren();
  for(const line of lines){
   const block=document.createElement('div'),m=line.match(/^\s*(\d{1,3}\.|[-*•])\s+(.+)/);
-  if(m){block.className='vi-point';block.dataset.marker=m[1].length===1?'•':m[1].slice(0,-1).padStart(2,'0')}
+  if(m){block.className='message-list-point';block.dataset.marker=m[1].length===1?'•':m[1].slice(0,-1).padStart(2,'0')}
   const content=m?m[2]:line;
   const heading=/^#{1,4} /.test(content);
   if(heading)block.className='vi-subhead';
@@ -437,14 +805,14 @@ function endTalk(){
  if($('#talk-banner'))$('#talk-banner').hidden=true;
  $('#vi-talk')?.setAttribute('aria-pressed','false');
  if($('#voice-panel')&&state.voiceMode!=='idle')cancelVoiceRecording();
- stopAssistantAudio()
+ stopAssistantAudio();window.viAudio?.hold("assistant-talk",false)
 }
 async function beginTalk(){
  if(talkMode){endTalk();return}
  if(state.sending||state.voiceMode!=='idle'||!state.model||webOn){toast('Choose a model, finish recording and turn off web search first.');return}
  if($('#message-input').value.trim()){toast('Finish your draft before starting voice chat.');return}
  
- talkMode=true;$('#talk-banner').hidden=false;$('#vi-talk').setAttribute('aria-pressed','true');await startVoiceRecording();
+ talkMode=true;window.viAudio?.hold('assistant-talk',true);$('#talk-banner').hidden=false;$('#vi-talk').setAttribute('aria-pressed','true');await startVoiceRecording();
  if(state.voiceMode==='idle')endTalk()
 }
 function bindStudio27(){
@@ -493,7 +861,7 @@ function studioShortcut(raw){
 }
 async function viShortcut(cmd){
  const start=performance.now();viFx.log('Command requested · '+cmd);
- try{const result=await window.viRunShortcut(cmd);viFx.log(cmd+' · '+result.slice(0,100)+' · '+Math.round(performance.now()-start)+' ms');toast(result);if(talkMode)await playAssistantAudio(result,state.model);return true}
+ try{const result=await window.viRunShortcut(cmd,'assistant');viFx.log(cmd+' · '+result.slice(0,100)+' · '+Math.round(performance.now()-start)+' ms');toast(result);if(talkMode)await playAssistantAudio(result,state.model);return true}
  catch(e){viFx.log(cmd+' · '+e.message,true);toast(e.message);return false}
 }
 async function reviewStudioCommand(text,approved=false){
@@ -537,7 +905,7 @@ if(regenerate){
  host.querySelector('[data-message-id="'+operation.message_id+'"]')?.scrollIntoView({block:"nearest"});
  viFx.log("Response version "+(current.active_version+1)+" saved");toast("Response version "+(current.active_version+1)+" saved.");
 }else if(operation?.type==="resend"){viFx.log("Resent in a new branch · Original preserved");toast("Resent in a new branch. Original chat preserved.");}
-await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,state.model);else setOrbState("idle")}catch(error){if(talkMode)endTalk();if(webSearch&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState("error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;globalThis.viRefreshLinked?.();button.disabled=false;input.focus({preventScroll:true})}}
+await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,state.model);else setOrbState("idle")}catch(error){if(talkMode)endTalk();if(!regenerate&&textOverride===null&&!input.value&&input.isConnected){input.value=text;input.dispatchEvent(new Event("input"))}if(webSearch&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState("error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;globalThis.viRefreshLinked?.();button.disabled=false;input.focus({preventScroll:true})}}
 const engines={news:'Google News',duckduckgo:'DuckDuckGo',google:'Google via Serper',openwebui:'Open WebUI'};
 let engine='duckduckgo',webOn=false;
 try{
@@ -997,31 +1365,40 @@ function shortReadings(data){
  return rows
 }
 function dockStatus(message){
- $('#vi-strip').textContent=message;$('#watcher-content').textContent=message;
+ renderDockReadings([],message);$('#watcher-content').textContent=message;
  $('#wt-ask').disabled=true;watcherPrompt=''
 }
 function reportWatcher(data){
  updateWorkspaceMemory(data);
- const rows=shortReadings(data),strip=$('#vi-strip');
+ const rows=shortReadings(data);
  const summary=watcherCards((data.metrics||[]).map(meterValue).filter(Boolean)).map(m=>m.title+' '+m.n+m.unit);
  for(const cpu of data.logical_cpus||[])summary.push('CPU '+cpu.index+' '+cpu.load+'%');
  watcherPrompt=summary.length?'Analyze this performance snapshot. Explain likely bottlenecks and suggest safe next steps. Temperature is an average across sensors.\n'+summary.join(' · '):'';
  $('#wt-ask').disabled=!watcherPrompt;
- const key=rows.map(r=>r.label).join(',');
- if(!rows.length){strip.textContent='Watcher · Details';return}
- if(strip.children.length!==rows.length||strip.dataset.key!==key){
-  strip.dataset.key=key;strip.replaceChildren();
-  for(const row of rows){
-   const el=document.createElement('span');el.innerHTML='<b></b><i></i><strong></strong>';el.firstChild.textContent=row.label;strip.append(el)
+ renderDockReadings(rows,'System monitor · current readings');
+}
+function renderDockReadings(rows,status){
+ const strip=$('#vi-strip');
+ const primary=['CPU','GPU','RAM','VRAM'];
+ const values=primary.map(label=>rows.find(r=>r.label===label)||{label,value:'—',f:0});
+ if(strip.children.length!==values.length||strip.dataset.key!==primary.join(',')){
+  strip.dataset.key=primary.join(',');strip.replaceChildren();
+  for(const row of values){
+   const el=document.createElement('span');el.dataset.metric=row.label;
+   el.innerHTML='<b></b><i></i><strong></strong>';el.firstChild.textContent=row.label;strip.append(el)
   }
  }
- rows.forEach(({value,f},i)=>{
+ values.forEach(({value,f},i)=>{
   const el=strip.children[i];el.lastChild.textContent=value;
-  el.style.setProperty('--fill',100*f+'%');el.style.setProperty('--tone',['#69dfff','#6deaca','#bea7ff','#ffbf75','#ff8294'][Math.min(4,Math.floor(f*5))])
- })
+  el.style.setProperty('--fill',100*f+'%');
+  el.style.setProperty('--tone',value==='—'?'var(--vi-muted)':['#69dfff','#6deaca','#bea7ff','#ffbf75','#ff8294'][Math.min(4,Math.max(0,Math.floor(f*5)))])
+ });
+ const button=$('#watcher-open');
+ button.dataset.readings=values.map(r=>r.label+' '+r.value).join(', ')+'. '+status;
+ updateMonitorLabel();
 }
 async function watcherSnapshot(){
- if(watcherBusy)return;
+ if(document.hidden||watcherBusy)return;
  const epoch=watchEpoch;watcherBusy=true;
  try{
   const data=await api('/api/watcher');
@@ -1037,12 +1414,18 @@ function watchTimer(){
  clearInterval(state.watcherTimer);
  state.watcherTimer=setInterval(()=>{if(!document.hidden)watcherSnapshot()},dockPrefs.mode==='expanded'?8000:15000)
 }
-function startWatcherPolling(){watchTimer();watcherSnapshot()}
-function stopWatcherPolling(){watchEpoch++;clearInterval(state.watcherTimer);state.watcherTimer=null;dockStatus('Watcher paused')}
+let telemetryModule;
+function startWatcherPolling(){telemetryModule?.setOpen(true);if(!document.hidden){watchTimer();watcherSnapshot()}}
+function stopWatcherPolling(){telemetryModule?.setOpen(false);watchEpoch++;clearInterval(state.watcherTimer);state.watcherTimer=null;dockStatus('Watcher paused')}
 function dockSize(){
  const h=Math.min(Math.max(128,dockPrefs.height),Math.max(92,Math.min(innerHeight*.48,innerHeight-335)));
  $('#wt-detail').style.height=(dockPrefs.mode==='expanded'?h:0)+'px';
  $('#wt-grip').setAttribute('aria-valuenow',Math.round(h))
+}
+function updateMonitorLabel(){
+ const button=$('#watcher-open'),action=dockPrefs.mode==='expanded'?'Collapse':'Expand';
+ const label=action+' system monitor'+(button.dataset.readings?' · '+button.dataset.readings:'');
+ button.title=label;button.setAttribute('aria-label',label);
 }
 function dockMode(mode){
  const open=mode==='expanded';
@@ -1050,7 +1433,7 @@ function dockMode(mode){
  dockPrefs.mode=mode;dockPrefs.save();
  $('#vi-dock').dataset.mode=mode;$('#wt-detail').inert=!open;
  $('#watcher-open').setAttribute('aria-expanded',String(open));
- $('#watcher-open').title=open?'Collapse Watcher':'Expand Watcher';
+ updateMonitorLabel();
  if($('#wt-mode'))$('#wt-mode').value=mode;
  dockSize();if(state.watcherTimer)watchTimer();
  if(open)watcherSnapshot()
@@ -1074,8 +1457,13 @@ function bindWatcher(){
  grip.ondblclick=()=>{dockPrefs.height=260;dockSize();dockPrefs.save()};
  grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();dockPrefs.height=Math.max(128,detail.offsetHeight+(e.key==='ArrowUp'?16:-16));dockSize();dockPrefs.save()}};
  window.addEventListener('resize',dockSize);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dockPrefs.mode==='expanded'&&!$('dialog[open]')&&$('#vx-log')?.hidden)collapse()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.watcherTimer)watcherSnapshot()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dockPrefs.mode==='expanded'&&!$('dialog[open]')&&!$('#watcher-mode-menu:not([hidden])')&&$('#vx-log')?.hidden)collapse()});
+ window.viCore.track('watcher',$('#watcher-open'),'aria-expanded');
+ telemetryModule=window.viCore.register('telemetry',{
+  suspend(){clearInterval(state.watcherTimer);state.watcherTimer=null;watchEpoch++},
+  resume(){watchTimer();watcherSnapshot()},
+  dispose(){clearInterval(state.watcherTimer)}
+ },false);
  dockMode(dockPrefs.mode)
 }
 // Floating workspace panels share one stacking order, including keyboard focus.
@@ -1187,13 +1575,49 @@ const logWindow=(()=>{
  }
  return {boot,sync,float,free:()=>!!box}
 })();
-function bindGlobal(){document.addEventListener("keydown",e=>{if(e.key==="Escape"&&talkMode)endTalk()});document.addEventListener("visibilitychange",()=>{if(document.hidden)endTalk()});$$("[data-icon]").forEach(n=>n.innerHTML=art27[n.dataset.icon]?line27(n.dataset.icon):"•");document.addEventListener("click",e=>{const route=e.target.closest("[data-route]")?.dataset.route;if(route){if(state.route==="assistant"&&route!=="assistant"&&state.voiceMode!=="idle")cancelVoiceRecording();if(route==="settings"||route==="assistant"||["dashboard","writer","game-master","library"].includes(route)){state.route=route;render();$("#main-content").focus()}}const close=e.target.closest("[data-close-dialog]")?.dataset.closeDialog;if(close)$(`#${close}`).close()});document.addEventListener("visibilitychange",()=>{if(document.hidden){setOrbState("sleeping");if(state.voiceMode==="recording")stopVoiceRecording();if(state.audio&&!state.audio.paused)state.audio.pause()}else{setOrbState("idle");if(state.route==="assistant")loadChats()}})}
+function bindGlobal(){document.addEventListener("visibilitychange",()=>document.documentElement.classList.toggle("vi-background",document.hidden));document.addEventListener("keydown",e=>{if(e.key==="Escape"&&talkMode)endTalk()});document.addEventListener("visibilitychange",()=>{if(document.hidden)endTalk()});$$("[data-icon]").forEach(n=>n.innerHTML=art27[n.dataset.icon]?line27(n.dataset.icon):"•");document.addEventListener("click",e=>{const route=e.target.closest("[data-route]")?.dataset.route;if(route){if(state.route==="assistant"&&route!=="assistant"&&state.voiceMode!=="idle")cancelVoiceRecording();if(route==="settings"||route==="assistant"||["dashboard","writer","game-master","library"].includes(route)){state.route=route;render();$("#main-content").focus()}}const close=e.target.closest("[data-close-dialog]")?.dataset.closeDialog;if(close)$(`#${close}`).close()});document.addEventListener("visibilitychange",()=>{if(document.hidden){setOrbState("sleeping");if(state.voiceMode==="recording")stopVoiceRecording();if(briefingReset)stopAssistantAudio();else if(state.audio&&!state.audio.paused)state.audio.pause()}else{setOrbState("idle");if(state.route==="assistant")loadChats()}})}
 
-function setOrbState(value){viFx.set(value);for(const node of document.querySelectorAll("[data-orb]")){node.dataset.state=value;node.title=`Assistant ${value}`}const badge=$("#orb-state");if(badge)badge.textContent=value[0].toUpperCase()+value.slice(1)}
-let playbackEpoch=0;
-function stopAssistantAudio(){playbackEpoch++;document.querySelectorAll(".is-playing27").forEach(n=>n.classList.remove("is-playing27"));if(state.audio){const src=state.audio.src;state.audio.pause();state.audio.removeAttribute("src");state.audio.load();if(src.startsWith("blob:"))URL.revokeObjectURL(src);state.audio=null}setOrbState("idle")}
-function attachAudioControls(node,message,toolbar){const text=message.content,modelId=message.model_id;const play=iconButton("listen","Read aloud","read-aloud"),progress=document.createElement("input"),speed=document.createElement("select"),stop=iconButton("stop","Stop playback","stop-audio");play.classList.add("audio-play-action");progress.type="range";progress.min="0";progress.max="100";progress.value="0";progress.setAttribute("aria-label","Audio playback progress");progress.title="Audio playback progress";speed.setAttribute("aria-label","Playback speed");speed.title="Playback speed";for(const value of ["0.75","1","1.25","1.5"]){const option=new Option(`${value}×`,value);option.selected=Number(state.voicePrefs.speed||1)===Number(value);speed.add(option)}let local=null;play.onclick=async()=>{if(state.audio&&state.audio===local&&!local.paused){local.pause();play.innerHTML=iconSvg("play");play.title="Resume playback";play.setAttribute("aria-label","Resume playback");setOrbState("idle");return}if(state.audio&&state.audio===local&&local.paused){await local.play();play.innerHTML=iconSvg("pause");play.title="Pause playback";play.setAttribute("aria-label","Pause playback");setOrbState("speaking");return}await playAssistantAudio(text,modelId,play,progress,speed)};stop.onclick=()=>{if(talkMode)endTalk();if(state.audio===local)stopAssistantAudio();if(local){local.pause();local.currentTime=0}play.innerHTML=iconSvg("listen");play.title="Read aloud";play.setAttribute("aria-label","Read aloud");progress.value="0"};speed.onchange=()=>{state.voicePrefs.speed=Number(speed.value);if(local)local.playbackRate=state.voicePrefs.speed;saveVoicePreferences().catch(e=>toast(e.message))};toolbar.append(play,progress,speed,stop);node._audioControls={getLocal:()=>local,setLocal:value=>{local=value}}}
-async function playAssistantAudio(text,modelId,button=null,progress=null,speed=null){window.viEndWidgetVoice?.();if(!text?.trim())return;stopAssistantAudio();const currentPlayback=playbackEpoch;setOrbState("speaking");const prefs=state.voicePrefs;const voice=(prefs.voices||{})[modelId]||state.voices[0]||"af_heart";try{const response=await fetch("/api/voice/speech",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({input:text.slice(0,20000),voice})});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error?.message||"Kokoro is unavailable.")}const voiceBlob=await response.blob();if(currentPlayback!==playbackEpoch)return;const audio=new Audio(URL.createObjectURL(voiceBlob));state.audio=audio;viFx.track(audio,voiceBlob);const controlNode=button?.closest(".message")||[...document.querySelectorAll(".message.assistant")].at(-1);const control=controlNode?._audioControls;if(control)control.setLocal(audio);audio.playbackRate=Number(speed?.value||prefs.speed||1);audio.onplay=()=>{controlNode?.classList.add("is-playing27");viFx.log("Voice · Playback started");if(button){button.innerHTML=iconSvg("pause");button.title="Pause playback";button.setAttribute("aria-label","Pause playback");}setOrbState("speaking")};audio.onpause=()=>{if(button&&audio.currentTime<audio.duration){button.innerHTML=iconSvg("play");button.title="Resume playback";button.setAttribute("aria-label","Resume playback");}setOrbState("idle")};audio.ontimeupdate=()=>{if(progress&&audio.duration)progress.value=String(Math.round(audio.currentTime/audio.duration*100))};audio.onended=()=>{viFx.log("Voice · Playback finished");if(button){button.innerHTML=iconSvg("listen");button.title="Read aloud again";button.setAttribute("aria-label","Read aloud again");}progress&&(progress.value="100");URL.revokeObjectURL(audio.src);controlNode?.classList.remove("is-playing27");if(state.audio===audio&&currentPlayback===playbackEpoch){state.audio=null;setOrbState("idle");if(talkMode&&!button&&!document.hidden&&state.route==='assistant'&&state.voiceMode==='idle'&&!webOn)startVoiceRecording().then(()=>{if(state.voiceMode==='idle')endTalk()})}};if(progress)progress.oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(progress.value)/100};await audio.play()}catch(error){if(currentPlayback!==playbackEpoch)return;setOrbState("warning");endTalk();toast(`Voice playback unavailable: ${error.message}`)}}
+function setOrbState(value){if(value==="idle"&&viBackendOnline===false)value="offline";viFx.set(value);for(const node of document.querySelectorAll("[data-orb]")){node.dataset.state=value;node.title=`Assistant ${value}`}const badge=$("#orb-state");if(badge)badge.textContent=value[0].toUpperCase()+value.slice(1);const daily=$("#daily-vi-status");if(daily)daily.textContent="Vi · "+value[0].toUpperCase()+value.slice(1)}
+let playbackEpoch=0,briefingReset=null;
+function stopAssistantAudio(){briefingReset?.();briefingReset=null;playbackEpoch++;window.viAudio?.cancelSpeech("assistant");document.querySelectorAll(".is-playing27").forEach(n=>n.classList.remove("is-playing27"));if(state.audio){const src=state.audio.src;const old=state.audio;old.onpause=old.onplay=old.onended=old.onerror=old.ontimeupdate=null;old.pause();window.viAudio?.releaseVoice(old);state.audio.removeAttribute("src");state.audio.load();if(src.startsWith("blob:"))URL.revokeObjectURL(src);state.audio=null}setOrbState("idle")}
+function attachAudioControls(node,message,toolbar){const text=message.content,modelId=message.model_id;const play=iconButton("listen","Read aloud","read-aloud"),progress=document.createElement("input"),speed=document.createElement("select"),stop=iconButton("stop","Stop playback","stop-audio");play.classList.add("audio-play-action");progress.type="range";progress.min="0";progress.max="100";progress.value="0";progress.setAttribute("aria-label","Audio playback progress");progress.title="Audio playback progress";speed.setAttribute("aria-label","Playback speed");speed.title="Playback speed";for(const value of ["0.75","1","1.25","1.5"]){const option=new Option(`${value}×`,value);option.selected=Number(state.voicePrefs.speed||1)===Number(value);speed.add(option)}let local=null;play.onclick=async()=>{if(state.audio&&state.audio===local&&!local.paused){local.pause();play.innerHTML=iconSvg("play");play.title="Resume playback";play.setAttribute("aria-label","Resume playback");setOrbState("idle");return}if(state.audio&&state.audio===local&&local.paused){try{await window.viAudio.startVoice(local)}catch(e){toast(e.message);return}play.innerHTML=iconSvg("pause");play.title="Pause playback";play.setAttribute("aria-label","Pause playback");setOrbState("speaking");return}await playAssistantAudio(text,modelId,play,progress,speed)};stop.onclick=()=>{if(talkMode)endTalk();if(state.audio===local)stopAssistantAudio();if(local){local.pause();local.currentTime=0}play.innerHTML=iconSvg("listen");play.title="Read aloud";play.setAttribute("aria-label","Read aloud");progress.value="0"};speed.onchange=()=>{state.voicePrefs.speed=Number(speed.value);if(local)local.playbackRate=state.voicePrefs.speed;saveVoicePreferences().catch(e=>toast(e.message))};toolbar.append(play,progress,speed,stop);node._audioControls={getLocal:()=>local,setLocal:value=>{local=value}}}
+async function playAssistantAudio(text,modelId,button=null,progress=null,speed=null,source='assistant'){
+ if(!text?.trim())return;
+ if(window.viAudio.capturing())return toast('Finish recording before playing voice audio.');
+ if(talkMode&&(button||source!=='assistant'))endTalk();
+ window.viEndWidgetVoice?.();
+ stopAssistantAudio();
+ const currentPlayback=playbackEpoch,prefs=state.voicePrefs;
+ const voice=(prefs.voices||{})[modelId]||state.voices[0]||'af_heart';
+ const controlNode=button?.closest('.message')||(source==='assistant'?[...document.querySelectorAll('.message.assistant')].at(-1):null);
+ const label=(icon,title)=>{if(button){button.innerHTML=iconSvg(icon);button.title=title;button.setAttribute('aria-label',title)}};
+ const failed=error=>{
+  if(currentPlayback!==playbackEpoch)return;
+  stopAssistantAudio();endTalk();label('listen','Read aloud');setOrbState('warning');
+  toast('Voice playback unavailable: '+error.message);
+ };
+ try{
+  const blob=await window.viAudio.synthesize('assistant',text,voice);
+  if(!blob||currentPlayback!==playbackEpoch)return;
+  const audio=new Audio(URL.createObjectURL(blob));
+  state.audio=audio;viFx.track(audio,blob);controlNode?._audioControls?.setLocal(audio);
+  audio.playbackRate=Number(speed?.value||prefs.speed||1);
+  audio.onplay=()=>{controlNode?.classList.add('is-playing27');viFx.log('Voice · Playback started');label('pause','Pause playback');setOrbState('speaking')};
+  audio.onpause=()=>{if(!audio.ended)label('play','Resume playback');setOrbState('idle')};
+  audio.onerror=()=>failed(Error('Audio could not be decoded.'));
+  audio.ontimeupdate=()=>{if(progress&&audio.duration)progress.value=String(Math.round(audio.currentTime/audio.duration*100))};
+  audio.onended=()=>{
+   if(state.audio!==audio||currentPlayback!==playbackEpoch)return;
+   briefingReset?.();briefingReset=null;viFx.log('Voice · Playback finished');label('listen','Read aloud again');
+   if(progress)progress.value='100';
+   URL.revokeObjectURL(audio.src);controlNode?.classList.remove('is-playing27');state.audio=null;setOrbState('idle');
+   if(talkMode&&!button&&!document.hidden&&state.route==='assistant'&&state.voiceMode==='idle'&&!webOn)
+    startVoiceRecording().then(()=>{if(state.voiceMode==='idle')endTalk()});
+  };
+  if(progress)progress.oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(progress.value)/100};
+  await window.viAudio.startVoice(audio);
+ }catch(error){failed(error)}
+}
 function attachHistoricalAudio(){document.querySelectorAll(".message.assistant").forEach(node=>{const text=node.querySelector(".message-content")?.textContent;if(text&&!node.querySelector(".message-audio"))attachAudioControls(node,text,node.querySelector(".role")?.textContent)})}
 async function loadKokoroVoices(){const select=$("#voice-select"),status=$("#voice-settings-status");try{const data=await api("/api/voice/voices");const values=data.voices||data.data||[];state.voices=values.map(v=>typeof v==="string"?v:v?.id||v?.name).filter(Boolean);select.replaceChildren(...state.voices.map(name=>new Option(name,name)));const model=$("#voice-assistant")?.value||state.model;select.value=state.voicePrefs.voices?.[model]||state.voices[0]||"";status.textContent=state.voices.length?`${state.voices.length} Kokoro voices available.`:"Kokoro returned no voices."}catch(error){select.replaceChildren(new Option("Voice service unavailable",""));status.textContent=`Kokoro is unavailable: ${error.message}`}}
 function saveVoicePreferences(){return api("/api/settings",{method:"POST",body:JSON.stringify({voice_preferences:state.voicePrefs})})}
@@ -1203,12 +1627,12 @@ async function bindToolSettings(settings){const host=$("#tool-model-permissions"
 const activeModels=new Set([state.model,document.querySelector('#ask-vi-panel .presence select')?.value].filter(Boolean));
 const hint=document.createElement('p');hint.textContent='Active models first · Enable Application control for desktop commands and System monitor for live readings.';host.append(hint);
 modelSelect.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));if(!state.models.length)modelSelect.add(new Option("Refresh models first",""));const viModels=state.models.filter(m=>["vi","vi (clone)"].includes(String(m.name).trim().toLocaleLowerCase())).map(m=>({id:m.id,name:m.name}));if(!settings.vi_permissions_initialized&&viModels.length===2){try{const granted=await api("/api/settings",{method:"POST",body:JSON.stringify({initialize_vi_permissions:true,vi_models:viModels})});perms=granted.model_tool_permissions||perms;state.modelToolPermissions=perms;settings.vi_permissions_initialized=granted.vi_permissions_initialized===true;settings.model_tool_permissions=perms}catch(e){toast(`Could not initialize Vi model permissions: ${e.message}`)}}const savedDesktopModel=settings.desktop_action_model||"";const preferredVi=viModels.find(m=>m.name.trim().toLocaleLowerCase()==="vi")?.id||"";modelSelect.value=state.models.some(m=>m.id===savedDesktopModel)?savedDesktopModel:preferredVi;if(!modelSelect.value&&savedDesktopModel)modelSelect.add(new Option(`${savedDesktopModel} (unavailable)`,savedDesktopModel));if(!modelSelect.value&&!preferredVi)modelSelect.add(new Option("Select a model",""));if(!settings.desktop_action_model&&preferredVi){try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:preferredVi})});settings.desktop_action_model=preferredVi}catch(e){toast(`Could not save the default desktop model: ${e.message}`)}}modelSelect.onchange=async()=>{try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:modelSelect.value})});settings.desktop_action_model=modelSelect.value;toast("Desktop action model saved.")}catch(e){toast(e.message);modelSelect.value=settings.desktop_action_model||preferredVi}};for(const model of [...state.models].sort((a,b)=>Number(activeModels.has(b.id))-Number(activeModels.has(a.id)))){const row=document.createElement("div");row.className="tool-permission-row";const title=document.createElement("strong");title.textContent=model.name+(activeModels.has(model.id)?" · Active":"");title.title=model.id;const monitor=document.createElement("label"),monitorInput=document.createElement("input");monitorInput.type="checkbox";monitorInput.checked=perms[model.id]?.system_monitor===true;monitor.append(monitorInput,document.createTextNode(" System monitoring"));const actions=document.createElement("label"),actionsInput=document.createElement("input");actionsInput.type="checkbox";actionsInput.checked=perms[model.id]?.application_control===true;actions.append(actionsInput,document.createTextNode(" Application control"));let queue=window.viPermissionQueue||Promise.resolve();const save=async()=>{const next={...(settings.model_tool_permissions||{}),[model.id]:{system_monitor:monitorInput.checked,application_control:actionsInput.checked}};try{const saved=await api("/api/settings",{method:"POST",body:JSON.stringify({model_tool_permissions:next})});settings.model_tool_permissions=saved.model_tool_permissions;state.modelToolPermissions=saved.model_tool_permissions;toast("Model tool permissions saved.")}catch(e){const previous=settings.model_tool_permissions?.[model.id];monitorInput.checked=!!previous?.system_monitor;actionsInput.checked=!!previous?.application_control;toast(e.message)}};monitorInput.onchange=actionsInput.onchange=()=>{window.viPermissionQueue=(window.viPermissionQueue||queue).then(save,save)};row.append(title,monitor,actions);host.append(row)}$("#tools-refresh").onclick=async()=>{if(vaultClosed(settings)){$("#vault-notice button")?.click();return}try{const data=await api("/api/tools");appSelect.replaceChildren(...data.applications.map(a=>new Option(`${a.name} · ${a.permission}`,a.id)));const toolText=data.openwebui_tools.map(t=>t.id).join(", ")||"No Open WebUI tools found";const legacyStatus=data.status.openwebui_tools==="online"?(data.legacy_monitor_available?"available":"not found in tool list"):`could not be checked (${data.status.openwebui_tools})`;$("#tools-status").textContent=`Open WebUI tools: ${toolText}. Vi Bridge: ${data.status.bridge}. Legacy monitor tool: ${legacyStatus}. ${data.applications.length} applications listed.`;setOrbState("idle")}catch(e){$("#tools-status").textContent=`Tool refresh failed: ${e.message}`}};$("#tools-test").onclick=async()=>{const host=$("#diagnostic-list");if(vaultClosed(settings)){host.replaceChildren();$("#tools-status").textContent="Vault locked. Unlock before testing saved credentials.";$("#vault-notice button")?.click();return}host.innerHTML="<div class=\"empty-state\">Testing local connections…</div>";try{const data=await api("/api/tools/test",{method:"POST",body:JSON.stringify({})});renderConnectionDiagnostics(data);$("#tools-status").textContent="Connection test completed. Credentials are never shown.";setOrbState(Object.values(data.connections||{}).some(v=>["error","unavailable","unauthorized"].includes(v.status))?"warning":"idle")}catch(e){host.textContent=`Connection test failed: ${e.message}`;setOrbState("error")}};for(const [id,action] of [["app-open","open"],["app-close","close"]])$("#"+id).onclick=async()=>{const modelId=modelSelect.value,appId=appSelect.value;if(!modelId||!appId){toast("Select a model and an available application first.");return}if(settings.model_tool_permissions?.[modelId]?.application_control!==true){toast("Enable application control for this model first.");return}if(!await confirmAction(`${action==="open"?"Open":"Close"} application?`,`Send a ${action} request to Vi Bridge for ${appSelect.selectedOptions[0]?.textContent}?`))return;setOrbState("executing");try{const result=await api("/api/tools/application",{method:"POST",body:JSON.stringify({model_id:modelId,app_id:appId,action})});viFx.action({action,application:result.application});$("#app-action-status").textContent=`Vi Bridge confirmed the ${action} request for ${result.application}.`;setOrbState("idle")}catch(e){$("#app-action-status").textContent=`Action failed: ${e.message}`;setOrbState("error")}}}
-function bindVoiceRecorder(){const button=$("#voice-record");if(!button)return;const release=e=>{if(state.heldPointer!==e.pointerId)return;state.heldPointer=null;const held=performance.now()-state.holdStarted;if(state.gestureStarted&&held>=350&&state.voiceMode==="recording")stopVoiceRecording();else if(state.gestureStarted&&held>=350&&state.voiceMode==="starting")state.stopOnStart=true;else if(!state.gestureStarted&&state.voiceMode==="recording")stopVoiceRecording();state.gestureStarted=false};button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();state.heldPointer=e.pointerId;state.holdStarted=performance.now();state.gestureStarted=state.voiceMode==="idle";if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")state.gestureStarted=false};button.onpointerup=release;window.onpointerup=release;window.onpointercancel=e=>{if(state.heldPointer===e.pointerId){state.heldPointer=null;if(state.voiceMode==="recording")stopVoiceRecording()}};button.onclick=e=>{if(e.detail!==0)return;if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")stopVoiceRecording()};$("#voice-stop").onclick=stopVoiceRecording;$("#voice-cancel").onclick=cancelVoiceRecording;$("#voice-transcribe").onclick=()=>transcribeVoice(false);$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript()}
-async function startVoiceRecording(){window.viEndWidgetVoice?.();if(state.voiceMode!=="idle"||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("Voice recording is not supported in this browser context.");return}const session=++state.voiceSession;stopAssistantAudio();state.voiceMode="starting";state.voiceChunks=[];state.recordingCancelled=false;state.stopOnStart=false;$("#voice-transcript").value="";$("#voice-transcript-wrap").hidden=true;$("#voice-send").disabled=false;$("#voice-transcribe").disabled=false;$("#voice-send").textContent="Transcribe & Send";$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript();$("#voice-panel").hidden=false;$("#composer").classList.add("voice-recording");$("#voice-state").textContent="Requesting microphone permission…";try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(session!==state.voiceSession){stream.getTracks().forEach(t=>t.stop());return}state.micStream=stream;state.audioContext=new AudioContext();await state.audioContext.resume();if(session!==state.voiceSession)return;const analyser=state.audioContext.createAnalyser();analyser.fftSize=512;state.audioContext.createMediaStreamSource(state.micStream).connect(analyser);const values=new Uint8Array(analyser.fftSize),canvas=$("#voice-waveform"),ctx=canvas.getContext("2d");state.recorder=new MediaRecorder(state.micStream);state.recorder.ondataavailable=event=>{if(event.data.size)state.voiceChunks.push(event.data)};state.recorder.onstop=()=>{if(session!==state.voiceSession)return;releaseMicResources();if(state.recordingCancelled||session!==state.voiceSession){return}if(!state.voiceChunks.length){cancelVoiceRecording();return}const blob=new Blob(state.voiceChunks,{type:state.recorder.mimeType||"audio/webm"});if(state.voiceUrl)URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=URL.createObjectURL(blob);$("#voice-preview").src=state.voiceUrl;$("#voice-preview").hidden=false;$("#voice-state").textContent="Preview recording";$("#voice-stop").hidden=true;$("#voice-transcribe").hidden=false;$("#voice-send").hidden=false;state.voiceMode="preview";setOrbState("idle");if(talkMode)transcribeVoice(true)};state.recorder.onerror=()=>{releaseMicResources();state.voiceStateError=true;state.voiceMode="idle";$("#voice-state").textContent="Recording failed. Check microphone permissions.";setOrbState("error")};state.recorder.start(200);state.voiceStarted=performance.now();state.voiceMode="recording";$("#voice-state").textContent="Recording · hold to preview or click once for hands-free recording";$("#voice-stop").hidden=false;$("#voice-transcribe").hidden=true;$("#voice-send").hidden=true;setOrbState("listening");if(talkMode)watchSpeechEnd(analyser,()=>{if(talkMode&&state.voiceMode==="recording")stopVoiceRecording()},()=>talkMode&&state.voiceMode==="recording"&&session===state.voiceSession);if(state.stopOnStart)stopVoiceRecording();const draw=()=>{if(state.voiceMode!=="recording")return;analyser.getByteTimeDomainData(values);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#71b8ff";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<values.length;i++){const x=i*canvas.width/values.length,y=values[i]/255*canvas.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();const seconds=Math.floor((performance.now()-state.voiceStarted)/1000);$("#voice-duration").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;state.voiceFrame=requestAnimationFrame(draw)};draw()}catch(error){if(session!==state.voiceSession)return;releaseMicResources();state.voiceMode="idle";$("#voice-state").textContent=error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access for Brave and reload Vi Studio.":error.name==="NotFoundError"?"No microphone was found.":`Microphone unavailable: ${error.message}`;setOrbState("error")}}
-function releaseMicResources(){cancelAnimationFrame(state.voiceFrame);if(state.micStream){state.micStream.getTracks().forEach(track=>track.stop());state.micStream=null}if(state.audioContext){state.audioContext.close().catch(()=>{});state.audioContext=null}}
+function bindVoiceRecorder(){const button=$("#voice-record");if(!button)return;const preview=$("#voice-preview");if(preview)window.viAudio?.trackVoice(preview);const release=e=>{if(state.heldPointer!==e.pointerId)return;state.heldPointer=null;const held=performance.now()-state.holdStarted;if(state.gestureStarted&&held>=350&&state.voiceMode==="recording")stopVoiceRecording();else if(state.gestureStarted&&held>=350&&state.voiceMode==="starting")state.stopOnStart=true;else if(!state.gestureStarted&&state.voiceMode==="recording")stopVoiceRecording();state.gestureStarted=false};button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();state.heldPointer=e.pointerId;state.holdStarted=performance.now();state.gestureStarted=state.voiceMode==="idle";if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")state.gestureStarted=false};button.onpointerup=release;window.onpointerup=release;window.onpointercancel=e=>{if(state.heldPointer===e.pointerId){state.heldPointer=null;if(state.voiceMode==="recording")stopVoiceRecording()}};button.onclick=e=>{if(e.detail!==0)return;if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")stopVoiceRecording()};$("#voice-stop").onclick=stopVoiceRecording;$("#voice-cancel").onclick=cancelVoiceRecording;$("#voice-transcribe").onclick=()=>transcribeVoice(false);$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript()}
+async function startVoiceRecording(){if(window.viAudio?.capturing())return;if(state.voiceMode!=="idle"||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("Voice recording is not supported in this browser context.");return}const session=++state.voiceSession;window.viAudio?.hold("assistant-mic",true);window.viEndWidgetVoice?.();stopAssistantAudio();state.voiceMode="starting";state.voiceChunks=[];state.recordingCancelled=false;state.stopOnStart=false;$("#voice-transcript").value="";$("#voice-transcript-wrap").hidden=true;$("#voice-send").disabled=false;$("#voice-transcribe").disabled=false;$("#voice-send").textContent="Transcribe & Send";$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript();$("#voice-panel").hidden=false;$("#composer").classList.add("voice-recording");$("#voice-state").textContent="Requesting microphone permission…";try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(session!==state.voiceSession){stream.getTracks().forEach(t=>t.stop());return}state.micStream=stream;state.audioContext=new AudioContext();await state.audioContext.resume();if(session!==state.voiceSession)return;const analyser=state.audioContext.createAnalyser();analyser.fftSize=512;state.audioContext.createMediaStreamSource(state.micStream).connect(analyser);const values=new Uint8Array(analyser.fftSize),canvas=$("#voice-waveform"),ctx=canvas.getContext("2d");state.recorder=new MediaRecorder(state.micStream);state.recorder.ondataavailable=event=>{if(event.data.size)state.voiceChunks.push(event.data)};state.recorder.onstop=()=>{if(session!==state.voiceSession)return;releaseMicResources();if(state.recordingCancelled||session!==state.voiceSession){return}if(!state.voiceChunks.length){cancelVoiceRecording();return}const blob=new Blob(state.voiceChunks,{type:state.recorder.mimeType||"audio/webm"});if(state.voiceUrl)URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=URL.createObjectURL(blob);$("#voice-preview").src=state.voiceUrl;$("#voice-preview").hidden=false;$("#voice-state").textContent="Preview recording";$("#voice-stop").hidden=true;$("#voice-transcribe").hidden=false;$("#voice-send").hidden=false;state.voiceMode="preview";setOrbState("idle");if(talkMode)transcribeVoice(true)};state.recorder.onerror=()=>{releaseMicResources();state.voiceStateError=true;state.voiceMode="idle";if(talkMode)endTalk();$("#voice-state").textContent="Recording failed. Check microphone permissions.";setOrbState("error")};state.recorder.start(200);state.voiceStarted=performance.now();state.voiceMode="recording";$("#voice-state").textContent="Recording · hold to preview or click once for hands-free recording";$("#voice-stop").hidden=false;$("#voice-transcribe").hidden=true;$("#voice-send").hidden=true;setOrbState("listening");if(talkMode)watchSpeechEnd(analyser,()=>{if(talkMode&&state.voiceMode==="recording")stopVoiceRecording()},()=>talkMode&&state.voiceMode==="recording"&&session===state.voiceSession);if(state.stopOnStart)stopVoiceRecording();const draw=()=>{if(state.voiceMode!=="recording")return;analyser.getByteTimeDomainData(values);let energy=0;for(const sample of values)energy+=Math.abs(sample-128);document.documentElement.style.setProperty("--vi-audio-level",String(Math.min(1,energy/values.length/18)));ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#71b8ff";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<values.length;i++){const x=i*canvas.width/values.length,y=values[i]/255*canvas.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();const seconds=Math.floor((performance.now()-state.voiceStarted)/1000);$("#voice-duration").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;state.voiceFrame=requestAnimationFrame(draw)};draw()}catch(error){if(session!==state.voiceSession)return;releaseMicResources();state.voiceMode="idle";$("#voice-state").textContent=error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access for Brave and reload Vi Studio.":error.name==="NotFoundError"?"No microphone was found.":`Microphone unavailable: ${error.message}`;setOrbState("error")}}
+function releaseMicResources(){cancelAnimationFrame(state.voiceFrame);if(state.micStream){state.micStream.getTracks().forEach(track=>track.stop());state.micStream=null}if(state.audioContext){state.audioContext.close().catch(()=>{});state.audioContext=null}window.viAudio?.hold("assistant-mic",false)}
 function stopVoiceRecording(){if(state.voiceMode==="starting")return;if(state.voiceMode!=="recording")return;state.voiceMode="stopping";$("#voice-stop").disabled=true;state.recorder.stop();$("#voice-stop").disabled=false}
 function cancelVoiceRecording(){state.recordingCancelled=true;state.voiceSession++;if(state.recorder&&["recording","starting","stopping"].includes(state.voiceMode)){state.voiceMode="cancelled";try{if(state.recorder.state!=="inactive")state.recorder.stop()}catch{}releaseMicResources()}state.voiceMode="idle";state.voiceChunks=[];releaseMicResources();if(state.voiceUrl){URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=null}$("#voice-panel").hidden=true;$("#voice-preview").pause();$("#voice-preview").removeAttribute("src");$("#voice-preview").hidden=true;$("#composer").classList.remove("voice-recording");setOrbState("idle")}
-async function transcribeVoice(sendAfter){const activeTurn=state.voiceSession;if(!state.voiceUrl)return;const button=$("#voice-transcribe");button.disabled=true;$("#voice-send").disabled=true;$("#voice-state").textContent="Transcribing with local Open WebUI Whisper…";try{const fd=new FormData();fd.append("file",await(await fetch(state.voiceUrl)).blob(),"recording.webm");const response=await fetch("/api/voice/transcribe",{method:"POST",body:fd});const data=await response.json();if(activeTurn!==state.voiceSession)return;if(!response.ok)throw Error(data.error?.message||"Whisper transcription failed.");$("#voice-transcript").value=(data.text||"").trim();if(!$("#voice-transcript").value)throw Error("No speech was detected.");viFx.log("Whisper · Transcript ready");$("#voice-transcript-wrap").hidden=false;$("#voice-state").textContent="Review or edit the transcription before sending.";state.voiceMode="transcribed";$("#voice-send").disabled=false;$("#voice-send").textContent="Send transcript";$("#voice-send").onclick=sendVoiceTranscript;if(sendAfter)await sendVoiceTranscript()}catch(error){if(activeTurn!==state.voiceSession)return;$("#voice-state").textContent=`Transcription failed: ${error.message}`;button.disabled=false;$("#voice-send").disabled=false}}
+async function transcribeVoice(sendAfter){const activeTurn=state.voiceSession;if(!state.voiceUrl)return;const button=$("#voice-transcribe");button.disabled=true;$("#voice-send").disabled=true;$("#voice-state").textContent="Transcribing with local Open WebUI Whisper…";try{const fd=new FormData();fd.append("file",await(await fetch(state.voiceUrl)).blob(),"recording.webm");const response=await fetch("/api/voice/transcribe",{method:"POST",body:fd});const data=await response.json();if(activeTurn!==state.voiceSession)return;if(!response.ok)throw Error(data.error?.message||"Whisper transcription failed.");$("#voice-transcript").value=(data.text||"").trim();if(!$("#voice-transcript").value)throw Error("No speech was detected.");viFx.log("Whisper · Transcript ready");$("#voice-transcript-wrap").hidden=false;$("#voice-state").textContent="Review or edit the transcription before sending.";state.voiceMode="transcribed";$("#voice-send").disabled=false;$("#voice-send").textContent="Send transcript";$("#voice-send").onclick=sendVoiceTranscript;if(sendAfter)await sendVoiceTranscript()}catch(error){if(activeTurn!==state.voiceSession)return;if(talkMode){endTalk();toast("Transcription failed. Voice chat stopped.");return}$("#voice-state").textContent=`Transcription failed: ${error.message}`;button.disabled=false;$("#voice-send").disabled=false}}
 async function sendVoiceTranscript(){const text=$("#voice-transcript").value.trim();if(!text){toast("Transcribe the recording or enter its text first.");return}cancelVoiceRecording();const decision=talkMode?await voiceDecision('assistant',text,state.model):{text};
  if(decision.reply){if(!talkMode){voiceRequests.delete('assistant');return}if(talkMode)await playAssistantAudio(decision.reply,state.model);return}
  if(decision.approved&&!talkMode)return;
@@ -1241,6 +1665,7 @@ function boot(){
  document.querySelector('.status-app').outerHTML='<button id="vx-toggle" type="button" aria-label="Logs" title="Logs" aria-expanded="false" aria-controls="vx-log"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg><span>Logs</span></button>';
  document.body.insertAdjacentHTML('beforeend','<section hidden id="vx-log" aria-label="Logs"><header><b>Logs</b><select id="vx-filter" aria-label="Log view"><option value="activity">Activity</option><option value="errors">Errors only</option><option value="technical">Technical</option></select><button id="vx-copy">Copy</button><button id="vx-clear">Clear</button><button id="vx-hide" aria-label="Collapse log">'+iconSvg('down')+'</button></header><div id="vx-list" tabindex="0"></div></section>');
 
+ window.viCore.track('activity-logs',el('vx-log'));
  const toggle=()=>{const p=el('vx-log'),b=el('vx-toggle');p.hidden=!p.hidden;logWindow.sync();panels.update();b.setAttribute('aria-expanded',String(!p.hidden));b.classList.remove('vx-bad');if(!p.hidden){logWindow.float();draw()}else b.focus()};
  el('vx-toggle').onclick=el('vx-hide').onclick=toggle;
  el('vx-filter').onchange=e=>{filter=e.target.value;draw()};
@@ -1275,7 +1700,7 @@ function boot(){
 }
 function route(){
  if(lastRoute===state.route)return;
- lastRoute=state.route;
+ lastRoute=state.route;globalThis.viCore?.route(lastRoute);
  if(['dashboard','assistant','library','settings','writer','game-master'].includes(lastRoute))log('View · '+lastRoute,false,true);
 }
 function refresh(){
@@ -1284,8 +1709,8 @@ function refresh(){
  const label=mode==='idle'&&emotion?emotion:mode;el('vx-state').textContent=label[0].toUpperCase()+label.slice(1);
 }
 function set(v){
- if(mode!==v&&['idle','speaking','thinking','listening','sleeping','executing','error'].includes(v)){
- mode=v;if(v==='thinking')emotion='';if(v==='listening')log('Microphone · Recording started');else if(v==='error')log('Assistant operation failed · Check the latest error',true);refresh()
+ if(mode!==v&&['idle','speaking','thinking','listening','sleeping','executing','error','offline'].includes(v)){
+ mode=v;globalThis.viCore?.setMode(v);if(v==='thinking')emotion='';if(v==='listening')log('Microphone · Recording started');else if(v==='error')log('Assistant operation failed · Check the latest error',true);refresh()
  }
 }
 function feel(t){
@@ -1293,10 +1718,11 @@ function feel(t){
  refresh();clearTimeout(timer);timer=setTimeout(()=>{emotion='';refresh()},9500)
 }
 async function track(audio,blob){
- const lip=()=>{const mouth=el('vx-mouth');if(!mouth)return;
- const power=levels.get(audio)?.[Math.floor(audio.currentTime*25)]??Math.abs(Math.sin(audio.currentTime*14));
- mouth.setAttribute('ry',audio.paused||audio.ended?1:1+power*6)};
- let tick;audio.addEventListener('playing',()=>{clearInterval(tick);tick=setInterval(lip,40)});
+ window.viAudio?.trackVoice(audio);
+ const lip=()=>{const mouth=el('vx-mouth');
+ const power=levels.get(audio)?.[Math.floor(audio.currentTime*25)]??0;
+ if(mouth)mouth.setAttribute('ry',audio.paused||audio.ended?1:1+power*6);document.documentElement.style.setProperty('--vi-audio-level',String(audio.paused||audio.ended?0:power))};
+ let tick;audio.addEventListener('playing',()=>{clearInterval(tick);tick=setInterval(()=>{if(!document.hidden)lip()},40)});
  const stop=()=>{clearInterval(tick);lip()};audio.addEventListener('pause',stop);audio.addEventListener('ended',stop);
  try{if(blob.size>12000000)return;
  const ctx=new OfflineAudioContext(1,1,16000),buf=await ctx.decodeAudioData(await blob.arrayBuffer()),d=buf.getChannelData(0),a=[];
@@ -1311,35 +1737,9 @@ function mount(){
  el('vx-size').onclick=()=>{small=!small;try{localStorage.setItem("vi.hidePortrait",String(small))}catch{}compact()};compact();refresh();conversationFit.start();
 }
 const portrait=`<div id="vx-face"><span id="vx-state"></span><button id="vx-size"></button>
-<svg viewBox="0 0 480 260" aria-hidden="true">
-<defs>
-<linearGradient id="vxHair" x2="1" y2=".35"><stop stop-color="#59fff9"/><stop offset=".23" stop-color="#4978ce"/><stop offset=".54" stop-color="#312564"/><stop offset=".89" stop-color="#a577fb"/><stop offset="1" stop-color="#ffaffe"/></linearGradient>
-<linearGradient id="vxSkin" x2="1" y2=".24"><stop stop-color="#62ffff"/><stop offset=".35" stop-color="#a2c6fc"/><stop offset=".7" stop-color="#db9cf6"/><stop offset="1" stop-color="#8752d2"/></linearGradient>
-<radialGradient id="vxEye"><stop stop-color="#171438"/><stop offset=".5" stop-color="#302371"/><stop offset=".85" stop-color="#43faff"/><stop offset="1" stop-color="#36205a"/></radialGradient>
-<g id="vxEyeShape"><path d="M-23 -4Q-4 -21 19 1Q-1 18 -23 -4" fill="#ecfaff"/><circle r="10" cy="-2" fill="url(#vxEye)"/><circle r="5" cy="-3" fill="#14132f"/><circle r="3" cx="-4" cy="-6" fill="white"/><path d="M-30 -11L-22 -9Q0 -21 20 2Q-4 -15 -21 -1Z" fill="#19173e"/></g>
-</defs>
-<g fill="none" stroke="#81faff" opacity=".45"><circle cx="240" cy="142" r="127" stroke-dasharray="85 10 5 7"/><circle cx="240" cy="142" r="139" stroke-dasharray="1 6"/><path d="M0 139H92m296 0h92M55 132h30m310 0h30"/></g>
-<g id="vx-head">
-<path fill="url(#vxHair)" stroke="#82f7ff" d="M116 290Q137 202 142 101Q149 2 241 6Q335 5 338 118L364 290Z"/>
-<path fill="#221d56" d="M155 264L180 63H303L327 268Z"/>
-<path fill="url(#vxSkin)" d="M211 181L207 220Q202 232 145 242Q117 249 102 282H386Q363 245 329 240Q274 233 272 216L267 181Z"/>
-<path fill="#572978" opacity=".66" d="M210 186L270 185L270 209L212 232Z"/>
-<path fill="url(#vxSkin)" stroke="#473175" d="M168 97Q162 162 188 181Q225 214 241 213Q256 211 292 181Q316 158 311 87L290 49L189 52Z"/>
-<g fill="none" stroke="#442358" stroke-width="3" stroke-linecap="round"><path class="vx-brow" d="M181 102Q199 92 221 103"/><path class="vx-brow" d="M259 103Q278 92 297 101"/></g>
-<g id="vx-eyes"><use href="#vxEyeShape" x="202" y="126"/><use href="#vxEyeShape" transform="translate(278 126) scale(-1 1)"/></g>
-<path d="M239 136L233 155L242 158" fill="#7753bc" opacity=".65"/>
-<path d="M242 139L239 152" stroke="#dbffff" stroke-width="2"/>
-<path d="M220 174Q235 168 240 171Q246 168 260 174Q241 192 220 174" fill="#a34499"/>
-<ellipse id="vx-mouth" cx="240" cy="175" rx="16" ry="1" fill="#402054"/>
-<path id="vx-smile" d="M219 171Q240 185 261 171" fill="none" stroke="#581c60" stroke-width="2"/>
-<path d="M234 180h11" stroke="#ffe0ff" stroke-width="2"/>
-<path fill="url(#vxHair)" stroke="#adfaff" d="M142 267Q149 182 147 115Q139 14 236 9Q330 4 333 101L352 265L301 255Q317 145 295 76L291 88L263 87L257 55L257 87L195 88L194 70Q174 117 181 260Z"/>
-<g fill="none" stroke="#cefdff" opacity=".4">
-${Array.from({length:14},(_,i)=>'<path d="M'+(218+i*3)+' 14 Q'+(152+i*2)+' 39 '+(146+i*2.35)+' 256 M'+(250-i*2)+' 14 Q'+(319-i*2)+' 29 '+(348-i*3)+' 255"/>').join('')}
-${Array.from({length:15},(_,i)=>'<path d="M'+(228+i*1.6)+' 13 Q'+(210+i*4)+' 30 '+(195+i*6.8)+' 85"/>').join('')}
-</g><path d="M156 86Q169 27 221 16M326 119L339 234" stroke="#bcffff" fill="none" stroke-width="3"/>
-<g id="vx-necklace"><path d="M209 218Q238 239 274 218L277 231Q242 250 205 232Z" fill="#302456"/><path d="M233 233L240 244L247 233Z" fill="#74ffff"/></g>
-</g></svg></div>`;
+<svg viewBox="0 0 480 260" aria-hidden="true"><defs><linearGradient id="vxGradient" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#81f6ed"/><stop offset="1" stop-color="#a993ff"/></linearGradient></defs><g fill="none" stroke="url(#vxGradient)" class="vi-rings"><ellipse cx="240" cy="130" rx="120" ry="43"/><ellipse cx="240" cy="130" rx="94" ry="75" transform="rotate(-32 240 130)"/><ellipse cx="240" cy="130" rx="94" ry="75" transform="rotate(32 240 130)"/></g><circle cx="240" cy="130" r="112" fill="none" stroke="#90d5ff" stroke-width=".8" opacity=".36" stroke-dasharray="74 12 2 6 2 8 33 39"/>
+<path fill="none" stroke="#89fff6" stroke-width="1.4" d="M136 130a104 104 0 0 1 43-84 M301 214a104 104 0 0 0 43-84"/>
+<path class="vi-mark" transform="translate(-6 0)" stroke="#d4ffff" stroke-width=".6" d="M192 87h20l25 62 25-48h20l-38 73h-18z M267 91l7-13h20l-7 13z" fill="url(#vxGradient)"/><circle class="vi-orbit-point" cx="357" cy="119" r="3" fill="#b9faff"/><ellipse id="vx-mouth" cx="240" cy="130" rx="1" ry="1" opacity="0"/></svg></div>`;
 function name(v){return String(v||'').replace(/[^a-zA-Z0-9 ._():/-]/g,'').slice(0,48)}
 function action(a){if(['open','close'].includes(a?.action))log('Vi Bridge · '+a.action+' request accepted · '+name(a.application))}
 return {boot,route,set,feel,track,mount,log,name,action,portrait}
@@ -1400,9 +1800,11 @@ const panels=(()=>{
   const layout=$('#assistant-layout'),panel=$('#vx-log'),btn=$('#vi-history');
   if(!btn)return;
   btn.hidden=!layout;
+  $('#shell-new-chat').hidden=true;
+  $('#page-title').hidden=!!layout;
   if(!layout)return;
-  const head=layout.querySelector('.vi-chat-actions');
-  if(head&&btn.parentNode!==head)head.append(btn);
+  const head=$('.vi-chat-actions');
+  if(btn.parentNode!==head)head.append(btn);
   if(panel&&!logWindow.free()&&panel.parentNode!==layout)layout.append(panel);
   const log=panel&&!panel.hidden;
   const show=narrow.matches?mobile:history;
@@ -1422,6 +1824,12 @@ const panels=(()=>{
   
   const a=$('.brand');a.title='Dashboard';a.onclick=e=>{e.preventDefault();$('#primary-nav [data-route="dashboard"]').click()};
   rail();
+  $('#shell-new-chat').innerHTML=iconSvg('add');
+  $('#shell-new-chat').onclick=()=>$('#new-chat')?.click();
+  $('#shell-writer-save').innerHTML=iconSvg('save');
+  $('#shell-writer-save').onclick=()=>$('#notes [data-wact="save"]')?.click();
+  $('#shell-gm-new').innerHTML=iconSvg('add');
+  $('#shell-gm-new').onclick=()=>$('#gm-root [data-act="new"]')?.click();
   $('.topbar-actions').insertAdjacentHTML('afterbegin','<button id="vi-history" type="button" hidden><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14"/></svg><span>History</span></button>');
   $('#vi-history').onclick=()=>{
    if(narrow.matches)mobile=!mobile;
@@ -1523,6 +1931,23 @@ const serviceUI=(()=>{
  }
  function settings(){
   const target=$('#ops-card');if(!target)return;
+  if(location.port!=='8776'){
+   target.innerHTML='<h2>Local services</h2><div id="ops-list" aria-live="polite"></div><button class="button secondary" type="button">Check services</button>';
+   const check=target.querySelector('button'),list=target.querySelector('#ops-list');
+   check.onclick=async()=>{
+    if(check.disabled||document.hidden)return;
+    check.disabled=true;list.textContent='Checking…';
+    try{
+     const data=await api('/api/ops');list.replaceChildren();
+     for(const name of names){
+      const row=document.createElement('div'),label=document.createElement('b'),value=document.createElement('span');
+      label.textContent=name;value.textContent=data.services[name]||'Unknown';row.append(label,value);list.append(row);
+     }
+    }catch{list.textContent='Service status unavailable.'}
+    finally{check.disabled=false}
+   };
+   check.click();return;
+  }
   if(last)show(last);refresh();
   $('#op-mode').onchange=e=>act('mode',{mode:e.target.value});
   target.onclick=async e=>{
@@ -1557,7 +1982,9 @@ const serviceUI=(()=>{
   if(noteGuard?.root.isConnected&&noteGuard.pending()){
    if(!await noteGuard.save()||noteGuard.pending()){toast('Finish saving in Writer before quitting.');return}
   }
-  await act('quit',{confirmed:true});
+  if(location.port!=='8776'){
+   try{await api('/api/studio/quit',{method:'POST',body:'{}'});document.body.replaceChildren();const message=document.createElement('p');message.textContent='Vi Studio is closing. You can close this window.';document.body.append(message)}catch(e){toast(e.message)}
+  }else await act('quit',{confirmed:true});
  }
  return {settings,card,boot,quit}
 })();
@@ -1644,8 +2071,9 @@ function setupNotes(){
  const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const writerIcons={writerBack:'back',save:'save',copyDocument:'copy',copyField:'copy',delete:'clear',deleteChoice:'clear',deleteRevision:'clear',eraseFolder:'clear',emptyTrash:'clear',purge:'clear',removeFolder:'clear',removeDoc:'clear',refs:'folder',linkedFiles:'link',details:'file',new:'add',add:'add',project:'add',import:'folder',transfer:'move',restore:'refresh',restoreFolder:'refresh',recover:'refresh',activate:'refresh',archive:'back',cancel:'stop',close:'x',outline:'file',edit:'edit',fileBatch:'move'};
  const btn=(action,text,id='',cls='')=>{
-  const icon=action==='project'?'projectAdd':action==='new'?'fileAdd':writerIcons[action];
-  return `<button type="button" class="${cls} ${icon?'action-icon':''} ${['project','new'].includes(action)?'writer-create-icon':''}" data-wact="${action}" data-wid="${esc(id)}" ${icon?'title="'+esc(action==='close'?'Close panel':text)+'" aria-label="'+esc(action==='close'?'Close panel':text)+'"':''}>${icon?iconSvg(icon):esc(text)}</button>`;
+  const icon=action==='project'?'projectAdd':action==='new'?'fileAdd':action==='tools'?'more':writerIcons[action];
+  const labeled=cls.includes('writer-labeled');
+  return `<button type="button" class="${cls} ${icon&&!labeled?'action-icon':''} ${['project','new'].includes(action)&&!labeled?'writer-create-icon':''}" data-wact="${action}" data-wid="${esc(id)}" ${icon?'title="'+esc(action==='close'?'Close panel':text)+'" aria-label="'+esc(action==='close'?'Close panel':text)+'"':''}>${icon?iconSvg(icon)+(labeled?'<span>'+esc(text)+'</span>':''):esc(text)}</button>`;
  };
  const options=(xs,value)=>xs.map(x=>{const [id,label]=Array.isArray(x)?x:[x,x];return '<option value="'+esc(id)+'"'+(id===value?' selected':'')+'>'+esc(label)+'</option>'}).join('');
  const projectCategories={Novel:'Novels','Short story':'Short Stories',Play:'Plays',Screenplay:'Screenplays',Blank:'Blank Projects'};
@@ -1727,7 +2155,7 @@ function setupNotes(){
  treeGrip.setAttribute('aria-orientation','vertical');
  treeGrip.setAttribute('aria-label','Resize Writer sidebar');
  treeGrip.title='Resize sidebar';
- let treeWidth=260,treeDrag=null;
+ let treeWidth=236,treeDrag=null;
  try{
   const saved=Number(localStorage.getItem('vi.writer.treeWidth'));
   if(saved>=170&&saved<=560)treeWidth=saved;
@@ -1750,7 +2178,7 @@ function setupNotes(){
  };
  treeGrip.onpointermove=e=>{if(treeDrag)resizeTree(treeDrag.width+e.clientX-treeDrag.x)};
  treeGrip.onlostpointercapture=()=>{if(treeDrag)resizeTree(treeWidth,true);treeDrag=null};
- treeGrip.ondblclick=()=>resizeTree(260,true);
+ treeGrip.ondblclick=()=>resizeTree(236,true);
  treeGrip.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
   e.preventDefault();
@@ -1767,7 +2195,8 @@ function setupNotes(){
  })}
  function treeRender(){
   root.classList.toggle('tree-closed',!treeOpen);
-  const escName=esc;
+  const primary=screen==='folder'||screen==='edit'&&here?'projects':screen==='edit'?(active?.meta.imported||active?.meta.attachment?'resources':'notes'):screen;
+  const nav=(action,label,icon)=>'<button type="button" class="writer-nav-link" data-wact="'+action+'" '+(primary===action?'aria-current="page"':'')+'>'+icon+'<span>'+label+'</span></button>';
   const branch=(parent,depth,seen=new Set(),kind)=>{
    if(depth>32)return '';
    let html='';
@@ -1775,7 +2204,7 @@ function setupNotes(){
     const next=new Set(seen);next.add(n.id);
     if(n.parent===project(n.id)?.id&&/^outline$/i.test(n.name))continue;
     const open=expanded.has(n.id),activeNode=here===n.id;
-    html+='<div class="tree-row" style="--depth:'+depth+'"><button data-tree-toggle="'+esc(n.id)+'" aria-label="Expand or collapse" aria-expanded="'+open+'">'+(open?'▾':'▸')+'</button><button data-wact="folder" data-wid="'+esc(n.id)+'" '+(activeNode?'aria-current="true"':'')+'>'+(n.parent?esc(n.name):'<em>'+esc(n.name)+'</em>')+(depth===0?' <small>'+esc(n.kind)+'</small>':'')+'</button></div>';
+    html+='<div class="tree-row" style="--depth:'+depth+'"><button data-tree-toggle="'+esc(n.id)+'" aria-label="Expand or collapse" aria-expanded="'+open+'">'+(open?'▾':'▸')+'</button><button data-wact="folder" data-wid="'+esc(n.id)+'" '+(activeNode?'aria-current="true"':'')+'>'+iconSvg('folder')+'<span class="writer-tree-name">'+esc(n.name)+(n.parent?'':'<small>'+esc(n.kind)+'</small>')+'</span></button></div>';
     if(open){
      if(!n.parent){
       const outline=docs.find(d=>d.node===n.id&&d.outline&&visible(d));
@@ -1787,11 +2216,18 @@ function setupNotes(){
    }
    for(const d of ordered(docs.filter(d=>d.node===parent&&!d.outline&&visible(d)))){
     if(!parent)continue;
-    html+='<div class="tree-row tree-doc" style="--depth:'+depth+'"><button data-wact="edit" data-wid="'+esc(d.id)+'" '+(active?.note.id===d.id?'aria-current="true"':'')+'>'+esc(label(d))+'</button></div>';
+    html+='<div class="tree-row tree-doc" style="--depth:'+depth+'"><button data-wact="edit" data-wid="'+esc(d.id)+'" '+(active?.note.id===d.id?'aria-current="true"':'')+'>'+iconSvg('file')+'<span class="writer-tree-name">'+esc(label(d))+'</span></button></div>';
    }
    return html
   };
-  tree.innerHTML=(treeOpen?'<div class="tree-list">'+btn('hub','Hub')+btn('notes','Quick Notes')+'<div class="tree-row writer-projects-root"><button aria-label="Expand or collapse projects" data-tree-toggle="projects" aria-expanded="'+(!expanded.has('projects')?'false':'true')+'">'+(expanded.has('projects')?'▾':'▸')+'</button>'+btn('projects','Projects')+'</div>'+ (expanded.has('projects')?formats.map(kind=>{const content=branch('',2,new Set(),kind);return content?'<div class="tree-row" style="--depth:1"><strong class="writer-tree-category">'+esc(projectCategories[kind]||kind)+'</strong></div>'+content:''}).join(''):'')+btn('resources','World & Files')+btn('trash','Trash')+'</div>':'');
+  const panelLabel=treeOpen?'Collapse Writer sidebar':'Expand Writer sidebar';
+  const toggleButton='<button type="button" class="writer-tree-toggle" data-tree-panel aria-label="'+panelLabel+'" aria-expanded="'+treeOpen+'" aria-controls="writer-navigation" title="'+panelLabel+'">'+iconSvg(treeOpen?'left':'right')+'</button>';
+  tree.innerHTML='<header class="writer-tree-head">'+(treeOpen?'<strong>Workspace</strong>':'')+toggleButton+'</header><div id="writer-navigation" class="tree-list" '+(treeOpen?'':'hidden')+'>'+
+   (treeOpen?nav('hub','Overview',line27('dashboard'))+nav('notes','Quick Notes',iconSvg('notes'))+
+   '<div class="tree-row writer-projects-root"><button type="button" aria-label="Expand or collapse projects" data-tree-toggle="projects" aria-expanded="'+expanded.has('projects')+'">'+iconSvg(expanded.has('projects')?'down':'right')+'</button>'+nav('projects','Projects',iconSvg('folder'))+'</div>'+
+   (expanded.has('projects')?formats.map(kind=>{const content=branch('',1,new Set(),kind);return content?'<div class="tree-row" style="--depth:0"><strong class="writer-tree-category">'+esc(projectCategories[kind]||kind)+'</strong></div>'+content:''}).join(''):'')+
+   nav('resources','World & Files',iconSvg('file'))+nav('trash','Trash',iconSvg('clear'))+
+   '<button type="button" class="writer-search-shortcut" data-wact="search" title="Search Writer (Ctrl+X)">'+line27('search')+'<span>Search</span><kbd>Ctrl X</kbd></button>':'')+'</div>';
   if(treeOpen)tree.append(treeGrip);
   markReorderRows(tree,'.tree-row');
  }
@@ -1799,13 +2235,16 @@ function setupNotes(){
   treeOpen=!treeOpen;
   localStorage.setItem('vi.writer.tree',treeOpen?'open':'closed');
   treeRender();
+  tree.querySelector('[data-tree-panel]').focus();
  }
  tree.tabIndex=0;
  tree.title='Click the panel background to collapse or expand';
  tree.addEventListener('click',e=>{
+  if(e.target.closest('[data-tree-panel]')){toggleTree();return}
   const toggle=e.target.closest('[data-tree-toggle]');
   if(toggle){
    const id=toggle.dataset.treeToggle;expanded.has(id)?expanded.delete(id):expanded.add(id);treeRender();
+   [...tree.querySelectorAll('[data-tree-toggle]')].find(button=>button.dataset.treeToggle===id)?.focus();
   }else if(!e.target.closest('button, input, select, a, .writer-tree-grip, strong, em')){
    toggleTree();
   }
@@ -1825,25 +2264,34 @@ function setupNotes(){
  const label=d=>d.title||'Untitled';
  let hits=new Set(),searchId=0;
  const match=t=>String(t).toLowerCase().includes(term.toLowerCase());
- const crumb=()=>'';
+ const crumb=()=>{
+  if(!here&&screen!=='edit')return '';
+  const trail=here?path(here):[];
+  return '<nav class="writer-path" aria-label="Document location">'+btn('hub','Writer')+'<span aria-hidden="true">/</span>'+
+   (trail.length?trail.map((n,i)=>screen==='folder'&&i===trail.length-1?'<span aria-current="page">'+esc(n.name)+'</span>':btn('folder',n.name,n.id)).join('<span aria-hidden="true">/</span>'):btn(isImported(active?.meta||{})?'resources':'notes',isImported(active?.meta||{})?'World & Files':'Quick Notes'))+'</nav>';
+ };
  function row(a,b,c,id){
  const title='Move '+b+' to Trash';
- return '<div class="witem"><button class="line" data-wact="'+a+'" data-wid="'+esc(id)+'"><b>'+esc(b)+'</b><small>'+esc(c)+'</small><span>›</span></button>'+(a==='outline'?'':'<button class="wdelete" data-wact="'+(a==='edit'?'removeDoc':'removeFolder')+'" data-wid="'+esc(id)+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">×</button>')+'</div>'
+ return '<div class="witem"><button class="line" data-wact="'+a+'" data-wid="'+esc(id)+'"><span class="writer-row-icon">'+iconSvg(a==='folder'||a==='unpause'?'folder':'file')+'</span><b>'+esc(b)+'</b><small>'+esc(c)+'</small><span class="writer-row-arrow" aria-hidden="true">'+iconSvg('right')+'</span></button>'+(a==='outline'?'':'<button class="wdelete" data-wact="'+(a==='edit'?'removeDoc':'removeFolder')+'" data-wid="'+esc(id)+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">×</button>')+'</div>'
  }
  const docRow=d=>row('edit',label(d),[d.type,where(d.node),d.words.toLocaleString()+' words',d.status==='Active'?'':d.status,d.goal?Math.min(100,Math.round(d.words/d.goal*100))+'%':''].filter(Boolean).join(' · '),d.id);
- const empty='<p class="dim">Nothing here yet.</p>';
+ const empty='<p class="dim writer-empty">Nothing here yet.</p>';
  function message(e){if(dialog.open)q('error').textContent=e.message;else toast(e.message)}
  async function refresh(){const r=await call('catalog');if(!r.nodes||!r.docs)throw Error('Restart the Vi Studio server to load Writer 3.2.');nodes=r.nodes;docs=r.docs;links=graph();treeRender();binFolders=r.binFolders||[];library=r.library||{};marks=r.marks||[];fileLinks=r.fileLinks||[];fileProjects=r.fileProjects||[]}
  function hub(){
- const last=docs.find(d=>visible(d)&&(d.words||d.title||d.rev>1));
+ const recent=docs.filter(d=>visible(d)&&!isImported(d)&&(d.words||d.title||d.rev>1)).slice(0,5),last=recent[0];
+ const count=(n,singular,plural=singular+'s')=>n.toLocaleString()+' '+(n===1?singular:plural);
  const cards=[
- ['notes','Quick Notes','Capture an idea outside a project.','M5 3h14v18H5z M3 7h4M3 12h4M3 17h4M10 8h6M10 12h5'],
- ['projects','Projects','Browse your writing by format or collection.','M3 6h7l2 2h9v12H3z M3 6V4h7l2 2'],
- ['project','New project','Choose a format and a starting structure.','M12 4v16M4 12h16'],
- ['resume','Continue',last?label(last)+' · '+(project(last.node)?.name||'Quick Notes')+' · '+last.words.toLocaleString()+' words':'Your latest saved document will appear here.','M4 5v6h6M4 11a8 8 0 1 1 2 7M12 8v5l3 2'],
- ['resources','World & Files','Files imported from your computer.','M12 5Q8 2 2 5v15q6-3 10 0 4-3 10 0V5q-6-3-10 0v15'],
- ['trash','Trash','Review deleted and archived work.','M3 4h18v5H3z M5 9v11h14V9M10 13h4']];
- book.innerHTML='<div class="hub"><h1>Writer</h1><div class="tiles">'+cards.map(([a,t,h,d])=>`<button data-wact="${a}" data-wid="${a==='resume'&&last?esc(last.id):''}" ${a==='resume'&&!last?'disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg><strong>${t}</strong><span>${esc(h)}</span></button>`).join('')+'</div></div>';
+ ['notes','Quick Notes',count(docs.filter(d=>visible(d)&&!d.node&&!isImported(d)).length,'note'),iconSvg('notes')],
+ ['projects','Projects',count(nodes.filter(n=>!n.parent&&!n.meta.paused).length,'project'),iconSvg('folder')],
+ ['resources','World & Files',count(docs.filter(d=>visible(d)&&isImported(d)).length,'file'),iconSvg('file')],
+ ['trash','Trash',count(docs.filter(d=>d.deleted||d.status!=='Active').length+binFolders.length+nodes.filter(n=>!n.parent&&n.meta.paused).length,'item'),iconSvg('clear')]];
+ const meta=d=>esc(where(d.node)+' · '+count(d.words,'word'));
+ book.innerHTML='<section class="hub"><header class="writer-hub-head"><h1>Writer</h1>'+btn('new','New note','','writer-labeled')+btn('project','New project','','main writer-labeled')+'</header>'+
+  '<section class="writer-continue"><div class="writer-section-title"><h2>Continue writing</h2></div>'+
+  (last?'<button type="button" class="writer-resume" data-wact="resume" data-wid="'+esc(last.id)+'"><span class="writer-resume-icon">'+iconSvg('file')+'</span><span class="writer-resume-name"><strong>'+esc(label(last))+'</strong><small>'+meta(last)+'</small></span><span class="writer-resume-action">Open document '+iconSvg('right')+'</span></button>':'<div class="writer-blank"><p>No documents yet.</p>'+btn('new','Create a note','','writer-labeled')+'</div>')+'</section>'+
+  '<section class="writer-collections"><h2>Library</h2><div class="tiles">'+cards.map(([a,t,h,icon])=>'<button type="button" data-wact="'+a+'"><span class="writer-tile-icon">'+icon+'</span><span class="writer-tile-info"><strong>'+t+'</strong><small>'+esc(h)+'</small></span>'+iconSvg('right')+'</button>').join('')+'</div></section>'+
+  (recent.length>1?'<section class="writer-recent"><h2>Recently edited</h2><div>'+recent.slice(1).map(d=>'<button type="button" data-wact="edit" data-wid="'+esc(d.id)+'">'+iconSvg('file')+'<span><strong>'+esc(label(d))+'</strong><small>'+meta(d)+'</small></span>'+iconSvg('right')+'</button>').join('')+'</div></section>':'')+'</section>';
  }
  function browse(){
  const p=project(here),names={projects:'Projects',resources:'World & Files',archive:'Trash',trash:'Trash',notes:'Quick Notes',folder:node(here)?.name};
@@ -1851,13 +2299,13 @@ function setupNotes(){
  const roots=nodes.filter(n=>!n.parent&&!n.meta.paused);
  const collections=[...new Set(roots.map(n=>n.meta.collection).filter(Boolean))].sort();
  const scopes=screen==='projects'?collections:screen==='resources'?roots.map(n=>[n.id,n.name]):[];
- let actions=screen==='trash'?btn('archive','Back to archives'):screen==='archive'?btn('trash','Trash · '+(docs.filter(d=>d.deleted).length+binFolders.length)):screen==='projects'?btn('project','＋ Add','','main'):screen==='notes'?btn('new','＋ Add','','main'):screen==='folder'?btn('new','＋ Document','','main')+btn('add','＋ Folder'):screen==='resources'?btn('import','Import files','','main'):'';
+ let actions=screen==='archive'?btn('trash','Trash · '+(docs.filter(d=>d.deleted).length+binFolders.length)):screen==='projects'?btn('project','New project','','main writer-labeled'):screen==='notes'?btn('new','New note','','main writer-labeled'):screen==='folder'?btn('new','New document','','main writer-labeled')+btn('add','New folder','','writer-labeled'):screen==='resources'?btn('import','Import files','','main writer-labeled'):'';
  
  if(screen==='folder'&&p){
-  actions=btn('new','＋ Add','','main')+
-   (inNotesAndDocuments(here)||['notes','sources'].includes(node(here)?.name.toLowerCase())?btn('import','Import files'):'');
+  actions=btn('new','Add to project','','main writer-labeled')+
+   (inNotesAndDocuments(here)||['notes','sources'].includes(node(here)?.name.toLowerCase())?btn('import','Import files','','writer-labeled'):'')+btn('manage','Organize')+btn('order','Reorder');
  }
- if(screen==='resources')actions+=btn('fileBatch','Organize selected');
+ if(screen==='resources')actions+=btn('fileBatch','Organize selected','','writer-labeled');
  if(screen==='trash'&&(binFolders.length||docs.some(d=>d.deleted)))actions+=btn('emptyTrash','Empty Trash','','danger');
  if(screen==='folder'&&node(here))actions+=btn('removeFolder','Move to Trash',here,'danger');
  let info='';
@@ -1865,7 +2313,7 @@ function setupNotes(){
   const all=docs.filter(d=>project(d.node)?.id===p.id&&visible(d)),total=all.filter(d=>!resources.includes(d.type)).reduce((a,d)=>a+d.words,0);
   info='<p class="dim">'+esc(p.kind)+' · '+total.toLocaleString()+' words'+(p.kind==='Short story'?' · Target 3,000–7,000 words':'')+'</p>';
  }
- book.innerHTML=crumb()+'<section class="shelf"><header><h1>'+esc(names[screen])+'</h1>'+actions+'</header>'+info+'<header class="filters"><input id="wfind" aria-label="Search" placeholder="Find by title, folder or text…" maxlength="200"><select id="wfilter" aria-label="Filter">'+options([['','All '+(screen==='projects'?'formats':'types')],...choices])+'</select>'+(scopes.length?'<select id="wscope" aria-label="Scope">'+options([['',screen==='projects'?'All collections':'All projects'],...scopes])+'</select>':'')+'</header><div id="wrows"></div></section>';
+ book.innerHTML=crumb()+'<section class="shelf"><header class="writer-list-head"><h1>'+esc(names[screen])+'</h1>'+actions+'</header>'+info+'<header class="filters"><input id="wfind" aria-label="Search" placeholder="Find by title, folder or text…" maxlength="200"><select id="wfilter" aria-label="Filter">'+options([['','All '+(screen==='projects'?'formats':'types')],...choices])+'</select>'+(scopes.length?'<select id="wscope" aria-label="Scope">'+options([['',screen==='projects'?'All collections':'All projects'],...scopes])+'</select>':'')+'</header><div id="wrows"></div></section>';
  if(screen==='folder')q('filter')?.remove();
  if(screen==='resources'){
   q('filter').innerHTML=options([['','All file types'],['pdf','PDF'],['image','Images'],['document','Documents'],['text','Text']]);
@@ -1949,7 +2397,7 @@ function setupNotes(){
    html+='<div style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-file-pick="'+esc(d.id)+'" aria-label="Select '+esc(label(d))+'" '+(selectedFiles.has(d.id)?'checked':'')+'><div style="flex:1;min-width:0">'+docRow(d)+'</div></div>';
   }else html+=docRow(d)
  }
- q('rows').innerHTML=html||empty;
+ q('rows').innerHTML=html||(term||filter||scope?'<p class="dim writer-empty">No matching items.</p>':empty); 
  if(screen==='resources')q('rows').onchange=e=>{
   const id=e.target.dataset.filePick;
   if(id){if(e.target.checked)selectedFiles.add(id);else selectedFiles.delete(id)}
@@ -2220,7 +2668,7 @@ function setupNotes(){
    draw();preview.textContent='Choose a version to preview it.';
   }catch(error){if(ticket===drawerId)q('side').querySelector('small').textContent=error.message}
  }
- function dirty(){pending=true;editId++;q('s').textContent='Unsaved';clearTimeout(timer);timer=setTimeout(save,750);if(q('y'))q('y').disabled=true}
+ function dirty(){pending=true;editId++;q('s').dataset.state='pending';q('s').textContent='Unsaved';clearTimeout(timer);timer=setTimeout(save,750);if(q('y'))q('y').disabled=true}
  async function save(checkpoint=false){
  clearTimeout(timer);
  if(saveJob){
@@ -2230,12 +2678,12 @@ function setupNotes(){
  }
  if(!pending&&!checkpoint)return true;
  saveJob=(async()=>{try{while(pending||checkpoint){
- const rev=editId;q('s').textContent='Saving…';
+ const rev=editId;q('s').dataset.state='pending';q('s').textContent='Saving…';
  const r=await call('save',{id:active.note.id,rev:active.note.rev,title:q('t').value,body:q('b').value,meta:active.meta,checkpoint:checkpoint===true});
  checkpoint=false;
  active.note=r.note;active.versions=r.versions;versions();reindex(r);window.noteChanged?.(r);
- pending=rev!==editId;if(!pending)q('s').textContent='Saved · v'+active.note.rev
- }return true}catch(e){q('s').textContent=e.message;message(e);return false}finally{saveJob=null}})();return saveJob
+ pending=rev!==editId;if(!pending){q('s').dataset.state='saved';q('s').textContent='Saved · v'+active.note.rev}
+ }return true}catch(e){q('s').dataset.state='error';q('s').textContent=e.message;message(e);return false}finally{saveJob=null}})();return saveJob
  }
  // Resolve wikilinks against the current catalog. Duplicate titles can be pinned to an ID.
  const norm=s=>String(s||'').trim().normalize('NFC').toLowerCase();
@@ -2421,9 +2869,9 @@ function setupNotes(){
  }
  function importedFileEditor(){
   const {note,meta}=active;
-  book.innerHTML='<section class="desk"><article><header>'+btn('writerBack','← Back')+
-   '<h1>'+esc(label(note))+'</h1>'+btn('delete','Delete','','danger')+'</header>'+
-   '<small>Read only</small><div id="wfileActions"></div><div id="wfilePreview"></div></article></section>';
+  book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+
+   '<h1>'+esc(label(note))+'</h1><small class="writer-readonly">Read only</small>'+btn('delete','Delete','','danger')+'</header>'+
+   '<div id="wfileActions"></div><div id="wfilePreview"></div></article></section>';
   showFileLibrary(note.id,q('fileActions'),q('filePreview'));
  }
  function showFileLibrary(id,actions,preview,owner='',selection=''){
@@ -2539,7 +2987,7 @@ function setupNotes(){
  function editor(){
  const m=active.meta,k=m.type||'Text',n=active.note;
  if(m.imported||m.attachment)return importedFileEditor();
- book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+'<input aria-label="Title" id="wt" maxlength="160" placeholder="Untitled">'+btn('refs','Files')+btn('linkedFiles','References')+(['Location','Scene'].includes(k)?btn('details',k+' details'):'')+'</header><textarea id="wb" placeholder="Start writing…" aria-label="Document" maxlength="500000"></textarea><footer><small id="wc"></small><label><input id="wspaces" type="checkbox" checked> Spaces</label></footer><footer><small id="ws" role="status">Saved · v'+n.rev+'</small>'+btn('copyDocument',k==='Character'?'Copy notes':'Copy')+btn('delete','Delete','','danger')+btn('save','Save','','writer-save')+'<select id="wformat" aria-label="Export"><option value="" disabled selected>Export ↓</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="odt">OpenDocument (.odt)</option><option value="html">HTML</option><option value="md">.md</option><option value="txt">.txt</option></select><button id="whistoryButton" data-wact="versionHistory">History</button></footer></article><aside id="wside" hidden></aside></section>';
+ book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+'<input aria-label="Title" id="wt" maxlength="160" placeholder="Untitled">'+btn('refs','Files')+btn('linkedFiles','References')+(['Location','Scene'].includes(k)?btn('details',k+' details'):'')+btn('tools','Document options')+'<button type="button" class="writer-ai" data-wact="assist" title="Edit with Vi" aria-label="Edit with Vi"><svg viewBox="0 0 36 36" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 5h8l10 19-4 8z M26 14h7L22 33h-8z M29 5h6l-3 6h-6z"/></svg><span>Edit with Vi</span></button></header><textarea id="wb" placeholder="Start writing…" aria-label="Document" maxlength="500000"></textarea><footer class="writer-counts"><small id="wc"></small><label><input id="wspaces" type="checkbox" checked> Spaces</label></footer><footer class="writer-actions"><small id="ws" role="status" data-state="saved">Saved · v'+n.rev+'</small>'+btn('copyDocument',k==='Character'?'Copy notes':'Copy')+btn('delete','Delete','','danger')+btn('save','Save','','writer-save writer-labeled')+'<select id="wformat" aria-label="Export"><option value="" disabled selected>Export ↓</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="odt">OpenDocument (.odt)</option><option value="html">HTML</option><option value="md">.md</option><option value="txt">.txt</option></select><button id="whistoryButton" data-wact="versionHistory">History</button></footer></article><aside id="wside" hidden></aside></section>';
  q('t').value=n.title;q('b').value=n.body;versions();
  if(['Note','Text'].includes(k)){const button=document.createElement('button');button.title='Open in Quick Note';button.setAttribute('aria-label',button.title);button.innerHTML=iconSvg('quickOpen');button.onclick=()=>window.openPocketDoc(n.id);button.className='quick-note-link';q('t').after(button);requestAnimationFrame(()=>{if(button.isConnected)button.previousElementSibling.style.setProperty('font-size',getComputedStyle(button.closest('article').querySelector('#wb')).fontSize,'important')})}
  if(k==='Text'&&inNotesAndDocuments(here))q('c').closest('footer').style.display='none';
@@ -2923,7 +3371,7 @@ function setupNotes(){
   const previousId=active?.note.id||(screen==='folder'?here:'');
   if(to!==screen||id!==previousId)navigation.push([screen,previousId]);
  }
- active=r;here=d?d.node:to==='folder'?id:'';if(here){expanded.add('projects');path(here).forEach(n=>expanded.add(n.id));}treeRender();screen=to;scope=filter=term='';hits.clear();searchId++;drawerId++;
+ active=r;here=d?d.node:to==='folder'?id:'';if(here){expanded.add('projects');path(here).forEach(n=>expanded.add(n.id));}screen=to;root.dataset.screen=screen;treeRender();scope=filter=term='';hits.clear();searchId++;drawerId++;
  if(to==='hub')hub();else if(d)editor();else browse()
  }
  async function run(fn){
@@ -2970,6 +3418,8 @@ function setupNotes(){
  root.onclick=e=>{
  const b=e.target.closest('[data-wact]');if(!b||busy)return;
  const a=b.dataset.wact,id=b.dataset.wid;
+ if(a==='search')return search();
+ if(a==='assist')return window.viEditWriter?.();
  if(a==='copyDocument')return copyWriterText(q('b').value);
  if(a==='copyField')return copyWriterText(root.querySelector('#'+id).value);
  if(a==='cancel'){dialog.close();return}
@@ -3079,14 +3529,25 @@ function mountViPresets(panel,msg){
  label.className='vi-presets';label.append('Command · Presets',select);
  select.setAttribute('aria-label','Command presets');
  const labelFor=k=>k.slice(1).replace('game-master','game master');
- const commands={'/go game-master':'Open Game Master','/go dashboard':'Open Dashboard','/go library':'Open Builder','/watcher':'Show Watcher','/unload':'Free memory','/new':'New conversation','/help':'Show commands','/go writer':'Open Writer','/go assistant':'Open Assistant',
- '/go settings':'Open Settings','/note':'Open Quick Note','/ask':'Open Vi',
- '/save':'Save Writer document','/search':'Search in Writer','/log errors':'Show log errors','/log all':'Show activity'};
+ const commands=Object.fromEntries(window.viCore.catalog.filter(c=>c.scope==='interface').map(c=>[c.shortcut,c.title]));
  select.append(new Option('Choose a preset',''),...Object.entries(commands).map(([v,n])=>new Option(labelFor(v)+' — '+n,labelFor(v))));
  msg.before(label);
  select.onchange=()=>{if(select.value){msg.value=select.value;msg.dispatchEvent(new Event('input',{bubbles:true}));msg.focus();select.value=''}};
- return async command=>{
-  if(command==='/new'){if(state.sending)throw Error('Please wait.');await createChat();return 'New conversation created.'}
+ window.viCore.bind(async (request,context,capability)=>{
+  const command=capability.shortcut;
+  if(request.capability==='writer.save'&&context.route!=='writer')throw Error('Open Writer first.');
+  if(command==='/new'){
+   if(state.sending)throw Error('Please wait.');
+   if(context.route!=='assistant'){
+    if(noteGuard?.root.isConnected&&noteGuard.pending()&&(!await noteGuard.save()||noteGuard.pending()))throw Error('Save your document first.');
+    $('#primary-nav [data-route=assistant]').click();
+   }
+   if(!$('#message-input'))throw Error('Open Assistant first.');
+   const previous=state.chat?.id;
+   await createChat();
+   if(!state.chat?.id||state.chat.id===previous)throw Error('Conversation could not be created.');
+   return 'New conversation created.';
+  }
   if(command==='/watcher'){if($('#watcher-open').getAttribute('aria-expanded')!=='true')$('#watcher-open').click();return 'Watcher requested.'}
   if(command==='/unload')return await window.viUnload();
   if(command==='/help')return Object.entries(commands).map(([v,n])=>labelFor(v)+' — '+n).join('\n');
@@ -3112,24 +3573,21 @@ function mountViPresets(panel,msg){
   const filter=$('#vx-filter');if(!filter)throw Error('Logs unavailable.');
   if($('#vx-log').hidden)$('#vx-toggle').click();document.querySelector('.vx-modes button')?.click();filter.value=command==='/log errors'?'errors':'activity';filter.dispatchEvent(new Event('change'));
   return 'Logs filter updated.';
- };
+ });
+ return (command,source='widget')=>window.viCore.run(command,source);
 }
 
 function bindNotes(){
- const settingsButton=$('#vi-settings');
- const railBottom=settingsButton?.closest('.rail-bottom');
- if(railBottom&&!$('#vi-quit')){
+ const power=$('#studio-power');
+ if(power&&!$('#vi-quit')){
   const quitButton=document.createElement('button');
   quitButton.type='button';
   quitButton.id='vi-quit';
-  quitButton.textContent='⏻';
+  quitButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6 6a9 9 0 1 0 12 0"/></svg>';
   quitButton.title='Quit Vi Studio';
   quitButton.setAttribute('aria-label','Quit Vi Studio');
   quitButton.onclick=()=>serviceUI.quit();
-  $('#primary-nav').append(settingsButton);
-  const power=document.createElement('div');power.id='studio-power';
-  power.append(quitButton);
-  const restart=document.createElement('button');restart.id='vi-restart';restart.title='Reload Vi Studio · Shift+click to restart server';restart.setAttribute('aria-label',restart.title);restart.textContent='↻';$('.rail').append(restart,quitButton);power.remove();
+  const restart=document.createElement('button');restart.id='vi-restart';restart.title='Reload Vi Studio · Shift+click to restart server';restart.setAttribute('aria-label',restart.title);restart.type='button';restart.innerHTML=iconSvg('regen');power.append(restart,quitButton);
   restart.onclick=async event=>{
    if(state.sending||talkMode||state.voiceMode!=='idle'||$('#message-input')?.value.trim()||window.viLinkedBusy?.()||window.quickBusy?.())return toast('Finish the request or save your draft first.');
    if(noteGuard?.root.isConnected&&noteGuard.pending()&&(!await noteGuard.save()||noteGuard.pending()))return;
@@ -3154,12 +3612,12 @@ function bindNotes(){
  const dock=$('#vi-dock'),app=$('#app');
  const bar=document.createElement('div');bar.id='vi-pocket';
  bar.innerHTML='<button aria-label="Quick Note" title="Quick Note" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4H4v16h16v-8M9 15l1-4L19 2l3 3-9 9z"/></svg><span>Quick Note</span></button><button aria-label="Ask Vi" title="Ask Vi" aria-expanded="false"><i></i><span>Ask Vi</span></button>';
- $('#watcher-open').after(bar);
+ $('.shell-dock-right').prepend(bar);
  
  const [quick,vi]=bar.querySelectorAll('button');
  quick.classList.add('action-icon');quick.innerHTML=iconSvg('quick');quick.title='Quick Note';quick.setAttribute('aria-label','Quick Note');
  const logButton=$('#vx-toggle');if(logButton)bar.append(logButton);
- vi.title='Vi · contextual widget';vi.setAttribute('aria-label','Vi');vi.replaceChildren(document.createElement('i'),document.createTextNode('Vi'));
+ vi.title='Vi · contextual widget';vi.setAttribute('aria-label','Vi');vi.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 7 15 7-15"/><path d="M18 5h2"/></svg>';
  const box=document.createElement('section');box.id='pocket-panel';box.hidden=true;box.setAttribute('aria-label','Quick Note');app.append(box);
  box.innerHTML=`<header><strong class="note-hidden-title">Quick Note</strong><button title="Minimize" aria-label="Minimize">${iconSvg('x')}</button></header>
  <section class="capture"><input maxlength="160" placeholder="Title (optional)" aria-label="Note title">
@@ -3169,8 +3627,8 @@ function bindNotes(){
  <section class="companion" hidden><div class="presence"><div class="mini-vi"></div><div><b>Vi</b><small role="status">Ready</small><select aria-label="Local Ollama model"></select></div></div>
  <div class="thread" role="log"></div><textarea maxlength="4000" aria-label="Message Vi" placeholder="Message Vi…"></textarea>
  <footer><button type="button" data-vi-clear title="Clear conversation">Clear</button><button type="button" data-vi-edit title="Edit the selected Writer text">Edit text</button><button type="button" data-vi-send class="accent">Send</button></footer></section>`;
- const svg=viFx.portrait.slice(viFx.portrait.indexOf('<svg'),viFx.portrait.indexOf('</svg>')+6).replaceAll('vx','pocketVX').replace('0 0 480 260','104 0 272 260');
- box.querySelector('.mini-vi').innerHTML=svg;
+ const svg=viFx.portrait.slice(viFx.portrait.indexOf('<svg'),viFx.portrait.indexOf('</svg>')+6).replaceAll('vx','pocketVX');
+ box.querySelector('.mini-vi').innerHTML=svg.replace('0 0 480 260','104 -6 272 272');
  const pane=box.querySelector('.capture'),chat=box.querySelector('.companion'),title=pane.querySelector('input'),body=pane.querySelector('textarea'),dest=pane.querySelector('select'),info=pane.querySelector('small'),thread=chat.querySelector('.thread'),msg=chat.querySelector('textarea'),model=chat.querySelector('select'),mood=chat.querySelector('small');
 
  // Interactive Markdown preview for Quick Note drafts and saved notes.
@@ -3205,6 +3663,9 @@ function bindNotes(){
    toast('Note saved. Open it in Writer when ready.');
  }
  const runViCommand=window.viRunShortcut=mountViPresets(chat,msg);
+ window.viCore.track('quick-note',box);
+ window.viCore.track('vi',askBox,'hidden',{suspend:()=>{if(widgetReady)stopConversation()}});
+
  // Initialize shared widget state before binding or rendering any controls.
  let moving=false,widgetReady=false;
  let speechTicket=0,discardRecording=false,speechPending=false;
@@ -3267,6 +3728,8 @@ function bindNotes(){
    item.append(label,body,bar);thread.append(item)
   }
   thread.scrollTop=thread.scrollHeight;mood.textContent=session.status;
+  const face=askBox.querySelector('.mini-vi');if(face)face.dataset.mode=session.waiting?'thinking':session.status==='Listening'?'listening':session.status==='Speaking'?'speaking':/unavailable/i.test(session.status)?'offline':/failed|error/i.test(session.status)?'error':'idle';
+  if(face)window.viCore.setWidgetMode(face.dataset.mode);
   chat.dataset.state=session.waiting?'thinking':session.turns.length?'awake':'idle';
   updateSend();msg.disabled=reset.disabled=session.waiting
  }
@@ -3280,13 +3743,13 @@ function bindNotes(){
    else if(state.models.some(m=>m.id===state.model))model.value=state.model;
    if(!model.value)session.status='Select a model in Assistant.';
    else if(!session.waiting&&!session.turns.length)session.status='Ready';
-   display()
+   display();updateEditModel()
   }catch(e){if(ticket===modelRequest){session.status=e.message;display()}}
  }
  model.setAttribute('aria-label','Assistant model');
  model.onchange=()=>{
   if(session.waiting)return;
-  session.status='Ready';display();
+  session.status='Ready';display();updateEditModel();
  };
  async function places(){
   if(saving)return;
@@ -3480,7 +3943,7 @@ function bindNotes(){
  msg.addEventListener('change',updateSend);
  send.addEventListener('pointerdown',updateSend);
  reset.onclick=()=>{session.chatId=null;session.turns=[];session.status='Ready';session.draft=msg.value='';display()};
- let editPassage=null,editTicket=0,editContext='';
+ let editPassage=null,editTicket=0,editContext='',editGenerating=false;
  const editPane=document.createElement('section');
  editPane.className='ask-text-editor';editPane.hidden=true;
  editPane.innerHTML='<strong>Edit text</strong><small class="edit-source"></small>'+
@@ -3493,32 +3956,41 @@ function bindNotes(){
   generate=editPane.querySelector('.edit-generate'),apply=editPane.querySelector('.edit-apply'),
   suggestion=editPane.querySelector('textarea');
  function closeTextEdit(){
-  editTicket++;editPassage=null;editPane.hidden=true;thread.hidden=false;msg.hidden=false;
+  editTicket++;editPassage=null;editGenerating=false;editPane.hidden=true;thread.hidden=false;msg.hidden=false;
  }
- edit.onclick=async()=>{
+ function openTextEdit(){
   if(!writer()||!$('#wb'))return;
+  if(session.waiting||voiceBusy||voiceConversation||editGenerating){toast('Finish the current Vi request first.');return}
   const passage=writer().edit();if(!passage)return;
-  editPassage=passage;editContext=editLocation();const ticket=++editTicket;
+  if(askBox.hidden)vi.click();
+  editPassage=passage;editContext=editLocation();++editTicket;
   editPane.hidden=false;thread.hidden=true;msg.hidden=true;
   editPane.querySelector('.edit-source').textContent=passage.text;
   suggestion.value='';apply.disabled=true;
   generate.disabled=!model.value||session.waiting;
   editStatus.textContent=model.value?'Using '+model.selectedOptions[0].textContent:'Choose a model in Ask Vi first.';
- };
+  editPane.querySelector('input').focus();
+ }
+ edit.onclick=openTextEdit;window.viEditWriter=openTextEdit;
+ function updateEditModel(){
+  if(!editPassage||editPane.hidden||editGenerating)return;
+  generate.disabled=!model.value||session.waiting;
+  editStatus.textContent=model.value?'Using '+model.selectedOptions[0].textContent:'Choose a model in Ask Vi first.';
+ }
  editPane.querySelector('.edit-cancel').onclick=closeTextEdit;
  generate.onclick=async()=>{
-  if(!editPassage||!model.value||session.waiting)return;
-  const ticket=editTicket;generate.disabled=apply.disabled=true;editStatus.textContent='Writing…';
+  if(!editPassage||!model.value||session.waiting||editGenerating)return;
+  const ticket=editTicket;editGenerating=true;generate.disabled=apply.disabled=true;editStatus.textContent='Writing…';
   try{
    const r=await call('assistant-edit',{text:editPassage.text,task:editPane.querySelector('input').value,model:model.value});
    if(ticket!==editTicket)return;
    suggestion.value=r.text;apply.disabled=!r.text?.trim();editStatus.textContent='Review before applying.';
   }catch(e){if(ticket===editTicket)editStatus.textContent=e.message}
-  finally{if(ticket===editTicket)generate.disabled=!model.value||session.waiting}
+  finally{if(ticket===editTicket){editGenerating=false;generate.disabled=!model.value||session.waiting}}
  };
- suggestion.oninput=()=>{apply.disabled=!suggestion.value.trim()};
+ suggestion.oninput=()=>{apply.disabled=editGenerating||!suggestion.value.trim()};
  apply.onclick=async()=>{
-  if(!editPassage||!suggestion.value.trim())return;
+  if(!editPassage||editGenerating||!suggestion.value.trim())return;
   apply.disabled=true;
   try{await editPassage.apply(suggestion.value);closeTextEdit();toast('Text updated.')}
   catch(e){editStatus.textContent=e.message;apply.disabled=false}
@@ -3529,25 +4001,27 @@ function bindNotes(){
  const stop=makeButton('Stop',()=>{if(voiceConversation)stopConversation();pendingController?.abort();session.status='Stopped · check Logs for any action already started.';display()});
  let activeReply=null;
  function stopVoice(){
+  window.viAudio?.cancelSpeech("widget");
   if(finishVoicePlayback){const finish=finishVoicePlayback;finishVoicePlayback=null;finish(false)}
-  if(widgetAudio){widgetAudio.pause();URL.revokeObjectURL(widgetAudio.src);widgetAudio=null}
+  if(widgetAudio){widgetAudio.onerror=widgetAudio.onended=null;widgetAudio.pause();window.viAudio?.releaseVoice(widgetAudio);URL.revokeObjectURL(widgetAudio.src);widgetAudio=null}
   if(activeReply){activeReply.innerHTML=iconSvg('listen');activeReply.title='Listen';activeReply=null}
   if(session.status==='Speaking')session.status='Ready';
  }
  async function playReply(text,button){
+  if(window.viAudio.capturing())return toast("Finish recording before playing voice audio.");
   if(voiceConversation)stopConversation();
   endTalk();stopAssistantAudio();const wasActive=activeReply===button;
   ++speechTicket;speechPending=false;stopVoice();
   if(wasActive)return;
   const token=++speechTicket;activeReply=button;button.innerHTML=iconSvg('stop');button.title='Stop playback';speechPending=true;
   try{
-   const response=await fetch('/api/voice/speech',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({input:text.slice(0,20000),voice:state.voicePrefs.voices?.[model.value]||state.voices[0]||'af_heart'})});
-   if(!response.ok)throw Error('Speech synthesis unavailable.');
-   const blob=await response.blob();if(token!==speechTicket)return;
-   widgetAudio=new Audio(URL.createObjectURL(blob));speechPending=false;session.status='Speaking';mood.textContent=session.status;
-   widgetAudio.onended=()=>{stopVoice();mood.textContent=session.status};
-   await widgetAudio.play();
+   const blob=await window.viAudio.synthesize('widget',text,state.voicePrefs.voices?.[model.value]||state.voices[0]||'af_heart');
+   if(token!==speechTicket)return;
+   if(!blob){speechPending=false;stopVoice();return}
+   widgetAudio=new Audio(URL.createObjectURL(blob));viFx.track(widgetAudio,blob);speechPending=false;session.status='Speaking';display();
+   widgetAudio.onended=()=>{stopVoice();display()};
+   widgetAudio.onerror=()=>{if(token===speechTicket){stopVoice();session.status='Voice playback unavailable.';display()}};
+   await window.viAudio.startVoice(widgetAudio);
   }catch(e){if(token===speechTicket){speechPending=false;stopVoice();session.status=e.message;mood.textContent=session.status}}
  }
  let voiceConversation=false,voiceEpoch=0,finishVoicePlayback=null;
@@ -3556,21 +4030,18 @@ function bindNotes(){
   iconButtonLabel(voiceChat,'voice','Voice chat');voiceChat.setAttribute('aria-pressed','false');
   ++speechTicket;speechPending=false;stopVoice();
   if(recorder?.state==='recording'){discardRecording=true;recorder.stop()}
-  controls();
+  window.viAudio?.hold("widget-talk",false);controls();
  }
  async function speakConversation(text,epoch){
   const token=++speechTicket;
-  const r=await fetch('/api/voice/speech',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({input:text.slice(0,20000),voice:state.voicePrefs.voices?.[model.value]||state.voices[0]||'af_heart'})});
-  if(!r.ok)throw Error('Speech synthesis unavailable.');
-  const blob=await r.blob();
-  if(!voiceConversation||epoch!==voiceEpoch||token!==speechTicket)return false;
-  widgetAudio=new Audio(URL.createObjectURL(blob));session.status='Speaking';mood.textContent=session.status;
+  const blob=await window.viAudio.synthesize('widget',text,state.voicePrefs.voices?.[model.value]||state.voices[0]||'af_heart');
+  if(!blob||!voiceConversation||epoch!==voiceEpoch||token!==speechTicket)return false;
+  widgetAudio=new Audio(URL.createObjectURL(blob));viFx.track(widgetAudio,blob);session.status='Speaking';display();
   return await new Promise(resolve=>{
    finishVoicePlayback=resolve;
-   widgetAudio.onended=()=>{if(finishVoicePlayback){const finish=finishVoicePlayback;finishVoicePlayback=null;finish(true)}stopVoice();mood.textContent=session.status};
-   widgetAudio.onerror=()=>{stopVoice();mood.textContent=session.status};
-   widgetAudio.play().catch(()=>{stopVoice();mood.textContent=session.status});
+   widgetAudio.onended=()=>{if(finishVoicePlayback){const finish=finishVoicePlayback;finishVoicePlayback=null;finish(true)}stopVoice();display()};
+   widgetAudio.onerror=()=>{stopVoice();display()};
+   window.viAudio.startVoice(widgetAudio).catch(()=>{if(token===speechTicket){stopVoice();mood.textContent=session.status}});
   });
  }
  const voiceChat=makeButton('Voice chat',async()=>{
@@ -3578,7 +4049,7 @@ function bindNotes(){
   if(voiceBusy||session.waiting||!model.value||msg.value.trim()){
    toast('Choose a model and finish the current draft first.');return
   }
-  if(talkMode||state.voiceMode!=='idle')return toast('End Assistant recording first.');stopAssistantAudio();voiceConversation=true;voiceEpoch++;
+  if(talkMode||state.voiceMode!=='idle')return toast('End Assistant recording first.');stopAssistantAudio();voiceConversation=true;window.viAudio?.hold("widget-talk",true);voiceEpoch++;
   iconButtonLabel(voiceChat,'stop','End voice chat');voiceChat.setAttribute('aria-pressed','true');controls();
   await mic.onclick();
   if(!recorder&&voiceConversation)stopConversation();
@@ -3586,16 +4057,16 @@ function bindNotes(){
  iconButtonLabel(voiceChat,'voice','Voice chat');voiceChat.setAttribute('aria-pressed','false');voiceChat.title='Automatically send speech and read replies until stopped';
  const mic=makeButton('Microphone',async()=>{
   if(recorder&&recorder.state==='recording'){recorder.stop();return}
-  if(voiceBusy||state.voiceMode!=='idle'||talkMode)return;
+  if(voiceBusy||state.voiceMode!=='idle'||talkMode||window.viAudio.capturing())return;
   stopAssistantAudio();
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Microphone unavailable in this browser.');return}
-  voiceBusy=true;
+  voiceBusy=true;window.viAudio?.hold("widget-mic",true);
   const captureEpoch=voiceEpoch,autoEpoch=voiceConversation?voiceEpoch:null;
   ++speechTicket;speechPending=false;stopVoice();
   try{
    discardRecording=false;micStream=await navigator.mediaDevices.getUserMedia({audio:true});
    if(captureEpoch!==voiceEpoch||askBox.hidden||document.hidden||autoEpoch!==null&&(!voiceConversation||autoEpoch!==voiceEpoch)){
-    micStream.getTracks().forEach(t=>t.stop());micStream=null;voiceBusy=false;display();return
+    micStream.getTracks().forEach(t=>t.stop());micStream=null;voiceBusy=false;window.viAudio?.hold("widget-mic",false);display();return
    }
    const chunks=[];recorder=new MediaRecorder(micStream);
    let levelContext=null;
@@ -3604,13 +4075,23 @@ function bindNotes(){
     const level=levelContext.createAnalyser();level.fftSize=512;
     levelContext.createMediaStreamSource(micStream).connect(level);
     const current=recorder;
+    const widgetSamples=new Uint8Array(level.fftSize);
+    const widgetMeter=()=>{
+     if(current.state!=='recording'||askBox.hidden||document.hidden)return;
+     level.getByteTimeDomainData(widgetSamples);
+     let energy=0;for(const sample of widgetSamples)energy+=Math.abs(sample-128);
+     document.documentElement.style.setProperty('--vi-audio-level',String(Math.min(1,energy/widgetSamples.length/18)));
+     requestAnimationFrame(widgetMeter);
+    };
+    setTimeout(widgetMeter,0);
     setTimeout(()=>watchSpeechEnd(level,heard=>{if(!heard)discardRecording=true;if(current.state==='recording')current.stop()},()=>current.state==='recording'),0);
    }catch{if(levelContext)levelContext.close().catch(()=>{});levelContext=null}
 
-   if(captureEpoch!==voiceEpoch){levelContext?.close();micStream.getTracks().forEach(t=>t.stop());voiceBusy=false;recorder=null;display();return}
+   if(captureEpoch!==voiceEpoch){levelContext?.close();micStream.getTracks().forEach(t=>t.stop());micStream=null;voiceBusy=false;recorder=null;window.viAudio?.hold("widget-mic",false);display();return}
+   recorder.onerror=()=>{discardRecording=true;micStream?.getTracks().forEach(t=>t.stop());micStream=null;window.viAudio?.hold('widget-mic',false)};
    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
    recorder.onstop=async()=>{
-    if(levelContext)levelContext.close().catch(()=>{});micStream?.getTracks().forEach(t=>t.stop());micStream=null;iconButtonLabel(mic,'mic','Microphone');
+    if(levelContext)levelContext.close().catch(()=>{});micStream?.getTracks().forEach(t=>t.stop());micStream=null;window.viAudio?.hold('widget-mic',false);iconButtonLabel(mic,'mic','Microphone');
     if(discardRecording){voiceBusy=false;recorder=null;session.status='Ready';if(voiceConversation)stopConversation();display();return}
     session.status='Transcribing…';display();
     try{
@@ -3642,7 +4123,7 @@ function bindNotes(){
     finally{voiceBusy=false;recorder=null;display()}
    };
    recorder.start();iconButtonLabel(mic,'stop','Stop recording');session.status='Listening';display()
-  }catch(e){micStream?.getTracks().forEach(t=>t.stop());voiceBusy=false;session.status=e.message;if(voiceConversation)stopConversation();display()}
+  }catch(e){micStream?.getTracks().forEach(t=>t.stop());micStream=null;window.viAudio?.hold('widget-mic',false);voiceBusy=false;session.status=e.message;if(voiceConversation)stopConversation();display()}
  });
  iconButtonLabel(reset,'clear','Clear');iconButtonLabel(edit,'edit','Edit text');iconButtonLabel(send,'send','Send');
  reset.onclick=()=>{if(session.waiting||voiceBusy)return;stopConversation();speechTicket++;speechPending=false;stopVoice();session.turns=[];session.status='Ready';session.draft=msg.value='';display()};
@@ -3711,7 +4192,7 @@ function bindNotes(){
  globalThis.viRefreshLinked=()=>{if(session.chatId&&session.chatId===state.chat?.id&&!state.sending&&!session.waiting)adopt(state.chat)};
  reset.onclick=()=>{if(session.waiting||moving)return;stopConversation();detach()};
  window.viEndWidgetVoice=stopConversation;window.addEventListener('pagehide',stopConversation);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stopConversation()});
+
  // Controls reflect the current temporary session without touching Assistant history.
  function controls(){
   if(!widgetReady)return;
@@ -3881,6 +4362,10 @@ document.addEventListener('click',async e=>{
 },true);
 }
 async function init(){
+  if(typeof window.viCore?.track!=="function" || !window.viCore.catalog?.length){
+    window.viReportStartupError?.("Vi Core could not load. Quit the old Studio server, relaunch Vi Studio, then reload this page.");
+    return;
+  }
   bindNotes();
   const restore=sessionStorage.getItem('studio.restore');sessionStorage.removeItem('studio.restore');
   installErrorClose();
@@ -3888,11 +4373,10 @@ async function init(){
     serviceUI.boot();await welcome();
     try{viFx.boot();logWindow.boot()}catch(e){console.warn("Logs unavailable")}
     panels.boot();bindGlobal();bindWatcher();
+    window.viMusic?.boot();
     api("/api/build").then(result=>{
       if(result.build!=="vi-studio-23")throw Error();
-      const mark=document.createElement("small");
-      mark.textContent=" · Studio 3.0.27 · Core 2.2.4";
-      $(".brand span").append(mark);
+      $(".brand").title="Vi Studio · Dashboard";
     }).catch(()=>toast("Restart Vi Studio to load R2.3."));
     render();
     if(restore&&restore!=='dashboard')Array.from(document.querySelectorAll('.nav-item')).find(b=>b.dataset.route===restore)?.click();
@@ -4046,7 +4530,6 @@ init().catch(error=>window.viReportStartupError?.(error));
 if(window.__viGm)return;window.__viGm=true;
 const PACK={"name":"Star Wars","era_default":"Rebellion era: the Empire rules, the Rebellion is small and hunted.","attributes":[{"id":"might","name":"Might"},{"id":"reflex","name":"Reflex"},{"id":"grit","name":"Grit"},{"id":"wits","name":"Wits"},{"id":"insight","name":"Insight"},{"id":"presence","name":"Presence"}],"attribute_array":[3,2,1,1,0,-1],"skills":[{"id":"blasters","name":"Blasters","attr":"reflex"},{"id":"melee","name":"Melee","attr":"might"},{"id":"piloting","name":"Piloting","attr":"reflex"},{"id":"stealth","name":"Stealth","attr":"reflex"},{"id":"tech","name":"Tech","attr":"wits"},{"id":"medicine","name":"Medicine","attr":"wits"},{"id":"survival","name":"Survival","attr":"grit"},{"id":"persuasion","name":"Persuasion","attr":"presence"},{"id":"deception","name":"Deception","attr":"presence"},{"id":"perception","name":"Perception","attr":"insight"},{"id":"streetwise","name":"Streetwise","attr":"wits"},{"id":"lore","name":"Lore","attr":"wits"},{"id":"force","name":"The Force","attr":"insight"}],"dc":{"easy":8,"routine":10,"moderate":12,"hard":15,"very_hard":18,"heroic":21},"derived":{"vitality_base":12,"vitality_per_grit":2,"guard_base":10},"start_credits":200,"meters":[{"id":"light_dark","name":"Light and dark","min":-5,"max":5,"start":0,"low":"Dark","high":"Light"},{"id":"attention","name":"Imperial attention","min":0,"max":5,"start":0}],"force":{"trait":"force_sensitive","pool":3},"archetypes":[{"id":"smuggler","name":"Smuggler","summary":"A pilot with a past and a fast ship.","skill_ranks":{"piloting":2,"deception":1,"streetwise":1,"blasters":1},"gear":["blaster_pistol","comlink","padded_vest"],"trait":{"id":"always_an_exit","name":"Always an exit","text":"Once per scene the GM offers a way out of a bad spot, for a price."}},{"id":"bounty_hunter","name":"Bounty hunter","summary":"Tracks people for pay, with or without a badge.","skill_ranks":{"blasters":2,"survival":1,"perception":1,"streetwise":1},"gear":["blaster_rifle","vibroknife","comlink"],"trait":{"id":"patient_hunter","name":"Patient hunter","text":"Gain a clear lead when tracking a target you have studied."}},{"id":"rebel_operative","name":"Rebel operative","summary":"Quiet work for a hunted cause.","skill_ranks":{"stealth":2,"deception":1,"tech":1,"blasters":1},"gear":["blaster_pistol","datapad","comlink"],"trait":{"id":"cell_contact","name":"Cell contact","text":"The Rebellion has a contact on most worlds, who may help or be watched."}},{"id":"mechanic","name":"Mechanic","summary":"Keeps ships and droids alive on scrap and stubbornness.","skill_ranks":{"tech":3,"piloting":1,"lore":1},"gear":["toolkit","datapad","vibroknife"],"trait":{"id":"jury_rig","name":"Jury-rig","text":"Can attempt repairs with almost nothing, at a harder difficulty."}},{"id":"envoy","name":"Envoy","summary":"Talks for a living, in rooms where mistakes are fatal.","skill_ranks":{"persuasion":3,"lore":1,"perception":1},"gear":["datapad","comlink","padded_vest"],"trait":{"id":"silver_tongue","name":"Silver tongue","text":"Gain a clear lead when negotiating with someone who wants to be convinced."}},{"id":"hidden_adept","name":"Hidden adept","summary":"Force-sensitive and hiding it from an Empire that hunts them.","skill_ranks":{"force":2,"melee":1,"perception":1,"persuasion":1},"gear":["vibroknife","comlink"],"trait":{"id":"force_sensitive","name":"Force-sensitive","text":"Has a Force pool and access to the Force powers. Using them openly raises Imperial attention."}}],"items":[{"id":"blaster_pistol","name":"Blaster pistol","kind":"weapon","cost":150},{"id":"blaster_rifle","name":"Blaster rifle","kind":"weapon","cost":300},{"id":"vibroknife","name":"Vibroknife","kind":"weapon","cost":80},{"id":"lightsaber","name":"Lightsaber","kind":"weapon","cost":null},{"id":"padded_vest","name":"Padded vest","kind":"armor","cost":100,"guard":1},{"id":"combat_armor","name":"Combat armor","kind":"armor","cost":350,"guard":2},{"id":"comlink","name":"Comlink","kind":"gear","cost":25},{"id":"datapad","name":"Datapad","kind":"gear","cost":60},{"id":"toolkit","name":"Toolkit","kind":"gear","cost":90},{"id":"medpac","name":"Medpac","kind":"consumable","cost":50}],"scenario_seeds":[{"id":"cold_cargo","title":"Cold cargo","text":"A sealed crate that is warm to the touch and slightly too heavy. The buyer is late; someone else is on time."},{"id":"quiet_beacon","title":"The quiet beacon","text":"A dead cell's distress beacon switches on after two years of silence. Nobody who answered it last time came back."},{"id":"tarvos_debt","title":"Debt on Tarvos Station","text":"A debt you did not make comes due at a trading station where every door has a camera."}]};
 const KEY='vi-studio-gm-v1';
-const gmVersion='<span class="gm-version" data-gm-version="15.1.2">GM 15.1.2</span>';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fmt=n=>(n>0?'+':'')+n;
@@ -4129,25 +4612,59 @@ const tones=[['epic','Epic'],['dark','Dark'],['light','Light']];
 const durations=[['oneshot','One-shot · ~15 min'],['campaign','Campaign']];
 const worldOf=c=>worlds[c.setup?.world] || worlds.starwars;
 const gameState=c=>c.worldState || {location:'',objective:'',npcs:[],factions:[],keys:[],clock:0};
-const latest=()=>S.campaigns.find(c=>c.id===S.current) || S.campaigns[0];
+const activeCampaigns=()=>S.campaigns.filter(c=>!c.archivedAt);
+function campaignDate(c){
+ return Math.max(0,...[c.lastPlayedAt,c.created,c.scene?.at(-1)?.t,c.hostTurns?.at(-1)?.t,c.journal?.[0]?.t].filter(t=>Number.isFinite(t)&&t>0&&t<8640000000000000));
+}
+const latest=()=>activeCampaigns().slice().sort((a,b)=>campaignDate(b)-campaignDate(a))[0];
+function campaignDateLabel(c){const t=campaignDate(c);return t?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(t):'Date not recorded'}
+const gmPrefs={provider:['auto','ollama','gemini'],language:['English','Français'],speech:['manual','off']};
+function gmPreference(key){try{const v=localStorage.getItem('vi.gm.default.'+key);if(gmPrefs[key].includes(v))return v}catch{}return gmPrefs[key][0]}
+const newGMAnswers=()=>({language:gmPreference('language'),provider:gmPreference('provider')});
+function gmIcon(name){
+ const paths={export:'M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5',import:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',settings:'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6',add:'M12 4v16M4 12h16',folder:'M3 7h7l2 3h9v10H3z',file:'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6',book:'M12 6Q7 3 3 5v15q4-2 9 1 5-3 9-1V5q-4-2-9 1v15',right:'m10 5 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',listen:'M3 10v4h4l5 4V6l-5 4H3zm13-1a5 5 0 0 1 0 6m2-8a8 8 0 0 1 0 10',stop:'M6 6h12v12H6z'};
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(paths[name]||'')+'"/></svg>';
+}
+function gmCover(value){return typeof value==='string'&&value.length<=180000&&/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(value)?'<img alt="" class="gm-cover" src="'+value+'">':''}
+function coverField(x){
+ return '<label>Cover image (optional) · JPEG or PNG<input type="file" data-setting-cover accept="image/jpeg,image/png"></label>'+
+ (gmCover(x.cover)?'<div class="gm-cover-edit">'+gmCover(x.cover)+libraryButton('remove-cover','','Remove cover')+'</div>':'');
+}
+async function readCover(x,file){
+ if(!file||ui.uploading)return;
+ ui.uploading=true;
+ try{
+  if(!['image/jpeg','image/png'].includes(file.type)||file.size>8*1024*1024)throw Error();
+  const bitmap=await createImageBitmap(file);
+  try{
+   const scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));
+   const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bitmap.width*scale));cv.height=Math.max(1,Math.round(bitmap.height*scale));
+   const ctx=cv.getContext('2d');ctx.fillStyle='#101b28';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(bitmap,0,0,cv.width,cv.height);
+   const image=cv.toDataURL('image/jpeg',.72);if(!gmCover(image))throw Error();
+   x.cover=image;ui.msg=null;
+  }finally{bitmap.close()}
+ }catch{ui.msg={bad:1,t:'Choose a readable JPEG or PNG under 8 MB.'}}
+ finally{ui.uploading=false;render()}
+}
 function useWorld(id){
  const prefs=changes(id);
  if(prefs.name)Object.assign(quick,{tone:prefs.tone,duration:prefs.duration,lines:prefs.lines,veils:prefs.veils});
 }
 let selectedDefaults=false;
-function worldMenuOptions(){
- const custom=settingsList().filter(x=>!stock(x.id)).map(x=>[x.id,x.name]);
- return [['scifi','Sci-fi'],['mystery','Mystery'],['horror','Horror'],['custom','Custom settings'],...custom];
-}
-function launchBar(){if(!selectedDefaults){useWorld(quick.world);selectedDefaults=true}if(!worldMenuOptions().some(row=>row[0]===quick.world))quick.world='scifi';
-  return '<section class="gm-card gm-launch" aria-label="Quick launch">'+
-    '<label>World<select data-quick="world">'+opt(worldMenuOptions(),quick.world) + '</select></label>'+
-    '<label>Tone<select data-quick="tone">'+opt(tones,quick.tone)+'</select></label>'+
-    '<label>Length<select data-quick="duration">'+opt(durations,quick.duration)+'</select></label>'+
-    '<button class="gm-btn primary" data-act="new">New adventure</button><button class="gm-btn" data-act="add-setting">+ Add setting</button>'+
-    '<div class="gm-row gm-game-files">'+(latest()?'<button class="gm-btn" data-act="resume">Resume last session</button>':'')+
-    '<button class="gm-btn" data-act="export-game"'+disabled(!S.campaigns.length)+'>Export game</button><button class="gm-btn" data-act="import">Import game</button><input type="file" data-file accept="application/json,text/markdown,.json,.md,.markdown" hidden></div>' +
-    '</section>';
+function launchBar(){
+ if(!selectedDefaults){useWorld(quick.world);selectedDefaults=true}
+ const choices=worldOptions();
+ if(!choices.some(row=>row[0]===quick.world))quick.world=choices[0]?.[0]||'custom';
+ return '<section class="gm-card gm-launch" aria-label="Game settings"><h3>Game settings</h3>'+
+ '<label>Setting<select data-quick="world">'+opt(choices,quick.world)+'</select></label>'+
+ '<div class="gm-row gm-launch-pair"><label>Tone<select data-quick="tone">'+opt(tones,quick.tone)+'</select></label>'+
+ '<label>Length<select data-quick="duration">'+opt(durations,quick.duration)+'</select></label></div>'+
+ '<label>Default narrator<select data-gm-default="provider">'+opt([['auto','Auto'],['ollama','Local · Ollama'],['gemini','Cloud · Open WebUI']],gmPreference('provider'))+'</select></label>'+
+ '<label>Default language<select data-gm-default="language">'+opt(gmPrefs.language.map(v=>[v,v]),gmPreference('language'))+'</select></label>'+
+ gmProfilePicker(false)+'<label>Auto routing<select data-gm-routing>'+opt([['cloud','Cloud first'],['local','Local first'],['local-only','Local only']],gmAutoOrder())+'</select></label>'+
+ '<label>Narration audio<select data-gm-default="speech">'+opt([['manual','Read aloud on demand'],['off','Disabled']],gmPreference('speech'))+'</select></label>'+
+ '<small class="gm-muted">Narrator and language defaults apply to new games. Profile, routing and audio are global. Choose the model and rules in your campaign.</small>'+
+ '</section>';
 }
 const eras=[
  ['Old Republic','From the Mandalorian advance to a fragile peace with the Sith, wars divide the Jedi and turn yesterday’s allies into enemies.'],
@@ -4350,7 +4867,7 @@ function editorView(){
   ${x.roles.length>1?'<button class="gm-btn" data-act="remove-job" data-id="'+i+'">Remove class</button>':''}</fieldset>`;
  };
  return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>${x.id?'Edit setting':'Add setting'}</h2>${x.id?'':libraryButton('instant','','Quick setting')}</div>
- <div class="gm-setting-grid"><section class="gm-card gm-form"><h3>World</h3>${['name','period','description','stakes','opening','origins','money'].map(field).join('')}</section>
+ <div class="gm-setting-grid"><section class="gm-card gm-form"><h3>World</h3>${['name','period','description','stakes','opening','origins','money'].map(field).join('')}${coverField(x)}</section>
  <section class="gm-card gm-form"><h3>Rules & pacing</h3>
  <div class="gm-row">${select('system','Dice',Object.entries(narrativeModes).map(([id,v])=>[id,v[0]]))}${select('level','Default difficulty',Object.entries(systems[x.system].dc).map(([k,v])=>[k,dcLabel(k)+' · '+v]))}${select('cost','HP lost on failure',[0,1,2,3].map(n=>[n,String(n)]))}</div>
  <small>${systems[x.system].rules} The HP cost applies to player story checks only.</small>
@@ -4367,7 +4884,7 @@ function validSetting(x){
 const entries=t=>t.split(',').map(x=>x.trim()).filter(Boolean);
 function startSetting(x){
  const setting=cloneData(x);
- ui.hero={world:'custom',setting,system:x.system,name:'',arch:'job0',era:[x.name,x.period||'Custom adventure',x.description],species:entries(x.origins)[0]||'Human',answers:{period:x.period||'Custom adventure',provider:'auto',language:'English',tone:setting.tone||quick.tone,duration:setting.duration||quick.duration}};
+ ui.hero={world:'custom',setting,system:x.system,name:'',arch:'job0',era:[x.name,x.period||'Custom adventure',x.description],species:entries(x.origins)[0]||'Human',answers:{...newGMAnswers(),period:x.period||'Custom adventure',tone:setting.tone||quick.tone,duration:setting.duration||quick.duration}};
  ui.view='new';ui.express=false;render();
 }
 function jobList(f){
@@ -4561,8 +5078,8 @@ const tile=(kind,i)=>`<article class="gm-card gm-sortable" draggable="true" tabi
 const libraryButton=(act,id,label)=>`<button class="gm-btn${label==='New Game'?' primary':''}" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
 function presets(){
  const hidden=gmCards.filter(([id])=>changes(id).hidden);
- return '<div class="gm-list gm-suggestions">'+cards().map((x,i)=>tile('world',i)+
- `<h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+narrativeModes[x.system][0]+'</small>'}<p>${esc(x.description.slice(0,240))}</p><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
+ return '<div class="gm-list gm-suggestions gm-setting-list">'+cards().map((x,i)=>tile('world',i)+
+ `<div class="gm-setting-art gm-world-${esc(x.id)}">${gmCover(x.cover)||gmIcon('book')}</div><div class="gm-setting-copy"><h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+(narrativeModes[x.system]?.[0]||'Custom rules')+'</small>'}<p>${esc(x.description.slice(0,240))}</p></div><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
  (hidden.length?'<details class="gm-card"><summary>Restore built-in settings</summary><div class="gm-row">'+hidden.map(([id,name])=>libraryButton('restore-stock',id,esc(changes(id).name||name))).join('')+'</div></details>':'');
 }
 function inputFor(k,label,max=160,multi=false,hint=''){
@@ -4581,7 +5098,7 @@ function draftView(){
  inputFor('character','Character or group name',60)+inputFor('bio','Biography',1200,true)+(ui.view==='runEdit'?pickFor('gender','Gender',genders)+
  '<div>'+portrait(x.photo)+'<label>Portrait · JPEG / PNG<input type="file" accept="image/jpeg,image/png" data-edit-photo></label><button class="gm-btn" data-act="remove-photo">Remove portrait</button></div>':'')+inputFor('location','Current location',240)+inputFor('objective','Active objective',400))+
  inputFor('rules','Narrator instructions & house rules',1500,true,'Story guidance. The existing dice system stays active.')+
- '<div class="gm-row">'+pickFor('tone','Tone',tones)+pickFor('duration','Length',durations)+'</div>'+(stockMode?atlasField(x):'')+
+ '<div class="gm-row">'+pickFor('tone','Tone',tones)+pickFor('duration','Length',durations)+'</div>'+(stockMode?coverField(x)+atlasField(x):'')+
  (stockMode?'<small>These defaults apply to new games. Original eras, classes and dice stay available.</small><div class="gm-row">'+libraryButton('branch-stock',x.id,'Create custom variant')+libraryButton('reset-stock',x.id,'Reset defaults')+'</div>':'<small>Updates future turns. Past scenes and rolls stay unchanged.</small>');
  return `<div class="gm-top">${libraryButton(q?'full-form':'home','',q?'← Add setting':'← Campaigns')}<h2>${q?'Quick setting':stockMode?'Edit setting':'Edit campaign'}</h2></div><section class="gm-form gm-card gm-draft">${content}${msg()}<div class="gm-row"><button class="gm-btn primary" data-act="commit-draft">${q?'Start adventure':'Save changes'}</button>${q?libraryButton('expand-quick','','Continue in full editor'):''}</div></section>`
 }
@@ -4598,7 +5115,7 @@ function quickGame(x){
 function catalogAction(a,id){
  const x=ui.draft;
  if(a==='instant'){
-  ui.draft={context:ui.template.description,party:'',atmosphere:'',provider:'auto',language:'English'};ui.view='instant'
+  ui.draft={context:ui.template.description,party:'',atmosphere:'',...newGMAnswers()};ui.view='instant'
  }else if(a==='full-form'||a==='expand-quick'){
   if(a==='expand-quick'){
    ui.template.description=[x.context,x.atmosphere].filter(Boolean).join('\n').slice(0,1600);
@@ -4611,7 +5128,7 @@ function catalogAction(a,id){
   ui.draft={id,name,description,opening:'',rules:'',tone:'epic',duration:'campaign',lines:'',veils:'',...(a==='edit-stock'?changes(id):{})};ui.view='stock'
  }else if(a==='branch-stock'){
   const {name,description,rules,opening,tone,duration,lines,veils}=x;
-  ui.template={...newSetting(),atlasKey:x.atlasKey,atlasName:x.atlasName,name:(name+' variant').slice(0,60),description,rules,opening,tone,duration,lines,veils};ui.view='setting'
+  ui.template={...newSetting(),atlasKey:x.atlasKey,atlasName:x.atlasName,cover:x.cover,name:(name+' variant').slice(0,60),description,rules,opening,tone,duration,lines,veils};ui.view='setting'
  }else if(a==='hide-stock'||a==='restore-stock'){
   if(a==='hide-stock'&&!gmConfirm('Hide setting','Remove this setting from Game Master? Existing campaigns remain playable. You can restore the setting later.'))return;
   if(saveStock(id,{...changes(id),hidden:a==='hide-stock'})&&quick.world===id)quick.world='custom';
@@ -4787,7 +5304,7 @@ function launchCampaign(setup,sheet){
   S.campaigns.unshift(camp);
   S.current=camp.id;
   ui.view='play';
-  ui.panel=null;
+  ui.panel=null;ui.rightPanel=null;
   ui.showLog=false;
   save('Create campaign');
   return camp;
@@ -4843,13 +5360,38 @@ function worldPanel(c){
     '<h4>NPCs</h4>'+(st.npcs.map(n=>'<p><b>'+esc(n.name)+'</b> · '+esc(n.attitude||'Unknown')+'<br>'+esc(n.goal||'')+'</p>').join('') || '<p>None encountered</p>')+'<button class="gm-btn" data-act="npc-roster">NPC relationships</button>'+
     '</section>';
 }
-let campaignsExpanded=true;
+let gameSettingsExpanded=false;
+let campaignsExpanded=true,archivesExpanded=false,settingsExpanded=true;
+function campaignSummary(c){
+ const turns=hosted(c)?(c.hostTurns||[]).length:(c.scene||[]).length;
+ return esc(c.sheet.name)+' · '+esc(classOf(c.sheet).name)+' · '+turns+' '+(turns===1?'turn':'turns');
+}
+function campaignArt(c){
+ const image=portrait(c.sheet.photo);
+ return '<div class="gm-campaign-art">'+(image||gmIcon('file'))+'</div>';
+}
+function campaignCard(c,i){
+ const archived=!!c.archivedAt;
+ return tile('run',i)+campaignArt(c)+'<div class="gm-campaign-copy"><h3>'+esc(c.name)+'</h3><p class="gm-muted">'+campaignSummary(c)+'</p><p class="gm-campaign-date">'+esc(campaignDateLabel(c))+'</p></div>'+
+ '<div class="gm-row">'+(archived?libraryButton('restore-run',c.id,'Restore'):libraryButton('open',c.id,'Continue'))+
+ '<details class="gm-card-options"><summary aria-label="Campaign options" title="Campaign options">⋯</summary><div>'+libraryButton('edit-run',c.id,'Edit')+
+ (archived?'':libraryButton('archive-run',c.id,'Archive'))+libraryButton('del',c.id,'Delete')+'</div></details></div></article>';
+}
 function vHome(){
-  return '<div class="gm-head"><h2>Game Master</h2>'+gmVersion+'</div>'+launchBar()+presets()+msg()+
-  '<details class="gm-campaigns" data-campaigns '+(campaignsExpanded?'open':'')+'><summary>My campaigns · '+S.campaigns.length+'</summary><div class="gm-campaign-grid">'+(S.campaigns.map((c,i)=>tile('run',i)+'<h3>'+esc(c.name)+'</h3><p>'+esc(campaignMood(c))+'</p><p class="gm-muted">'+esc(c.sheet.name)+', '+esc(classOf(c.sheet).name)+' · '+c.journal.length+' journal entries</p>'+
-    '<div class="gm-row"><button class="gm-btn primary" data-act="open" data-id="'+esc(c.id)+'">Continue</button><details class="gm-card-options"><summary aria-label="Campaign options">⋯</summary><div>'+libraryButton('edit-run',c.id,'Edit')+libraryButton('del',c.id,'Delete')+'</div></details></div></article>').join('')||
-    '<p class="gm-muted">No campaign yet. Create one to build your character and start playing.</p>')+'</div></details>'+
-  ''}
+ const last=latest(),active=activeCampaigns(),archived=S.campaigns.filter(c=>c.archivedAt);
+ return '<header class="gm-home-head"><h1>Game Master</h1><div class="gm-row gm-game-files">'+
+ '<button class="gm-btn" data-act="export-game" aria-label="Export" title="Export"'+disabled(!S.campaigns.length)+'>'+gmIcon('export')+'</button>'+
+ '<button class="gm-btn" data-act="import" aria-label="Import" title="Import">'+gmIcon('import')+'</button><input type="file" data-file accept="application/json,text/markdown,.json,.md,.markdown" hidden>'+
+ '<details class="gm-settings-menu" data-game-settings '+(gameSettingsExpanded?'open':'')+'><summary class="gm-btn">'+gmIcon('settings')+'<span>Game settings</span>'+gmIcon('down')+'</summary>'+launchBar()+'</details><button class="gm-btn primary" data-act="new">'+gmIcon('add')+'<span>New campaign</span></button></div></header>'+msg()+
+ '<div class="gm-home-grid"><div class="gm-home-main"><section class="gm-last"><h2>Last played</h2>'+
+ (last?'<article class="gm-card gm-resume-card">'+campaignArt(last)+'<div class="gm-resume-copy"><h3>'+esc(last.name)+'</h3><p class="gm-muted">'+campaignSummary(last)+'</p><p>'+esc(readableScene(last.scene?.at(-1)?.narration||last.hostTurns?.at(-1)?.narration).replace(/\s+/g,' ').slice(0,180)||gameState(last).objective||'Ready for the next turn.')+'</p><small>'+esc(campaignDateLabel(last))+'</small></div><button class="gm-btn primary" data-act="resume">Resume '+gmIcon('right')+'</button></article>':
+ '<div class="gm-card gm-empty"><p>No campaign played yet.</p><span>Choose a setting to begin.</span></div>')+'</section>'+
+ '<details class="gm-campaigns" data-campaigns '+(campaignsExpanded?'open':'')+'><summary>Saved campaigns <span>'+active.length+'</span></summary><div class="gm-campaign-grid">'+
+ (S.campaigns.map((c,i)=>!c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No saved campaigns.</p>')+'</div></details>'+
+ '<details class="gm-campaigns gm-archives" data-archives '+(archivesExpanded?'open':'')+'><summary>Archived campaigns <span>'+archived.length+'</span></summary><div class="gm-campaign-grid">'+
+ (S.campaigns.map((c,i)=>c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No archived campaigns.</p>')+'</div></details></div>'+
+ '<aside class="gm-home-settings"><details class="gm-settings-fold" data-settings-fold '+(settingsExpanded?'open':'')+'><summary>Games <span>'+cards().length+'</span></summary><button class="gm-btn gm-wide" data-act="add-setting">'+gmIcon('add')+'<span>Add game</span></button>'+presets()+'</details></aside></div>';
+}
 function vNew(){
   if(ui.hero) return creation();
   if(ui.express) return '<div class="gm-head"><h2>New Game</h2><p>'+esc(worlds[quick.world][0])+'</p></div>'+
@@ -4959,7 +5501,10 @@ async function sceneRequest(data,fallback=false){
   }
 }
 const disabled = value => value ? ' disabled' : '';
-const viewTabs = {history:'History',character:'Character', npcs:'NPCs', inventory:'Inventory', map:'Map', cheats:'Cheats'};
+const viewTabs = {character:'Character',inventory:'Inventory',npcs:'NPCs',cheats:'Cheats & checks',map:'Map',history:'History'};
+const rightTab=id=>['map','history'].includes(id);
+const activeLeft=()=>ui.panel||(root?.clientWidth<960?'closed':'character');
+const activeRight=()=>ui.rightPanel||(root?.clientWidth<960?'closed':'map');
 const drafts = new Map();
 
 function campaignDraft(c){
@@ -5031,8 +5576,8 @@ function logView(c){
   const visible=events.filter(e=>filter==='all'||e.kind===filter);
   const rows=visible.map(e=>`<li class="gm-kind-${esc(e.kind)} deg-${esc(e.degree||'')}"><time>${new Date(e.t).toTimeString().slice(0,5)}</time><span><b>${esc(e.kind==='roll'?(e.actor||c.sheet.name):e.kind==='decision'?'Decision':e.kind==='damage'?'Damage':e.kind==='event'?'World':e.kind==='scene'?'Narration':e.kind==='direction'?'Director':'Note')}</b> · ${esc(e.text)}</span></li>`).join('');
   return `<section class="gm-card gm-ledger"><h3>Journal</h3><label>Filter <select data-journal-filter aria-label="Filter journal">${opt(journalFilters,filter)}</select></label><ol class="gm-log" role="log" tabindex="0">${rows||'<li>No entries in this view.</li>'}</ol>
-    <div class="gm-row gm-note"><textarea data-j data-gm-draft="note" rows="1" placeholder="Add a note…">${esc(campaignDraft(c).note||'')}</textarea><button class="gm-btn" data-act="note">Add</button></div>
-    <div class="gm-row gm-note gm-direct"><textarea data-gm-draft="director" rows="2" maxlength="1600" placeholder="Instructions">${esc(campaignDraft(c).director||'')}</textarea><button class="gm-btn" data-act="direct">Queue</button></div>
+    <div class="gm-row gm-note"><textarea data-j data-gm-draft="note" rows="1" aria-label="Journal note" placeholder="Add a note…">${esc(campaignDraft(c).note||'')}</textarea><button class="gm-btn" data-act="note">Add</button></div>
+    <div class="gm-row gm-note gm-direct"><textarea data-gm-draft="director" rows="2" maxlength="1600" aria-label="Director instructions" placeholder="Instructions">${esc(campaignDraft(c).director||'')}</textarea><button class="gm-btn" data-act="direct">Queue</button></div>
     ${c.directorQueue?.length?'<div class="gm-direct-queue">'+c.directorQueue.map((v,i)=>'<p>'+esc(v)+' <button class="gm-btn" data-act="unqueue" data-index="'+i+'">Remove</button></p>').join('')+'</div>':''}</section>`;
 }
 const actionRules=[
@@ -5608,7 +6153,7 @@ async function discoverMaps(c){
   const ids=['session:'+c.id,defaults.atlasKey,...(mapName(c)==='Galaxy Map'?[galaxyKey(c)]:[])].filter(Boolean);
   const found=[];
   for(const id of new Set(ids)){const file=await galaxyImage(id);if(file)found.push({id,type:mapName(c),name:file.name})}
-  if(!c.maps&&S.campaigns.includes(c)){c.maps=found;if(save()&&cur()===c&&ui.panel==='map')render();else if(!save())delete c.maps}
+  if(!c.maps&&S.campaigns.includes(c)){c.maps=found;if(!save())delete c.maps;else if(cur()===c&&ui.view==='play'&&activeRight()==='map')render()}
  }catch{gmLog('Map library · Could not load existing maps')}
  finally{mapMigrations.delete(c.id)}
 }
@@ -5780,7 +6325,7 @@ async function openGalaxy(c,initialId){
  type.replaceChildren(...kinds.map(k=>new Option(k,k)));
  type.onchange=()=>refresh();list.onchange=display;
  dialog.querySelector('button').onclick=()=>dialog.close();
- dialog.onclose=()=>{seq++;clear();dialog.remove()};
+ dialog.onclose=()=>{seq++;clear();dialog.remove();if(root?.isConnected&&cur()===c&&ui.view==='play'&&activeRight()==='map')render()};
  input.onchange=async()=>{
   const file=input.files[0];input.value='';if(!file)return;
   const kind=type.value;input.disabled=type.disabled=true;
@@ -6104,6 +6649,8 @@ function rulesDescription(c){
  return (descriptions[key]||'Use the campaign difficulty and skill settings.')+(c.setup?.setting?.rules?'\nSetting guidance · '+c.setup.setting.rules:'');
 }
 function rulesText(c){return esc(rulesDescription(c)).replace(/\n/g,'<br>')}
+let gmSpeechEpoch=null;
+function stopGMSpeech(){if(gmSpeechEpoch!==null&&gmSpeechEpoch===playbackEpoch)stopAssistantAudio();gmSpeechEpoch=null}
 function sceneView(c){
   if(hosted(c))return hostView(c)+manualHostForm(c);
   const story=c.scene || [];
@@ -6119,7 +6666,8 @@ function sceneView(c){
   const formula=checkInfo&&isDn(c.sheet.system)?(c.sheet.system==='ad2'&&!weapon(checkInfo.skill)?'d20 ≤ ':'d20 '+fmt(checkInfo.npc?3:mod(c.sheet,checkInfo.skill))+' ≥ '):checkInfo&&system?(system.die===6?'2d6':system.die===12&&!checkInfo.npc&&c.sheet.skills[checkInfo.skill]?'d12 + d6':'d'+system.die)+' '+fmt(checkInfo.npc?3:mod(c.sheet,checkInfo.skill))+' · ':'';
   const recap=c.recap?'<p class="gm-recap">'+esc(readableScene(c.recap))+'</p>':'';
   const checkBanner=checkInfo?'<div class="gm-check"><b>'+esc(checkInfo.npc || c.sheet.name)+' · '+esc(checks(c).find(sk=>sk.id===checkInfo.skill)?.name)+' · '+formula+(isDn(c.sheet.system)?diceTarget(c.sheet,checkInfo.skill,checkInfo.dc,checkInfo.npc):'DC '+(systems[c.sheet.system]?.dc||PACK.dc)[checkInfo.dc])+'</b> · '+esc(checkInfo.stakes)+(c.sheet.system==='dd5'?'<select data-r="mode" aria-label="Story roll mode">'+opt([['','Normal'],['adv','Advantage'],['dis','Disadvantage']],ui.mode)+'</select>':'')+' <button class="gm-btn primary" data-act="story-roll"'+disabled(ui.busy || waiting)+'>Roll check</button>'+(checkInfo.action?'<button class="gm-btn" data-act="cancel-test"'+disabled(ui.busy)+'>Cancel</button>':'')+'</div>':'';
-  const storyActions='<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules" aria-expanded="'+Boolean(ui.rules)+'" aria-controls="gm-rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting || ui.busy)+'>Pause</button><button class="gm-btn" data-act="rewind" title="Rewind the last narration and keep dice rolls"'+disabled(!last?.previousState || waiting || ui.busy || c.intent || c.resolved)+'>Rewind</button><button class="gm-btn gm-export-action" data-act="episode">Export Markdown</button></div>';
+  const speech=last&&gmPreference('speech')==='manual'?'<button class="gm-btn gm-icon-btn" data-act="read-scene" aria-label="Read latest scene aloud" title="Read latest scene aloud">'+gmIcon('listen')+'</button><button class="gm-btn gm-icon-btn" data-act="stop-scene" aria-label="Stop narration audio" title="Stop narration audio">'+gmIcon('stop')+'</button>':'';
+  const storyActions='<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules" aria-expanded="'+Boolean(ui.rules)+'" aria-controls="gm-rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting || ui.busy)+'>Pause</button><button class="gm-btn" data-act="rewind" title="Rewind the last narration and keep dice rolls"'+disabled(!last?.previousState || waiting || ui.busy || c.intent || c.resolved)+'>Rewind</button><button class="gm-btn gm-export-action" data-act="episode">Export Markdown</button>'+speech+'</div>';
   const turns=story.slice(-6).map(turn=>'<div class="gm-turn">'+
     (turn.action?'<p class="gm-action">'+esc(turn.action)+'</p>':'')+
     '<p class="gm-narration">'+esc(readableScene(turn.narration)).replace(/\*([^*]+)\*/g,'<em>$1</em>')+'</p>'+ (turn.dialogue || []).map(line=>'<blockquote><strong>'+esc(line.npc.replace(/^world\.npcs\./i,''))+'</strong><p>'+esc(readableScene(line.line))+'</p></blockquote>').join('')+'</div>').join('');
@@ -6135,8 +6683,8 @@ function sceneView(c){
     '<div class="gm-row"><button type="button" class="gm-btn" data-act="undo-action" title="Undo the last action and its consequences. Cancel any planned action first."'+disabled(waiting || ui.busy || c.intent || !c.undoSteps?.length)+'>↶ Undo action</button><button type="button" class="gm-btn" data-act="continue-story" title="Continue the scene without taking an action"'+disabled(!canPlay||!last)+'>Continue</button></div>'+
     checkBanner+combatPanel(c)+(c.sheet.hp===0?'<p class="gm-err">Incapacitated · recover vitality in Cheats before acting.</p>':'')+
     (last&&!localTurn&&last.choices?.length?'<div class="gm-choices" aria-label="Suggested actions">'+last.choices.map((choice,i)=>
-      '<button class="gm-btn" data-act="choice" data-index="'+i+'"'+disabled(!canPlay)+'>'+esc(choice)+'</button>').join('')+'</div>':'')+
-    '<div class="gm-row gm-note"><textarea data-gm-draft="action" aria-label="Free action" title="Enter to play · Shift+Enter for a new line" rows="2" maxlength="1600" '+(opening?'hidden disabled':'')+' placeholder="What do you do?">'+esc(draft.action || '')+'</textarea>'+
+      '<button class="gm-btn" data-act="choice" data-index="'+i+'"'+disabled(!canPlay)+'><span class="gm-choice-key" aria-hidden="true">'+(i+1)+'</span><span>'+esc(choice)+'</span></button>').join('')+'</div>':'')+
+    '<div class="gm-row gm-note gm-action-bar"><textarea data-gm-draft="action" aria-label="Free action" title="Enter to play · Shift+Enter for a new line" rows="2" maxlength="1600" '+(opening?'hidden disabled':'')+' placeholder="What do you do?">'+esc(draft.action || '')+'</textarea>'+
     '<button class="gm-btn primary" data-act="play"'+disabled(!canPlay)+'>'+
     (waiting?'GM is writing…':last?'Play action':opening?'Generate introduction':'Start scene')+'</button>'+
     (last&&!localTurn?'<button class="gm-btn" data-act="delay"'+disabled(!canPlay)+'>Wait · +1 tension</button>':'')+'</div></section>';
@@ -6270,16 +6818,13 @@ function splitter(side){
 }
 function sizePanels(grid){
  if(!grid || !grid.clientWidth)return;
- const w=grid.clientWidth, right=w>=960 && grid.classList.contains('has-panel');
- const minL=w<960?176:205,minR=right?230:0;
- const space=w-(right?428:Math.min(414,w-200));
+ const w=grid.clientWidth, leftOn=!grid.classList.contains('gm-no-character'),rightOn=!grid.classList.contains('gm-no-world');
+ const minL=leftOn?205:0,minR=rightOn?230:0;
+ const space=Math.max(minL+minR,w-440);
  const clamp=(v,min,max)=>Math.round(Math.max(min,Math.min(v,max)));
- const left=clamp(widths.left??w*(right ? .22 : w<960 ? .30 : .24),minL,space-minR);
- const r=right?clamp(widths.right??Math.max(246,w*.25),minR,space-left):0;
- const narrowMax=Math.max(0,w-(w<610?14:left+28));
- const narrowMin=Math.min(230,narrowMax);
- const sizes={left:[left,minL,space-r],right:right?[r,minR,space-left]:
-   [clamp(widths.right??Math.min(380,narrowMax),narrowMin,narrowMax),narrowMin,narrowMax]};
+ const left=leftOn?clamp(widths.left??w*.21,minL,space-minR):0;
+ const r=rightOn?clamp(widths.right??Math.max(250,w*.24),minR,space-left):0;
+ const sizes={left:[left,minL,space-r],right:[r,minR,space-left]};
  for(const handle of grid.querySelectorAll('[data-split]')){
    const side=handle.dataset.split,[value,min,max]=sizes[side];
    grid.style.setProperty('--gm-'+side,value+'px');
@@ -6340,13 +6885,13 @@ function vPlay(){
   const r=systems[sh.system];
   if(!checks(c).some(s=>s.id===ui.skill)) ui.skill='stealth';
   const character='<section class="gm-card">'+(party.length>1?'<div class="gm-row gm-character-tabs">'+party.map((p,i)=>'<button class="gm-btn" data-act="host-character" data-id="'+i+'" aria-pressed="'+(i===pi)+'">'+esc(p.name)+'</button>').join('')+'</div>':'')+portrait(sh.photo)+'<h3>'+esc(sh.name)+'</h3>'+libraryButton('edit-run',c.id,'Edit character')+'<p class="gm-muted">'+esc(ar.name)+'. '+esc(ar.trait.name)+': '+esc(c.setup?.era && sh.force?'Force pool available. Public use attracts attention.':ar.trait.text)+'</p>'+
-    '<div class="gm-stat"><span>'+(sh.system==='me'?'Endurance':'Vitality')+'</span><b>'+sh.hp+' / '+sh.hpMax+'</b></div><div class="gm-meter" role="progressbar" aria-valuenow="'+sh.hp+'" aria-valuemin="0" aria-valuemax="'+sh.hpMax+'"><i style="width:'+Math.round(100*sh.hp/sh.hpMax)+'%"></i></div>'+
+    '<div class="gm-stat"><span>'+(sh.system==='me'?'Endurance':'Vitality')+'</span><b>'+sh.hp+' / '+sh.hpMax+'</b></div><div class="gm-meter" role="progressbar" aria-label="Vitality" aria-valuenow="'+sh.hp+'" aria-valuemin="0" aria-valuemax="'+sh.hpMax+'"><i style="width:'+Math.round(100*sh.hp/sh.hpMax)+'%"></i></div>'+
     (c.setup?.era?stats(sh):'<div class="gm-stat"><span>Guard</span><b>'+guard(sh)+'</b></div>')+
     '<div class="gm-stat">'+esc(c.setup?.setting?.money||r?.money||'Credits')+' <b>'+sh.credits+'</b></div>'+
     (sh.force?'<div class="gm-stat">Force pool <b>'+sh.force.pool+' / '+sh.force.max+'</b></div>':'')+
     (r?'<div class="gm-stat">'+r.pressure+' <b>'+sh.meters.pressure+'</b></div>':PACK.meters.map(m=>'<div class="gm-stat">'+esc(m.id==='attention'?'Faction attention':m.name)+'<b>'+fmt(sh.meters[m.id])+'</b></div>').join(''))+
     (sh.species?'<p>'+esc(sh.species)+(sh.lifepath?' · '+esc(sh.lifepath):'')+' · '+esc(sh.gender)+'</p>':'')+
-    (sh.bio?'<h4>Biography</h4><p class="gm-bio">'+esc(sh.bio)+'</p>':'')+'</section>';
+    (sh.bio?'<details><summary>Biography</summary><p class="gm-bio">'+esc(sh.bio)+'</p></details>':'')+'<button class="gm-btn gm-wide" data-act="panel" data-id="inventory">Inventory · '+sh.inv.length+' items</button></section>';
   function adjust(label,value,key,amounts){
     return '<div class="gm-stat"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div><div class="gm-row">'+steps(key,amounts)+'</div>';
   }
@@ -6357,60 +6902,76 @@ function vPlay(){
     (r?adjust(r.pressure,sh.meters.pressure,'pressure',[-1,1]):PACK.meters.map(m=>adjust(m.id==='attention'?'Faction attention':'Light and dark',fmt(sh.meters[m.id]),'m:'+m.id,[-1,1])).join(''))+
     '<h4>Skills</h4>'+(r?.skills||SK).map(skill=>adjust(skill.name,fmt(mod(sh,skill.id)),'skill:'+skill.id,[-1,1])).join('')+'</section>';
   const inventory='<section class="gm-card"><h3>Inventory</h3>'+(party.length>1?'<div class="gm-row gm-character-tabs">'+party.map((p,i)=>'<button class="gm-btn" data-act="host-character" data-id="'+i+'" aria-pressed="'+(i===pi)+'">'+esc(p.name)+'</button>').join('')+'</div>':'')+loadout(sh)+'<ul class="gm-inv">'+sh.inv.map(i=>'<li><span>'+esc(item(i.id).name)+(gear(sh,i.id).kind==='story'?' · Story item':'')+(i.qty>1?' ×'+i.qty:'')+'</span><button class="gm-btn" data-act="idel" data-id="'+esc(i.id)+'" aria-label="Remove one '+esc(item(i.id).name)+'">Remove</button></li>').join('')+'</ul>'+
-    '<div class="gm-row"><select data-add>'+opt(profile(sh).catalog.map(i=>[i.id,i.name+(i.cost?' · '+i.cost:'')]),'')+'</select><button class="gm-btn" data-act="iadd">Add</button></div>'+
-    '<div class="gm-row"><input data-c placeholder="Custom item (apple, key, map…)" maxlength="40"><button class="gm-btn" data-act="icustom">Add</button></div></section>';
+    '<div class="gm-row"><select data-add aria-label="Inventory item">'+opt(profile(sh).catalog.map(i=>[i.id,i.name+(i.cost?' · '+i.cost:'')]),'')+'</select><button class="gm-btn" data-act="iadd">Add</button></div>'+
+    '<div class="gm-row"><input data-c aria-label="Custom inventory item" placeholder="Custom item (apple, key, map…)" maxlength="40"><button class="gm-btn" data-act="icustom">Add</button></div></section>';
   const participants=gameState(c).npcs;
   if(!participants.some(n=>n.name===ui.roller)) ui.roller='';
-  const dice='<section class="gm-card"><h3>Roll a check</h3><p class="gm-muted">Optional manual roll for you or an NPC ('+(r?'+3':'+0')+'). Recorded in the journal. Resolve story checks in Scene.</p>'+
+  const dice='<section class="gm-card" data-panel-key="Dice"><h3>Roll a check</h3><p class="gm-muted">Optional manual roll for you or an NPC ('+(r?'+3':'+0')+'). Recorded in the journal. Resolve story checks in Scene.</p>'+
     '<div class="gm-row"><select aria-label="Roll for" data-r="roller">'+opt([['',sh.name],...participants.map(n=>[n.name,n.name])],ui.roller)+'</select><select data-r="skill" aria-label="Skill">'+opt(checks(c).map(s=>[s.id,s.name+' '+fmt(ui.roller?(r?3:0):mod(sh,s.id))]),ui.skill)+'</select>'+
     '<select data-r="dc" aria-label="Difficulty">'+opt(Object.keys(PACK.dc).map(k=>[k,dcLabel(k)+' ('+(r?.dc||PACK.dc)[k]+')']),ui.dc)+'</select>'+
     (r&&sh.system!=='dd5'?'':'<select data-r="mode" aria-label="Mode">'+opt([['','Normal'],['adv','Advantage'],['dis','Disadvantage']],ui.mode)+'</select>')+
     '<button class="gm-btn primary" data-act="roll"'+disabled(ui.busy || ui.playing || c.intent || c.resolved)+'>Roll</button></div></section>';
-  const tab=ui.panel || (root?.clientWidth<960?'closed':'character');
-  const map='<section class="gm-card">'+mapInfo(c)+'</section>';
+  const tab=activeLeft(),right=activeRight();
+  const map='<section class="gm-card gm-map-panel" data-panel-key="Map">'+mapInfo(c)+'</section>';
   const stateOn=c.panels?.state??!(root?.clientWidth<610), logOn=c.panels?.log??!(root?.clientWidth<610);
-  const leftOn=stateOn||logOn;
-  const tabs='<div class="gm-tabs gm-row" role="group" aria-label="Session panels"><button class="gm-btn" data-act="memory">Memory</button>'+
+  const tabs='<div class="gm-tabs gm-row" role="group" aria-label="Session panels">'+
     '<button class="gm-btn" data-act="state-toggle" aria-pressed="'+stateOn+'">Campaign state</button>'+
     '<button class="gm-btn" data-act="journal" aria-pressed="'+logOn+'">Journal</button>'+
     Object.entries(viewTabs).map(([id,label])=>
-    '<button class="gm-btn" data-act="panel" data-id="'+id+'" aria-pressed="'+(tab===id)+'">'+label+'</button>').join('')+'</div>';
+    '<button class="gm-btn" data-act="panel" data-id="'+id+'" aria-pressed="'+((rightTab(id)?right:tab)===id)+'">'+label+'</button>').join('')+'<button class="gm-btn" data-act="memory">Memory</button></div>';
   const npcs=[...(c.hostEnemies||[]),...gameState(c).npcs];
   const ni=Math.min(ui.hostNpcIndex||0,Math.max(0,npcs.length-1)), npc=npcs[ni];
   const npcPanel='<section class="gm-card"><h3>NPCs</h3><div class="gm-row gm-character-tabs">'+npcs.map((n,i)=>'<button class="gm-btn" data-act="host-npc" data-id="'+i+'" aria-pressed="'+(i===ni)+'">'+esc(n.name)+'</button>').join('')+'</div>'+
     (npc?'<h4>'+esc(npc.name)+'</h4>'+(gameState(c).npcs.includes(npc)?'<button class="gm-btn" data-act="npc-vitals" data-id="'+gameState(c).npcs.indexOf(npc)+'"'+disabled(ui.playing||c.resolved||c.intent)+'>Set HP</button>':'')+Object.entries(npc).filter(([k,v])=>k!=='name'&&v!==''&&v!=null).map(([k,v])=>'<p><b>'+esc(k)+'</b> · '+esc(typeof v==='object'?JSON.stringify(v):v)+'</p>').join(''):'<p>No NPCs yet. Add one using Game Master tools.</p>')+'</section>';
-  const history='<section class="gm-card"><h3>Session history</h3>'+(hosted(c)&&c.hostTurns?.length?'<button class="gm-btn" data-act="host-rewind">Rewind last decision</button>':'')+(
+  const history='<section class="gm-card" data-panel-key="History"><h3>Session history</h3>'+(hosted(c)&&c.hostTurns?.length?'<button class="gm-btn" data-act="host-rewind">Rewind last decision</button>':'')+(
     hosted(c)?(c.hostTurns||[]).slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.narration||'')+'</p><p>'+esc(t.adjudication||'')+'</p>'+(t.decisions||[]).map((v,i)=>'<p>'+esc(c.hostPlayers?.[i]?.name||'Player')+' · '+esc(v.action)+'</p>').join('')+'</article>').join(''):
     (c.scene||[]).slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.action||'')+'</p><p>'+esc(readableScene(t.narration))+'</p></article>').join(''))+
     ((!c.hostTurns?.length && !c.scene?.length)?'<p>No sessions recorded yet.</p>':'')+'</section>';
   const content={history,character,npcs:npcPanel,inventory,map,cheats:adjustments+dice}[tab];
   const sidebar=content?'<aside class="gm-col gm-panel" aria-label="'+viewTabs[tab]+'">'+content+'</aside>':'';
-  return '<div class="gm-top"><button class="gm-btn" data-act="home">Campaigns</button><strong>'+esc(c.name)+'</strong><span class="gm-muted">'+esc(c.setup?.profile?.period || c.setup?.era?.[0] || (c.setup?worldOf(c)[0]:PACK.era_default))+'</span>'+gmVersion+tabs+'</div>'+msg()+
-    '<div class="gm-grid gm-session'+(sidebar?' has-panel':'')+(leftOn?' show-log':' no-left')+'">'+(leftOn?'<aside class="gm-col gm-left">'+(stateOn?worldPanel(c):'')+(logOn?logView(c):'')+'</aside>'+splitter('left'):'')+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(sidebar?splitter('right')+sidebar:'')+'</div>'}
+  const rightContent=(right==='map'?map:right==='history'?history: '')+(stateOn?worldPanel(c):'')+(logOn?logView(c):'');
+  return '<header class="gm-session-head"><button class="gm-btn gm-back" data-act="home">'+gmIcon('back')+'<span>Campaigns</span></button><div class="gm-session-name"><h1>'+esc(c.name)+'</h1><small>'+esc(c.setup?.profile?.period||c.setup?.era?.[0]||(c.setup?worldOf(c)[0]:PACK.name))+' · '+(hosted(c)?'Game Master':'Player')+'</small></div>'+gmCompanion()+'</header>'+tabs+msg()+
+    '<div class="gm-grid gm-session'+(rightContent?' has-panel':'')+(sidebar?' show-log':' no-left')+'">'+sidebar+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(rightContent?'<aside class="gm-col gm-left">'+rightContent+'</aside>':'')+'</div>'}
+function gmCompanion(){
+ const svg=viFx.portrait.slice(viFx.portrait.indexOf('<svg'),viFx.portrait.indexOf('</svg>')+6).replaceAll('vx','gmVX').replace('0 0 480 260','104 -6 272 272');
+ return '<button class="gm-companion" data-act="companion" aria-label="Open Vi companion" title="Open Vi companion"><span class="mini-vi" data-mode="idle">'+svg+'</span><span>Vi</span></button>';
+}
 function arrangePanels(c){
  const session=root?.querySelector('.gm-session');if(!session)return;
- const left=session.querySelector('.gm-left'), right=session.querySelector('.gm-panel');
- const center=session.querySelector('.gm-play');if(!center)return;
+ const character=session.querySelector('.gm-panel'), world=session.querySelector('.gm-left'), center=session.querySelector('.gm-play');
+ if(!center)return;
  const slots={};
- for(const [side,anchor] of [['left',left],['right',right]]){
+ for(const [side,anchor] of [['left',character],['right',world]]){
   const col=document.createElement('aside');col.className='gm-col gm-arranged';col.dataset.side=side;
+  col.setAttribute('aria-label',side==='left'?'Character panels':'World panels');
   session.insertBefore(col,side==='left'?center:center.nextSibling);slots[side]=col;
+  if(anchor){while(anchor.firstChild)col.append(anchor.firstChild);anchor.remove()}
  }
- if(left){while(left.firstChild)slots.left.append(left.firstChild);left.remove()}
- if(right){while(right.firstChild)slots.right.append(right.firstChild);right.remove()}
- session.querySelectorAll('.gm-split').forEach(x=>x.remove());
- session.classList.add('gm-arranged-grid');
- let layout=c.panelLayout||{};
- const cards=[...slots.left.children,...slots.right.children];
- const key=el=>el.dataset.panelKey||((el.textContent||'').trim().startsWith('Campaign state')?'state':(el.textContent||'').trim().startsWith('Journal')?'journal':right?.getAttribute('aria-label')||'');
+ const layout=c.panelLayout||{},cards=[...slots.left.children,...slots.right.children];
+ const key=el=>el.dataset.panelKey||(el.classList.contains('gm-world')?'state':el.classList.contains('gm-ledger')?'journal':(activeLeft()==='cheats'?'Cheats':viewTabs[activeLeft()])||'');
  for(const card of cards){
   const id=key(card);if(!id)continue;
-  card.dataset.panelKey=id;card.draggable=false;
+  card.dataset.panelKey=id;
   const heading=card.querySelector('h3,h4,header')||card.firstElementChild;
-  if(!heading)continue;
-  heading.draggable=true;heading.dataset.gmHandle=id;heading.title='Drag to move panel';
-  heading.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'});
-  if(layout[id])slots[layout[id].side==='left'?'left':'right'].append(card);
+  if(heading){heading.draggable=true;heading.dataset.gmHandle=id;heading.title='Drag to move panel'}
+  card.addEventListener('dragstart',e=>{if(!e.target.closest('[data-gm-handle]'))return;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';session.classList.add('gm-dragging-panels')});
+  card.addEventListener('dragend',()=>session.classList.remove('gm-dragging-panels'));
+  const position=layout[id]||(id==='Dice'?layout.Cheats:null);
+  if(position)slots[position.side==='left'?'left':'right'].append(card);
+  // A local, reversible fold leaves the panel title visible and preserves its data.
+  const closed=Boolean(c.panelFolds?.[id]);
+  const fold=document.createElement('button');fold.className='gm-btn gm-panel-fold';fold.type='button';
+  fold.setAttribute('aria-expanded',String(!closed));fold.setAttribute('aria-label',(closed?'Expand ':'Collapse ')+id);fold.title=fold.getAttribute('aria-label');fold.innerHTML=gmIcon(closed?'down':'up');
+  const body=document.createElement('div');body.className='gm-panel-body';body.hidden=closed;
+  // Keep the first heading in the title area; all other content stays in the body.
+  const header=document.createElement('header');header.className='gm-panel-heading';
+  if(heading)header.append(heading);else header.append(document.createTextNode(id));
+  header.append(fold);while(card.firstChild)body.append(card.firstChild);card.append(header,body);
+  fold.onclick=()=>{
+   const before=c.panelFolds;c.panelFolds={...before,[id]:!body.hidden};
+   if(!save('Panel fold')){c.panelFolds=before;return}
+   body.hidden=!body.hidden;fold.setAttribute('aria-expanded',String(!body.hidden));fold.setAttribute('aria-label',(body.hidden?'Expand ':'Collapse ')+id);fold.title=fold.getAttribute('aria-label');fold.innerHTML=gmIcon(body.hidden?'down':'up');
+  };
  }
  for(const [side,col] of Object.entries(slots)){
   col.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/plain'))e.preventDefault()});
@@ -6421,11 +6982,16 @@ function arrangePanels(c){
    if(target&&target!==card)col.insertBefore(card,target);else col.append(card);
    const old=c.panelLayout;c.panelLayout={...old};
    for(const [name,slot] of Object.entries(slots))[...slot.children].forEach((el,i)=>{if(el.dataset.panelKey)c.panelLayout[el.dataset.panelKey]={side:name,order:i}});
-   if(!save('Panel layout')){c.panelLayout=old;render()}
+   if(!save('Panel layout'))c.panelLayout=old;render();
   });
-  const ordered=[...col.children].sort((a,b)=>(layout[a.dataset.panelKey]?.order??999)-(layout[b.dataset.panelKey]?.order??999));
-  ordered.forEach(el=>col.append(el));
+  [...col.children].sort((a,b)=>(layout[a.dataset.panelKey]?.order??999)-(layout[b.dataset.panelKey]?.order??999)).forEach(el=>col.append(el));
  }
+ session.classList.add('gm-arranged-grid');
+ session.classList.toggle('gm-no-character',!slots.left.children.length);
+ session.classList.toggle('gm-no-world',!slots.right.children.length);
+ if(slots.left.children.length)center.insertAdjacentHTML('beforebegin',splitter('left'));
+ if(slots.right.children.length)slots.right.insertAdjacentHTML('beforebegin',splitter('right'));
+ sizePanels(session);
 }
 function arrangeSessionButtons(){
  const session=root?.querySelector('.gm-session');if(!session)return;
@@ -6440,22 +7006,23 @@ function arrangeSessionButtons(){
 }
 function render(){
   if(!root)return;
-  const previous=root.querySelector('.gm-panel');
-  const offset=previous?.scrollTop;
-  const v=ui.view==='play'&&!cur()?'home':ui.view;
-  root.classList.toggle('gm-home-page',v==='home');
+  const offsets=Object.fromEntries([...root.querySelectorAll('.gm-arranged')].map(col=>[col.dataset.side,col.scrollTop]));
+  const v=ui.view==='play'&&!cur()?'home':ui.view,changed=root.dataset.gmView!==v;if(v!=='play')stopGMSpeech();
+  root.classList.toggle('gm-home-page',v==='home');root.dataset.gmView=v;root.dataset.gmVersion='15.1.2';
   root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='play'?vPlay():vHome();
   hydrateMapThumbs();
   const campaigns=root.querySelector('[data-campaigns]');
+  const gameSettings=root.querySelector('[data-game-settings]');if(gameSettings)gameSettings.ontoggle=()=>{if(gameSettings.isConnected)gameSettingsExpanded=gameSettings.open};
   if(campaigns)campaigns.ontoggle=()=>{if(campaigns.isConnected)campaignsExpanded=campaigns.open};
-  sizePanels(root.querySelector('.gm-session'));
-  if(v==='play'){arrangeSessionButtons();arrangePanels(cur())}
-  const panel=root.querySelector('.gm-panel');
-  if(panel && previous?.getAttribute('aria-label')===panel.getAttribute('aria-label'))panel.scrollTop=offset;
+  const archives=root.querySelector('[data-archives]');if(archives)archives.ontoggle=()=>{if(archives.isConnected)archivesExpanded=archives.open};
+  const settings=root.querySelector('[data-settings-fold]');if(settings)settings.ontoggle=()=>{if(settings.isConnected)settingsExpanded=settings.open};
+  if(v==='play'){arrangeSessionButtons();arrangePanels(cur());if(root.isConnected&&activeRight()==='map')discoverMaps(cur())}
+  for(const col of root.querySelectorAll('.gm-arranged'))col.scrollTop=offsets[col.dataset.side]||0;
   const story=root.querySelector('.gm-story');
   const log=root.querySelector('.gm-ledger .gm-log');
   if(log) log.scrollTop=log.scrollHeight;
   if(story) story.scrollTop=story.scrollHeight;
+  if(changed)root.closest('#main-content')?.scrollTo(0,0);
 }
 
 /* actions */
@@ -6466,9 +7033,19 @@ async function onClick(e){
   const sh=c&&(index&&['iadd','icustom','idel','adj'].includes(a)?c.hostPlayers[index].sheet:c.sheet);
   if(ui.busy||ui.uploading)return;
   if(a==='remove-photo'){ui.draft.photo='';render();return}
+  if(a==='remove-cover'){delete (ui.view==='stock'?ui.draft:ui.template).cover;render();return}
+  if(a==='archive-run'||a==='restore-run'){
+   const found=S.campaigns.find(x=>x.id===b.dataset.id);if(!found||ui.playing)return;
+   const next={...found};if(a==='archive-run')next.archivedAt=Date.now();else delete next.archivedAt;
+   if(commitLibrary({campaigns:S.campaigns.map(x=>x===found?next:x),current:a==='archive-run'&&S.current===found.id?null:S.current})){
+    if(a==='archive-run')archivesExpanded=true;
+    ui.msg={t:a==='archive-run'?'Campaign archived. All progress is kept.':'Campaign restored.'};
+   }render();return;
+  }
   if(a==='clear-atlas'){const x=ui.view==='stock'?ui.draft:ui.template;delete x.atlasKey;delete x.atlasName;render();return}
   if(a!=='roll'&&a!=='export')ui.msg=null;
   if(['edit-stock','reset-stock','branch-stock','hide-stock','restore-stock','edit-run','instant','full-form','expand-quick','commit-draft'].includes(a))return catalogAction(a,b.dataset.id);
+  if(a==='companion'){const panel=document.querySelector('#ask-vi-panel');if(panel?.hidden)document.querySelector('#vi-pocket [aria-label="Vi"]')?.click();else panel?.querySelector('textarea')?.focus();return}
   if(a==='npc-roster')return npcRoster(c);
   if(a==='memory')return editMemory(c);
   if(a==='open-map')return openGalaxy(c,b.dataset.id);
@@ -6505,6 +7082,8 @@ async function onClick(e){
     render();
     return;
   }
+  if(a==='read-scene'){const last=c?.scene?.at(-1);if(last&&gmPreference('speech')==='manual'){const text=[readableScene(last.narration),...(last.dialogue||[]).map(line=>line.npc+': '+readableScene(line.line))].join('\n');const playback=playAssistantAudio(text,c.model||state.model,null,null,null,"game-master");gmSpeechEpoch=playbackEpoch;return playback}return}
+  if(a==='stop-scene'){stopGMSpeech();return}
   if(a==='episode') return exportEpisode(c);
   if(a==='rules'){
     ui.rules=!ui.rules;
@@ -6534,10 +7113,10 @@ async function onClick(e){
     f.era=(pathsByWorld[f.world]||eras)[Number(b.dataset.id)];
     if(pathsByWorld[f.world]){
       f.system=f.world==='middle'?'me':f.era[3];
-      f.answers={...f.answers,language:f.answers?.language||'English',provider:f.answers?.provider||'auto',period:f.era[1],tone:f.answers?.tone||f.setting?.tone||quick.tone,duration:f.answers?.duration||f.setting?.duration||quick.duration};
+      f.answers={...f.answers,language:f.answers?.language||gmPreference('language'),provider:f.answers?.provider||gmPreference('provider'),period:f.era[1],tone:f.answers?.tone||f.setting?.tone||quick.tone,duration:f.answers?.duration||f.setting?.duration||quick.duration};
       f.species=origins(f)[0];f.arch=systems[f.system].classes[0];f.ready=false;render();return;
     }
-    f.answers ??= {language:'English',provider:'auto'};
+    f.answers ??= newGMAnswers();
     f.answers.period=f.byEra?.[f.era[0]]||(f.era===eras[0]?periods[1]:availablePeriods(f)[0]).name;
     if(!classesFor(f).some(a=>a.id===f.arch)){
       f.arch='smuggler';
@@ -6549,7 +7128,7 @@ async function onClick(e){
   if(a==='brief') ui.hero.ready=false;
   if(a==='role-player'||a==='role-gm'){
     ui.hero.answers.role=a==='role-gm'?'gm':'player';ui.hero.roleChosen=true;
-    for(const [id,,options] of prompts)if(!options.includes(ui.hero.answers[id]))ui.hero.answers[id]=id==='language'?'English':(a==='role-gm'?'Let player decide':'Let GM decide');
+    for(const [id,,options] of prompts)if(!options.includes(ui.hero.answers[id]))ui.hero.answers[id]=id==='language'?gmPreference('language'):(a==='role-gm'?'Let player decide':'Let GM decide');
     render();return;
   }
   if(a==='role-back'){ui.hero.roleChosen=false;render();return}
@@ -6617,9 +7196,10 @@ async function onClick(e){
     render();
     return startOpening(camp);
   }
-  if(a==='resume' || a==='open'){ui.panel=null;ui.showLog=false}
+  if(a==='resume' || a==='open'){ui.panel=null;ui.rightPanel=null;ui.showLog=false}
   if(a==='resume' && latest()){
     S.current=latest().id;
+    cur().lastPlayedAt=Date.now();
     ui.view='play';
     save();
   }
@@ -6645,9 +7225,9 @@ async function onClick(e){
     if(!save())c.panels=old;render();return
   }
   if(a==='panel'){
-    const openTab=ui.panel || (root?.clientWidth<960?'closed':'character');
-    ui.panel=openTab===b.dataset.id?'closed':b.dataset.id;
-    if(ui.panel==='map')discoverMaps(c);
+    const id=b.dataset.id,key=rightTab(id)?'rightPanel':'panel',openTab=rightTab(id)?activeRight():activeLeft();
+    ui[key]=openTab===id?'closed':id;
+    if(ui.rightPanel==='map')discoverMaps(c);
     ui.showLog=false;
   }
   else if(a==='save-map'){const previous=rollSnapshot(c);c.map=campaignDraft(c).map ?? c.map ?? ''; if(saveRoll(c,previous,'Map saved'))ui.msg={t:'Map saved.'}}
@@ -6661,7 +7241,7 @@ async function onClick(e){
       const camp={id:uid(),name:f.camp.trim()||n+'’s story',created:Date.now(),seed:f.seed,sheet:newSheet(n,f.arch,Object.assign({},f.attrs)),journal:[]};
       if(seed)camp.journal.push({t:Date.now(),kind:'note',text:'Scenario: '+seed.title+'. '+seed.text});
       S.campaigns.unshift(camp);S.current=camp.id;ui.view='play';save('Create campaign')}}
-  else if(a==='open'){S.current=b.dataset.id;ui.hostCharacterIndex=0;ui.hostRollPlayer=0;ui.hostEffectTarget=undefined;ui.view='play';save('Open campaign')}
+  else if(a==='open'){const target=S.campaigns.find(x=>x.id===b.dataset.id&&!x.archivedAt);if(!target)return;S.current=target.id;target.lastPlayedAt=Date.now();ui.hostCharacterIndex=0;ui.hostRollPlayer=0;ui.hostEffectTarget=undefined;ui.view='play';save('Open campaign')}
   else if(a==='del'){if(gmConfirm('Delete campaign','Delete this campaign and its journal? This cannot be undone.')){commitLibrary({campaigns:S.campaigns.filter(x=>x.id!==b.dataset.id),current:S.current===b.dataset.id?null:S.current})}}
   else if(a==='adj'){const n=+b.dataset.n,k=b.dataset.k;
     if(k==='hp')sh.hp=Math.max(0,Math.min(sh.hpMax,sh.hp+n));
@@ -6718,6 +7298,9 @@ function onInput(e){
   const t=e.target;
   if(t.hasAttribute?.('data-journal-filter')){if(e.type==='change'){ui.journalFilter=t.value;render()}return}
 
+  if(t.dataset.gmDefault){if(e.type==='change'&&gmPrefs[t.dataset.gmDefault]?.includes(t.value)){try{localStorage.setItem('vi.gm.default.'+t.dataset.gmDefault,t.value)}catch{ui.msg={bad:1,t:'Could not save Game Master preferences.'};render()}}return}
+  if(t.hasAttribute('data-gm-routing')){if(e.type==='change'&&['cloud','local','local-only'].includes(t.value)){try{localStorage.setItem('vi.gm.autoOrder',t.value);ui.modelProvider=null}catch{ui.msg={bad:1,t:'Could not save routing preference.'};render()}}return}
+  if(t.hasAttribute('data-setting-cover')){if(e.type==='change')return readCover(ui.view==='stock'?ui.draft:ui.template,t.files[0]);return}
   if(t.dataset.mapUpload!==undefined){if(e.type==='change')return attachAtlas(ui.view==='stock'?ui.draft:ui.template,t.files[0]);return}
   if(['stock','runEdit','instant'].includes(ui.view)&&t.dataset.draftKey){ui.draft[t.dataset.draftKey]=t.value;return}
   if(ui.view==='setting'){
@@ -6980,7 +7563,7 @@ function importData(file){
     if(!S.cardOrder&&Array.isArray(j.cardOrder))S.cardOrder=j.cardOrder.filter(k=>typeof k==='string');
     for(const [key] of gmCards){
      const x=j.catalog?.[key];
-     if(!S.catalog?.[key]&&x&&typeof x==='object'&&['name','description','rules','opening','tone','duration','lines','veils'].every(k=>x[k]===undefined||typeof x[k]==='string')){
+     if(!S.catalog?.[key]&&x&&typeof x==='object'&&['name','description','rules','opening','tone','duration','lines','veils','cover'].every(k=>x[k]===undefined||typeof x[k]==='string')){
       (S.catalog??={})[key]=x;n++;
      }
     }
@@ -6994,7 +7577,7 @@ function importData(file){
 /* mount: replaces the placeholder whenever the Game Master page is shown */
 const route=()=>{const n=document.querySelector('#primary-nav .nav-item.active');return n&&n.dataset.route};
 function sync(){
-  const v=document.getElementById('view');if(!v||route()!=='game-master'||v.querySelector('#gm-root'))return;
+  const v=document.getElementById('view');if(route()!=='game-master'){stopGMSpeech();return}if(!v||v.querySelector('#gm-root'))return;
   root=document.createElement('div');root.id='gm-root';root.className='gm-root';
   root.addEventListener('submit',event=>{
     if(!event.target.matches('[data-gm-express]')) return;
@@ -7212,6 +7795,7 @@ function updateWorkspaceMemory(data){
  button.dataset.pressure=level===null?'unknown':level>=.9?'critical':level>=.75?'medium':'light';
  button.title=level===null?'Unload Ollama models · memory reading unavailable':
   'Unload Ollama models · RAM/VRAM peak '+Math.round(level*100)+'%';
+ if(button.draggable)button.title+=' · Drag or Alt+Left/Right to reorder';
 }
 /* <<< vi-gm */
 
@@ -7247,9 +7831,18 @@ function watchSpeechEnd(analyser,onEnd,isActive){
   try{const saved=JSON.parse(localStorage.getItem('vi-status-order'));if(Array.isArray(saved))order=[...new Set([...saved.filter(x=>map.has(x)),...ids])]}catch{}
   function apply(){order.forEach(id=>{const el=map.get(id);el.style.order="0";pocket.append(el)})}
   apply();
+  function persist(){try{localStorage.setItem('vi-status-order',JSON.stringify(order))}catch{}}
   let dragged=null;
   for(const [id,el] of map){
-   el.draggable=true;el.title=(el.title||id)+' · Drag to reorder';
+   el.draggable=true;el.title=(el.title||id)+' · Drag or Alt+Left/Right to reorder';
+   el.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight');
+   if(id==='studio-clock'){el.tabIndex=0;el.setAttribute('aria-label','Clock · Alt+Left/Right to reorder')}
+   el.addEventListener('keydown',e=>{
+    if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();const from=order.indexOf(id),to=from+(e.key==='ArrowLeft'?-1:1);
+    if(to<0||to>=order.length)return;
+    [order[from],order[to]]=[order[to],order[from]];apply();persist();el.focus();
+   });
    el.addEventListener('dragstart',e=>{dragged=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'});
    el.addEventListener('dragover',e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move'}});
    el.addEventListener('drop',e=>{
@@ -7259,7 +7852,7 @@ function watchSpeechEnd(analyser,onEnd,isActive){
      const rect=el.getBoundingClientRect();
      const index=order.indexOf(id)+(e.clientX>rect.left+rect.width/2?1:0);
      order.splice(index,0,dragged);apply();
-     try{localStorage.setItem('vi-status-order',JSON.stringify(order))}catch{}
+     persist();
     }
     dragged=null;
    });
@@ -7275,14 +7868,13 @@ function watchSpeechEnd(analyser,onEnd,isActive){
 
 (function(){
  function init(){
-  const watcher=document.getElementById('watcher-open'),chevron=watcher?.querySelector('em');
+  const chevron=document.getElementById('watcher-mode');
   if(!chevron)return;
   const menu=document.createElement('div');menu.id='watcher-mode-menu';menu.hidden=true;
   menu.setAttribute('role','menu');document.body.append(menu);
-  chevron.setAttribute('role','button');chevron.tabIndex=0;
-  chevron.setAttribute('aria-label','Watcher display mode');
   chevron.setAttribute('aria-expanded','false');
-  function close(){menu.hidden=true;chevron.setAttribute('aria-expanded','false')}
+  chevron.setAttribute('aria-controls',menu.id);
+  function close(restore=false){menu.hidden=true;chevron.setAttribute('aria-expanded','false');if(restore)chevron.focus()}
   function toggle(e){
    e.preventDefault();e.stopPropagation();
    if(!menu.hidden){close();return}
@@ -7291,16 +7883,21 @@ function watchSpeechEnd(analyser,onEnd,isActive){
    menu.style.bottom=(innerHeight-r.top+6)+'px';
    for(const b of menu.querySelectorAll('button'))b.setAttribute('aria-checked',String(b.dataset.mode===dockPrefs.mode));
    menu.hidden=false;chevron.setAttribute('aria-expanded','true');
+   (menu.querySelector('[aria-checked=true]')||menu.firstElementChild).focus();
   }
   for(const mode of ['minimal','standard','expanded']){
    const b=document.createElement('button');b.type='button';b.textContent=mode[0].toUpperCase()+mode.slice(1);
    b.dataset.mode=mode;b.setAttribute('role','menuitemradio');
-   b.onclick=()=>{dockMode(mode);close()};menu.append(b);
+   b.onclick=()=>{dockMode(mode);close(true)};menu.append(b);
   }
   chevron.addEventListener('click',toggle);
-  chevron.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')toggle(e)});
+  menu.addEventListener('keydown',e=>{
+   const buttons=[...menu.querySelectorAll('button')],i=buttons.indexOf(document.activeElement);
+   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();buttons[e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus()}
+   if(e.key==='Tab')close();
+  });
   document.addEventListener('click',e=>{if(!menu.contains(e.target)&&e.target!==chevron)close()});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.preventDefault();e.stopImmediatePropagation();close(true)}},true);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

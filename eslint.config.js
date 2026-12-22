@@ -18,7 +18,8 @@ export default [
         crypto: "readonly", alert: "readonly", confirm: "readonly", localStorage: "readonly",
         sessionStorage: "readonly", HTMLTextAreaElement: "readonly", URLSearchParams: "readonly",
         encodeURIComponent: "readonly", atob: "readonly", TextDecoder: "readonly",
-        Option: "readonly", Audio: "readonly", process: "readonly"
+        Option: "readonly", Audio: "readonly", process: "readonly",
+        innerHeight: "readonly", innerWidth: "readonly", location: "readonly", Element: "readonly", OfflineAudioContext: "readonly", getComputedStyle: "readonly", MutationObserver: "readonly", matchMedia: "readonly", createImageBitmap: "readonly", FileReader: "readonly", AbortController: "readonly", TextEncoder: "readonly", btoa: "readonly", indexedDB: "readonly", prompt: "readonly", File: "readonly"
       }
     },
     rules: { "no-undef": "error", "no-unreachable": "error", "no-duplicate-imports": "error" }

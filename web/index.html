@@ -6,9 +6,13 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#090e16">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230b111b'/%3E%3Cpath d='M3 6h6l9 21 9-21h6L21 32h-6Z' fill='%2371e6e2'/%3E%3Ccircle cx='18' cy='8' r='3.6' fill='%23b1a3ff'/%3E%3C/svg%3E">
-  <title>Vi Studio</title>
+  <title>Vi Studio · 3.2.15</title>
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/vi-dice.css">
+  <link rel="stylesheet" href="/design-system.css">
+  <link rel="stylesheet" href="/shell.css">
+  <link rel="stylesheet" href="/music.css">
+  <link rel="stylesheet" href="/planner.css">
   <script>
     (() => {
       function record(kind,line=0,column=0){
@@ -36,7 +40,11 @@
   </script>
   <script defer src="/vi-dice.js"></script>
   <script defer src="/gm-rules.js"></script>
+  <script defer src="/vi-core.js"></script>
+  <script defer src="/music.js"></script>
+  <script defer src="/planner.js"></script>
   <script defer src="/app.js"></script>
+  <script defer src="/global-search.js"></script>
 </head>
 <body>
   <section id="startup-error" class="startup-error" role="alert" aria-live="assertive" hidden>
@@ -54,31 +62,25 @@
       <small>Encrypted local vault</small>
     </form>
   </section>
-  <div id="app" hidden>
-    <aside class="rail" aria-label="Main navigation">
+  <div id="app" class="studio-shell" hidden>
+    <section class="workspace">
+      <header class="topbar shell-header">
       <a class="brand" href="#dashboard" aria-label="Vi Studio dashboard">
         <svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7ce7ef"/><stop offset="1" stop-color="#b487ff"/></linearGradient></defs><path d="M3 5h8l10 19-4 8z M26 14h7L22 33h-8z M29 5h6l-3 6h-6z" fill="url(#brand-gradient)"/></svg>
-        <span>Vi <em>Studio</em></span>
       </a>
-      <div class="rail-label">Workspace</div>
-      <nav id="primary-nav">
+      <nav id="primary-nav" aria-label="Main navigation">
         <button data-route="dashboard" class="nav-item active" aria-current="page"><span data-icon="dashboard"></span><span class="nav-text">Dashboard</span></button>
         <button data-route="assistant" class="nav-item"><span data-icon="assistant"></span><span class="nav-text">Assistant</span></button>
         <button data-route="writer" class="nav-item"><span data-icon="writer"></span><span class="nav-text">Writer</span></button>
         <button data-route="game-master" class="nav-item"><span data-icon="game"></span><span class="nav-text">Game Master</span></button>
-        <button data-route="library" class="nav-item"><span data-icon="library"></span><span class="nav-text">Library</span></button>
+        <button data-route="library" class="nav-item"><span data-icon="library"></span><span class="nav-text">Builder</span></button>
       </nav>
-      <div class="rail-bottom">
-        <button id="vi-settings" data-route="settings" class="nav-item" title="Settings" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polygon points="19.39,8.94 20.10,9.98 22.37,10.36 22.37,13.64 20.10,14.02 19.39,15.06 19.16,16.30 20.49,18.17 18.17,20.49 16.30,19.16 15.06,19.39 14.02,20.10 13.64,22.37 10.36,22.37 9.98,20.10 8.94,19.39 7.70,19.16 5.83,20.49 3.51,18.17 4.84,16.30 4.61,15.06 3.90,14.02 1.63,13.64 1.63,10.36 3.90,9.98 4.61,8.94 4.84,7.70 3.51,5.83 5.83,3.51 7.70,4.84 8.94,4.61 9.98,3.90 10.36,1.63 13.64,1.63 14.02,3.90 15.06,4.61 16.30,4.84 18.17,3.51 20.49,5.83 19.16,7.70"/><circle cx="12" cy="12" r="3.6"/></svg><span class="nav-text">Settings</span></button>
-      </div>
-    </aside>
-
-    <section class="workspace">
-      <header class="topbar">
-        <div class="topbar-context"><strong id="page-title">Dashboard</strong><span class="crumb">/</span><span class="muted">Personal workspace</span></div>
         <div class="topbar-actions">
-          <span class="build-tag">DEVELOPMENT</span>
-          <span id="assistant-orb-indicator" class="orb-indicator" data-orb data-state="idle" aria-label="Assistant idle" title="Assistant idle"><span id="orb-state">Idle</span></span>
+          <span id="page-title" aria-live="polite">Dashboard</span>
+          <button id="shell-new-chat" class="shell-icon" type="button" aria-label="New chat" title="New chat" hidden></button>
+          <button id="shell-writer-save" class="shell-icon shell-context-action" type="button" aria-label="Save current document" title="Save current document"></button>
+          <button id="shell-gm-new" class="shell-icon shell-context-action" type="button" aria-label="Start new adventure" title="Start new adventure"></button>
+          <span id="assistant-orb-indicator" class="orb-indicator" data-orb data-state="idle" aria-label="Assistant idle" title="Assistant idle" hidden><span id="orb-state">Idle</span></span>
         </div>
       </header>
 
@@ -93,7 +95,17 @@
  <div class="wt-head"><b>Vi Watcher</b><button id="watcher-refresh">Refresh</button><button id="wt-services">Services</button><button id="wt-ask" disabled title="Prepare an analysis request for the selected model">Ask Vi ↗</button></div>
  <div id="wt-scroll"><div id="op-pills" hidden></div><div id="watcher-content">Watcher paused</div></div>
  </div>
- <button id="watcher-open" aria-controls="wt-detail" aria-expanded="false" aria-label="Toggle Watcher"><span id="vi-strip">Watcher paused</span><em aria-hidden="true">⌃</em></button>
+        <div id="shell-dock-row">
+          <div class="shell-dock-left">
+        <button id="vi-settings" data-route="settings" class="nav-item" title="Settings" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polygon points="19.39,8.94 20.10,9.98 22.37,10.36 22.37,13.64 20.10,14.02 19.39,15.06 19.16,16.30 20.49,18.17 18.17,20.49 16.30,19.16 15.06,19.39 14.02,20.10 13.64,22.37 10.36,22.37 9.98,20.10 8.94,19.39 7.70,19.16 5.83,20.49 3.51,18.17 4.84,16.30 4.61,15.06 3.90,14.02 1.63,13.64 1.63,10.36 3.90,9.98 4.61,8.94 4.84,7.70 3.51,5.83 5.83,3.51 7.70,4.84 8.94,4.61 9.98,3.90 10.36,1.63 13.64,1.63 14.02,3.90 15.06,4.61 16.30,4.84 18.17,3.51 20.49,5.83 19.16,7.70"/><circle cx="12" cy="12" r="3.6"/></svg></button>
+            <div class="shell-monitor">
+              <button id="watcher-open" type="button" aria-controls="wt-detail" aria-expanded="false" aria-label="Toggle system monitor" title="System monitor"><span id="vi-strip"><span>CPU —</span><span>GPU —</span></span></button>
+              <button id="watcher-mode" class="shell-icon" type="button" aria-label="System monitor display mode" aria-haspopup="menu" aria-expanded="false" title="System monitor display mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m7 15 5-5 5 5"/></svg></button>
+            </div>
+          </div>
+          <div id="music-slot" aria-label="Music player"></div>
+          <div class="shell-dock-right"><div id="studio-power"></div></div>
+        </div>
  <div hidden><i id="watcher-dot"></i><span id="watcher-state"></span></div>
         <span class="status-app">Vi Studio · 0.1 preview</span>
       </footer>

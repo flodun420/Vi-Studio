@@ -57,7 +57,7 @@ class GameMaster(unittest.TestCase):
         conn = HTTPConnection(*self.server.server_address, timeout=3)
         try:
             conn.request("POST", "/api/game-master", json.dumps(dict(self.request, **values)),
-                         {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{self.server.server_port}"})
+                         {"Content-Type": "application/json", "Cookie": self.server.browser_session.cookie().split(";")[0], "Origin": f"http://127.0.0.1:{self.server.server_port}"})
             r = conn.getresponse()
             body = json.loads(r.read())
             self.assertEqual(r.status, status, body)
@@ -484,7 +484,7 @@ class CheckParity(unittest.TestCase):
             conn=HTTPConnection(*server.server_address,timeout=3)
             payload=dict(system="starwars",skill="stealth",modifier=3,faces=[face],dc=12)
             conn.request("POST","/api/game-master/check",json.dumps(payload),
-                         {"Content-Type":"application/json","Origin":f"http://127.0.0.1:{server.server_port}"})
+                         {"Content-Type":"application/json","Cookie":server.browser_session.cookie().split(";")[0],"Origin":f"http://127.0.0.1:{server.server_port}"})
             r=conn.getresponse()
             result=json.loads(r.read())
             conn.close()

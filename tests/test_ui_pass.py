@@ -12,7 +12,9 @@ def read(name):
 
 class UiPassTests(unittest.TestCase):
     def test_assistant_side_gap_is_compact(self):
-        self.assertNotIn("3cm", read("app.css"))
+        css = read("app.css")
+        self.assertRegex(css, r"#app:has\(#assistant-layout\)\s*\{[^}]*--side-gap:\s*clamp\(10px,\s*calc\(50vw - 548px\),\s*28px\)")
+        self.assertRegex(css, r"#main-content:has\(#assistant-layout\)\s*\{[^}]*padding:\s*var\(--top-gap\) var\(--side-gap\)")
 
     def test_icon_only_buttons_use_svg(self):
         self.assertIsNone(re.search(r">[\u21bb\u2304]</button>", read("app.js")))

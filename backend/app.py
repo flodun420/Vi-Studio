@@ -18,16 +18,16 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from threading import RLock
+from threading import Thread, RLock
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_local, gm_scene, gm_checks
+    from . import gm_local, gm_scene, gm_checks, vi_core, loulou, music, planner
     from .integrations import LocalServices, ServiceFailure
 except ImportError:
-    import gm_local, gm_scene, gm_checks
+    import gm_local, gm_scene, gm_checks, vi_core, loulou, music, planner
     from integrations import LocalServices, ServiceFailure
 
 try:
@@ -889,7 +889,7 @@ def build_chat_payload(model_id: str, messages: list[dict[str, str]], permission
 def execute_desktop_tool(name: str, arguments_json: str, permission: dict[str, Any], services: LocalServices,
                          bridge_key: str) -> dict[str, Any]:
     if name == "vi_get_system_report":
-        if permission.get("system_monitor") is not True:
+        if not vi_core.allows(permission, "system.report"):
             return {"status": "failed", "message": "System monitoring is not authorized for this model."}
         try:
             report, _ = services.bridge_snapshot(bridge_key)
@@ -897,7 +897,7 @@ def execute_desktop_tool(name: str, arguments_json: str, permission: dict[str, A
             return {"status": "failed", "message": "Vi Bridge could not provide current system telemetry."}
         return {"status": "completed", "message": "Current Vi Bridge report: " + json.dumps(report, ensure_ascii=False)}
     action = {"vi_open_application": "open", "vi_close_application": "close"}.get(name)
-    if permission.get("application_control") is not True or not action:
+    if not action or not vi_core.allows(permission, "application." + action):
         return {"status": "failed", "message": "Vi Studio did not authorize this desktop action."}
     try:
         arguments = json.loads(arguments_json or "{}")
@@ -1003,7 +1003,7 @@ def local_answer(state, model_id, intent):
     action, target = intent
     permission = state.model_permission(model_id)
     required = "system_monitor" if action=="read" else "application_control"
-    if not permission[required]:
+    if not vi_core.allows(permission, "system.report" if action=="read" else "application."+action):
         return f"Open Settings → {model_id} and enable {required.replace('_',' ').title()} permission for this model.", []
     key = state.credentials.get("vi-bridge")
     if not key:
@@ -1045,7 +1045,7 @@ def local_answer(state, model_id, intent):
         matches = {app["id"] for app in apps if target in (str(app.get("name","")).strip().casefold(),app["id"].casefold())}
         if len(matches)!=1:
             return "Use the exact application name from Settings → Available application. No action was sent.", []
-        if not state.model_permission(model_id)["application_control"]:
+        if not vi_core.allows(state.model_permission(model_id), "application."+action):
             return "Desktop permission changed. No action was sent.", []
         result = state.services.bridge_application_action(key,matches.pop(),action)
         name=result["application"]
@@ -1067,6 +1067,7 @@ class StudioState:
         self.services = LocalServices(self.opener, VI_BRIDGE, OPEN_WEBUI, KOKORO, OLLAMA)
         self._available_apps: list[dict[str, Any]] = []
         self.initialize()
+        self.music = music.Library(self)
         self.restore_vault_session()
 
     def session_keyring(self):
@@ -1727,11 +1728,7 @@ class StudioState:
         return normalize_models(collected)
 
     def model_permission(self, model_id: Any) -> dict[str, bool]:
-        if not isinstance(model_id, str) or not model_id:
-            return {"system_monitor": False, "application_control": False}
-        permissions = self.settings().get("model_tool_permissions", {}).get(model_id, {})
-        return {"system_monitor": permissions.get("system_monitor") is True,
-                "application_control": permissions.get("application_control") is True}
+        return vi_core.grants(self.settings(), model_id)
 
     def test_connections(self) -> dict[str, Any]:
         return self.services.test_connections(self.credentials.get("vi-bridge") or "",
@@ -3368,7 +3365,16 @@ class Handler(BaseHTTPRequestHandler):
         self.json_response(428,{"error":{"code":"vault_locked","message":"Unlock your Vi Studio vault first."}})
         return True
 
+    def _reject_request(self):
+        status = self.server.browser_session.check(self)
+        if not status:
+            return False
+        code, message = ("session_required", "Reload Vi Studio to restore your session.") if status == 401 else ("origin_rejected", "Request origin not allowed.")
+        self.json_response(status, {"error": {"code": code, "message": message}})
+        return True
+
     def do_GET(self) -> None:
+        if self._reject_request():return
         ops=getattr(self.server,'ops',None)
         if self.path=='/api/ops' and ops:
             if self.headers.get("Host") not in ("127.0.0.1:8776","localhost:8776"):return self.json_response(403,{})
@@ -3384,17 +3390,31 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(raw)))
             self.end_headers();self.wfile.write(raw);return
         if self.path.startswith("/api/") and self.path not in ("/api/build","/api/chat/access") and self._require_unlock():return
+        if self.path == "/api/ops" and not ops:
+            if __package__:
+                from .vi_ops import SERVICES, probe
+            else:
+                from vi_ops import SERVICES, probe
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                bridge_key = self.state.credentials.get('vi-bridge') or ''
+                services = dict(zip(SERVICES, pool.map(lambda name: probe(name, bridge_key), SERVICES)))
+            return self.json_response(200, {"services": services, "readonly": True, "mode": "keep", "busy": False})
         if self.path == "/api/chat/access":
             store=self.state.credentials
             vault=getattr(store,"vault",None)
             locked=getattr(store,"mode",None)=="encrypted_vault" and vault and vault.exists and not vault.unlocked
             return self.json_response(200,{"locked":bool(locked),"ready":False if locked else bool(store.get("open-webui"))})
         if self.path == "/api/build":
-            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.0.27","build":"vi-studio-23","game_master":"GM15.4","workspace":"2.9","vi_core":"2.2.4"})
+            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.2.15","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
         if self.path in ("/", "/index.html"):
             return self.static("index.html", "text/html; charset=utf-8")
-        if self.path == "/app.css":
-            return self.static("app.css", "text/css; charset=utf-8")
+        if self.path in ("/app.css", "/design-system.css", "/shell.css", "/music.css", "/planner.css", "/global-search.js"):
+            return self.static(self.path[1:], "text/javascript; charset=utf-8" if self.path.endswith(".js") else "text/css; charset=utf-8")
+        if self.path in ("/music.js", "/planner.js"):
+            return self.static(self.path[1:], "text/javascript; charset=utf-8")
+        if self.path == "/vi-core.js":
+            return self.static("vi-core.js", "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
         if self.path == "/app.js":
@@ -3404,6 +3424,74 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/vi-dice.js":
             return self.static("vi-dice.js", "text/javascript; charset=utf-8")
         try:
+            if urlparse(self.path).path == "/api/weather":
+                from urllib.parse import parse_qs, urlencode
+                try:
+                    args=parse_qs(urlparse(self.path).query)
+                    lat=float(args.get('lat',[''])[0]); lon=float(args.get('lon',[''])[0])
+                    if not -90<=lat<=90 or not -180<=lon<=180: raise ValueError()
+                    query=urlencode(dict(latitude=lat,longitude=lon,current='temperature_2m,weather_code',daily='temperature_2m_max,temperature_2m_min,precipitation_probability_max',timezone='auto',forecast_days=3))
+                    with build_opener(ProxyHandler({})).open(Request('https://api.open-meteo.com/v1/forecast?'+query,headers={'Accept':'application/json'}),timeout=7) as res:
+                        data=json.loads(res.read(65537))
+                    return self.json_response(200,data)
+                except (ValueError,TypeError,KeyError,URLError,OSError):
+                    raise AppError(400,"weather","Weather unavailable. Check coordinates and connectivity.")
+            if urlparse(self.path).path == "/api/global-search":
+                from urllib.parse import parse_qs
+                if __package__:
+                    from . import global_search
+                else:
+                    import global_search
+                query=parse_qs(urlparse(self.path).query).get('q',[''])[0]
+                return self.json_response(200, {"results":global_search.search(self.state,query)})
+            if urlparse(self.path).path == "/api/planner":
+                from urllib.parse import parse_qs
+                try:
+                    params = {k:v[0] for k,v in parse_qs(urlparse(self.path).query, keep_blank_values=True).items()}
+                    return self.json_response(200, planner.read(self.state, params))
+                except planner.PlannerError as exc:
+                    raise AppError(400,"planner",str(exc)) from exc
+            if self.path == "/api/planner/export.ics":
+                raw = planner.export_calendar(self.state)
+                self.send_response(200)
+                self.send_header("Content-Type","text/calendar; charset=utf-8")
+                self.send_header("Content-Disposition","attachment; filename=Vi-Planner.ics")
+                self.send_header("Cache-Control","no-store")
+                self.send_header("Content-Length",str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if urlparse(self.path).path.startswith("/api/music/"):
+                try:
+                    path = urlparse(self.path).path
+                    if path == "/api/music/meta":
+                        return self.json_response(200,self.state.music.meta())
+                    if path == "/api/music/tracks":
+                        from urllib.parse import parse_qs
+                        params = {k:v[0] for k,v in parse_qs(urlparse(self.path).query,keep_blank_values=True).items()}
+                        return self.json_response(200,self.state.music.query(params))
+                    match = re.fullmatch(r"/api/music/stream/([0-9a-f]{32})",path)
+                    if match:
+                        return self.music_stream(match[1])
+                    raise music.MusicError("Music route not found.",404)
+                except music.MusicError as exc:
+                    raise AppError(exc.status,"music",str(exc)) from exc
+            if urlparse(self.path).path == "/api/loulou":
+                from urllib.parse import parse_qs
+                try:
+                    return self.json_response(200, loulou.read(self.state, parse_qs(urlparse(self.path).query).get("day", [""])[0]))
+                except loulou.TrackerError as exc:
+                    raise AppError(400,"tracker",str(exc)) from exc
+            if self.path == "/api/loulou/export.csv":
+                raw = loulou.export_csv(self.state)
+                self.send_response(200)
+                self.send_header("Content-Type","text/csv; charset=utf-8")
+                self.send_header("Content-Disposition","attachment; filename=LouLou.csv")
+                self.send_header("Cache-Control","no-store")
+                self.send_header("Content-Length",str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if self.path == "/api/health":
                 settings = self.state.settings()
                 return self.json_response(200, {
@@ -3448,6 +3536,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response(exc.status, {"error": {"code": exc.code, "message": exc.message}})
 
     def do_POST(self) -> None:
+        if self._reject_request():return
         ops=getattr(self.server,'ops',None)
         if ops and self.path=='/api/launcher':
             if self.headers.get('X-Vi-Launch')!=ops.token:return self.json_response(403,{})
@@ -3480,6 +3569,21 @@ class Handler(BaseHTTPRequestHandler):
                 raw, content_type = self.read_raw_body()
                 return self.json_response(200, self.state.services.transcribe(self.state.credentials.get("open-webui") or "", raw, content_type))
             data = self.read_json()
+            if self.path == "/api/planner":
+                try:
+                    return self.json_response(200,planner.change(self.state,data))
+                except planner.PlannerError as exc:
+                    raise AppError(400,"planner",str(exc)) from exc
+            if self.path == "/api/music":
+                try:
+                    return self.json_response(200,self.state.music.change(data))
+                except music.MusicError as exc:
+                    raise AppError(exc.status,"music",str(exc)) from exc
+            if self.path == "/api/loulou":
+                try:
+                    return self.json_response(200,loulou.change(self.state,data))
+                except loulou.TrackerError as exc:
+                    raise AppError(400,"tracker",str(exc)) from exc
             profile = re.fullmatch(r"/api/projects/([a-z0-9-]+)/settings", self.path)
             move = re.fullmatch(r"/api/chats/([a-z0-9-]+)/move", self.path)
             if profile or move:
@@ -3498,6 +3602,13 @@ class Handler(BaseHTTPRequestHandler):
                     if locked:store.lock_vault()
                     self.server.reload_count=count%5
                 return self.json_response(200,{"count":count,"locked":locked})
+            if self.path=="/api/studio/quit":
+                if not self.headers.get("Origin") or self.headers.get_content_type()!="application/json" or not self._same_origin():
+                    return self.json_response(403,{})
+                self.json_response(200,{"closing":True})
+                self.wfile.flush()
+                Thread(target=self.server.shutdown, daemon=True).start()
+                return
             if self.path=="/api/studio/restart":
                 if not self.headers.get("Origin") or self.headers.get_content_type()!="application/json" or not hasattr(self.server,"restart_requested"):
                     return self.json_response(403,{})
@@ -3556,7 +3667,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(200, self.state.diagnostics())
             if self.path == "/api/tools/application":
                 model_id = data.get("model_id")
-                allowed = self.state.model_permission(model_id).get("application_control") is True
+                allowed = vi_core.allows(self.state.model_permission(model_id), "application." + str(data.get("action")))
                 if not allowed:
                     raise AppError(403, "tool_not_authorized", "Application control is not enabled for this model.")
                 result = self.state.services.bridge_application_action(self.state.credentials.get("vi-bridge") or "", data.get("app_id"), data.get("action"))
@@ -3608,6 +3719,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response(400, {"error": {"code": "invalid_json", "message": "The request must contain valid JSON."}})
 
     def do_DELETE(self) -> None:
+        if self._reject_request():return
         if self._require_unlock():return
         if not self._same_origin():
             return self.json_response(403, {"error": {"code": "origin_rejected", "message": "This request origin is not allowed."}})
@@ -3757,7 +3869,7 @@ class Handler(BaseHTTPRequestHandler):
                 messages.insert(0,{"role":"system","content":"Vi Studio currently displays the "+route+" module. This is interface context only. Do not assume access to document contents."})
         messages.insert(0, {"role": "system", "content": "Never state or imply that a desktop application opened or closed unless Vi Studio reports a confirmed result from Vi Bridge for this turn. Without an authorized desktop tool call and its confirmed result, say that you cannot verify or perform the action. Never suggest or execute shell commands."})
         current_settings = state.settings()
-        permission = current_settings.get("model_tool_permissions", {}).get(model_id, {})
+        permission = vi_core.grants(current_settings, model_id)
         if prompt.startswith("Analyze this performance snapshot."):
             permission={}
             messages.insert(0,{"role":"system","content":"Analyze the supplied Watcher readings as data. Use the actual numbers. No device tools are needed. Separate observations from possible causes."})
@@ -3791,7 +3903,7 @@ class Handler(BaseHTTPRequestHandler):
                 (inventory.get("legacy_monitor_available") is None and model_tool_ids is None)
             )
         payload_object = build_chat_payload(model_id, messages, permission, applications, legacy_monitor_available)
-        if search or has_project_context:payload_object["tool_ids"]=[]
+        if search or has_project_context or prompt.startswith("Analyze this performance snapshot."):payload_object["tool_ids"]=[]
         legacy_tool_execution = "tool_ids" in payload_object
         if operation != "regenerate" and permission.get("application_control") is True:
             state.mark_last_turn_side_effects_possible(chat_id)
@@ -3882,7 +3994,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Discard model-authored claims whenever a tool call is present;
                 # the transcript records only the Bridge report/acknowledgement.
                 assistant = ""
-                permission = state.model_permission(model_id)
+                granted_at_start = permission
                 bridge_key = state.credentials.get("vi-bridge") or ""
                 executed: set[tuple[str, str]] = set()
                 for call in tool_calls.values():
@@ -3890,6 +4002,7 @@ class Handler(BaseHTTPRequestHandler):
                     if identity in executed:
                         continue
                     executed.add(identity)
+                    permission = vi_core.effective(granted_at_start, state.model_permission(model_id))
                     result = execute_desktop_tool(call["name"], call["arguments"], permission,
                                                   state.services, bridge_key)
                     if result.get("status") == "accepted":
@@ -3919,12 +4032,62 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(("data: " + json.dumps(payload, ensure_ascii=False) + "\n\n").encode("utf-8"))
         self.wfile.flush()
 
+    def do_HEAD(self):
+        if self._reject_request():return
+        if self._require_unlock():return
+        match = re.fullmatch(r"/api/music/stream/([0-9a-f]{32})",self.path)
+        if not match:
+            self.send_error(404)
+            return
+        try:
+            self.music_stream(match[1],head=True)
+        except music.MusicError as exc:
+            self.send_error(exc.status)
+
+    def music_stream(self,ident,head=False):
+        with self.state.music.stream(ident) as (file,info):
+            size=info.st_size
+            try:
+                start,end,partial=music.byte_range(self.headers.get("Range"),size)
+            except music.MusicError:
+                self.send_response(416)
+                self.send_header("Content-Range",f"bytes */{size}")
+                self.send_header("Content-Length","0")
+                self.end_headers()
+                return
+            length=max(0,end-start+1)
+            self.send_response(206 if partial else 200)
+            self.send_header("Content-Type","audio/mpeg")
+            self.send_header("Accept-Ranges","bytes")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cross-Origin-Resource-Policy","same-origin")
+            self.send_header("Content-Length",str(length))
+            if partial:self.send_header("Content-Range",f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            if head:return
+            try:
+                file.seek(start)
+                while length:
+                    block=file.read(min(length,65536))
+                    if not block:break
+                    self.wfile.write(block)
+                    length-=len(block)
+            except (OSError,ConnectionError):
+                return
+
     def static(self, filename: str, content_type: str) -> None:
         path = (WEB_ROOT / filename).resolve()
         if path.parent != WEB_ROOT.resolve() or not path.is_file():
             return self.json_response(404, {"error": {"code": "not_found", "message": "Not found."}})
         body = path.read_bytes()
+        if filename == "vi-core.js":
+            body = body.replace(b"/* CORE_MANIFEST */[]", json.dumps(vi_core.catalog()).encode())
         self.send_response(200)
+        if filename == "index.html":
+            self.send_header("Set-Cookie", self.server.browser_session.cookie())
+            self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -3942,6 +4105,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class StudioServer(ThreadingHTTPServer):
+    def server_bind(self):
+        super().server_bind()
+        self.browser_session = vi_core.BrowserSession(self.server_port)
+
     daemon_threads = True
     allow_reuse_address = True
 

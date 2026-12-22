@@ -12,13 +12,14 @@ def run(args,timeout=12):
         return p.stdout.strip() if p.returncode==0 else None
     except (OSError,sp.TimeoutExpired,UnicodeError):return None
 
-def probe(name):
+def probe(name, bridge_key=""):
     _,port,path=SERVICES[name]
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=1.5)
     try:
-        c.request('GET',path)
+        c.request('GET',path,headers={'X-API-Key':bridge_key} if name=='Vi Bridge' and bridge_key else {})
         status=c.getresponse().status
         if status==200:return 'Online'
+        if name=='Vi Bridge' and status==422 and not bridge_key:return 'Reachable · unlock vault or save Bridge key'
         if status in (401,403):return 'Reachable · auth required'
         return 'HTTP '+str(status)
     except (OSError,http.client.HTTPException):return 'Offline'
@@ -55,12 +56,15 @@ class Manager:
     def save(self,key,value):
         with tempfile.NamedTemporaryFile('w',dir=self.home,delete=False) as f:f.write(value)
         os.replace(f.name,self.home/key)
+    def probe(self,name):
+        key=self.server.state.credentials.get('vi-bridge') or '' if name=='Vi Bridge' else ''
+        return probe(name,key)
     def snapshot(self):
         return dict(services=self.status.copy(),diagnostics=self.diag,mode=self.mode,busy=self.lock.locked())
     def change(self,name,restart=False):
         cid=SERVICES[name][0]
         self.status[name]='Checking'
-        live=probe(name)
+        live=self.probe(name)
         if live!='Offline' and not restart:
             self.status[name]=live;return
         before=inspect(name)
@@ -99,7 +103,7 @@ class Manager:
                 self.owned[name]=self.proc
             except OSError:self.status[name]='Choose Bridge launcher in Settings';return
         for _ in range(40):
-            live=probe(name)
+            live=self.probe(name)
             if live!='Offline':break
             time.sleep(.75)
         self.status[name]=live
@@ -113,7 +117,7 @@ class Manager:
             if not full and (not isinstance(owned,str) or inspect(name)!=owned):return
             cmd=['podman','stop','--time','8',cid] if cid else ['systemctl','--user','stop','vi-bridge.service']
             run(cmd,25)
-        self.status[name]=probe(name)
+        self.status[name]=self.probe(name)
         if self.status[name]=='Offline':self.owned.pop(name,None)
     def jobs(self,action,name=None):
         if not self.lock.acquire(False):return False
@@ -121,7 +125,7 @@ class Manager:
             try:
                 def one(k):
                     try:
-                        if action=='check':self.status[k]=probe(k)
+                        if action=='check':self.status[k]=self.probe(k)
                         elif action in ('owned','full'):self.stop(k,action=='full')
                         else:self.change(k,action=='restart')
                     except Exception:self.status[k]='Operation failed'

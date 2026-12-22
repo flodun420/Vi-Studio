@@ -28,6 +28,7 @@ class Repair(unittest.TestCase):
         self.state.http_open=upstream
         server=StudioServer(('127.0.0.1',0),Handler)
         server.state=self.state
+        self.cookie=server.browser_session.cookie().split(';')[0]
         self.url='http://127.0.0.1:'+str(server.server_port)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -36,7 +37,7 @@ class Repair(unittest.TestCase):
     def send(self,text,**kwargs):
         data=dict(chat_id=self.chat,model_id='vi',message=text,direct_bridge=True)
         data.update(kwargs)
-        r=Request(self.url+'/api/chat/stream',json.dumps(data).encode(),{'Content-Type':'application/json','Origin':self.url})
+        r=Request(self.url+'/api/chat/stream',json.dumps(data).encode(),{'Content-Type':'application/json','Origin':self.url,'Cookie':self.cookie})
         with urlopen(r,timeout=4) as resp:return resp.read().decode()
     def test_command(self):
         self.assertIn('accepted',self.send('Open Music Player.'))

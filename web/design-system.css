@@ -1,0 +1,52 @@
+/* Vi Studio reusable design system */
+:root {
+  --vi-bg: #090f18;
+  --vi-surface: #101b29;
+  --vi-surface-raised: #172534;
+  --vi-border: #2a4050;
+  --vi-text: #e6eef7;
+  --vi-muted: #a4b4c3;
+  --vi-accent: #71dcd7;
+  --vi-violet: #aca3e6;
+  --vi-error: #ff98a4;
+  --vi-space-1: 4px;
+  --vi-space-2: 8px;
+  --vi-space-3: 12px;
+  --vi-space-4: 16px;
+  --vi-space-6: 24px;
+  --vi-radius: 10px;
+}
+.vi-panel,.vi-menu,.vi-dialog,.vi-notice {
+  color: var(--vi-text);
+  background: var(--vi-surface);
+  border: 1px solid var(--vi-border);
+  border-radius: var(--vi-radius);
+  padding: var(--vi-space-4);
+}
+.vi-dialog { background: var(--vi-surface-raised); box-shadow: 0 16px 40px #0008; }
+.vi-button,.vi-input,.vi-select {
+  color: var(--vi-text);
+  background: var(--vi-surface-raised);
+  border: 1px solid var(--vi-border);
+  border-radius: 7px;
+  font: inherit;
+  padding: 8px 12px;
+}
+.vi-button { cursor: pointer; }
+.vi-button:hover:not(:disabled) { border-color: var(--vi-accent); }
+.vi-button:disabled { opacity: .5; cursor: not-allowed; }
+.vi-button-primary { background: #20545b; border-color: #589e9c; }
+.vi-button-icon { display: inline-grid; place-items: center; padding: 8px; }
+.vi-button-icon svg { width: 18px; height: 18px; }
+.vi-menu { display: grid; gap: var(--vi-space-1); padding: var(--vi-space-1); }
+.vi-menu [role=menuitem] { text-align: left; }
+.vi-notice-error { color: var(--vi-error); border-color: #8c4d59; }
+.vi-loading { color: var(--vi-muted); }
+.vi-collapsible summary { cursor: pointer; }
+:is(.vi-button,.vi-input,.vi-select,.vi-collapsible summary):focus-visible {
+  outline: 2px solid var(--vi-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.vi-button,.vi-panel,.vi-dialog) { animation: none; transition: none; }
+}

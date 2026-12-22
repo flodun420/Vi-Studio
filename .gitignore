@@ -17,3 +17,5 @@ test-results/
 artifacts/
 
 /codex-desktop-linux/
+backup-*/
+backup-*/

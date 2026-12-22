@@ -10,10 +10,11 @@ class El{
  showModal(){this.open=true;setTimeout(()=>this.close(global.answer),0)}
  close(x){this.open=false;this.returnValue=x;this.listeners.close()}
 }
-global.document={createElement:()=>new El(),querySelector:q=>els[q]??=new El(),querySelectorAll:()=>[]}
+global.document={createElement:()=>new El(),createTextNode:text=>({textContent:text}),getElementById:id=>els["#"+id]??=new El(),querySelector:q=>els[q]??=new El(),querySelectorAll:()=>[]}
 global.Option=El
 const http=fetch;
-global.fetch=(path,opt)=>http(url+path,opt);
+const cookie=http(url+'/').then(r=>r.headers.get('set-cookie').split(';')[0]);
+global.fetch=async(path,opt)=>http(url+path,{...opt,headers:{...opt?.headers,Cookie:await cookie,Origin:url}});
 global.chatId=chat;
 vm.runInThisContext(fs.readFileSync('web/app.js','utf8').split('async function init()')[0]);
 (async()=>{
