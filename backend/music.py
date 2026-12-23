@@ -1,9 +1,10 @@
-"""Local MP3 catalog and bounded streaming. All files remain in registered folders."""
+"""Local MP3, FLAC and MP4 catalog and bounded streaming. All files remain in registered folders."""
 from __future__ import annotations
 
 import os
 import re
 import stat
+import subprocess
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -23,6 +24,9 @@ QUEUE_LIMIT = 2000
 MAX_SCAN_ENTRIES = 500_000
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+AUDIO_TYPES = {'.mp3':'audio/mpeg', '.flac':'audio/flac', '.mp4':'video/mp4', '.m4a':'audio/mp4'}
+VORBIS = {'TITLE':'title', 'ARTIST':'artist', 'ALBUM':'album', 'TRACKNUMBER':'track'}
+ATOMS = {b'\xa9nam':'title', b'\xa9ART':'artist', b'\xa9alb':'album'}
 
 
 def synchsafe(raw):
@@ -49,8 +53,97 @@ def text_frame(raw):
 
 
 def tags(file, filename):
-    """Read ID3v1 and ordinary ID3v2.2/2.3/2.4 text frames, no artwork decoding."""
+    """Title, artist, album and track number; never decodes artwork."""
     out = {'title':'', 'artist':'', 'album':'', 'track':''}
+    suffix = Path(filename).suffix.lower()
+    try:
+        {'.flac':flac_tags, '.mp4':mp4_tags, '.m4a':mp4_tags}.get(suffix, id3_tags)(file, out)
+    except (ValueError, UnicodeError):
+        pass  # a damaged file keeps the fallbacks below
+    out['title']=out['title'] or clean(Path(filename).stem) or 'Untitled'
+    out['artist']=out['artist'] or 'Unknown artist'
+    out['album']=out['album'] or 'Unknown album'
+    return out
+
+
+def flac_tags(file, out):
+    """Vorbis comment block of a FLAC file."""
+    if file.read(4) != b'fLaC':
+        return
+    for _ in range(128):
+        head = file.read(4)
+        if len(head) < 4:
+            return
+        size = int.from_bytes(head[1:], 'big')
+        if head[0] & 0x7f != 4:
+            if head[0] & 0x80:
+                return
+            file.seek(size, os.SEEK_CUR)
+            continue
+        if size > MAX_TAG:
+            return
+        raw = file.read(size)
+        pos = 4 + int.from_bytes(raw[:4], 'little')
+        count = int.from_bytes(raw[pos:pos+4], 'little')
+        pos += 4
+        for _ in range(min(count, 1000)):
+            length = int.from_bytes(raw[pos:pos+4], 'little')
+            pos += 4
+            if pos + length > len(raw):
+                return
+            key, _, value = raw[pos:pos+length].decode('utf-8', 'replace').partition('=')
+            name = VORBIS.get(key.upper())
+            if name and not out[name]:
+                out[name] = clean(value)
+            pos += length
+        return
+
+
+def atoms(file, end):
+    """Yield (kind, payload end) for the MP4 atoms before end; the file sits at each payload."""
+    for _ in range(1000):
+        start = file.tell()
+        head = file.read(8)
+        if start + 8 > end or len(head) < 8:
+            return
+        size, kind = int.from_bytes(head[:4], 'big'), head[4:]
+        if size == 1:
+            size = int.from_bytes(file.read(8), 'big')
+        elif size == 0:
+            size = end - start
+        if size < file.tell() - start or start + size > end:
+            return
+        yield kind, start + size
+        file.seek(start + size)
+
+
+def mp4_tags(file, out):
+    """moov/udta/meta/ilst text atoms and the track number."""
+    end = file.seek(0, os.SEEK_END)
+    file.seek(0)
+    for wanted in (b'moov', b'udta', b'meta', b'ilst'):
+        end = next((stop for kind, stop in atoms(file, end) if kind == wanted), None)
+        if end is None:
+            return
+        if wanted == b'meta':
+            file.seek(4, os.SEEK_CUR)  # version and flags
+    for kind, stop in atoms(file, end):
+        name = ATOMS.get(kind) or ('track' if kind == b'trkn' else None)
+        size = stop - file.tell()
+        if not name or size > MAX_TAG:
+            continue
+        data = file.read(size)
+        if data[4:8] != b'data':
+            continue
+        value = data[16:int.from_bytes(data[:4], 'big')]
+        if name != 'track':
+            out[name] = clean(value.decode('utf-8', 'replace'))
+        elif int.from_bytes(value[2:4], 'big'):
+            out[name] = str(int.from_bytes(value[2:4], 'big'))
+
+
+def id3_tags(file, out):
+    """Read ID3v1 and ordinary ID3v2.2/2.3/2.4 text frames."""
     names = {'TIT2':'title','TT2':'title','TPE1':'artist','TP1':'artist',
              'TALB':'album','TAL':'album','TRCK':'track','TRK':'track'}
     head = file.read(10)
@@ -96,10 +189,6 @@ def tags(file, filename):
                     out[key]=clean(tail[start:end].decode('latin-1').strip('\0 '))
             if not out['track'] and tail[125]==0 and tail[126]:
                 out['track']=str(tail[126])
-    out['title']=out['title'] or clean(Path(filename).stem) or 'Untitled'
-    out['artist']=out['artist'] or 'Unknown artist'
-    out['album']=out['album'] or 'Unknown album'
-    return out
 
 
 @contextmanager
@@ -119,7 +208,7 @@ def directory(path):
 @contextmanager
 def open_track(root, relative):
     parts=Path(relative).parts
-    if not parts or Path(relative).is_absolute() or any(p in ('.','..') for p in parts) or Path(relative).suffix.lower()!='.mp3':
+    if not parts or Path(relative).is_absolute() or any(p in ('.','..') for p in parts) or Path(relative).suffix.lower() not in AUDIO_TYPES:
         raise MusicError('Invalid track path.',404)
     with directory(root) as root_fd:
         fd=os.dup(root_fd)
@@ -166,6 +255,7 @@ class Library:
     def __init__(self,state):
         self.state=state
         self.scan_lock=Lock()
+        self.dialog_lock=Lock()
         with state.db_session() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS music_roots(id TEXT PRIMARY KEY,path TEXT UNIQUE NOT NULL);
@@ -220,9 +310,12 @@ class Library:
             order='p.position,t.id'
         elif mode not in ('tracks','artists','albums'):
             raise MusicError('Invalid music view.')
-        for name in ('artist','album'):
-            if name in params:
-                where.append('t.'+name+'=?');args.append(params[name][:500])
+        if 'artist' in params:
+            where.append('t.artist=?');args.append(params['artist'][:500])
+        if 'album' in params:
+            where.append('t.album=? COLLATE NOCASE');args.append(params['album'][:500])
+            if mode!='playlist':  # one album may hold several artists
+                order='CAST(t.track AS INTEGER),t.artist COLLATE NOCASE,t.title COLLATE NOCASE,t.id'
         collection=params.get('collection')=='1' and mode not in ('artists','albums')
         if collection:where.append('t.available=1')
         limit=QUEUE_LIMIT if collection else PAGE_SIZE
@@ -230,11 +323,12 @@ class Library:
         clause=' FROM music_tracks t'+join+' WHERE '+' AND '.join(where)
         with self.state.db_session() as db:
             if mode in ('artists','albums'):
-                # Albums group by both artist and album.
-                keys='t.artist' if mode=='artists' else 't.artist,t.album'
-                sub='SELECT '+keys+',count(*) AS tracks'+clause+' GROUP BY '+keys
+                key='artist' if mode=='artists' else 'album'
+                columns='t.artist' if mode=='artists' else "t.album,CASE WHEN count(DISTINCT t.artist)>1 THEN 'Various artists' ELSE min(t.artist) END AS artist"
+                group=' GROUP BY t.'+key+('' if mode=='artists' else ' COLLATE NOCASE')
+                sub='SELECT '+columns+',count(*) AS tracks'+clause+group
                 total=db.execute('SELECT count(*) FROM ('+sub+')',args).fetchone()[0]
-                items=[dict(r) for r in db.execute(sub+' ORDER BY '+keys+' LIMIT ? OFFSET ?',args+[limit,page*limit])]
+                items=[dict(r) for r in db.execute(sub+' ORDER BY t.'+key+' COLLATE NOCASE LIMIT ? OFFSET ?',args+[limit,page*limit])]
             else:
                 total=db.execute('SELECT count(*)'+clause,args).fetchone()[0]
                 items=[dict(r) for r in db.execute('SELECT t.id,t.title,t.artist,t.album,t.track,t.favorite,t.available'+clause+' ORDER BY '+order+' LIMIT ? OFFSET ?',args+[limit,page*limit])]
@@ -266,7 +360,7 @@ class Library:
                             # Do not let link directories or filesystem loops escape this tree.
                             dirs[:]=[d for d in dirs if not os.path.islink(os.path.join(root['path'],path,d))]
                             for name in files:
-                                if not name.lower().endswith('.mp3'):
+                                if Path(name).suffix.lower() not in AUDIO_TYPES:
                                     continue
                                 rel=os.path.normpath(os.path.join(path,name))
                                 if rel in seen:
@@ -319,12 +413,32 @@ class Library:
         finally:
             self.scan_lock.release()
 
+    def pick_folder(self):
+        """Ask on the desktop for a folder; an empty path means the user cancelled."""
+        unavailable='Folder dialog unavailable. Type the path instead.'
+        if not self.dialog_lock.acquire(False):
+            raise MusicError('A folder dialog is already open.',409)
+        try:
+            done=subprocess.run(['kdialog','--getexistingdirectory',str(Path.home()),'--title','Choose a music folder'],
+                stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=300,text=True)
+        except subprocess.TimeoutExpired:
+            return {'path':''}
+        except (OSError,UnicodeError):
+            raise MusicError(unavailable,503) from None
+        finally:
+            self.dialog_lock.release()
+        if done.returncode not in (0,1):  # 1 is Cancel
+            raise MusicError(unavailable,503)
+        return {'path':done.stdout.rstrip('\n') if done.returncode==0 else ''}
+
     def change(self,data):
         if not isinstance(data,dict):
             raise MusicError('Expected an object.')
         op=data.get('op')
         if op=='scan':
             return self.scan()
+        if op=='pick_folder':
+            return self.pick_folder()
         if op in ('add_root','remove_root'):
             if not self.scan_lock.acquire(False):
                 raise MusicError('Wait for the library scan to finish.',409)
@@ -375,7 +489,7 @@ class Library:
                 ident=uuid.uuid4().hex
                 db.execute('INSERT INTO music_playlists VALUES(?,?)',(ident,name))
                 return {'id':ident}
-            elif op in ('rename_playlist','delete_playlist','playlist_add','playlist_remove','playlist_move'):
+            elif op in ('rename_playlist','delete_playlist','playlist_add_album','playlist_add','playlist_remove','playlist_move'):
                 playlist=self.ident(data.get('playlist'))
                 if not db.execute('SELECT 1 FROM music_playlists WHERE id=?',(playlist,)).fetchone():
                     raise MusicError('Playlist not found.',404)
@@ -383,6 +497,8 @@ class Library:
                     db.execute('UPDATE music_playlists SET name=? WHERE id=?',(self.name(data.get('name')),playlist))
                 elif op=='delete_playlist':
                     db.execute('DELETE FROM music_playlists WHERE id=?',(playlist,))
+                elif op=='playlist_add_album':
+                    return {'added':self.add_album(db,playlist,data.get('album'))}
                 else:
                     track=self.ident(data.get('id'))
                     if op=='playlist_add':
@@ -409,6 +525,22 @@ class Library:
         return {'ok':True}
 
     @staticmethod
+    def add_album(db,playlist,album):
+        """Append an album in track order, skipping what the playlist already holds."""
+        tracks=[] if not isinstance(album,str) else db.execute(
+            'SELECT id FROM music_tracks WHERE album=? COLLATE NOCASE AND available=1 '
+            'ORDER BY CAST(track AS INTEGER),artist COLLATE NOCASE,title COLLATE NOCASE,id',(album[:500],)).fetchall()
+        if not tracks:
+            raise MusicError('Album not found.',404)
+        held={r[0] for r in db.execute('SELECT track FROM music_playlist_tracks WHERE playlist=?',(playlist,))}
+        new=[t[0] for t in tracks if t[0] not in held]
+        if len(held)+len(new)>QUEUE_LIMIT:
+            raise MusicError('Playlist limit reached.')
+        last=db.execute('SELECT coalesce(max(position),0) FROM music_playlist_tracks WHERE playlist=?',(playlist,)).fetchone()[0]
+        db.executemany('INSERT INTO music_playlist_tracks VALUES(?,?,?)',[(playlist,t,last+n) for n,t in enumerate(new,1)])
+        return len(new)
+
+    @staticmethod
     def ident(value):
         if not isinstance(value,str) or not re.fullmatch('[0-9a-f]{32}',value):
             raise MusicError('Invalid ID.')
@@ -428,7 +560,7 @@ class Library:
         if not track or not track['available']:
             raise MusicError('Track unavailable. Refresh the music library.',404)
         try:
-            with open_track(track['path'],track['relative']) as result:
-                yield result
+            with open_track(track['path'],track['relative']) as (file,info):
+                yield file,info,AUDIO_TYPES[Path(track['relative']).suffix.lower()]
         except OSError:
             raise MusicError('Track or music folder unavailable.',404) from None

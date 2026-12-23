@@ -4386,7 +4386,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(exc.status)
 
     def music_stream(self,ident,head=False):
-        with self.state.music.stream(ident) as (file,info):
+        with self.state.music.stream(ident) as (file,info,content_type):
             size=info.st_size
             try:
                 start,end,partial=music.byte_range(self.headers.get("Range"),size)
@@ -4398,7 +4398,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             length=max(0,end-start+1)
             self.send_response(206 if partial else 200)
-            self.send_header("Content-Type","audio/mpeg")
+            self.send_header("Content-Type",content_type)
             self.send_header("Accept-Ranges","bytes")
             self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff")

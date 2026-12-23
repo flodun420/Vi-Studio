@@ -80,7 +80,7 @@ class MusicTests(unittest.TestCase):
 
     def test_ranges_and_untrusted_inputs(self):
         self.lib.scan();ident=self.lib.query({})['items'][0]['id']
-        with self.lib.stream(ident) as (f,st):
+        with self.lib.stream(ident) as (f,st,_):
             self.assertEqual(f.read(3),b'ID3')
             self.assertEqual(music.byte_range('bytes=2-5',st.st_size),(2,5,True))
             self.assertEqual(music.byte_range('bytes=-4',st.st_size),(st.st_size-4,st.st_size-1,True))

@@ -15,6 +15,8 @@
   add:'<path d="M12 5v14M5 12h14"/>',list:'<path d="M3 6h12M3 12h12M3 18h8m7-5v8m-4-4h8"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>',up:'<path d="m6 14 6-6 6 6"/>',down:'<path d="m6 10 6 6 6-6"/>',
   volume:'<path d="M3 9v6h4l5 4V5L7 9zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+  video:'<path d="M3 6h12v12H3zM15 10l6-4v12l-6-4"/>',
+  full:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
   folder:'<path d="M3 6h7l2 2h9v12H3z"/>',refresh:'<path d="M20 7v5h-5m5 0a8 8 0 1 0-2 6"/>'
  };
  const svg=n=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[n]+'</svg>';
@@ -25,10 +27,11 @@
  let current=queue.find(t=>t.id===storage.current)||null;
  let resumeAt=Number.isFinite(storage.time)?Math.max(0,storage.time):0,volume=Number.isFinite(storage.volume)?Math.max(0,Math.min(1,storage.volume)):0.55;
  let shuffle=storage.shuffle===true,repeat=['off','all','one'].includes(storage.repeat)?storage.repeat:'off',pauseHidden=storage.pauseHidden===true;
+ let videoPos=storage.videoPos&&Number.isFinite(storage.videoPos.x)&&Number.isFinite(storage.videoPos.y)?{x:storage.videoPos.x,y:storage.videoPos.y}:null,videoHidden=false,stage;
  let wanted=false,sourceId='',mediaId='',loadToken=0,lastSaved=0,history=[],visited=new Set(current?[current.id]:[]),failure='',audio,dock,panel,content,status;
- let meta={roots:[],playlists:[],count:0},view='tracks',filter={},query='',page=0,queuePage=0,result={items:[],total:0,page_size:60},queryJob=null,queryTimer=null,scanBusy=false,playlistTarget='',playlistId='';
+ let meta={roots:[],playlists:[],count:0},view='tracks',filter={},query='',page=0,queuePage=0,result={items:[],total:0,page_size:60},queryJob=null,queryTimer=null,scanBusy=false,playlistTarget='',albumTarget='',playlistId='',rootsOpen=false;
  const fmt=n=>{n=Number.isFinite(n)?Math.max(0,Math.floor(n)):0;return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
- function save(){try{localStorage.setItem(key,JSON.stringify({queue,current:current?.id||'',time:sourceId===current?.id&&audio?audio.currentTime:resumeAt,volume,shuffle,repeat,pauseHidden}))}catch{}}
+ function save(){try{localStorage.setItem(key,JSON.stringify({queue,current:current?.id||'',time:sourceId===current?.id&&audio?audio.currentTime:resumeAt,volume,shuffle,repeat,pauseHidden,videoPos}))}catch{}}
  function report(message){failure=message||'';if(status)status.textContent=failure;paint()}
  async function call(path,options={}){const r=await fetch(path,{cache:'no-store',...options,headers:options.body?{'Content-Type':'application/json'}:{}});let data={};try{data=await r.json()}catch{}if(!r.ok)throw Error(data.error?.message||'Music library unavailable.');return data}
  const write=data=>call('/api/music',{method:'POST',body:JSON.stringify(data)});
@@ -47,6 +50,7 @@
   const title=dock.querySelector('.mp-track-title');title.textContent=current?.title||'Music';title.title=current?current.title+' · '+current.artist:'Open music library';
   const sub=dock.querySelector('.mp-track-sub');sub.textContent=holds.size&&wanted?(holds.has('hidden')?'Paused while hidden':'Paused for voice'):dock.dataset.ducked==='true'&&wanted?'Voice · 20%':current?.artist||'Local library';
   dock.dataset.playing=String(!audio.paused);
+  stage.querySelector('.mp-video-grip').textContent=current?.title||'Video';
   for(const node of document.querySelectorAll('[data-mp="toggle"]')){
    const active=wanted&&!!current;
    node.innerHTML=svg(active?'pause':'play');node.title=active?'Pause music':'Play music';node.setAttribute('aria-label',node.title);
@@ -202,8 +206,75 @@
   panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}});
  }
  async function refreshMeta(){meta=await call('/api/music/meta')}
- function open(){if(!panel)return;if(!panel.hidden){close();return}panel.hidden=false;dock.querySelector('[data-mp="open"]').setAttribute('aria-expanded','true');paint();renderView();panel.querySelector('[data-mp="close"]').focus();refreshMeta().then(()=>{if(!panel.hidden){if(['folders','playlists'].includes(view)){if(!document.activeElement?.matches('input,select,textarea'))renderView()}else if(!meta.roots.length&&view==='tracks'&&!queue.length){view='folders';renderView()}}}).catch(e=>{if(!panel.hidden)report(e.message)})}
- function close(){if(!panel||panel.hidden)return;clearTimeout(queryTimer);queryJob?.abort();panel.hidden=true;dock.querySelector('[data-mp="open"]').setAttribute('aria-expanded','false');dock.querySelector('[data-mp="open"]').focus({preventScroll:true})}
+ function open(){if(!panel)return;if(!panel.hidden){close();return}panel.hidden=false;dock.querySelector('[data-mp="open"]').setAttribute('aria-expanded','true');placeVideo();paint();renderView();panel.querySelector('[data-mp="close"]').focus();refreshMeta().then(()=>{if(!panel.hidden){if(['folders','playlists'].includes(view)){if(!document.activeElement?.matches('input,select,textarea'))renderView()}else if(!meta.roots.length&&view==='tracks'&&!queue.length){view='folders';renderView()}}}).catch(e=>{if(!panel.hidden)report(e.message)})}
+ function close(){if(!panel||panel.hidden)return;clearTimeout(queryTimer);queryJob?.abort();panel.hidden=true;placeVideo();dock.querySelector('[data-mp="open"]').setAttribute('aria-expanded','false');dock.querySelector('[data-mp="open"]').focus({preventScroll:true})}
+ function volumePop(on){
+  const pop=dock.querySelector('.mp-volume-pop'),button=dock.querySelector('[data-mp="volume"]');
+  pop.hidden=!on;button.setAttribute('aria-expanded',String(on));
+  if(on){const slider=pop.querySelector('input');slider.value=String(volume);slider.focus()}
+ }
+ async function browse(button){
+  button.disabled=true;
+  try{const {path}=await write({op:'pick_folder'});if(path){rootsOpen=true;await mutate({op:'add_root',path})}}
+  catch(e){report(e.message)}finally{if(button.isConnected)button.disabled=false}
+ }
+ // One media element: it plays sound for every format and shows the picture when there is one.
+ function placeVideo(){
+  if(!stage)return;
+  const floating=panel.hidden,target=floating?document.body:panel,picture=audio.videoWidth>0;
+  if(stage.parentNode!==target){
+   if(floating)target.append(stage);else target.insertBefore(stage,panel.querySelector('.mp-now'));
+  }
+  stage.classList.toggle('mp-video-floating',floating);
+  stage.hidden=!picture||videoHidden;
+  dock.querySelector('[data-mp="showvideo"]').hidden=!picture||!videoHidden;
+  if(stage.hidden&&document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});
+  stage.style.left=stage.style.top=stage.style.right=stage.style.bottom='';
+  if(floating&&videoPos&&!stage.hidden)setPosition(videoPos.x,videoPos.y);
+ }
+ function setPosition(x,y){
+  const clamp=(v,max)=>Math.max(0,Math.min(v,max));
+  x=clamp(x,window.innerWidth-stage.offsetWidth);y=clamp(y,window.innerHeight-stage.offsetHeight-stage.querySelector('.mp-video-bar').offsetHeight);
+  Object.assign(stage.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto'});
+  return {x,y};
+ }
+ function fullscreen(){
+  const done=document.fullscreenElement===stage?document.exitFullscreen():stage.requestFullscreen();
+  done.catch(()=>report('Full screen is unavailable.'));
+ }
+ function movable(){return !panel||panel.hidden&&document.fullscreenElement!==stage}
+ function buildStage(){
+  stage=document.createElement('div');stage.id='music-video';stage.hidden=true;stage.setAttribute('role','group');stage.setAttribute('aria-label','Video player');
+  stage.innerHTML='<div class="mp-video-bar"><button type="button" class="mp-video-grip" aria-label="Move video window" title="Drag, or use the arrow keys">Video</button>'+btn('play','Play music','toggle')+btn('full','Full screen','fullscreen')+btn('close','Hide video','hidevideo')+'</div>';
+  stage.prepend(audio);document.body.append(stage);
+  // Full screen has no hover to leave, so the controls go when the mouse rests.
+  let rest;
+  stage.addEventListener('pointermove',()=>{
+   if(document.fullscreenElement!==stage)return;
+   stage.classList.add('mp-video-active');clearTimeout(rest);rest=setTimeout(()=>stage.classList.remove('mp-video-active'),2500);
+  });
+  stage.addEventListener('click',action);
+  audio.addEventListener('dblclick',fullscreen);
+  for(const event of ['loadedmetadata','resize','emptied'])audio.addEventListener(event,placeVideo);
+  window.addEventListener('resize',placeVideo);
+  document.addEventListener('fullscreenchange',()=>{
+   const button=stage.querySelector('[data-mp="fullscreen"]'),label=document.fullscreenElement===stage?'Exit full screen':'Full screen';
+   button.title=label;button.setAttribute('aria-label',label);stage.classList.remove('mp-video-active');placeVideo();
+  });
+  const grip=stage.querySelector('.mp-video-grip');
+  let drag=null;
+  grip.addEventListener('pointerdown',e=>{
+   if(!movable()||e.button)return;
+   const box=stage.getBoundingClientRect();drag={x:e.clientX-box.x,y:e.clientY-box.y};grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointermove',e=>{if(drag)videoPos=setPosition(e.clientX-drag.x,e.clientY-drag.y)});
+  for(const event of ['pointerup','pointercancel'])grip.addEventListener(event,()=>{if(drag){drag=null;save()}});
+  grip.addEventListener('keydown',e=>{
+   const step={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];
+   if(!step||!movable())return;
+   e.preventDefault();const box=stage.getBoundingClientRect();videoPos=setPosition(box.x+step[0],box.y+step[1]);save();
+  });
+ }
  function renderView(){
   if(panel.hidden)return;
   for(const b of panel.querySelectorAll('.mp-tabs button'))b.setAttribute('aria-pressed',String(b.dataset.mp==='view:'+view||(view==='playlist'&&b.dataset.mp==='view:playlists')));
@@ -224,12 +295,12 @@
  function drawTracks(){
   const grouping=view==='artists'||view==='albums';
   const prefix=Object.keys(filter).length?'<div class="mp-filter">'+esc(Object.values(filter).join(' · '))+' <button type="button" data-mp="clearfilter">Clear filter</button></div>':view==='playlist'?'<div class="mp-filter">'+esc(meta.playlists.find(p=>p.id===playlistId)?.name||'Playlist')+' <button type="button" data-mp="view:playlists">Back</button></div>':'';
-  const rows=grouping?result.items.map((g,i)=>'<li><button type="button" class="mp-group" data-mp="group:'+i+'"><strong>'+esc(view==='artists'?g.artist:g.album)+'</strong><small>'+esc(view==='albums'?g.artist+' · ':'')+g.tracks+' tracks</small></button></li>').join(''):result.items.map(trackRow).join('');
-  content.innerHTML=prefix+(playlistTarget?playlistEditor():'')+(rows?'<ul class="mp-list">'+rows+'</ul>':empty('No tracks found. Add folders or change your search.'))+paging();
+  const rows=grouping?result.items.map((g,i)=>'<li class="mp-group-row"><button type="button" class="mp-group" data-mp="group:'+i+'"><strong>'+esc(view==='artists'?g.artist:g.album)+'</strong><small>'+esc(view==='albums'?g.artist+' · ':'')+g.tracks+' tracks</small></button>'+(view==='albums'?btn('list','Add album to playlist','albumpick:'+i):'')+'</li>').join(''):result.items.map(trackRow).join('');
+  content.innerHTML=prefix+(playlistTarget||albumTarget?playlistEditor():'')+(rows?'<ul class="mp-list">'+rows+'</ul>':empty('No tracks found. Add folders or change your search.'))+paging();
  }
  function playlistEditor(){
   const t=result.items.find(x=>x.id===playlistTarget);
-  return '<form class="mp-add-playlist"><label>Add '+esc(t?.title||'track')+' to playlist<select name="playlist" required>'+meta.playlists.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></label><button class="button secondary" type="submit" '+(!meta.playlists.length?'disabled':'')+'>Add</button><button class="button secondary" type="button" data-mp="cancelplaylist">Cancel</button>'+(!meta.playlists.length?'<button type="button" class="button secondary" data-mp="view:playlists">Create playlist</button>':'')+'</form>';
+  return '<form class="mp-add-playlist"><label>Add '+esc(albumTarget||t?.title||'track')+' to playlist<select name="playlist" required>'+meta.playlists.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></label><button class="button secondary" type="submit" '+(!meta.playlists.length?'disabled':'')+'>Add</button><button class="button secondary" type="button" data-mp="cancelplaylist">Cancel</button>'+(!meta.playlists.length?'<button type="button" class="button secondary" data-mp="view:playlists">Create playlist</button>':'')+'</form>';
  }
  async function load(){
   if(!panel||panel.hidden||document.hidden||['queue','folders','playlists'].includes(view))return;
@@ -242,7 +313,7 @@
  }
  function drawFolders(){
   if(panel.hidden)return;
-  content.innerHTML='<p class="mp-hint">Add your music folders, including an external drive. Only MP3 files are indexed. Scanning never changes your files.</p><form class="mp-folder-form"><label>Folder path<input name="path" required placeholder="/run/media/system/R2D2/…" maxlength="4096"></label><button type="submit" class="button secondary" '+(scanBusy?'disabled':'')+'>Add folder</button></form><div class="mp-folder-top"><strong>'+meta.count+' indexed tracks</strong><button type="button" class="button secondary" data-mp="scan" '+(scanBusy||!meta.roots.length?'disabled':'')+'>'+svg('refresh')+(scanBusy?'Scanning…':'Scan folders')+'</button></div>'+(meta.roots.length?'<ul class="mp-list">'+meta.roots.map(r=>'<li class="mp-row"><div class="mp-folder-name"><strong>'+esc(r.path)+'</strong><small>'+r.tracks+' tracks · '+(r.online?'Connected':'Folder unavailable')+'</small></div>'+btn('close','Remove folder','removeroot:'+r.id,scanBusy?'disabled':'')+'</li>').join('')+'</ul>':empty('No music folders yet.'))+'<label class="mp-pref"><input type="checkbox" id="mp-pause-hidden" '+(pauseHidden?'checked':'')+'> Pause music when Studio is hidden</label><p class="mp-hint">Music plays at 20% of your volume during narration and pauses for recording or voice chat.</p>';
+  content.innerHTML='<p class="mp-hint">Add your music folders, including an external drive. MP3, FLAC and MP4 audio files are indexed. Scanning never changes your files.</p><form class="mp-folder-form"><label>Folder path<input name="path" required placeholder="/run/media/system/R2D2/…" maxlength="4096"></label><button type="button" class="button secondary" data-mp="browse" '+(scanBusy?'disabled':'')+'>'+svg('folder')+'Browse…</button><button type="submit" class="button secondary" '+(scanBusy?'disabled':'')+'>Add folder</button></form><div class="mp-folder-top"><strong>'+meta.count+' indexed tracks</strong><button type="button" class="button secondary" data-mp="scan" '+(scanBusy||!meta.roots.length?'disabled':'')+'>'+svg('refresh')+(scanBusy?'Scanning…':'Scan folders')+'</button></div>'+(meta.roots.length?'<details class="mp-roots"'+(rootsOpen?' open':'')+'><summary>Indexed folders ('+meta.roots.length+')</summary><ul class="mp-list">'+meta.roots.map(r=>'<li class="mp-row"><div class="mp-folder-name"><strong>'+esc(r.path)+'</strong><small>'+r.tracks+' tracks · '+(r.online?'Connected':'Folder unavailable')+'</small></div>'+btn('close','Remove folder','removeroot:'+r.id,scanBusy?'disabled':'')+'</li>').join('')+'</ul></details>':empty('No music folders yet.'))+'<label class="mp-pref"><input type="checkbox" id="mp-pause-hidden" '+(pauseHidden?'checked':'')+'> Pause music when Studio is hidden</label><p class="mp-hint">Music plays at 20% of your volume during narration and pauses for recording or voice chat.</p>';
  }
  function drawPlaylists(){content.innerHTML='<form class="mp-playlist-form"><label>Playlist name<input name="name" required maxlength="120" placeholder="New playlist"></label><button type="submit" class="button secondary">Create</button></form>'+(meta.playlists.length?'<ul class="mp-list">'+meta.playlists.map(p=>'<li class="mp-row"><button type="button" class="mp-song" data-mp="playlist:'+p.id+'"><span class="mp-song-icon">'+svg('list')+'</span><span><strong>'+esc(p.name)+'</strong><small>'+p.tracks+' tracks</small></span></button><button type="button" class="button secondary" data-mp="rename:'+p.id+'">Rename</button>'+btn('close','Delete playlist','deleteplaylist:'+p.id)+'</li>').join('')+'</ul>':empty('No playlists yet. Create one, then add tracks using the playlist icon.'))}
  function drawQueue(){
@@ -251,6 +322,12 @@
   content.innerHTML='<div class="mp-folder-top"><strong>'+queue.length+' queued tracks</strong><button type="button" class="button secondary" data-mp="clearqueue" '+(!queue.length?'disabled':'')+'>Clear queue</button></div>'+(queue.length?'<ul class="mp-list">'+queue.slice(offset,offset+60).map((t,index)=>{const i=index+offset;return '<li class="mp-row '+(t.id===current?.id?'mp-selected':'')+'"><button type="button" class="mp-song" data-mp="queueplay:'+i+'"><span class="mp-song-icon">'+svg('play')+'</span><span><strong>'+esc(t.title)+'</strong><small>'+esc(t.artist)+'</small></span></button><div class="mp-row-actions">'+btn('up','Move queue track up','queueup:'+i,i===0?'disabled':'')+btn('down','Move queue track down','queuedown:'+i,i===queue.length-1?'disabled':'')+btn('close','Remove from queue','queueremove:'+i)+'</div></li>'}).join('')+'</ul><footer class="mp-paging"><span>Page '+(queuePage+1)+'</span><button type="button" data-mp="queuepageprev" '+(!queuePage?'disabled':'')+'>Previous</button><button type="button" data-mp="queuepagenext" '+((offset+60>=queue.length)?'disabled':'')+'>Next</button></footer>':empty('Your queue is empty. Play or add a track from the library.'));
  }
  async function mutate(payload){try{await write(payload);await refreshMeta();if(!panel.hidden)renderView();report('')}catch(e){report(e.message)}}
+ async function addAlbum(playlist,album){
+  try{
+   const {added}=await write({op:'playlist_add_album',playlist,album});await refreshMeta();if(!panel.hidden)renderView();
+   report(added+' track'+(added===1?'':'s')+' added to the playlist.');
+  }catch(e){report(e.message)}
+ }
  async function scan(){
   if(scanBusy)return;scanBusy=true;report('Scanning music folders…');if(view==='folders')drawFolders();
   try{
@@ -264,10 +341,14 @@
   const [op,arg]=button.dataset.mp.split(':');
   if(content?.getAttribute('aria-busy')==='true'&&(content.contains(button)||op==='playpage'))return;
   if(op==='open')return open();if(op==='close')return close();
+  if(op==='volume')return volumePop(dock.querySelector('.mp-volume-pop').hidden);
+  if(op==='browse')return browse(button);
+  if(op==='fullscreen')return fullscreen();
+  if(op==='hidevideo'||op==='showvideo'){videoHidden=op==='hidevideo';return placeVideo()}
   if(op==='toggle')return toggle();if(op==='prev')return previous();if(op==='next')return next();
   if(op==='shuffle'){shuffle=!shuffle;history=[];visited=new Set(current?[current.id]:[]);save();paint();return}
   if(op==='repeat'){repeat=({off:'all',all:'one',one:'off'})[repeat];save();paint();return}
-  if(op==='view'){view=arg;page=0;queuePage=0;query='';filter={};playlistTarget='';report('');renderView();return}
+  if(op==='view'){view=arg;page=0;queuePage=0;query='';filter={};playlistTarget=albumTarget='';report('');renderView();return}
   if(op==='retry')return load();
   if(op==='scan')return scan();
   if(op==='clearfilter'){filter={};page=0;return load()}
@@ -279,8 +360,9 @@
   if(op==='track'&&t)return startPage(t);
   if(op==='enqueue'&&t)return enqueue(t);
   if(op==='favorite'&&t)return mutate({op:'favorite',id:arg,value:!t.favorite});
-  if(op==='playlistpick'&&t){playlistTarget=arg;await refreshMeta().catch(e=>report(e.message));if(!panel.hidden)drawTracks();return}
-  if(op==='cancelplaylist'){playlistTarget='';return drawTracks()}
+  if(op==='playlistpick'&&t){playlistTarget=arg;albumTarget='';await refreshMeta().catch(e=>report(e.message));if(!panel.hidden)drawTracks();return}
+  if(op==='albumpick'){const g=result.items[Number(arg)];if(!g)return;albumTarget=g.album;playlistTarget='';await refreshMeta().catch(e=>report(e.message));if(!panel.hidden)drawTracks();return}
+  if(op==='cancelplaylist'){playlistTarget=albumTarget='';return drawTracks()}
   if(op==='playlistremove')return mutate({op:'playlist_remove',playlist:playlistId,id:arg});
   if(op==='playlistup'||op==='playlistdown')return mutate({op:'playlist_move',playlist:playlistId,id:arg,direction:op==='playlistup'?'up':'down'});
   if(op==='removeroot'&&window.confirm('Remove this folder from the music index? Music files will not be deleted.'))return mutate({op:'remove_root',id:arg});
@@ -300,16 +382,18 @@
   const form=e.target;if(!form.matches('.mp-folder-form,.mp-playlist-form,.mp-add-playlist'))return;e.preventDefault();
   const data=new FormData(form),button=form.querySelector('[type=submit]');button.disabled=true;
   const finish=()=>{if(button.isConnected)button.disabled=false};
-  if(form.matches('.mp-folder-form')){mutate({op:'add_root',path:data.get('path')}).then(finish);return}
+  if(form.matches('.mp-folder-form')){rootsOpen=true;mutate({op:'add_root',path:data.get('path')}).then(finish);return}
   if(form.matches('.mp-playlist-form')){mutate({op:'create_playlist',name:data.get('name')}).then(finish);return}
+  if(albumTarget){const album=albumTarget;albumTarget='';addAlbum(data.get('playlist'),album).then(finish);return}
   const id=playlistTarget;playlistTarget='';mutate({op:'playlist_add',playlist:data.get('playlist'),id}).then(finish);
  }
  function boot(){
   if(dock)return;
   dock=document.querySelector('#music-slot');if(!dock)return;
-  dock.innerHTML='<button type="button" class="mp-library" data-mp="open" aria-controls="music-panel" aria-expanded="false" aria-label="Open music library" title="Music library">'+svg('music')+'<span><strong class="mp-track-title">Music</strong><small class="mp-track-sub">Local library</small></span></button><div class="mp-mini-controls">'+btn('prev','Previous track','prev')+btn('play','Play music','toggle')+btn('next','Next track','next')+'</div><input class="mp-progress mp-mini-progress" type="range" min="0" max="1" step="0.1" aria-label="Music progress">';
-  audio=document.createElement('audio');audio.id='vi-music-audio';audio.preload='none';audio.volume=volume;audio.hidden=true;dock.append(audio);
-  newPanel();dock.addEventListener('click',action);panel.addEventListener('click',action);panel.addEventListener('submit',submit);
+  dock.innerHTML='<button type="button" class="mp-library" data-mp="open" aria-controls="music-panel" aria-expanded="false" aria-label="Open music library" title="Music library">'+svg('music')+'<span><strong class="mp-track-title">Music</strong><small class="mp-track-sub">Local library</small></span></button><div class="mp-mini-controls">'+btn('prev','Previous track','prev')+btn('play','Play music','toggle')+btn('next','Next track','next')+btn('video','Show video','showvideo','hidden')+btn('volume','Volume','volume','aria-expanded="false" aria-controls="mp-volume-pop"')+'</div><div id="mp-volume-pop" class="mp-volume-pop" hidden><input class="mp-volume" type="range" min="0" max="1" step="0.01" aria-label="Music volume" value="'+volume+'"></div><input class="mp-progress mp-mini-progress" type="range" min="0" max="1" step="0.1" aria-label="Music progress">';
+  audio=document.createElement('video');audio.id='vi-music-audio';audio.preload='none';audio.playsInline=true;audio.volume=volume;
+  newPanel();buildStage();dock.addEventListener('click',action);panel.addEventListener('click',action);panel.addEventListener('submit',submit);
+  panel.addEventListener('toggle',e=>{if(e.target.matches('.mp-roots'))rootsOpen=e.target.open},true);
   const input=e=>{
    if(e.target.matches('.mp-progress'))seek(Number(e.target.value));
    if(e.target.matches('.mp-volume')){volume=Number(e.target.value);mix();save()}
@@ -322,6 +406,8 @@
   audio.addEventListener('ended',()=>{if(wanted)next(true)});
   audio.addEventListener('error',()=>{if(sourceId){wanted=false;sourceId='';resumeAt=audio.currentTime||0;report('Track unavailable. Reconnect its folder or scan the library.')}}); 
   document.addEventListener('visibilitychange',()=>{hold('hidden',pauseHidden&&document.hidden);if(document.hidden){queryJob?.abort();clearTimeout(queryTimer)}else{paint();if(!panel.hidden)renderView()}});
+  document.addEventListener('click',e=>{if(!e.target.closest('#mp-volume-pop,[data-mp="volume"]'))volumePop(false)},true);
+  dock.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dock.querySelector('.mp-volume-pop').hidden){e.stopPropagation();volumePop(false);dock.querySelector('[data-mp="volume"]').focus()}});
   document.addEventListener('click',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!dock.contains(e.target)&&e.target.closest('[data-route]'))close()});
   window.addEventListener('pagehide',save);
   if(navigator.mediaSession){

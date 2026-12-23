@@ -268,8 +268,13 @@ def music(state):
         return {"kind": kind, "id": ident, "name": name, "parent": parent, "top": True}
 
     albums = dict.fromkeys((r[3], r[2]) for r in tracks if r[3] != "Unknown album")
+    shared = {}
+    for album, artist in albums:
+        shared.setdefault(album.casefold(), (album, set()))[1].add(artist)
     artists = dict.fromkeys(r[2] for r in tracks if r[2] != "Unknown artist")
     found = [entry("Playlist", r[0], r[1]) for r in playlists]
+    # A whole-album entry comes first, so "play album X" includes every artist.
+    found += [entry("Album", "", album) for album, by in shared.values() if len(by) > 1]
     found += [entry("Album", "", album, artist) for album, artist in albums]
     found += [entry("Artist", "", artist) for artist in artists]
     found += [entry("Track", r[0], r[1], r[2]) for r in tracks]
