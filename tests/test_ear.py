@@ -225,7 +225,7 @@ class LauncherTests(unittest.TestCase):
             manager.stop("Vosk", True)
             server.state.ear.stop.assert_called_once()
 
-    # Vi Ear is on when Vi Studio starts, from the launcher or after a restart.
+    # Vi Ear is off until the user switches it on, from a Vi logo or from Settings.
     def manager(self, temp):
         server = Mock()
         server.state.ear.service_status.return_value = "Offline"
@@ -237,18 +237,41 @@ class LauncherTests(unittest.TestCase):
         with patch("backend.vi_ops.probe", return_value="Online"), patch("backend.vi_ops.background", lambda fn, *a: fn(*a)):
             work()
 
-    def test_the_launcher_starts_vi_ear(self):
+    def test_the_launcher_leaves_vi_ear_off(self):
         with tempfile.TemporaryDirectory() as temp:
             manager, ear = self.manager(temp)
             self.run_now(lambda: manager.boot(True))
-            ear.start.assert_called_once()
+            ear.start.assert_not_called()
+            self.assertEqual(manager.status["Vosk"], "Offline")
 
-    def test_a_restart_starts_vi_ear_and_no_other_service(self):
+    def test_a_restart_starts_no_service(self):
         with tempfile.TemporaryDirectory() as temp:
             manager, ear = self.manager(temp)
             with patch.object(manager, "change", wraps=manager.change) as change:
                 self.run_now(lambda: manager.boot(False))
-            change.assert_called_once_with("Vosk", False, wait=False)
+            change.assert_not_called()
+            ear.start.assert_not_called()
+
+    def test_start_missing_leaves_vi_ear_off(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manager, ear = self.manager(temp)
+            self.run_now(lambda: manager.command({"action": "retry"}))
+            ear.start.assert_not_called()
+
+    def test_the_service_list_follows_the_listening_switch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manager, ear = self.manager(temp)
+            self.run_now(lambda: manager.boot(True))
+            # The Listening switch and the Vi logos start and stop Vi Ear without the manager.
+            ear.service_status.return_value = "Online"
+            self.assertEqual(manager.snapshot()["services"]["Vosk"], "Online")
+            ear.service_status.return_value = "Offline"
+            self.assertEqual(manager.snapshot()["services"]["Vosk"], "Offline")
+
+    def test_starting_vi_ear_by_name_still_works(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manager, ear = self.manager(temp)
+            self.run_now(lambda: manager.command({"action": "start", "name": "Vosk", "confirmed": True}))
             ear.start.assert_called_once()
 
 

@@ -78,7 +78,10 @@ class Manager:
         key=self.server.state.credentials.get('vi-bridge') or '' if name=='Vi Bridge' else ''
         return probe(name,key)
     def snapshot(self):
-        return dict(services=self.status.copy(),diagnostics=self.diag,mode=self.mode,busy=self.lock.locked())
+        services=self.status.copy()
+        # The Listening switch and the Vi logos drive Vi Ear without this manager: read it live.
+        if services['Vosk']!='Starting':services['Vosk']=self.probe('Vosk')
+        return dict(services=services,diagnostics=self.diag,mode=self.mode,busy=self.lock.locked())
     def change(self,name,restart=False,wait=True):
         """Start a service. With wait=False, return the function that waits for it."""
         follow=self.launch(name,restart)
@@ -182,8 +185,9 @@ class Manager:
         self.status[name]=self.probe(name)
         if self.status[name]=='Offline':self.owned.pop(name,None)
     def boot(self,from_launcher):
-        # The launcher starts every service. A restart keeps them, but must turn Vi Ear back on.
-        self.jobs('start',None if from_launcher else 'Vosk')
+        # The launcher starts the services, a restart keeps them. Vi Ear stays off either way.
+        if from_launcher:self.jobs('start')
+        else:self.status['Vosk']=self.probe('Vosk')
     def jobs(self,action,name=None):
         if not self.lock.acquire(False):return False
         def work():
@@ -197,6 +201,8 @@ class Manager:
                 names=[name] if name else list(SERVICES)
                 if action in ('start','restart'):
                     if name=='Open WebUI':names.append('Whisper')
+                    if not name:     # Vi Ear opens the microphone: only the user switches it on
+                        names.remove('Vosk');self.status['Vosk']=self.probe('Vosk')
                     # Start commands go out one by one, in order; the waiting is done together.
                     waits=[(k,guarded(k,lambda k=k:self.change(k,action=='restart',wait=False))) for k in names]
                     waits=[(k,w) for k,w in waits if w]

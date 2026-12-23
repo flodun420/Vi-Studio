@@ -8458,6 +8458,8 @@ async function viTypedCommand(text){
  function show(data){
   current=labels[data.state]?data.state:'off';
   heard=data.message||'';
+  // From the wake word until Vi Ear is back in standby, the music is lowered.
+  window.viAudio?.hold('ear',current==='listening'||current==='busy');
   paint();
  }
  function paint(){
