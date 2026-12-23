@@ -141,6 +141,25 @@ def preferences(value, previous=None):
     return result
 
 
+def hidden_models(value):
+    """Model ids left out of the Assistant and Game Master lists."""
+    if not isinstance(value, list) or len(value) > 1000 \
+            or any(not isinstance(m, str) or not 0 < len(m) <= 300 for m in value):
+        raise Invalid("Choose valid models.")
+    return list(dict.fromkeys(value))
+
+
+def session_start(value, previous=None):
+    """What happens when Vi Studio is opened. Only supplied keys change."""
+    result = {"briefing": False, **(previous or {})}
+    if isinstance(value, dict):     # "Turn Vi Ear on" was removed; what it stored is dropped
+        value = {k: v for k, v in value.items() if k != "ear"}
+    if not isinstance(value, dict) or any(k not in result or not isinstance(v, bool) for k, v in value.items()):
+        raise Invalid("Choose valid session start options.")
+    result.update(value)
+    return result
+
+
 def stored(text, clean, default):
     try:
         return clean(json.loads(text)) if text else default

@@ -18,11 +18,13 @@ function confirmAction(title,message){
     dialog.showModal();
   });
 }
-async function loadSettings(){try{const s=await api("/api/settings");state.model=s.selected_model||"";state.modelToolPermissions=s.model_tool_permissions||{};state.viLocalModel=s.vi_local_model||'';window.viContext.sync(api,s).catch(()=>{});state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#watcher-state").textContent=s.watcher_enabled?"Enabled":"Paused";$("#status-watcher").textContent=`Watcher · ${s.watcher_enabled?"Enabled":"Paused"}`;$("#watcher-dot").className="status-dot";if(s.watcher_enabled)startWatcherPolling();else stopWatcherPolling()}catch(e){toast(e.message)}}
+async function loadSettings(){try{const s=await api("/api/settings");state.model=s.selected_model||"";state.modelToolPermissions=s.model_tool_permissions||{};state.hiddenModels=s.hidden_models||[];updateModelSelects();state.viLocalModel=s.vi_local_model||'';window.viContext.sync(api,s).catch(()=>{});state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#watcher-state").textContent=s.watcher_enabled?"Enabled":"Paused";$("#status-watcher").textContent=`Watcher · ${s.watcher_enabled?"Enabled":"Paused"}`;$("#watcher-dot").className="status-dot";if(s.watcher_enabled)startWatcherPolling();else stopWatcherPolling()}catch(e){toast(e.message)}}
 let viBackendOnline=null;
 async function health(){try{const h=await api("/api/health");viBackendOnline=h.openwebui.status==="online";$("#status-overall").innerHTML=`<i class="status-dot ${h.openwebui.status==="online"?"online":"offline"}"></i> Open WebUI · ${h.openwebui.status==="online"?"Online":"Unavailable"}`}catch{viBackendOnline=false;$("#status-overall").innerHTML='<i class="status-dot offline"></i> Local services unavailable'}finally{if(!state.sending&&state.voiceMode==="idle"&&(!state.audio||state.audio.paused))setOrbState("idle")}}
 async function refreshModels(show=true){try{const result=await api("/api/models");state.models=result.models||[];if(state.model&&!state.models.some(m=>m.id===state.model)){state.models.unshift({id:state.model,name:`${state.model} (currently selected)`})}updateModelSelects();if(show)toast(`Model list refreshed · ${result.models.length} model${result.models.length===1?"":"s"} available.`);return result.models}catch(e){if(show)toast(e.message);throw e}}
-function updateModelSelects(){const select=$("#assistant-model");if(select){const old=state.model;select.innerHTML=state.models.length?state.models.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join(""):'<option value="">No models available</option>';select.value=old;select.disabled=!state.models.length}$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
+// Unchecked in Settings → Assistant: left out of the Assistant and Game Master lists only.
+function shownModels(){return state.models.filter(m=>!(state.hiddenModels||[]).includes(m.id))}
+function updateModelSelects(){if((state.hiddenModels||[]).includes(state.model))state.model=shownModels()[0]?.id||'';const select=$("#assistant-model");if(select){const old=state.model;const shown=shownModels();select.innerHTML=shown.length?shown.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join(""):'<option value="">No models available</option>';select.value=old;select.disabled=!shown.length}modelVisibilityList();$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 async function persistModel(){const select=$("#assistant-model");state.model=select.value;await api("/api/settings",{method:"POST",body:JSON.stringify({selected_model:state.model})});$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 function pageHead(kicker,title,description,action=""){return `<div class="page-heading"><div><span class="eyebrow">${kicker}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`}
 let disposeDashboard;
@@ -348,12 +350,56 @@ function bindDashboard(){
 }
 
 function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label><div class="composer-start"><input type="file" id="vi-file" hidden multiple accept=".txt,.md,.csv,.log,.json,.srt"><button class="button" id="vi-attach" type="button" title="Add text files · TXT, MD, CSV, LOG, JSON, SRT" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" id="vi-emoji" title="Emoji" aria-label="Emoji" aria-controls="emoji-picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button> </div><textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea><div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div></form><div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section></section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-move>Move to project…</button><button data-remove>Delete…</button></div><div id="history-list" class="history-list"></div></aside></div>`}
+function modelVisibilityList(){
+ const host=$('#model-visibility-list');if(!host)return;
+ if(!state.models.length){host.textContent='No models loaded. Check the Open WebUI connection.';return}
+ host.replaceChildren(...state.models.map(m=>{
+  const row=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.value=m.id;box.checked=!(state.hiddenModels||[]).includes(m.id);
+  box.onchange=async()=>{
+   const boxes=[...host.querySelectorAll('input')],listed=boxes.map(b=>b.value);
+   // Hidden models that Open WebUI does not list right now stay hidden.
+   const hidden=[...(state.hiddenModels||[]).filter(id=>!listed.includes(id)),...boxes.filter(b=>!b.checked).map(b=>b.value)];
+   boxes.forEach(b=>b.disabled=true);
+   try{state.hiddenModels=(await api('/api/settings',{method:'POST',body:JSON.stringify({hidden_models:hidden})})).hidden_models;updateModelSelects();document.dispatchEvent(new Event('vi:models-shown'))}
+   catch(e){toast(e.message);modelVisibilityList()}
+  };
+  row.append(box,document.createTextNode(' '+m.name));return row;
+ }));
+}
+function sessionStartCard(){
+ const card=document.createElement('section');card.className='card session-start';
+ card.innerHTML='<h2>When Vi Studio opens</h2><label class="check-row"><input type="checkbox" name="briefing" disabled> Read the Daily Briefing aloud</label><p>The briefing uses the sources chosen in its Dashboard widget.</p>';
+ const boxes=[...card.querySelectorAll('input')];
+ const show=saved=>boxes.forEach(b=>{b.checked=saved[b.name];b.disabled=false});
+ for(const box of boxes)box.onchange=async()=>{
+  const wanted=box.checked;box.disabled=true;
+  try{
+   show((await api('/api/settings',{method:'POST',body:JSON.stringify({session_start:{[box.name]:wanted}})})).session_start);
+  }catch(e){if(box.disabled){box.checked=!wanted;box.disabled=false}toast(e.message)}
+ };
+ api('/api/settings').then(s=>show(s.session_start)).catch(e=>toast(e.message));
+ return card;
+}
+// Once per window: a reload keeps sessionStorage, so nothing is replayed.
+async function startSession(){
+ if(sessionStorage.getItem('vi.session.started'))return;
+ sessionStorage.setItem('vi.session.started','1');
+ const {session_start:start}=await api('/api/settings');
+ if(!start?.briefing)return;
+ // Kokoro may still be starting with the other services.
+ for(let tries=0;tries<30;tries++){
+  try{await api('/api/voice/voices');break}catch{await new Promise(done=>setTimeout(done,2000))}
+ }
+ if(state.route!=='dashboard')return toast('The Daily Briefing is ready on the Dashboard.');
+ await window.viPerform('briefing').catch(()=>toast('Show the Daily Briefing widget on the Dashboard to hear it at start.'));
+}
 function organizeSettingsTabs(){
  const view=$('#view'), groups=[...view.querySelectorAll('.settings-group')];
  if(!groups.length)return;
  const cards=groups.flatMap(g=>[...g.querySelector('.settings-grid').children]);
  const names=['Appearance','Assistant','Connections','Workplace and data','Vi Core'];
- const headings=[[],['Web search','Kokoro playback','Vi tools'],['Model connection','Local services','Vi Watcher'],['Game Master','Watcher panel','Conversation history','Project context']];
+ const headings=[[],['Models shown','Web search','Kokoro playback','Vi tools'],['Model connection','Local services','Vi Watcher'],['Game Master','Watcher panel','Conversation history','Project context']];
  const assigned=new Map();
  for(const card of cards){
   const title=card.querySelector('h2')?.textContent.trim();
@@ -374,7 +420,7 @@ function organizeSettingsTabs(){
     label.textContent=key;data.textContent=value;list.append(label,data);
    };
    window.viContext.panel(panel.querySelector('.core-reading'),{api,toast,all:state.models,permission:id=>state.modelToolPermissions[id],onChange:({auto,local})=>{if(auto!==undefined)state.model=auto;if(local!==undefined)state.viLocalModel=local}});
-   panel.append(voiceCommandsCard());
+   const [commands,listening]=voiceCommandsCard();panel.prepend(sessionStartCard(),listening);panel.append(commands);
    const core=window.viCore;
    for(const cap of core.catalog){
     if(cap.shortcut)row(panel.querySelector('.core-commands'),cap.title,cap.shortcut);
@@ -418,9 +464,9 @@ function organizeSettingsTabs(){
  });
  groups[0].before(shell);groups.forEach(g=>g.remove());
  let initial=0;try{const saved=Number(sessionStorage.getItem('vi-settings-tab'));if(Number.isInteger(saved)&&saved>=0&&saved<tabs.length)initial=saved}catch{}
- select(initial);
+ select(initial);modelVisibilityList();
 }
-function settings(){return `${pageHead("PREFERENCES","Settings","Configure local connections and privacy controls.")}<div class="callout" id="vault-notice" hidden><strong>Vault locked</strong> · Your saved keys cannot be checked yet. <button class="button secondary" type="button">Go to unlock</button></div><section class="settings-group" aria-labelledby="sg-connections"><div class="settings-group-head"><h2 id="sg-connections">Connections</h2><p>Services Vi Studio uses on this computer.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">OPEN WEBUI</span><h2>Model connection</h2><p>Connect to Open WebUI running locally at 127.0.0.1:3000.</p><div class="field"><label for="owui-key">API key</label><input id="owui-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("openwebui")}" aria-describedby="owui-note"></div><div id="owui-note" class="callout">Choose where credentials are stored below. Keys are never saved in browser storage or chat history.</div><div class="field"><label for="credential-storage">Credential storage</label><select id="credential-storage" class="text-input"><option value="encrypted_vault">Encrypted local vault (recommended)</option><option value="system_keyring">System keyring (KDE Wallet / Secret Service)</option></select><small class="muted">The selected storage is used exclusively. Vi Studio will not copy credentials between storage options.</small></div><section class="vault-box" aria-labelledby="vault-heading"><span class="eyebrow">ENCRYPTED LOCAL VAULT</span><h3 id="vault-heading">Credential vault</h3><p class="muted">The master password is never saved. Use at least 12 characters. Unlock once after each Vi Studio server restart; it stays unlocked for that server session.</p><div class="field"><label for="vault-password">Vault master password</label><input id="vault-password" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div id="vault-confirm-wrap" class="field"><label for="vault-password-confirm">Confirm master password</label><input id="vault-password-confirm" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div class="inline-actions"><button id="vault-create" class="button secondary" type="button">Create encrypted vault</button><button id="vault-unlock" class="button secondary" type="button">Unlock vault</button><button id="vault-lock" class="button secondary" type="button">Lock vault</button></div><label class="check-row"><input id="vault-remember" type="checkbox"> Unlock automatically at startup</label><small>Uses your system keyring. Vi Studio asks for the vault password again if the keyring is unavailable.</small><div id="vault-status" class="callout" role="status" aria-live="polite" style="margin-top:12px"></div></section><div class="inline-actions"><button id="save-owui" class="button primary" type="button">Save API key</button><button id="clear-owui" class="button secondary" type="button">Remove saved key</button><button id="settings-refresh-models" class="button secondary" type="button">Refresh models</button></div><div id="model-summary" class="muted" style="margin-top:14px"></div></section>${serviceUI.card}<section class="card"><span class="eyebrow">READ-ONLY TELEMETRY</span><h2>Vi Watcher</h2><p>Read local system metrics through Vi Bridge. No screen capture, app control or external transmission.</p><label class="check-row"><input id="watcher-enabled" type="checkbox"> Enable Watcher polling</label><div class="field"><label for="bridge-key">Vi Bridge API key</label><input id="bridge-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("bridge")}"></div><div class="inline-actions"><button id="save-bridge" class="button primary" type="button">Save API key</button><button id="clear-bridge" class="button secondary" type="button">Remove saved key</button></div><div class="callout" style="margin-top:14px">Polling runs every 60 seconds only while enabled. Requests are limited to read-only report, system, GPU and temperature endpoints.</div></section></div></section><section class="settings-group" aria-labelledby="sg-assistant"><div class="settings-group-head"><h2 id="sg-assistant">Assistant</h2><p>How replies are found, spoken and allowed to act.</p></div><div class="grid settings-grid"><section class="card vi-search-settings"><span class="eyebrow">ASSISTANT</span><h2>Web search</h2><label class="field">Search engine<select id="search-engine"><option value="news">Google News · dated headlines</option><option value="duckduckgo">DuckDuckGo</option><option value="google">Google via Serper</option><option value="openwebui">Open WebUI</option></select></label><p id="search-note"></p><div id="serper-fields" hidden><label class="field">Serper API key<input id="serper-key" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="serper-save">Save key</button> <button class="button secondary" id="serper-remove">Remove key</button></div><p>When Follow-up is visible, the search uses terms from the last web exchange and your reply. Choose New topic to start fresh. Web search contacts the selected provider and public source sites. General US news requests also check US publisher feeds. Paste a public HTTPS article URL alone to read it directly. The selected model receives extracted passages. Switch off Web search before sending private information or desktop commands.</p></section><section class="card"><span class="eyebrow">VOICE</span><h2>Kokoro playback</h2><label class="check-row"><input id="voice-auto-play" type="checkbox"> Automatically play assistant responses</label><div class="field"><label for="voice-assistant">Assistant voice profile</label><select id="voice-assistant" class="text-input"></select></div><div class="field"><label for="voice-select">Kokoro voice</label><select id="voice-select" class="text-input"><option>Loading voices…</option></select></div><div class="field"><label for="voice-speed">Playback speed</label><select id="voice-speed" class="text-input"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div class="inline-actions"><button id="voice-preview-button" class="button secondary" type="button">Preview voice</button></div><div id="voice-settings-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Voice services are checked when settings are opened.</div></section><section class="card"><span class="eyebrow">TOOLS & PERMISSIONS</span><h2>Vi tools</h2><p>Read-only monitoring and desktop actions have separate per-model permissions. New models start with both disabled. Desktop actions use only the allowlisted Vi Bridge application API.</p><div class="inline-actions"><button id="tools-refresh" class="button secondary" type="button">Refresh available tools</button><button id="tools-test" class="button secondary" type="button">Test connections</button></div><div id="diagnostic-list" class="diagnostic-list" aria-live="polite"><div class="empty-state">Connection status has not been tested.</div></div><div id="tools-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Use Refresh available tools to inspect Open WebUI and Vi Bridge.</div><div id="tool-model-permissions" class="tool-permissions"></div><div class="field"><label for="tool-model">Model for desktop actions</label><select id="tool-model" class="text-input"></select></div><div class="field"><label for="tool-application">Available application</label><select id="tool-application" class="text-input"><option value="">Refresh tools to load applications</option></select></div><div class="inline-actions"><button id="app-open" class="button secondary" type="button">Open application</button><button id="app-close" class="button secondary" type="button">Close application</button></div><div id="app-action-status" class="muted" aria-live="polite"></div></section></div></section><section class="settings-group" aria-labelledby="sg-workspace"><div class="settings-group-head"><h2 id="sg-workspace">Workplace and data</h2><p>Interface, history and local storage.</p></div><div class="grid settings-grid"><section class="card" aria-labelledby="sg-gm"><h2 id="sg-gm">Game Master</h2><label>Generation profile<select id="gm-profile"><option>Fast</option><option selected>Balanced</option><option>Immersive</option></select></label><label>Auto routing<select id="gm-auto-order"><option value="cloud">Cloud first</option><option value="local">Local first</option><option value="local-only">Local only</option></select></label><p>Auto uses the available preferred models. Cloud fallback may send campaign context to Open WebUI.</p><p>Fast for short turns · Balanced for everyday play · Immersive for more detail. Applies to all campaigns on this device.</p></section><section class="card vi-search-settings"><span class="eyebrow">Appearance</span><h2>Watcher panel</h2><label class="field">Display mode<select id="wt-mode"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="expanded">Expanded</option></select></label></section><section class="card"><span class="eyebrow">PORTABILITY</span><h2>Conversation history</h2><p>Import a JSON export created from your original Vi widget. Imported conversations are deduplicated and a database backup is created first.</p><div class="inline-actions"><button id="import-legacy" class="button secondary" type="button">Import Vi history export</button><button id="export-legacy-help" class="button secondary" type="button">How to export</button></div></section><section class="card"><span class="eyebrow">LOCAL STORAGE</span><h2>Project context</h2><p>Chats belong to the Personal workspace. Each conversation keeps its exact model identifier and project context in SQLite.</p><div class="stat-line"><span>Database</span><strong>~/.local/share/vi-studio</strong></div><div class="stat-line"><span>Application ID</span><strong>org.vi.studio</strong></div><div class="callout">This is a manual-start development preview. It does not configure boot autostart.</div></section></div></section>`}
+function settings(){return `${pageHead("PREFERENCES","Settings","Configure local connections and privacy controls.")}<div class="callout" id="vault-notice" hidden><strong>Vault locked</strong> · Your saved keys cannot be checked yet. <button class="button secondary" type="button">Go to unlock</button></div><section class="settings-group" aria-labelledby="sg-connections"><div class="settings-group-head"><h2 id="sg-connections">Connections</h2><p>Services Vi Studio uses on this computer.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">OPEN WEBUI</span><h2>Model connection</h2><p>Connect to Open WebUI running locally at 127.0.0.1:3000.</p><div class="field"><label for="owui-key">API key</label><input id="owui-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("openwebui")}" aria-describedby="owui-note"></div><div id="owui-note" class="callout">Choose where credentials are stored below. Keys are never saved in browser storage or chat history.</div><div class="field"><label for="credential-storage">Credential storage</label><select id="credential-storage" class="text-input"><option value="encrypted_vault">Encrypted local vault (recommended)</option><option value="system_keyring">System keyring (KDE Wallet / Secret Service)</option></select><small class="muted">The selected storage is used exclusively. Vi Studio will not copy credentials between storage options.</small></div><section class="vault-box" aria-labelledby="vault-heading"><span class="eyebrow">ENCRYPTED LOCAL VAULT</span><h3 id="vault-heading">Credential vault</h3><p class="muted">The master password is never saved. Use at least 12 characters. Unlock once after each Vi Studio server restart; it stays unlocked for that server session.</p><div class="field"><label for="vault-password">Vault master password</label><input id="vault-password" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div id="vault-confirm-wrap" class="field"><label for="vault-password-confirm">Confirm master password</label><input id="vault-password-confirm" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div class="inline-actions"><button id="vault-create" class="button secondary" type="button">Create encrypted vault</button><button id="vault-unlock" class="button secondary" type="button">Unlock vault</button><button id="vault-lock" class="button secondary" type="button">Lock vault</button></div><label class="check-row"><input id="vault-remember" type="checkbox"> Unlock automatically at startup</label><small>Uses your system keyring. Vi Studio asks for the vault password again if the keyring is unavailable.</small><div id="vault-status" class="callout" role="status" aria-live="polite" style="margin-top:12px"></div></section><div class="inline-actions"><button id="save-owui" class="button primary" type="button">Save API key</button><button id="clear-owui" class="button secondary" type="button">Remove saved key</button><button id="settings-refresh-models" class="button secondary" type="button">Refresh models</button></div><div id="model-summary" class="muted" style="margin-top:14px"></div></section>${serviceUI.card}<section class="card"><span class="eyebrow">READ-ONLY TELEMETRY</span><h2>Vi Watcher</h2><p>Read local system metrics through Vi Bridge. No screen capture, app control or external transmission.</p><label class="check-row"><input id="watcher-enabled" type="checkbox"> Enable Watcher polling</label><div class="field"><label for="bridge-key">Vi Bridge API key</label><input id="bridge-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("bridge")}"></div><div class="inline-actions"><button id="save-bridge" class="button primary" type="button">Save API key</button><button id="clear-bridge" class="button secondary" type="button">Remove saved key</button></div><div class="callout" style="margin-top:14px">Polling runs every 60 seconds only while enabled. Requests are limited to read-only report, system, GPU and temperature endpoints.</div></section></div></section><section class="settings-group" aria-labelledby="sg-assistant"><div class="settings-group-head"><h2 id="sg-assistant">Assistant</h2><p>How replies are found, spoken and allowed to act.</p></div><div class="grid settings-grid"><section class="card model-visibility"><span class="eyebrow">ASSISTANT</span><h2>Models shown</h2><p>Unchecked models do not appear in the Assistant or the Game Master.</p><div id="model-visibility-list" role="group" aria-label="Models shown"></div></section><section class="card vi-search-settings"><span class="eyebrow">ASSISTANT</span><h2>Web search</h2><label class="field">Search engine<select id="search-engine"><option value="news">Google News · dated headlines</option><option value="duckduckgo">DuckDuckGo</option><option value="google">Google via Serper</option><option value="openwebui">Open WebUI</option></select></label><p id="search-note"></p><div id="serper-fields" hidden><label class="field">Serper API key<input id="serper-key" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="serper-save">Save key</button> <button class="button secondary" id="serper-remove">Remove key</button></div><p>When Follow-up is visible, the search uses terms from the last web exchange and your reply. Choose New topic to start fresh. Web search contacts the selected provider and public source sites. General US news requests also check US publisher feeds. Paste a public HTTPS article URL alone to read it directly. The selected model receives extracted passages. Switch off Web search before sending private information or desktop commands.</p></section><section class="card"><span class="eyebrow">VOICE</span><h2>Kokoro playback</h2><label class="check-row"><input id="voice-auto-play" type="checkbox"> Automatically play assistant responses</label><div class="field"><label for="voice-assistant">Assistant voice profile</label><select id="voice-assistant" class="text-input"></select></div><div class="field"><label for="voice-select">Kokoro voice</label><select id="voice-select" class="text-input"><option>Loading voices…</option></select></div><div class="field"><label for="voice-speed">Playback speed</label><select id="voice-speed" class="text-input"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div class="inline-actions"><button id="voice-preview-button" class="button secondary" type="button">Preview voice</button></div><div id="voice-settings-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Voice services are checked when settings are opened.</div></section><section class="card"><span class="eyebrow">TOOLS & PERMISSIONS</span><h2>Vi tools</h2><p>Read-only monitoring and desktop actions have separate per-model permissions. New models start with both disabled. Desktop actions use only the allowlisted Vi Bridge application API.</p><div class="inline-actions"><button id="tools-refresh" class="button secondary" type="button">Refresh available tools</button><button id="tools-test" class="button secondary" type="button">Test connections</button></div><div id="diagnostic-list" class="diagnostic-list" aria-live="polite"><div class="empty-state">Connection status has not been tested.</div></div><div id="tools-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Use Refresh available tools to inspect Open WebUI and Vi Bridge.</div><div id="tool-model-permissions" class="tool-permissions"></div><div class="field"><label for="tool-model">Model for desktop actions</label><select id="tool-model" class="text-input"></select></div><div class="field"><label for="tool-application">Available application</label><select id="tool-application" class="text-input"><option value="">Refresh tools to load applications</option></select></div><div class="inline-actions"><button id="app-open" class="button secondary" type="button">Open application</button><button id="app-close" class="button secondary" type="button">Close application</button></div><div id="app-action-status" class="muted" aria-live="polite"></div></section></div></section><section class="settings-group" aria-labelledby="sg-workspace"><div class="settings-group-head"><h2 id="sg-workspace">Workplace and data</h2><p>Interface, history and local storage.</p></div><div class="grid settings-grid"><section class="card" aria-labelledby="sg-gm"><h2 id="sg-gm">Game Master</h2><label>Generation profile<select id="gm-profile"><option>Fast</option><option selected>Balanced</option><option>Immersive</option></select></label><label>Auto routing<select id="gm-auto-order"><option value="cloud">Cloud first</option><option value="local">Local first</option><option value="local-only">Local only</option></select></label><p>Auto uses the available preferred models. Cloud fallback may send campaign context to Open WebUI.</p><p>Fast for short turns · Balanced for everyday play · Immersive for more detail. Applies to all campaigns on this device.</p></section><section class="card vi-search-settings"><span class="eyebrow">Appearance</span><h2>Watcher panel</h2><label class="field">Display mode<select id="wt-mode"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="expanded">Expanded</option></select></label></section><section class="card"><span class="eyebrow">PORTABILITY</span><h2>Conversation history</h2><p>Import a JSON export created from your original Vi widget. Imported conversations are deduplicated and a database backup is created first.</p><div class="inline-actions"><button id="import-legacy" class="button secondary" type="button">Import Vi history export</button><button id="export-legacy-help" class="button secondary" type="button">How to export</button></div></section><section class="card"><span class="eyebrow">LOCAL STORAGE</span><h2>Project context</h2><p>Chats belong to the Personal workspace. Each conversation keeps its exact model identifier and project context in SQLite.</p><div class="stat-line"><span>Database</span><strong>~/.local/share/vi-studio</strong></div><div class="stat-line"><span>Application ID</span><strong>org.vi.studio</strong></div><div class="callout">This is a manual-start development preview. It does not configure boot autostart.</div></section></div></section>`}
 function featurePage(route){if(route==='game-master')return '';if(route==='library')return `<div class="builder-page"><header class="builder-head"><div><h1>Builder</h1><p>Create tools for Vi Studio.</p></div><span class="builder-status">Coming soon</span></header><section class="card"><h2>Your tools</h2><p>Custom tool creation will be available in a future update.</p></section></div>`;const names={writer:["WRITER","A considered place for your words.","Document editing and model-assisted suggestions will be developed in this workspace."],library:["BUILDER","Build and test ideas.","Prototype features here before integrating them into Vi Studio."]};const [name,headline,description]=names[route];return `${pageHead(name,headline,description)}<section class="card feature-placeholder"><div><strong>PLANNED MILESTONE</strong><p>This area is a preview placeholder. No sample content is presented as saved work.</p></div></section>`}
 function bindWidgetLibrary(){
   for(const host of document.querySelectorAll('[data-config-widget]')){
@@ -455,6 +501,17 @@ function widgetActionIcon(name){
  save:'<path d="M6 4h12v16l-6-4-6 4z"/>',
  resume:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 9h6v6M18 9l-7 7"/>'};
  return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>';
+}
+// The Dashboard's glowing V, without its rings, with room for the Vi Ear dot.
+let viBadges=0;
+function viBadge(){
+ const holder=document.createElement('template');holder.innerHTML=viFx.portrait;
+ const drawing=holder.content.querySelector('svg'),logo=drawing.cloneNode(false),id='vi-badge-gradient-'+(++viBadges);
+ const defs=drawing.querySelector('defs').cloneNode(true),glyph=drawing.querySelector('path.vi-mark').cloneNode(true);
+ defs.querySelector('linearGradient').id=id;glyph.setAttribute('fill','url(#'+id+')');
+ logo.setAttribute('viewBox','180 69 114 114');logo.append(defs,glyph);
+ const badge=document.createElement('b'),dot=document.createElement('b');
+ badge.className='vi-badge';dot.className='vi-badge-dot';badge.append(logo,dot);return badge;
 }
 function iconSvg(name){const paths={
  fileAdd:'<path d="M5 3h10l4 4v5M5 3v18h9M14 3v5h5m-1 7v7m-3.5-3.5h7"/>',
@@ -1624,7 +1681,19 @@ async function playAssistantAudio(text,modelId,button=null,progress=null,speed=n
   };
   if(progress)progress.oninput=()=>{if(audio.duration)audio.currentTime=audio.duration*Number(progress.value)/100};
   await window.viAudio.startVoice(audio);
- }catch(error){failed(error)}
+ }catch(error){
+  const blocked=source==='briefing'&&error.name==='NotAllowedError'&&currentPlayback===playbackEpoch;
+  failed(error);
+  if(blocked)readBriefingOnClick();
+ }
+}
+// A window opened by the launcher has had no click yet, so the browser refuses sound until one.
+function readBriefingOnClick(){
+ toast('Click anywhere to hear the Daily Briefing.');
+ document.addEventListener('click',e=>{
+  const read=[...document.querySelectorAll('button')].find(b=>b.textContent==='Read briefing');
+  if(read&&!read.contains(e.target))read.click();
+ },{once:true,capture:true});
 }
 function attachHistoricalAudio(){document.querySelectorAll(".message.assistant").forEach(node=>{const text=node.querySelector(".message-content")?.textContent;if(text&&!node.querySelector(".message-audio"))attachAudioControls(node,text,node.querySelector(".role")?.textContent)})}
 async function loadKokoroVoices(){const select=$("#voice-select"),status=$("#voice-settings-status");try{const data=await api("/api/voice/voices");const values=data.voices||data.data||[];state.voices=values.map(v=>typeof v==="string"?v:v?.id||v?.name).filter(Boolean);select.replaceChildren(...state.voices.map(name=>new Option(name,name)));const model=$("#voice-assistant")?.value||state.model;select.value=state.voicePrefs.voices?.[model]||state.voices[0]||"";status.textContent=state.voices.length?`${state.voices.length} Kokoro voices available.`:"Kokoro returned no voices."}catch(error){select.replaceChildren(new Option("Voice service unavailable",""));status.textContent=`Kokoro is unavailable: ${error.message}`}}
@@ -1830,7 +1899,6 @@ const panels=(()=>{
  }
  function boot(){
   
-  const a=$('.brand');a.title='Dashboard';a.onclick=e=>{e.preventDefault();$('#primary-nav [data-route="dashboard"]').click()};
   rail();
   $('#shell-new-chat').innerHTML=iconSvg('add');
   $('#shell-new-chat').onclick=()=>$('#new-chat')?.click();
@@ -3733,7 +3801,7 @@ function bindNotes(){
  const [quick,vi]=bar.querySelectorAll('button');
  quick.classList.add('action-icon');quick.innerHTML=iconSvg('quick');quick.title='Quick Note';quick.setAttribute('aria-label','Quick Note');
  const logButton=$('#vx-toggle');if(logButton)bar.append(logButton);
- vi.title='Vi · contextual widget';vi.setAttribute('aria-label','Vi');vi.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 7 15 7-15"/><path d="M18 5h2"/></svg>';
+ vi.title='Vi · contextual widget';vi.setAttribute('aria-label','Vi');vi.replaceChildren(viBadge());
  const box=document.createElement('section');box.id='pocket-panel';box.hidden=true;box.setAttribute('aria-label','Quick Note');app.append(box);
  box.innerHTML=`<header><strong class="note-hidden-title">Quick Note</strong><button title="Minimize" aria-label="Minimize">${iconSvg('x')}</button></header>
  <section class="capture"><input maxlength="160" placeholder="Title (optional)" aria-label="Note title">
@@ -3745,6 +3813,7 @@ function bindNotes(){
  <footer><button type="button" data-vi-clear title="Clear conversation">Clear</button><button type="button" data-vi-edit title="Edit the selected Writer text">Edit text</button><button type="button" data-vi-send class="accent">Send</button></footer></section>`;
  const svg=viFx.portrait.slice(viFx.portrait.indexOf('<svg'),viFx.portrait.indexOf('</svg>')+6).replaceAll('vx','pocketVX');
  box.querySelector('.mini-vi').innerHTML=svg.replace('0 0 480 260','104 -6 272 272');
+ box.querySelector('.mini-vi').insertAdjacentHTML('beforeend','<b class="vi-badge-dot"></b>');
  const pane=box.querySelector('.capture'),chat=box.querySelector('.companion'),title=pane.querySelector('input'),body=pane.querySelector('textarea'),dest=pane.querySelector('select'),info=pane.querySelector('small'),thread=chat.querySelector('.thread'),msg=chat.querySelector('textarea'),model=chat.querySelector('select'),mood=chat.querySelector('small');
 
  // Interactive Markdown preview for Quick Note drafts and saved notes.
@@ -4625,7 +4694,8 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
  const grip=mode==='vi'?box.querySelector('.mini-vi'):document.createElement('button');
  if(mode==='vi'){head.classList.add('studio-vi-head');grip.tabIndex=0;grip.setAttribute('role','button');head.prepend(grip);box.querySelector('.presence b').remove()}
  else{grip.type='button';grip.className='pocket-resize';grip.innerHTML=iconSvg('quick')}
- grip.title='Resize (drag or use arrow keys)';grip.setAttribute('aria-label','Resize panel');
+ // The Vi logo is named by Vi Ear: it is the listening switch as well as the grip.
+ if(mode!=='vi'){grip.title='Resize (drag or use arrow keys)';grip.setAttribute('aria-label','Resize panel')}
  head.prepend(grip);grip.ondblclick=()=>{localStorage.removeItem(sizeKey());restoreSize();clamp()};
  const sizeKey=()=> 'vi.pocket.size.'+mode;
  let drag,resize;
@@ -4712,13 +4782,13 @@ async function init(){
     window.viMusic?.boot();
     api("/api/build").then(result=>{
       if(result.build!=="vi-studio-23")throw Error();
-      $(".brand").title="Vi Studio · Dashboard";
     }).catch(()=>toast("Restart Vi Studio to load R2.3."));
     render();
     if(restore&&restore!=='dashboard')Array.from(document.querySelectorAll('.nav-item')).find(b=>b.dataset.route===restore)?.click();
     // Keep the shell usable while optional local services are checked.
     await Promise.allSettled([health(),loadSettings(),requestModels(false)]);
     if(state.route==="dashboard")render();
+    startSession().catch(e=>toast(e.message));
   }catch(error){
     window.viReportStartupError?.(error);
   }
@@ -5852,6 +5922,10 @@ function campaignDraft(c){
 function gmProvider(){
   return cur()?.provider==='groq'?'auto':['gemini','auto'].includes(cur()?.provider)?cur().provider:'ollama';
 }
+const gmShown=models=>models.filter(m=>!(state.hiddenModels||[]).includes(m));
+// The list is filtered when loaded, so a new choice means loading it again.
+// The rules engine is also loaded without a page, by the parity tests.
+document.addEventListener?.('vi:models-shown',()=>{ui.models=undefined});
 async function loadGMModels(refresh=false){
   const provider=gmProvider();
   const request=Symbol();
@@ -5870,14 +5944,14 @@ async function loadGMModels(refresh=false){
         try{
           const r=await sceneRequest({op:'models',provider:p,refresh});
           if(r.playersVersion===2)supported=true;
-          const models=gmRankModels(r.models,p).slice(0,1);
+          const models=gmRankModels(gmShown(r.models),p).slice(0,1);
           return models.map(m=>p+'::'+m);
         }catch{return []}
       }));
       result={playersVersion:supported?2:0,models:results.flat()};gmLog('Auto routing · '+order+' · '+result.models.map(gmModelName).join(' → '),false);
     }else{
       result=await sceneRequest({op:'models',provider,refresh});
-      
+      result={...result,models:gmShown(result.models)};
     }
     if(ui.modelRequest===request){
       ui.models=result.models;
@@ -7954,6 +8028,8 @@ function sync(){
   bindCardDrag(root);bindWidths(root);
   v.replaceChildren(root);
   render();
+  // A dropped model list (the choice of shown models changed) is loaded again.
+  if(ui.view==='play' && ui.models===undefined && cur()) loadGMModels();
   const host=root;
   let warned=false;
   function warn(detail){
@@ -8280,16 +8356,24 @@ function voiceCommandsCard(){
   +'<div class="ear-row"><label class="field">When I say<input class="text-input" name="phrase" type="text" maxlength="60" autocomplete="off"></label>'
   +'<label class="field">Vi does<select name="target"></select></label><button type="button" class="button secondary" data-add>Add command</button></div>'
   +'<h3>Try a phrase</h3><div class="ear-row"><label class="field">Try a phrase<input class="text-input" name="try" type="text" maxlength="200" autocomplete="off"></label>'
-  +'<button type="button" class="button secondary" data-try>Test phrase</button></div><p class="ear-try" role="status"></p>'
-  +'<h3>Listening</h3><label class="field">Wake words<input class="text-input" name="wake" type="text" autocomplete="off"></label>'
+  +'<button type="button" class="button secondary" data-try>Test phrase</button></div><p class="ear-try" role="status"></p><p class="ear-note" role="status"></p>';
+ const listen=document.createElement('section');listen.className='card listening-settings';
+ listen.innerHTML='<h2>Listening</h2><p>Click the Vi logo at the top left of the window or of the Vi widget to start or stop listening.</p><label class="check-row"><input type="checkbox" role="switch" name="listening" data-ear-switch> Listening</label>'
+  +'<ul class="vi-badge-legend" aria-label="Dot on the Vi icon"></ul><label class="field">Wake words<input class="text-input" name="wake" type="text" autocomplete="off"></label>'
   +'<label class="field">Stop words<input class="text-input" name="stop" type="text" autocomplete="off"></label>'
   +'<label class="field">Seconds to answer "Anything else?"<input class="text-input" name="follow_up" type="number" min="1" max="10" step="1"></label>'
   +'<p>Separate words with commas. "stop" and "arrête" always end a voice chat.</p>'
-  +'<button type="button" class="button secondary" data-save>Save voice settings</button><p class="ear-note" role="status"></p><p class="ear-heard"></p>';
- const field=name=>card.querySelector('[name="'+name+'"]'),note=card.querySelector('.ear-note'),custom=card.querySelector('.ear-custom');
- const buttons=[...card.querySelectorAll('button')];
+  +'<button type="button" class="button secondary" data-save>Save voice settings</button><p class="listening-note" role="status"></p><p class="ear-heard"></p>';
+ const field=name=>card.querySelector('[name="'+name+'"]')||listen.querySelector('[name="'+name+'"]'),note=card.querySelector('.ear-note'),custom=card.querySelector('.ear-custom');
+ const listenNote=listen.querySelector('.listening-note');
+ const buttons=[...card.querySelectorAll('button'),...listen.querySelectorAll('button')];
  let voice=null,targets=[];
  const element=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node};
+ listen.querySelector('.vi-badge-legend').append(...[['listening','Listening for commands: dot at the top right'],['standby','Waiting for the wake word: dot at the bottom left'],['off','Off: no dot']].map(([state,text])=>{
+  const item=element('li','');item.dataset.ear=state;item.append(viBadge(),element('span',text));return item;
+ }));
+ const listening=field('listening');listening.checked=window.viEarState()!=='off';
+ listening.onchange=async()=>{listening.disabled=true;await window.viEarToggle();listening.disabled=false};
  function show(){
   field('wake').value=voice.wake.join(', ');field('stop').value=voice.stop.join(', ');field('follow_up').value=voice.follow_up;
   custom.replaceChildren(...Object.entries(voice.shortcuts).map(([phrase,command])=>{
@@ -8299,18 +8383,18 @@ function voiceCommandsCard(){
    item.append(text,remove);return item;
   }));
  }
- async function store(next,done){
+ async function store(next,done,out=note){
   buttons.forEach(b=>b.disabled=true);
   try{
    const saved=await api('/api/settings',{method:'POST',body:JSON.stringify({vi_voice:next})});
    voice=saved.vi_voice;show();
    const ear=await api('/api/ear');
-   note.textContent=ear.unknown_words.length?'Saved. Vosk does not know: '+ear.unknown_words.join(', ')+'.':done;
+   out.textContent=ear.unknown_words.length?'Saved. Vosk does not know: '+ear.unknown_words.join(', ')+'.':done;
    return true;
-  }catch(e){note.textContent=e.message;return false}finally{buttons.forEach(b=>b.disabled=false)}
+  }catch(e){out.textContent=e.message;return false}finally{buttons.forEach(b=>b.disabled=false)}
  }
  const list=name=>field(name).value.split(',').map(x=>x.trim()).filter(Boolean);
- card.querySelector('[data-save]').onclick=()=>store({...voice,wake:list('wake'),stop:list('stop'),follow_up:Number(field('follow_up').value)},'Voice settings saved.');
+ listen.querySelector('[data-save]').onclick=()=>store({...voice,wake:list('wake'),stop:list('stop'),follow_up:Number(field('follow_up').value)},'Voice settings saved.',listenNote);
  card.querySelector('[data-add]').onclick=async()=>{
   const phrase=field('phrase').value.trim(),command=field('target').value;
   if(!phrase||!command){note.textContent='Enter a phrase and choose what Vi does.';return}
@@ -8343,10 +8427,10 @@ function voiceCommandsCard(){
    options.get(t.group).append(new Option(t.label,t.value));
   }
   field('target').replaceChildren(new Option('Choose an action',''),...options.values());
-  if(ear.message)card.querySelector('.ear-heard').textContent='Last: '+ear.message;
+  if(ear.message)listen.querySelector('.ear-heard').textContent='Last: '+ear.message;
   show();buttons.forEach(b=>b.disabled=false);
- }).catch(e=>{note.textContent=e.message});
- return card;
+ }).catch(e=>{note.textContent=listenNote.textContent=e.message});
+ return [card,listen];
 }
 // A typed command: true when it was handled here, or what a custom phrase stands for.
 async function viTypedCommand(text){
@@ -8364,14 +8448,26 @@ async function viTypedCommand(text){
 (()=>{
  const labels={off:'Vi is not listening. Click to start listening.',standby:'Vi is waiting for the wake word. Click to stop listening.',listening:'Vi is listening to you. Click to stop listening.',busy:'Vi is working. Click to stop listening.'};
  const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
- const lights=[];let current='off',chatting=false,starting=false;
+ const dotStates={off:'Not listening',standby:'Waiting for the wake word',listening:'Listening for commands',busy:'Listening for commands'};
+ // The logo top left is the switch; it and the Vi icon carry the same dot.
+ const brand=$('.brand');
+ let current='off',chatting=false,starting=false,heard='';
  window.viIsStop=text=>['stop','arrete','stop stop'].includes(String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]+/g,' ').trim());
  function show(data){
   current=labels[data.state]?data.state:'off';
-  for(const light of lights){
-   light.dataset.ear=current;light.setAttribute('aria-label',labels[current]);
-   light.title=data.message?labels[current]+'\n'+data.message:labels[current];
+  heard=data.message||'';
+  paint();
+ }
+ function paint(){
+  const title=heard?labels[current]+'\n'+heard:labels[current],face=$('#ask-vi-panel .mini-vi');
+  for(const logo of [brand,face]){
+   if(!logo)continue;
+   logo.dataset.ear=current;logo.setAttribute('aria-label',labels[current]);
+   logo.title=logo===face?title+'\nDrag or use the arrow keys to resize.':title;
   }
+  const icon=$('#vi-pocket [aria-label="Vi"]');
+  if(icon){icon.dataset.ear=current;icon.setAttribute('aria-description',dotStates[current])}
+  for(const box of document.querySelectorAll('[data-ear-switch]'))box.checked=current!=='off';
  }
  async function until(find){
   for(let i=0;i<60;i++){const found=find();if(found)return found;await sleep(50)}
@@ -8444,12 +8540,25 @@ async function viTypedCommand(text){
   else if(ui==='chat')await chat(arg);
  };
  async function refresh(){try{show(await api('/api/ear'))}catch{show({state:'off'})}}
- async function toggle(){
+ // One switch at a time, so that two quick clicks end where they started.
+ let switching=Promise.resolve();
+ const toggle=()=>switching=switching.then(flip);
+ async function flip(){
   try{
    const data=await api('/api/ear',{method:'POST',body:JSON.stringify({action:current==='off'?'start':'stop'})});
    show(data);if(data.state==='off'&&data.message)toast(data.message);
-  }catch(e){toast(e.message)}
+  }catch(e){toast(e.message);paint()}
  }
+ // The widget logo is also the resize grip: a drag is not a click.
+ function bindFace(face){
+  if(face.dataset.earSwitchBound)return;
+  face.dataset.earSwitchBound='true';
+  let from=null;
+  face.addEventListener('pointerdown',e=>{from=[e.clientX,e.clientY]});
+  face.addEventListener('click',e=>{if(!from||Math.hypot(e.clientX-from[0],e.clientY-from[1])<5)toggle();from=null});
+  face.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();if(!e.repeat)toggle()});
+ }
+ brand.onclick=toggle;window.viEarState=()=>current;window.viEarToggle=toggle;
  // Long poll: the server holds the request until something changes, so a covered window stays responsive.
  async function listen(){
   // The last command taken by this tab survives a reload, so a queued one still runs, once.
@@ -8478,20 +8587,14 @@ async function viTypedCommand(text){
  }
  // While a voice chat runs, however it was started, Vi Ear stops listening for the wake word.
  setInterval(()=>{if(!starting&&talking()!==chatting)setChat(talking())},700);
- function light(){
-  const button=document.createElement('button');button.type='button';button.className='vi-ear-light';
-  button.append(document.createElement('i'));button.onclick=toggle;lights.push(button);return button;
- }
- const main=light();main.id='vi-ear-light';
- const companion=light();
  // The toolbar and the Vi widget are built after this script; they call this once ready.
  // Commands wait for them, or one queued during a reload would find nothing to act on.
  let ready;const built=new Promise(done=>{ready=done});
  window.viEarMount=()=>{
   if(document.querySelector('#vi-pocket'))ready();
-  // Outside #vi-pocket, whose buttons are reorderable.
-  document.querySelector('#vi-pocket')?.before(main);
-  document.querySelector('#ask-vi-panel header strong')?.after(companion);
+  const face=document.querySelector('#ask-vi-panel .mini-vi');
+  if(face)bindFace(face);
+  paint();
  };
  window.viEarMount();
  show({state:'off'});listen();

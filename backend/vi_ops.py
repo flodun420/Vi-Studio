@@ -133,6 +133,9 @@ class Manager:
             run(cmd,25)
         self.status[name]=self.probe(name)
         if self.status[name]=='Offline':self.owned.pop(name,None)
+    def boot(self,from_launcher):
+        # The launcher starts every service. A restart keeps them, but must turn Vi Ear back on.
+        self.jobs('start',None if from_launcher else 'Vosk')
     def jobs(self,action,name=None):
         if not self.lock.acquire(False):return False
         def work():
