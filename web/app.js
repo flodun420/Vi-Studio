@@ -1957,8 +1957,8 @@ function installErrorClose(){
 
 const serviceUI=(()=>{
  let last=null,timer,tab;
- const names=['Ollama','Open WebUI','Kokoro','Vi Bridge','Vosk'];
- const card=`<section class="card vi-search-settings" id="ops-card"><span class="eyebrow">Smart Launcher</span><h2>Local services</h2><div id="ops-list"></div><p>Whisper uses Open WebUI. Check transcription in Test connections.</p>
+ const names=['Ollama','Open WebUI','Kokoro','Whisper','Vosk','Vi Bridge'];
+ const card=`<section class="card vi-search-settings" id="ops-card"><span class="eyebrow">Smart Launcher</span><h2>Local services</h2><div id="ops-list"></div><p>Services start in this order. Whisper runs inside Open WebUI and is loaded as soon as that answers.</p>
  <div class="ops-buttons"><button data-op="check">Check</button><button data-op="retry">Start missing</button><button data-op="choose">Choose Bridge launcher</button></div>
  <label class="field">On exit<select id="op-mode"><option value="keep">Keep services running</option><option value="owned">Stop services started by Vi Studio</option><option value="full">Full shutdown · ask first</option></select></label>
  <p>Only managed processes can be stopped. Other apps may share these services. Use Quit for a reliable exit.</p>
@@ -1968,7 +1968,7 @@ const serviceUI=(()=>{
  function show(d){
   last=d;
   const entry=$('#startup-services');
-  if(entry)entry.textContent=names.map(n=>n+' · '+d.services[n]).join('\n')+'\nWhisper · via Open WebUI';
+  if(entry)entry.textContent=names.map(n=>n+' · '+d.services[n]).join('\n');
   const pills=$('#op-pills');
   if(pills&&!pills.hidden){
    for(const [i,n] of names.entries()){
@@ -1993,7 +1993,9 @@ const serviceUI=(()=>{
   try{
    const d=await api('/api/ops');if(!d.services)return;
    const before=last;show(d);
-   if(before?.busy&&!d.busy&&!$('#vi-entry')){health().catch(()=>{});if(!state.models.length)requestModels(false).catch(()=>{})}
+   // Open WebUI is used as soon as it answers, without waiting for the other services.
+   const webuiUp=before&&before.services['Open WebUI']!=='Online'&&d.services['Open WebUI']==='Online';
+   if((webuiUp||before?.busy&&!d.busy)&&!$('#vi-entry')){health().catch(()=>{});if(!state.models.length)requestModels(false).catch(()=>{})}
   }catch{}
  }
  async function act(action,extra={}){

@@ -3957,6 +3957,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.state.credentials.create_vault(password)
                 else:
                     self.state.credentials.unlock_vault(password)
+                    ops = getattr(self.server, "ops", None)
+                    if ops:
+                        ops.unlocked()
                 return self.json_response(200, {"vault": self.state.settings()["encrypted_vault"]})
             if self.path == "/api/vault/remember":
                 self.state.remember_vault_session(data.get("enabled") if isinstance(data,dict) else None)
