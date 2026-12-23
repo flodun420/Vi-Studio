@@ -1,0 +1,120 @@
+import {test,expect} from '@playwright/test';
+
+const writer=(page,data)=>page.evaluate(async data=>{
+ const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const json=await r.json();if(!r.ok)throw Error(json.error?.message||r.status);return json;
+},data);
+const tag=()=>Math.random().toString(36).slice(2,8);
+const note=async(page,title)=>(await writer(page,{op:'new',title})).note.id;
+const openWriter=async page=>{await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
+const openQuickNotes=async page=>{await openWriter(page);await page.locator('#writer-navigation [data-wact=notes]').click();await expect(page.locator('#notes h1')).toHaveText('Quick Notes')};
+const deleteForever=async page=>{
+ await page.locator('#notes dialog [data-wact=deleteChoice]').click();
+ await page.locator('#notes dialog button[type=submit]').click();
+ await expect(page.locator('#notes dialog[open]')).toHaveCount(0);
+};
+
+test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible()});
+
+test('Writer header has no page title and no save button',async({page})=>{
+ await openWriter(page);
+ await expect(page.locator('#page-title')).toBeHidden();
+ await expect(page.getByRole('button',{name:'Save current document'})).toHaveCount(0);
+});
+
+test('A folder groups projects and keeps them when deleted',async({page})=>{
+ const id=tag(),folder='Universe '+id,novel='Novel '+id;
+ await openWriter(page);
+ await page.locator('#writer-navigation [data-wact=projects]').click();
+ await page.getByRole('button',{name:'New folder'}).click();
+ await page.locator('#wname').fill(folder);
+ await page.locator('#notes dialog button[type=submit]').click();
+ await expect(page.locator('#notes h1')).toHaveText(folder);
+ await page.getByRole('button',{name:'New project'}).click();
+ await page.locator('#wname').fill(novel);
+ await page.locator('#notes dialog button[type=submit]').click();
+ await expect(page.locator('#notes h1')).toHaveText(novel);
+ await page.locator('.writer-path').getByRole('button',{name:folder}).click();
+ await expect(page.locator('#wrows')).toContainText(novel);
+ await page.locator('#writer-navigation [data-wact=projects]').click();
+ await expect(page.locator('#wrows')).toContainText(folder);
+ await expect(page.locator('#wrows')).not.toContainText(novel);
+ await page.getByRole('button',{name:'Delete folder '+folder}).click();
+ await page.locator('#notes dialog button[type=submit]').click();
+ await expect(page.locator('#wrows')).toContainText(novel);
+ await expect(page.locator('#wrows')).not.toContainText(folder);
+});
+
+test('Archive moves a note to the Archive folder, without a drafts option',async({page})=>{
+ const title='Archive me '+tag();
+ await note(page,title);
+ await openQuickNotes(page);
+ await page.locator('#wrows button.line',{hasText:title}).click();
+ await page.locator('#notes [data-wact=tools]').click();
+ await expect(page.getByRole('button',{name:'Send to drafts'})).toHaveCount(0);
+ await page.locator('#notes [data-wact=status][data-wid=Archived]').click();
+ await expect(page.locator('#notes h1')).toHaveText('Archive');
+ await expect(page.locator('#wrows')).toContainText(title);
+ await page.locator('#writer-navigation [data-wact=trash]').click();
+ await expect(page.locator('#notes h1')).toHaveText('Trash');
+ await expect(page.locator('#wrows')).not.toContainText(title);
+});
+
+test('Deleting a Quick Note forever stays in Quick Notes',async({page})=>{
+ const one='Gone from list '+tag(),two='Gone from editor '+tag();
+ await note(page,one);await note(page,two);
+ await openQuickNotes(page);
+ await page.locator('#wrows .witem',{hasText:one}).locator('.wdelete').click();
+ await deleteForever(page);
+ await expect(page.locator('#notes h1')).toHaveText('Quick Notes');
+ await expect(page.locator('#wrows')).not.toContainText(one);
+ await page.locator('#wrows button.line',{hasText:two}).click();
+ await page.locator('#notes [data-wact=tools]').click();
+ await page.locator('#notes [data-wact=delete]').first().click();
+ await deleteForever(page);
+ await expect(page.locator('#notes h1')).toHaveText('Quick Notes');
+});
+
+test('Quick Notes are reordered by drag and drop and keep their order',async({page})=>{
+ const id=tag();
+ await note(page,'aa '+id);await note(page,'zz '+id);
+ await openQuickNotes(page);
+ const titles=async()=>(await page.locator('#wrows .witem b').allTextContents()).filter(t=>t.endsWith(id));
+ expect(await titles()).toEqual(['aa '+id,'zz '+id]);
+ await page.locator('#wrows .witem',{hasText:'zz '+id}).dragTo(page.locator('#wrows .witem',{hasText:'aa '+id}),{targetPosition:{x:40,y:4}});
+ await expect.poll(titles).toEqual(['zz '+id,'aa '+id]);
+ await page.reload();await openQuickNotes(page);
+ expect(await titles()).toEqual(['zz '+id,'aa '+id]);
+});
+
+test('The widget opens several notes at once, creates and deletes them',async({page})=>{
+ const id=tag(),one='Widget one '+id,two='Widget two '+id;
+ await note(page,one);await note(page,two);
+ await page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}).click();
+ const panel=page.locator('#pocket-panel'),windows=page.locator('.pocket-note');
+ for(const title of [one,two]){
+  if(!await panel.getByLabel('Find a note').isVisible())await panel.getByRole('button',{name:'My notes'}).click();
+  await panel.locator('.pocket-library button',{hasText:title}).click();
+  await page.getByRole('group',{name:'Open note'}).getByRole('button',{name:'New window'}).click();
+ }
+ await expect(windows).toHaveCount(2);
+ await expect(windows.nth(0).getByLabel('Note title')).toHaveValue(one);
+ await expect(windows.nth(1).getByLabel('Note title')).toHaveValue(two);
+ const boxes=[await windows.nth(0).boundingBox(),await windows.nth(1).boundingBox()];
+ expect(Math.abs(boxes[0].x-boxes[1].x)+Math.abs(boxes[0].y-boxes[1].y)).toBeGreaterThan(20);
+ await windows.nth(1).getByRole('button',{name:'New note'}).click();
+ await expect(windows).toHaveCount(3);
+ const fresh=windows.nth(2),text='Fresh idea '+id;
+ await expect(windows.nth(1).getByLabel('Note title')).toHaveValue(two);
+ await fresh.getByLabel('Edit note').fill(text);
+ await expect(fresh.getByRole('status')).toHaveText('Saved');
+ const saved=(await writer(page,{op:'catalog'})).docs.filter(d=>d.title===text);
+ expect(saved).toHaveLength(1);
+ await fresh.getByRole('button',{name:'Delete note'}).click();
+ await page.locator('#confirm-accept').click();
+ await expect(windows).toHaveCount(2);
+ const after=(await writer(page,{op:'catalog'})).docs.find(d=>d.id===saved[0].id);
+ expect(after.deleted).toBeTruthy();
+ await windows.nth(0).getByRole('button',{name:'Close note'}).click();
+ await expect(windows).toHaveCount(1);
+});

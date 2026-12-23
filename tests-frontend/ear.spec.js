@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
-/* global talkMode, sendMessage */
-const save=(page,body)=>page.evaluate(async body=>(await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).status,body);
-const defaults={vi_voice:{}};
+/* global talkMode, sendMessage, bindSettings */
+const save=(page,body)=>page.evaluate(async body=>{const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok)throw Error('Settings save failed: '+response.status)},body);
+const defaults={vi_voice:{},quiet_close:[]};
 test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();await save(page,defaults)});
 test.afterEach(async({page})=>{await page.unrouteAll();await save(page,defaults)});
 
@@ -174,7 +174,6 @@ test('Voice commands set the music volume and play an album',async({page})=>{
 test('Settings → Assistant chooses which applications close without a question',async({page})=>{
  await page.route(/\/api\/tools$/,route=>route.fulfill({json:{applications:[{id:'spotify.desktop',name:'Spotify',permission:'full_control'},{id:'steam.desktop',name:'Steam',permission:'open_only'}],openwebui_tools:[],status:{bridge:'online',openwebui_tools:'online'}}}));
  const open=async()=>{await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Assistant'}).click()};
- await save(page,{quiet_close:[]});
  await page.reload();await open();
  const card=page.locator('.quiet-close');
  await expect(card.getByRole('checkbox')).toHaveCount(1);
@@ -185,7 +184,6 @@ test('Settings → Assistant chooses which applications close without a question
  await card.screenshot({path:'artifacts/vi-quiet-close.png'});
  await card.getByRole('checkbox',{name:'Spotify'}).uncheck();
  await expect(card.getByRole('status')).toHaveText('Vi asks before closing Spotify.');
- await save(page,{quiet_close:[]});
 });
 
 test('Every catalog phrase typed, in English and French, is taken as a command',async({page})=>{
@@ -254,4 +252,39 @@ test('A command spoken during an Assistant voice chat is run and acknowledged al
  await page.evaluate(async()=>{talkMode=true;await sendMessage(null,'mets le son à 20')});
  await expect.poll(()=>page.evaluate(()=>Number(document.querySelector('.mp-volume').value))).toBeCloseTo(0.2);
  await expect.poll(()=>spoken).toEqual(['Done.']);
+});
+
+test('Refreshing Settings keeps a single quiet close card',async({page})=>{
+ await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Assistant'}).click();
+ await expect(page.locator('.quiet-close')).toHaveCount(1);
+ const cards=await page.locator('#view .card').count();
+ await page.evaluate(async()=>{await bindSettings();await bindSettings()});
+ await expect(page.locator('.quiet-close')).toHaveCount(1);
+ await expect(page.locator('#view .card')).toHaveCount(cards);
+});
+
+test('A command queued during a reload runs once',async({page})=>{
+ const ear=await fakeEar(page);
+ await page.goto('about:blank');
+ ear.push('quicknote','open');
+ await page.goto('/');
+ await expect(page.locator('#pocket-panel')).toBeVisible();
+ await page.reload();
+ await expect(page.locator('#vi-ear-light')).toHaveAttribute('data-ear','standby');
+ await expect(page.locator('#pocket-panel')).toBeHidden();
+});
+
+test('The last of two quick play requests wins',async({page})=>{
+ let answerJazz;const jazz=new Promise(done=>{answerJazz=done});
+ const track=(id,title)=>({items:[{id:id.repeat(32),title,artist:title,album:title,available:1}],total:1,page_size:60});
+ await page.route(/\/api\/music\/tracks/,async route=>{
+  if(new URL(route.request().url()).searchParams.get('artist')!=='Jazz')return route.fulfill({json:track('b','Rock song')});
+  await jazz;return route.fulfill({json:track('a','Jazz song')});
+ });
+ await page.route(/\/api\/music\/stream/,route=>route.fulfill({status:404,body:''}));
+ const slow=page.evaluate(()=>window.viPerform('music',{kind:'Artist',id:'',name:'Jazz'}));
+ await perform(page,'music',{kind:'Artist',id:'',name:'Rock'});
+ await expect(page.locator('.mp-track-title')).toHaveText('Rock song');
+ answerJazz();await slow;
+ await expect(page.locator('.mp-track-title')).toHaveText('Rock song');
 });

@@ -2863,7 +2863,7 @@ def writer_call(state,d):
         db.execute('CREATE TABLE IF NOT EXISTS writer_nodes(id TEXT PRIMARY KEY,parent TEXT REFERENCES writer_nodes(id),name TEXT NOT NULL,kind TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS writer_location(note TEXT PRIMARY KEY REFERENCES writer_notes(id),node TEXT NOT NULL REFERENCES writer_nodes(id))')
         db.execute('CREATE INDEX IF NOT EXISTS writer_by_node ON writer_location(node)')
-        if op in ('deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
+        if op in ('universe','removeUniverse','noteFolder','removeNoteFolder','deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
         # Writer links: store names alongside the source revision, never rendered HTML.
         db.execute('CREATE TABLE IF NOT EXISTS writer_links(source TEXT PRIMARY KEY, rev INTEGER NOT NULL, names TEXT NOT NULL)')
         db.execute("""CREATE TRIGGER IF NOT EXISTS writer_links_drop AFTER DELETE ON writer_notes
@@ -2878,6 +2878,18 @@ def writer_call(state,d):
         if not isinstance(dest,str):fail('Invalid destination.')
         if dest and not db.execute('SELECT 1 FROM writer_nodes WHERE id=?',(dest,)).fetchone():fail('Folder not found.')
         db.execute("CREATE TABLE IF NOT EXISTS writer_details(id TEXT PRIMARY KEY,extra TEXT NOT NULL)")
+        def is_universe(k):
+            return bool(db.execute("SELECT 1 FROM writer_nodes WHERE id=? AND kind='Universe'",(k,)).fetchone())
+        def universe():
+            value=d.get('universe') or ''
+            if not isinstance(value,str) or value and not is_universe(value):fail('Folder not found.')
+            return value
+        if dest and op not in ('rename','reorder','binFolder','restoreFolder') and is_universe(dest):
+            fail('This folder only holds projects.')
+        def is_note_folder(k):
+            return bool(db.execute("SELECT 1 FROM writer_nodes WHERE id=? AND kind='NoteFolder'",(k,)).fetchone())
+        if dest and op not in ('new','capture','move','copy','reorder','rename','list') and is_note_folder(dest):
+            fail('This folder only holds notes.')
         db.execute('''CREATE TABLE IF NOT EXISTS writer_revision_time(
             id TEXT NOT NULL, rev INTEGER NOT NULL, updated INTEGER NOT NULL, captured INTEGER NOT NULL,
             PRIMARY KEY(id,rev), FOREIGN KEY(id,rev) REFERENCES writer_old(id,rev) ON DELETE CASCADE)''')
@@ -2997,7 +3009,9 @@ def writer_call(state,d):
             if group not in ('folders','documents'):fail('Invalid order.')
             ids=d.get('ids')
             if not isinstance(ids,list) or len(ids)>10000 or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids):fail('Invalid order.')
-            allowed=set(children.get(parent,[])) if group=='folders' else {r[0] for r in db.execute('SELECT note FROM writer_location WHERE node=?',(parent,))}
+            if group=='folders':allowed=set(children.get(parent,[]))
+            elif parent:allowed={r[0] for r in db.execute('SELECT note FROM writer_location WHERE node=?',(parent,))}
+            else:allowed={r[0] for r in db.execute('SELECT id FROM writer_notes WHERE id NOT IN (SELECT note FROM writer_location)')}
             if not set(ids)<=allowed:fail('Items changed. Refresh Writer.')
             for pos,i in enumerate(ids):
                 m=details(i);m['sortOrder']=str(pos);put(i,m)
@@ -3255,6 +3269,37 @@ def writer_call(state,d):
                 marks=[dict(id=r['id'],file=r['file'],label=r['label'],view=json.loads(r['view'])) for r in db.execute('SELECT * FROM writer_file_marks')],
                 fileLinks=[dict(r) for r in db.execute('SELECT * FROM writer_file_links')],
                 fileProjects=[dict(r) for r in db.execute('SELECT * FROM writer_file_projects')])
+        if op=='universe':
+            name=d.get('name')
+            if not isinstance(name,str) or not 1<=len(name.strip())<=80 or any(ord(c)<32 for c in name):fail('Use a name of 1–80 characters.')
+            name=name.strip()
+            if any(x['name'].casefold()==name.casefold() for x in db.execute('SELECT name FROM writer_nodes WHERE parent IS NULL')):fail('This name is already in use here.')
+            node=uuid.uuid4().hex
+            db.execute("INSERT INTO writer_nodes VALUES(?,NULL,?,'Universe')",(node,name))
+            return dict(node=node)
+        if op=='removeUniverse':
+            if not isinstance(key,str) or not is_universe(key):fail('Folder not found.')
+            for project_id, in db.execute('SELECT id FROM writer_nodes WHERE parent IS NULL').fetchall():
+                m=details(project_id)
+                if m.get('universe')==key:
+                    m['universe']='';put(project_id,m)
+            db.execute('DELETE FROM writer_details WHERE id=?',(key,))
+            db.execute('DELETE FROM writer_nodes WHERE id=?',(key,))
+            return dict(ok=True)
+        if op=='noteFolder':
+            name=d.get('name')
+            if not isinstance(name,str) or not 1<=len(name.strip())<=80 or any(ord(c)<32 for c in name):fail('Use a name of 1–80 characters.')
+            name=name.strip()
+            if any(x['name'].casefold()==name.casefold() for x in db.execute("SELECT name FROM writer_nodes WHERE kind='NoteFolder'")):fail('This name is already in use here.')
+            node=uuid.uuid4().hex
+            db.execute("INSERT INTO writer_nodes VALUES(?,NULL,?,'NoteFolder')",(node,name))
+            return dict(node=node)
+        if op=='removeNoteFolder':
+            if not isinstance(key,str) or not is_note_folder(key):fail('Folder not found.')
+            db.execute('DELETE FROM writer_location WHERE node=?',(key,))
+            db.execute('DELETE FROM writer_details WHERE id=?',(key,))
+            db.execute('DELETE FROM writer_nodes WHERE id=?',(key,))
+            return dict(ok=True)
         if op=='relocate':
             folder=db.execute("SELECT * FROM writer_nodes WHERE id=? AND kind='Folder'",(key,)).fetchone()
             if not folder or not dest:fail('Choose a folder and destination.')
@@ -3267,9 +3312,11 @@ def writer_call(state,d):
             return dict(node=key)
         if op=='projectMeta':
             if not db.execute("SELECT 1 FROM writer_nodes WHERE id=? AND parent IS NULL",(dest,)).fetchone():fail('Select a project.')
+            folder_id=universe()
             m=details(dest)
             if 'paused' in d:m['paused']=bool(d['paused'])
             if 'collection' in d:m['collection']=collection()
+            if 'universe' in d:m['universe']=folder_id
             put(dest,m)
             return dict(node=dest)
         if op=='tree':
@@ -3293,9 +3340,10 @@ def writer_call(state,d):
             kind=d.get('kind','Blank') if op=='project' else 'Folder'
             if op=='project' and (not isinstance(kind,str) or kind not in templates):fail('Unknown template.')
             node=uuid.uuid4().hex
+            folder_id=universe() if op=='project' else ''
             db.execute('INSERT INTO writer_nodes VALUES(?,?,?,?)',(node,parent,name,kind))
             if op=='project':
-                put(node,{'collection':collection(),'paused':False})
+                put(node,{'collection':collection(),'paused':False,'universe':folder_id})
             if op=='project' and d.get('guided'):
                 def child(parent,label,category=None):
                     k=uuid.uuid4().hex
@@ -4338,7 +4386,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(exc.status)
 
     def music_stream(self,ident,head=False):
-        with self.state.music.stream(ident) as (file,info):
+        with self.state.music.stream(ident) as (file,info,content_type):
             size=info.st_size
             try:
                 start,end,partial=music.byte_range(self.headers.get("Range"),size)
@@ -4350,7 +4398,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             length=max(0,end-start+1)
             self.send_response(206 if partial else 200)
-            self.send_header("Content-Type","audio/mpeg")
+            self.send_header("Content-Type",content_type)
             self.send_header("Accept-Ranges","bytes")
             self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff")

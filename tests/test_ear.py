@@ -1,6 +1,9 @@
 """Vi Ear: wake word, phrase segmentation, voice conversation. No microphone, no Vosk."""
 import array
+import base64
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import Mock
 
@@ -225,3 +228,68 @@ class LauncherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SlowRequestTests(unittest.TestCase):
+    """A slow transcription must not keep the backend from reading the helper."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.state = app.StudioState(temp.name, Keys())
+        self.release, self.started, self.heard = threading.Event(), threading.Event(), []
+        self.addCleanup(self.release.set)
+        self.ear = self.state.ear
+        self.ear.send = lambda data: None
+
+    def utterance(self, text):
+        return {"event": "utterance", "inline": False, "wav": base64.b64encode(text.encode()).decode("ascii")}
+
+    def slow(self, wav, inline):
+        self.started.set()
+        self.release.wait(5)
+        self.heard.append(wav)
+
+    def deliver(self, *events):
+        reader = threading.Thread(target=lambda: [self.ear.event(e) for e in events], daemon=True)
+        reader.start()
+        reader.join(1)
+        return not reader.is_alive()
+
+    def test_later_events_do_not_wait_for_the_request(self):
+        self.ear.handle = self.slow
+        self.assertTrue(self.deliver(self.utterance("a"), {"event": "error", "message": "Microphone lost."}))
+        self.assertEqual(self.ear.message, "Microphone lost.")
+
+    def test_utterances_are_still_handled_one_at_a_time_in_order(self):
+        self.ear.handle = self.slow
+        self.assertTrue(self.deliver(self.utterance("a")))
+        self.assertTrue(self.started.wait(1))
+        self.started.clear()
+        self.assertTrue(self.deliver(self.utterance("b")))
+        self.assertFalse(self.started.wait(0.2))
+        self.release.set()
+        deadline = time.monotonic() + 2
+        while len(self.heard) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(self.heard, [b"a", b"b"])
+
+    def test_an_unexpected_failure_is_still_reported(self):
+        done = threading.Event()
+        self.ear.handle = Mock(side_effect=RuntimeError("boom"))
+        self.ear.send = lambda data: done.set()
+        self.state.services = Mock()
+        self.state.services.kokoro_speech.return_value = (b"audio", "audio/mpeg")
+        self.assertTrue(self.deliver(self.utterance("a")))
+        self.assertTrue(done.wait(1))
+        self.assertEqual(self.ear.message, "Vi Ear could not handle that phrase.")
+
+    def test_stopping_the_ear_drops_what_still_waits(self):
+        self.ear.handle = self.slow
+        self.assertTrue(self.deliver(self.utterance("a")))
+        self.assertTrue(self.started.wait(1))
+        self.assertTrue(self.deliver(self.utterance("b")))
+        self.ear.stop()
+        self.release.set()
+        time.sleep(0.2)
+        self.assertEqual(self.heard, [b"a"])

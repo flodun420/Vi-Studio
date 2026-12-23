@@ -675,36 +675,36 @@ main:has(#assistant-layout){padding-top:2px}
 #notes .witem .wdelete:is(:hover,:focus-visible){color:#ffb6bc;background:#492534}
 #vi-dock:has(#vi-pocket){grid-template-columns:minmax(0,1fr) auto auto}
 #vi-pocket{display:flex;align-items:center;gap:4px;padding-inline:6px}
-#vi-pocket button,:is(#pocket-panel,#ask-vi-panel) button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#142637;color:#c5e3eb;border:1px solid #2e4658;border-radius:8px;cursor:pointer;font:500 13px system-ui;padding:7px 11px}
+#vi-pocket button,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#142637;color:#c5e3eb;border:1px solid #2e4658;border-radius:8px;cursor:pointer;font:500 13px system-ui;padding:7px 11px}
 #vi-pocket button{height:30px;font-size:12px;padding:4px 9px}
 #vi-pocket i{display:block;width:13px;height:13px;border-radius:50%;border:1px solid #90f4ef;background:radial-gradient(circle at 30% 26%,#abffff,#4164a2 45%,#966dd5);box-shadow:0 0 8px #68e2f456}
 #vi-pocket .draft:after{content:'';width:5px;height:5px;background:#ffca76;border-radius:100%}
-#vi-pocket button[aria-expanded=true],#vi-pocket button:hover,:is(#pocket-panel,#ask-vi-panel) button:hover{border-color:#6ad9d1;color:#92fff1}
-:is(#pocket-panel,#ask-vi-panel){position:fixed;right:14px;bottom:52px;z-index:90;width:min(378px,calc(100vw - 12px));max-height:calc(100dvh - 60px);overflow:auto;border-radius:16px;background:#0e1b29;border:1px solid #355168;color:#e3efff;font:14px/1.5 system-ui;box-shadow:0 18px 56px #02071199}
-:is(#pocket-panel,#ask-vi-panel)[hidden],:is(#pocket-panel,#ask-vi-panel) [hidden]{display:none!important}
-:is(#pocket-panel,#ask-vi-panel) header,:is(#pocket-panel,#ask-vi-panel) footer,:is(#pocket-panel,#ask-vi-panel) .presence{display:flex;align-items:center;gap:8px;justify-content:space-between}
-:is(#pocket-panel,#ask-vi-panel) header{cursor:move;touch-action:none;padding:10px 15px;border-bottom:1px solid #23394d}
-:is(#pocket-panel,#ask-vi-panel) header button{font-size:18px;padding:2px 8px}
-:is(#pocket-panel,#ask-vi-panel) section{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px}
-:is(#pocket-panel,#ask-vi-panel) :is(input,textarea,select){display:block;width:100%;min-width:0;background:#091320;color:#e3f2ff;border:1px solid #324c60;border-radius:9px;padding:9px;font:inherit;box-sizing:border-box}
-:is(#pocket-panel,#ask-vi-panel) textarea{height:76px;resize:vertical;min-height:54px}
-:is(#pocket-panel,#ask-vi-panel) .capture textarea{height:180px}
-:is(#pocket-panel,#ask-vi-panel) label,:is(#pocket-panel,#ask-vi-panel) small{color:#abd2e3;font-size:12px;overflow-wrap:anywhere;display:block}
-:is(#pocket-panel,#ask-vi-panel) .accent{background:#89e7dc;color:#0b2230}
-:is(#pocket-panel,#ask-vi-panel) button:disabled{opacity:.55;cursor:default}
-:is(#pocket-panel,#ask-vi-panel) .presence>div:last-child{flex:1;min-width:0}
-:is(#pocket-panel,#ask-vi-panel) .presence select{font-size:12px;margin-top:5px;padding:6px}
-:is(#pocket-panel,#ask-vi-panel) .thread{height:clamp(100px,25vh,240px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 5px;color:#acc3d8;line-height:1.55;border-top:1px solid #243b4c}
-:is(#pocket-panel,#ask-vi-panel) .thread p{padding:9px 12px;border-radius:11px;background:#1a293e;color:#edf6ff;margin:0 20px 10px 0}
-:is(#pocket-panel,#ask-vi-panel) .thread .prompt{background:#163b40;margin:0 0 10px 20px}
+#vi-pocket button[aria-expanded=true],#vi-pocket button:hover,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button:hover{border-color:#6ad9d1;color:#92fff1}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel){position:fixed;right:14px;bottom:52px;z-index:90;width:min(378px,calc(100vw - 12px));max-height:calc(100dvh - 60px);overflow:auto;border-radius:16px;background:#0e1b29;border:1px solid #355168;color:#e3efff;font:14px/1.5 system-ui;box-shadow:0 18px 56px #02071199}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel)[hidden],:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) [hidden]{display:none!important}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) footer,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .presence{display:flex;align-items:center;gap:8px;justify-content:space-between}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header{cursor:move;touch-action:none;padding:10px 15px;border-bottom:1px solid #23394d}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header button{font-size:18px;padding:2px 8px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) section{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) :is(input,textarea,select){display:block;width:100%;min-width:0;background:#091320;color:#e3f2ff;border:1px solid #324c60;border-radius:9px;padding:9px;font:inherit;box-sizing:border-box}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) textarea{height:76px;resize:vertical;min-height:54px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .capture textarea{height:180px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) label,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) small{color:#abd2e3;font-size:12px;overflow-wrap:anywhere;display:block}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .accent{background:#89e7dc;color:#0b2230}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button:disabled{opacity:.55;cursor:default}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .presence>div:last-child{flex:1;min-width:0}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .presence select{font-size:12px;margin-top:5px;padding:6px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread{height:clamp(100px,25vh,240px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 5px;color:#acc3d8;line-height:1.55;border-top:1px solid #243b4c}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread p{padding:9px 12px;border-radius:11px;background:#1a293e;color:#edf6ff;margin:0 20px 10px 0}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread .prompt{background:#163b40;margin:0 0 10px 20px}
 .mini-vi{width:93px;position:relative}
 .mini-vi svg{display:block;width:100%;mask-image:linear-gradient(black 80%,transparent)}
 .mini-vi:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 2px,#111c4733 2px 3px);pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
  .mini-vi #pocketVX-eyes{transform-origin:240px 126px;animation:pocketBlink 5s infinite}
  .mini-vi svg{animation:pocketFloat 4s ease-in-out infinite alternate}
- :is(#pocket-panel,#ask-vi-panel) [data-state=thinking] .mini-vi svg{animation-duration:.65s;filter:drop-shadow(0 0 6px #7f80db)}
- :is(#pocket-panel,#ask-vi-panel) [data-state=awake] #pocketVX-smile{transform-origin:240px 175px;animation:pocketSmile 1.3s}
+ :is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) [data-state=thinking] .mini-vi svg{animation-duration:.65s;filter:drop-shadow(0 0 6px #7f80db)}
+ :is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) [data-state=awake] #pocketVX-smile{transform-origin:240px 175px;animation:pocketSmile 1.3s}
  @keyframes pocketBlink{0%,88%,94%,100%{transform:scaleY(1)}91%{transform:scaleY(.04)}}
  @keyframes pocketFloat{from{transform:translateY(2px);opacity:.83}to{transform:translateY(-2px);opacity:1}}
  @keyframes pocketSmile{50%{transform:scale(1.25,1.7)}}
@@ -946,23 +946,23 @@ main:has(#assistant-layout){padding-top:2px}
 #notes .image-desk #wfileActions button{padding:5px 8px}
 #notes .image-desk article:fullscreen{width:100%;height:100%;box-sizing:border-box;border-radius:0}
 
-#vi-pocket,:is(#pocket-panel,#ask-vi-panel){--pocket-rose:#ffabb2;--pocket-stroke:#ffabb24d}
-#vi-pocket button,:is(#pocket-panel,#ask-vi-panel) button{color:var(--pocket-rose);border-color:var(--pocket-stroke);background:#34223680}
-#vi-pocket button[aria-expanded=true],#vi-pocket button:hover,:is(#pocket-panel,#ask-vi-panel) button:hover{border-color:var(--pocket-rose);color:#ffe0e4;background:#4b293eb0}
-:is(#pocket-panel,#ask-vi-panel){background:rgba(14,22,38,.68);backdrop-filter:blur(14px);border-color:var(--pocket-stroke);max-width:calc(100vw - 12px);box-sizing:border-box}
-:is(#pocket-panel,#ask-vi-panel) header{border-bottom-color:var(--pocket-stroke);justify-content:flex-start}
-:is(#pocket-panel,#ask-vi-panel) header strong{margin-inline-end:auto;color:var(--pocket-rose)}
-:is(#pocket-panel,#ask-vi-panel) header .pocket-resize{cursor:nwse-resize;touch-action:none;font-size:15px}
-:is(#pocket-panel,#ask-vi-panel) .accent{background:#ffabb2;color:#2f1620}
-:is(#pocket-panel,#ask-vi-panel) :is(input,textarea,select){background:#101827b5}
-:is(#pocket-panel,#ask-vi-panel) .thread p{background:#263044b8}
-:is(#pocket-panel,#ask-vi-panel) .thread .prompt{background:#522d426e}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized header{flex:none}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized section{flex:1;min-height:0;overflow:auto}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized .capture{grid-template-rows:auto minmax(65px,1fr) auto auto auto}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized .companion{grid-template-rows:auto minmax(65px,1fr) auto auto}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized :is(.thread,.capture textarea){height:100%;min-height:0;box-sizing:border-box}
+#vi-pocket,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel){--pocket-rose:#ffabb2;--pocket-stroke:#ffabb24d}
+#vi-pocket button,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button{color:var(--pocket-rose);border-color:var(--pocket-stroke);background:#34223680}
+#vi-pocket button[aria-expanded=true],#vi-pocket button:hover,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button:hover{border-color:var(--pocket-rose);color:#ffe0e4;background:#4b293eb0}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel){background:rgba(14,22,38,.68);backdrop-filter:blur(14px);border-color:var(--pocket-stroke);max-width:calc(100vw - 12px);box-sizing:border-box}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header{border-bottom-color:var(--pocket-stroke);justify-content:flex-start}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header strong{margin-inline-end:auto;color:var(--pocket-rose)}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header .pocket-resize{cursor:nwse-resize;touch-action:none;font-size:15px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .accent{background:#ffabb2;color:#2f1620}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) :is(input,textarea,select){background:#101827b5}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread p{background:#263044b8}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread .prompt{background:#522d426e}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized header{flex:none}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized section{flex:1;min-height:0;overflow:auto}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized .capture{grid-template-rows:auto minmax(65px,1fr) auto auto auto}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized .companion{grid-template-rows:auto minmax(65px,1fr) auto auto}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized :is(.thread,.capture textarea){height:100%;min-height:0;box-sizing:border-box}
 
 #notes .witem[draggable=true]{cursor:grab}
 #notes .witem[draggable=true]:active{cursor:grabbing}
@@ -1008,34 +1008,34 @@ main:has(#assistant-layout){padding-top:2px}
 #notes .image-desk #wfileActions button{padding:5px 8px}
 #notes .image-desk article:fullscreen{width:100%;height:100%;box-sizing:border-box;border-radius:0}
 
-#vi-pocket,:is(#pocket-panel,#ask-vi-panel){--pocket-rose:#ffabb2;--pocket-stroke:#ffabb24d}
-#vi-pocket button,:is(#pocket-panel,#ask-vi-panel) button{color:var(--pocket-rose);border-color:var(--pocket-stroke);background:#34223680}
-#vi-pocket button[aria-expanded=true],#vi-pocket button:hover,:is(#pocket-panel,#ask-vi-panel) button:hover{border-color:var(--pocket-rose);color:#ffe0e4;background:#4b293eb0}
-:is(#pocket-panel,#ask-vi-panel){background:rgba(14,22,38,.68);backdrop-filter:blur(14px);border-color:var(--pocket-stroke);max-width:calc(100vw - 12px);box-sizing:border-box}
-:is(#pocket-panel,#ask-vi-panel) header{border-bottom-color:var(--pocket-stroke);justify-content:flex-start}
-:is(#pocket-panel,#ask-vi-panel) header strong{margin-inline-end:auto;color:var(--pocket-rose)}
-:is(#pocket-panel,#ask-vi-panel) header .pocket-resize{cursor:nwse-resize;touch-action:none;font-size:15px}
-:is(#pocket-panel,#ask-vi-panel) .accent{background:#ffabb2;color:#2f1620}
-:is(#pocket-panel,#ask-vi-panel) :is(input,textarea,select){background:#101827b5}
-:is(#pocket-panel,#ask-vi-panel) .thread p{background:#263044b8}
-:is(#pocket-panel,#ask-vi-panel) .thread .prompt{background:#522d426e}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized header{flex:none}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized section{flex:1;min-height:0;overflow:auto}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized .capture{grid-template-rows:auto minmax(65px,1fr) auto auto auto}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized .companion{grid-template-rows:auto minmax(65px,1fr) auto auto}
-:is(#pocket-panel,#ask-vi-panel).pocket-sized :is(.thread,.capture textarea){height:100%;min-height:0;box-sizing:border-box}
+#vi-pocket,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel){--pocket-rose:#ffabb2;--pocket-stroke:#ffabb24d}
+#vi-pocket button,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button{color:var(--pocket-rose);border-color:var(--pocket-stroke);background:#34223680}
+#vi-pocket button[aria-expanded=true],#vi-pocket button:hover,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button:hover{border-color:var(--pocket-rose);color:#ffe0e4;background:#4b293eb0}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel){background:rgba(14,22,38,.68);backdrop-filter:blur(14px);border-color:var(--pocket-stroke);max-width:calc(100vw - 12px);box-sizing:border-box}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header{border-bottom-color:var(--pocket-stroke);justify-content:flex-start}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header strong{margin-inline-end:auto;color:var(--pocket-rose)}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header .pocket-resize{cursor:nwse-resize;touch-action:none;font-size:15px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .accent{background:#ffabb2;color:#2f1620}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) :is(input,textarea,select){background:#101827b5}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread p{background:#263044b8}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread .prompt{background:#522d426e}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized header{flex:none}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized section{flex:1;min-height:0;overflow:auto}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized .capture{grid-template-rows:auto minmax(65px,1fr) auto auto auto}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized .companion{grid-template-rows:auto minmax(65px,1fr) auto auto}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel).pocket-sized :is(.thread,.capture textarea){height:100%;min-height:0;box-sizing:border-box}
 
 /* The activity log and its neighboring tools use the same surface and accent. */
-#vx-log:not([hidden]),#assistant-layout>#vx-log:not([hidden]),:is(#pocket-panel,#ask-vi-panel){
+#vx-log:not([hidden]),#assistant-layout>#vx-log:not([hidden]),:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel){
  background:rgba(10,21,38,.23);backdrop-filter:blur(1.5px);border-color:#627b9873;color:#f0f7ff
 }
-#vi-pocket button,:is(#pocket-panel,#ask-vi-panel) button{color:#9ae5ed;border-color:#53668273;background:#18273c80}
-#vi-pocket button:hover,#vi-pocket button[aria-expanded=true],:is(#pocket-panel,#ask-vi-panel) button:hover{color:#d5fbff;border-color:#79b2c3;background:#263957}
-:is(#pocket-panel,#ask-vi-panel) header{border-bottom-color:#344057}
-:is(#pocket-panel,#ask-vi-panel) header strong{color:#d4e4ff}
-:is(#pocket-panel,#ask-vi-panel) .accent{background:#9ae5ed;color:#0a1526}
-:is(#pocket-panel,#ask-vi-panel) .thread .prompt{background:#20374caa}
+#vi-pocket button,:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button{color:#9ae5ed;border-color:#53668273;background:#18273c80}
+#vi-pocket button:hover,#vi-pocket button[aria-expanded=true],:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) button:hover{color:#d5fbff;border-color:#79b2c3;background:#263957}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header{border-bottom-color:#344057}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) header strong{color:#d4e4ff}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .accent{background:#9ae5ed;color:#0a1526}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel) .thread .prompt{background:#20374caa}
 #vi-pocket i{border-color:currentColor;background:#8fd7db;box-shadow:none}
 #vx-prompts{flex:none;padding-top:8px;border-top:1px solid #344057;color:#d4e4ff}
 #vx-prompts summary{cursor:pointer;color:#9ae5ed}
@@ -1048,7 +1048,7 @@ main:has(#assistant-layout){padding-top:2px}
 #vx-prompts .vx-prompt-result{max-height:min(110px,18vh);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 
 @media(min-width:1200px){
- #pocket-panel{right:290px}
+ :is(#pocket-panel,.pocket-note){right:290px}
  #ask-vi-panel{right:686px}
 }
 @media(max-width:1199px){#ask-vi-panel{bottom:100px}}
@@ -1338,9 +1338,9 @@ dialog.gm-galaxy{width:94vw;height:91dvh;max-width:96vw;max-height:96dvh;margin:
 #notes .w-copy-block{position:absolute;right:0;top:6px;opacity:.76}
 #notes .w-copy-block:is(:hover,:focus-visible){opacity:1}
 #notes .w-copy-field{align-self:start;margin-left:6px}
-#pocket-panel .capture footer{display:flex;flex-wrap:wrap;gap:5px}
-#pocket-panel .capture footer button{font-size:13px;padding:6px 9px}
-#pocket-panel .capture footer .accent{order:1}
+:is(#pocket-panel,.pocket-note) .capture footer{display:flex;flex-wrap:wrap;gap:5px}
+:is(#pocket-panel,.pocket-note) .capture footer button{font-size:13px;padding:6px 9px}
+:is(#pocket-panel,.pocket-note) .capture footer .accent{order:1}
 .gm-setting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
 .gm-setting-grid>.gm-form{min-width:0;max-width:none}
 .gm-setting-grid :is(input,textarea,select,fieldset){min-width:0;max-width:100%;box-sizing:border-box}
@@ -1363,13 +1363,13 @@ dialog.gm-galaxy{width:94vw;height:91dvh;max-width:96vw;max-height:96dvh;margin:
 @container gm (width < 960px){
 .gm-root .gm-session.no-left.has-panel{grid-template-areas:". rightGrip panel" "story story story";grid-template-columns:minmax(0,1fr) 14px var(--gm-right,60%)}
 }
-#pocket-panel .capture[hidden],#pocket-panel .pocket-library[hidden]{display:none!important}
-#pocket-panel .pocket-library{display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0;flex:1;overflow-wrap:anywhere}
-#pocket-panel .pocket-library>div{overflow:auto}
-#pocket-panel .pocket-library button{display:block;width:100%;text-align:left;margin-bottom:5px;white-space:normal;overflow-wrap:anywhere}
-#pocket-panel .pocket-library small{display:block;color:#9acecd}
-#pocket-panel .pocket-library pre{white-space:pre-wrap;font:inherit;line-height:1.55;user-select:text;margin:0}
-#pocket-panel header .pocket-browse{width:auto;padding:4px 8px;font-size:13px}
+:is(#pocket-panel,.pocket-note) .capture[hidden],:is(#pocket-panel,.pocket-note) .pocket-library[hidden]{display:none!important}
+:is(#pocket-panel,.pocket-note) .pocket-library{display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0;flex:1;overflow-wrap:anywhere}
+:is(#pocket-panel,.pocket-note) .pocket-library>div{overflow:auto}
+:is(#pocket-panel,.pocket-note) .pocket-library button{display:block;width:100%;text-align:left;margin-bottom:5px;white-space:normal;overflow-wrap:anywhere}
+:is(#pocket-panel,.pocket-note) .pocket-library small{display:block;color:#9acecd}
+:is(#pocket-panel,.pocket-note) .pocket-library pre{white-space:pre-wrap;font:inherit;line-height:1.55;user-select:text;margin:0}
+:is(#pocket-panel,.pocket-note) header .pocket-browse{width:auto;padding:4px 8px;font-size:13px}
 .gm-galaxy .map-library{display:flex;gap:12px;align-items:end;flex-wrap:wrap;padding:10px 0}
 .gm-galaxy .map-library label{display:grid;gap:5px}
 .gm-galaxy .map-library select{max-width:260px;min-width:130px}
@@ -1537,7 +1537,7 @@ html,body{height:100%;margin:0}
 #ask-vi-panel .edit-source{max-height:90px;overflow:auto;white-space:pre-wrap}
 #ask-vi-panel .ask-text-editor textarea{min-height:110px}
 
-#pocket-panel .capture textarea{padding:9px 13px;font:17px/1.85 system-ui;box-sizing:border-box}
+:is(#pocket-panel,.pocket-note) .capture textarea{padding:9px 13px;font:17px/1.85 system-ui;box-sizing:border-box}
 
 /* Vi Core 1.1 · contextual widget */
 #ask-vi-panel{top:auto;bottom:58px;right:60px;max-height:calc(100dvh - 76px);width:min(440px,calc(100vw - 12px))}
@@ -1762,13 +1762,13 @@ html,body{height:100%;margin:0}
 #vi-restart{flex:0 0 34px;height:34px;border-radius:9px;border:1px solid #416174;background:#142639;color:#a6f1ed;font-size:21px;cursor:pointer}
 #app.folded #vi-restart{display:none}
 #studio-clock{white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;align-self:center;color:#c5dbe5}
-:is(#ask-vi-panel,#pocket-panel,#vx-log){background:rgba(10,22,36,.5)!important;backdrop-filter:blur(16px)!important;font:14px/1.45 system-ui,sans-serif!important}
-:is(#ask-vi-panel,#pocket-panel,#vx-log) :is(input,textarea,button,select,.vi-message,#vx-list,.pocket-library button){font:14px/1.45 system-ui,sans-serif!important}
+:is(#ask-vi-panel,:is(#pocket-panel,.pocket-note),#vx-log){background:rgba(10,22,36,.5)!important;backdrop-filter:blur(16px)!important;font:14px/1.45 system-ui,sans-serif!important}
+:is(#ask-vi-panel,:is(#pocket-panel,.pocket-note),#vx-log) :is(input,textarea,button,select,.vi-message,#vx-list,.pocket-library button){font:14px/1.45 system-ui,sans-serif!important}
 #vx-log .vx-terminal :is(pre,textarea){font:14px/1.45 monospace!important}
 #vx-log .vx-modes{display:flex;align-items:center;gap:5px}
 #vx-log .vx-modes button{padding:3px 7px;min-height:28px;border-radius:7px}
 #vx-log #vx-copy{margin-left:auto}
-#pocket-panel .pocket-library>textarea{flex:1;min-height:100px;resize:none}
+:is(#pocket-panel,.pocket-note) .pocket-library>textarea{flex:1;min-height:100px;resize:none}
 #ask-vi-panel header .mini-vi{display:grid;place-items:center;cursor:nwse-resize;touch-action:none;width:52px;height:54px;overflow:hidden;pointer-events:auto}
 #ask-vi-panel header .mini-vi svg{width:100%;height:100%;pointer-events:none}
 #ask-vi-panel header strong{margin-right:auto}
@@ -1779,12 +1779,12 @@ html,body{height:100%;margin:0}
 #app #ask-vi-panel .studio-vi-head .mini-vi{flex:0 0 46px;height:46px}
 #app #ask-vi-panel .studio-vi-head strong{flex:1}
 #app #ask-vi-panel .studio-vi-head button{width:30px;height:30px;flex:0 0 30px;padding:0;display:grid;place-items:center}
-#app :is(#ask-vi-panel,#pocket-panel),body #vx-log{background:rgb(10 22 36 / 50%)!important;opacity:1!important;backdrop-filter:blur(12px)!important}
-:is(#ask-vi-panel,#pocket-panel,#vx-log) :is(header,footer,.companion,.presence,.capture,.pocket-library,.thread,.vx-terminal,.vx-modes,#vx-list){background:transparent!important}
-:is(#ask-vi-panel,#pocket-panel,#vx-log) :is(input,textarea,select,.vx-terminal-output){background-color:rgb(6 15 28 / 38%)!important}
+#app :is(#ask-vi-panel,:is(#pocket-panel,.pocket-note)),body #vx-log{background:rgb(10 22 36 / 50%)!important;opacity:1!important;backdrop-filter:blur(12px)!important}
+:is(#ask-vi-panel,:is(#pocket-panel,.pocket-note),#vx-log) :is(header,footer,.companion,.presence,.capture,.pocket-library,.thread,.vx-terminal,.vx-modes,#vx-list){background:transparent!important}
+:is(#ask-vi-panel,:is(#pocket-panel,.pocket-note),#vx-log) :is(input,textarea,select,.vx-terminal-output){background-color:rgb(6 15 28 / 38%)!important}
 #ask-vi-panel .vi-message.prompt{background:rgb(24 65 79 / 50%)!important}
 #ask-vi-panel .vi-message.reply{background:rgb(32 52 77 / 50%)!important}
-#vx-log #vx-list>div,#vx-log #vx-list time,#pocket-panel .pocket-library button,#ask-vi-panel .vi-message>div{font:14px/1.45 system-ui,sans-serif!important}
+#vx-log #vx-list>div,#vx-log #vx-list time,:is(#pocket-panel,.pocket-note) .pocket-library button,#ask-vi-panel .vi-message>div{font:14px/1.45 system-ui,sans-serif!important}
 #vx-log .vx-modes button{height:30px;min-width:0;padding:2px 8px;white-space:nowrap}
 #vx-log .vx-modes{flex-wrap:wrap}
 .quick-note-link{width:32px;height:32px;padding:5px;flex:none;color:#a6e5df}
@@ -1794,10 +1794,10 @@ html,body{height:100%;margin:0}
 .gm-root .gm-campaign-grid .gm-card-options{margin-left:auto}
 .gm-root .gm-card-options:not([open])>div{display:none}
 @media(max-width:1050px){#studio-clock{white-space:normal;width:62px;font-size:11px;line-height:1.1;text-align:center}}
-#pocket-panel :is(.capture,.pocket-library) footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#pocket-panel :is(.capture,.pocket-library) footer button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:auto;height:30px;min-height:30px;padding:0 9px;margin:0;border-radius:8px;white-space:nowrap}
-#pocket-panel footer button[aria-label="Continue to Quick Note"]{width:30px;min-width:30px;padding:0;order:5;margin-left:auto}
-#pocket-panel footer button[aria-label="Continue to Quick Note"] svg{width:16px;height:16px}
+:is(#pocket-panel,.pocket-note) :is(.capture,.pocket-library) footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+:is(#pocket-panel,.pocket-note) :is(.capture,.pocket-library) footer button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:auto;height:30px;min-height:30px;padding:0 9px;margin:0;border-radius:8px;white-space:nowrap}
+:is(#pocket-panel,.pocket-note) footer button[aria-label="Continue to Quick Note"]{width:30px;min-width:30px;padding:0;order:5;margin-left:auto}
+:is(#pocket-panel,.pocket-note) footer button[aria-label="Continue to Quick Note"] svg{width:16px;height:16px}
 
 /* Settings navigation */
 .settings-tablist{display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid var(--line,#304454);margin:18px 0 20px;padding:2px 2px 10px}
@@ -1809,23 +1809,23 @@ html,body{height:100%;margin:0}
 .appearance-placeholder{max-width:760px}
 
 /* Compact, equal-size Quick Note actions */
-#pocket-panel .capture .note-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#pocket-panel .capture .note-actions button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;order:0;margin:0}
-#pocket-panel .capture .note-actions [data-note-save]{margin-left:auto}
-#pocket-panel .capture .note-actions button svg{width:16px;height:16px;flex:none}
-#pocket-panel .pocket-library .note-actions button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;order:0;margin:0}
-#pocket-panel .pocket-library .note-actions svg{width:16px;height:16px;flex:none}
+:is(#pocket-panel,.pocket-note) .capture .note-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+:is(#pocket-panel,.pocket-note) .capture .note-actions button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;order:0;margin:0}
+:is(#pocket-panel,.pocket-note) .capture .note-actions [data-note-save]{margin-left:auto}
+:is(#pocket-panel,.pocket-note) .capture .note-actions button svg{width:16px;height:16px;flex:none}
+:is(#pocket-panel,.pocket-note) .pocket-library .note-actions button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;order:0;margin:0}
+:is(#pocket-panel,.pocket-note) .pocket-library .note-actions svg{width:16px;height:16px;flex:none}
 /* Compact actions */
 #vi-restart{color:#f4c95f!important;border-color:#a47b28!important;background:#493719!important}
 #vi-restart:hover,#vi-restart:focus-visible{color:#ffe49a!important;border-color:#f4c95f!important}
 .action-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box;min-width:30px;width:30px;height:30px;padding:0!important;flex-shrink:0}
 .action-icon svg{width:16px;height:16px;flex:none}
-#pocket-panel .note-hidden-title,#vx-log>header>b{display:none!important}
-#pocket-panel header .pocket-browse{color:#f0f4fa!important;padding:0!important}
-#pocket-panel header .pocket-resize{display:grid;place-items:center;min-width:30px;width:30px;height:30px;padding:0}
-#pocket-panel header .pocket-resize svg{width:17px;height:17px}
-#pocket-panel .note-actions [aria-label="Continue to Quick Note"]{order:6;margin-left:auto;color:#f0f4fa!important;background:#263547!important;border-color:#65768b!important}
-#pocket-panel .capture .note-actions [data-note-save]{order:0;margin-left:0}
+:is(#pocket-panel,.pocket-note) .note-hidden-title,#vx-log>header>b{display:none!important}
+:is(#pocket-panel,.pocket-note) header .pocket-browse{color:#f0f4fa!important;padding:0!important}
+:is(#pocket-panel,.pocket-note) header .pocket-resize{display:grid;place-items:center;min-width:30px;width:30px;height:30px;padding:0}
+:is(#pocket-panel,.pocket-note) header .pocket-resize svg{width:17px;height:17px}
+:is(#pocket-panel,.pocket-note) .note-actions [aria-label="Continue to Quick Note"]{order:6;margin-left:auto;color:#f0f4fa!important;background:#263547!important;border-color:#65768b!important}
+:is(#pocket-panel,.pocket-note) .capture .note-actions [data-note-save]{order:0;margin-left:0}
 #ask-vi-panel .action-icon,#vx-log .action-icon{width:30px;height:30px;min-width:30px;padding:0}
 #vi-history span{display:none!important}
 #vi-dock #vi-pocket .action-icon,#vi-dock #vi-pocket #vx-toggle{width:30px;min-width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}
@@ -1834,9 +1834,9 @@ html,body{height:100%;margin:0}
 .action-icon[hidden],#vi-dock #vi-pocket .action-icon[hidden]{display:none!important}
 #vx-log .vx-shell-controls .action-icon{width:30px;min-width:30px;padding:0}
 /* Quick Note header */
-#pocket-panel>header [aria-label="Minimize"]{margin-inline-start:auto;order:10}
-#pocket-panel>header .pocket-resize{color:#9ae5ed}
-#pocket-panel>header .pocket-resize:hover{color:#d5fbff}
+:is(#pocket-panel,.pocket-note)>header [aria-label="Minimize"]{margin-inline-start:auto;order:10}
+:is(#pocket-panel,.pocket-note)>header .pocket-resize{color:#9ae5ed}
+:is(#pocket-panel,.pocket-note)>header .pocket-resize:hover{color:#d5fbff}
 /* Shell controls */
 #vx-log .vx-terminal .vx-shell-controls{gap:12px;justify-content:flex-start}
 #vx-log .vx-terminal .vx-shell-controls button.action-icon{
@@ -1873,12 +1873,12 @@ html,body{height:100%;margin:0}
 @media(prefers-reduced-motion:reduce){#studio-clock .clock-ticker{animation:none}}
 @media(max-width:1050px){#studio-clock{width:62px;font-size:11px}}
 /* Continue sits beside Minimize in the Quick Note header. */
-#pocket-panel>header [aria-label="Continue to Quick Note"]{
+:is(#pocket-panel,.pocket-note)>header [aria-label="Continue to Quick Note"]{
  width:30px;min-width:30px;height:30px;padding:0;order:9;margin-left:0;
  color:#f0f4fa;background:#263547;border-color:#65768b
 }
-#pocket-panel>header [aria-label="Minimize"]{order:10;margin-inline-start:0}
-#pocket-panel>header .pocket-browse{margin-inline-end:auto}
+:is(#pocket-panel,.pocket-note)>header [aria-label="Minimize"]{order:10;margin-inline-start:0}
+:is(#pocket-panel,.pocket-note)>header .pocket-browse{margin-inline-end:auto}
 /* Writer actions */
 #notes .desk>article>footer .writer-save{color:#08252b;background:#79ded7;border-color:#79ded7}
 #notes .desk>article>footer .writer-save:hover{background:#a4f4ed;border-color:#a4f4ed}
@@ -1913,35 +1913,35 @@ html,body{height:100%;margin:0}
 .gm-root .gm-btn:is([data-act="new"],[data-act="host-start"],[data-act="save-setting"]):hover{filter:brightness(1.12)!important}
 #notes [data-wact="close"].action-icon svg{width:16px;height:16px}
 /* Writer and Quick Note Save */
-#notes .writer-save,#pocket-panel [data-note-save]{
+#notes .writer-save,:is(#pocket-panel,.pocket-note) [data-note-save]{
  color:#0a1526!important;background:#9ae5ed!important;border-color:#9ae5ed!important
 }
-#notes .writer-save:hover,#pocket-panel [data-note-save]:hover{background:#b4f4f4!important}
+#notes .writer-save:hover,:is(#pocket-panel,.pocket-note) [data-note-save]:hover{background:#b4f4f4!important}
 /* Independent text sizes for the floating widgets */
 .widget-text-size{display:inline-flex;align-items:center;gap:3px;flex:none}
-:is(#pocket-panel,#ask-vi-panel)>header .widget-text-size button{
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel)>header .widget-text-size button{
  width:25px;height:25px;min-width:25px;min-height:25px;padding:0;display:grid;place-items:center;
  font:600 16px/1 system-ui!important
 }
 .widget-text-size button:disabled{opacity:.4;cursor:default}
-#pocket-panel .capture textarea,#pocket-panel .pocket-library>textarea{
+:is(#pocket-panel,.pocket-note) .capture textarea,:is(#pocket-panel,.pocket-note) .pocket-library>textarea{
  font-size:var(--widget-text-size,17px)!important
 }
 #ask-vi-panel .vi-message>div,#ask-vi-panel .thread,#ask-vi-panel textarea{
  font-size:var(--widget-text-size,14px)!important
 }
-#pocket-panel>header .widget-text-size,#ask-vi-panel>header .widget-text-size{order:8}
-#pocket-panel>header [aria-label="Continue to Quick Note"]{order:9}
-#pocket-panel>header [aria-label="Minimize"],#ask-vi-panel>header [aria-label="Minimize"]{order:10}
+:is(#pocket-panel,.pocket-note)>header .widget-text-size,#ask-vi-panel>header .widget-text-size{order:8}
+:is(#pocket-panel,.pocket-note)>header [aria-label="Continue to Quick Note"]{order:9}
+:is(#pocket-panel,.pocket-note)>header [aria-label="Minimize"],#ask-vi-panel>header [aria-label="Minimize"]{order:10}
 #ask-vi-panel>header .widget-text-size{margin-left:auto}
 /* Start Game uses the same primary treatment as Open GM Session. */
 .gm-root .gm-btn[data-act="begin"],.gm-root .gm-btn[data-act="create"]{
  background:linear-gradient(135deg,#2f7f8e,#5b5fb0)!important;color:#fff!important;border-color:transparent!important
 }
 .gm-root .gm-btn[data-act="begin"]:hover,.gm-root .gm-btn[data-act="create"]:hover{filter:brightness(1.12)!important}
-#pocket-panel>header [aria-label="Continue to Quick Note"]{order:8}
-#pocket-panel>header .widget-text-size{order:9;margin-left:0}
-#pocket-panel .capture textarea,#pocket-panel .pocket-library>textarea{
+:is(#pocket-panel,.pocket-note)>header [aria-label="Continue to Quick Note"]{order:8}
+:is(#pocket-panel,.pocket-note)>header .widget-text-size{order:9;margin-left:0}
+:is(#pocket-panel,.pocket-note) .capture textarea,:is(#pocket-panel,.pocket-note) .pocket-library>textarea{
  font-size:var(--widget-text-size,17px)!important;line-height:1.6!important
 }
 /* The ticker enters at the right edge on every cycle. */
@@ -1952,13 +1952,13 @@ html,body{height:100%;margin:0}
  #studio-clock .clock-ticker{position:static;animation:none;transform:none;text-align:right}
 }
 /* Widget controls */
-#pocket-panel [data-note-clear],#ask-vi-panel [data-vi-clear]{
+:is(#pocket-panel,.pocket-note) [data-note-clear],#ask-vi-panel [data-vi-clear]{
  color:#ff8897!important;border-color:#8c4353!important;background:#3b202c!important
 }
-#pocket-panel [data-note-clear]:hover,#ask-vi-panel [data-vi-clear]:hover{
+:is(#pocket-panel,.pocket-note) [data-note-clear]:hover,#ask-vi-panel [data-vi-clear]:hover{
  color:#ffc1ca!important;border-color:#ff8897!important;background:#522a37!important
 }
-:is(#pocket-panel,#ask-vi-panel)>header [aria-label="Minimize"] svg{width:16px;height:16px}
+:is(:is(#pocket-panel,.pocket-note),#ask-vi-panel)>header [aria-label="Minimize"] svg{width:16px;height:16px}
 /* Consistent Assistant toolbar dimensions */
 #assistant-layout .chat-head :is(#resume-vi-widget,#new-project,#new-chat,#vi-history:not([hidden])),
 #history-toggle{
@@ -2115,3 +2115,19 @@ button.vi-ear-light[data-ear="listening"] i,button.vi-ear-light[data-ear="busy"]
 
 .quiet-close-list{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 12px}
 .quiet-close-list label{display:inline-flex;align-items:center;gap:6px}
+
+/* Extra Quick Note windows */
+.pocket-note>header .pocket-note-title{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pocket-note>header [data-note-close]{order:10}
+.pocket-note>header .widget-text-size{order:8}
+.pocket-note .pocket-library textarea{min-height:170px}
+
+/* Open-note choice: a vertical drawer unfolding at the pointer */
+.note-drawer{position:fixed;z-index:200;box-sizing:border-box;width:190px;padding:8px;border:1px solid #53668273;border-radius:12px;background:#132238;box-shadow:0 14px 34px #02071199;transform-origin:top;animation:noteDrawer .16s ease-out;font:14px/1.45 system-ui,sans-serif}
+.note-drawer p{margin:2px 6px 8px;color:#d4e4ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-drawer-actions{display:flex;flex-direction:column;gap:5px}
+.note-drawer button{padding:7px 10px;text-align:left;border:1px solid #53668273;border-radius:8px;background:#18273c;color:#9ae5ed;font:inherit;cursor:pointer}
+.note-drawer button:hover,.note-drawer button:focus-visible{border-color:#79b2c3;background:#263957;color:#d5fbff}
+.note-drawer button.accent{background:#9ae5ed;color:#0a1526}
+@keyframes noteDrawer{from{transform:scaleY(0);opacity:0}}
+@media (prefers-reduced-motion:reduce){.note-drawer{animation:none}}
