@@ -69,6 +69,7 @@ class Ear:
         self.seen, self.chatting, self.watchdog = None, False, None
         self.actions, self.sequence = [], 0
         self.version, self.signature = 0, None
+        self.turn = threading.Lock()     # one utterance at a time; replaced on stop
 
     # --- process -----------------------------------------------------------
 
@@ -102,6 +103,7 @@ class Ear:
         with self.lock:
             process, self.process = self.process, None
             self.mode, self.chatting = "off", False
+            self.turn = threading.Lock()
         if process and process.poll() is None:
             process.terminate()
             try:
@@ -114,8 +116,7 @@ class Ear:
             try:
                 self.event(json.loads(line))
             except Exception:       # one bad phrase must not stop the listener
-                self.message = "Vi Ear could not handle that phrase."
-                self.reply("standby", chime="fail")
+                self.fail()
         if self.process is process:
             self.mode = "off"
 
@@ -133,7 +134,22 @@ class Ear:
         elif name == "error":
             self.message = str(data.get("message", ""))[:200]
         elif name == "utterance":
-            self.handle(base64.b64decode(data["wav"]), data.get("inline") is True)
+            # Transcription and speech are slow: keep reading the helper meanwhile.
+            threading.Thread(target=self.hear, daemon=True,
+                             args=(base64.b64decode(data["wav"]), data.get("inline") is True, self.turn)).start()
+
+    def fail(self):
+        self.message = "Vi Ear could not handle that phrase."
+        self.reply("standby", chime="fail")
+
+    def hear(self, wav, inline, turn):
+        with turn:
+            if turn is not self.turn:       # the ear was stopped meanwhile
+                return
+            try:
+                self.handle(wav, inline)
+            except Exception:
+                self.fail()
 
     def send(self, data):
         process = self.process

@@ -335,10 +335,11 @@
   for(const v of document.querySelectorAll('.mp-volume'))v.value=String(volume);
   mix();save();
  }
- let muted=0;
+ let muted=0,playRequest=0;
  async function playNamed({kind,id,name,artist}){
   const filter=kind==='Playlist'?{mode:'playlist',id}:kind==='Album'?{mode:'tracks',album:name,...(artist?{artist}:{})}:kind==='Artist'?{mode:'tracks',artist:name}:{mode:'tracks',q:name};
-  const data=await call('/api/music/tracks?'+new URLSearchParams({...filter,collection:'1'}));
+  const request=++playRequest,data=await call('/api/music/tracks?'+new URLSearchParams({...filter,collection:'1'}));
+  if(request!==playRequest)return;
   let tracks=data.items.filter(t=>idOk(t.id)&&t.available!==0);
   if(kind==='Track')tracks=tracks.filter(t=>t.id===id);
   if(!tracks.length)throw Error('No available track for '+name+'.');
