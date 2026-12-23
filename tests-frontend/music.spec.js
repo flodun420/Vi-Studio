@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-test('Local MP3 library, playback, queue, voice pause and persistent dock',async({page,request})=>{
+test('Local MP3 library, playback, queue, voice ducking and persistent dock',async({page,request})=>{
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
  test.setTimeout(45000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -96,10 +96,11 @@ test('Local MP3 library, playback, queue, voice pause and persistent dock',async
   await mix(false,.45);
   await page.evaluate(()=>window.playAssistantAudio('Game Master narration','test-model',null,null,null,'game-master'));
   await mix(false,.09);
+  // A voice chat lowers the music and keeps it playing, with or without narration.
   await page.evaluate(()=>window.viAudio.hold('widget-talk',true));
-  await mix(true,.09);
+  await mix(false,.09);
   await page.evaluate(()=>{window.viAudio.hold('widget-mic',true);window.stopAssistantAudio();window.viAudio.hold('widget-mic',false)});
-  await mix(true,.45);
+  await mix(false,.09);
   await page.evaluate(()=>window.viAudio.hold('widget-talk',false));
   await mix(false,.45);
   // A late response cannot take focus after the microphone starts.

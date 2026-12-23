@@ -1,7 +1,8 @@
 /* Persistent local music player. The audio element never belongs to #view. */
 (() => {
  'use strict';
- const key='vi.music.player.v1',holds=new Set();
+ // Each hold says whether it pauses the music (true) or only lowers it (false).
+ const key='vi.music.player.v1',holds=new Map();
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const idOk=v=>typeof v==='string'&&/^[0-9a-f]{32}$/.test(v);
  const icons={
@@ -48,7 +49,7 @@
  function paint(){
   if(!dock||!audio)return;
   const title=dock.querySelector('.mp-track-title');title.textContent=current?.title||'Music';title.title=current?current.title+' · '+current.artist:'Open music library';
-  const sub=dock.querySelector('.mp-track-sub');sub.textContent=holds.size&&wanted?(holds.has('hidden')?'Paused while hidden':'Paused for voice'):dock.dataset.ducked==='true'&&wanted?'Voice · 20%':current?.artist||'Local library';
+  const sub=dock.querySelector('.mp-track-sub');sub.textContent=pausing()&&wanted?(holds.has('hidden')?'Paused while hidden':'Paused for voice'):dock.dataset.ducked==='true'&&wanted?'Voice · 20%':current?.artist||'Local library';
   dock.dataset.playing=String(!audio.paused);
   stage.querySelector('.mp-video-grip').textContent=current?.title||'Video';
   for(const node of document.querySelectorAll('[data-mp="toggle"]')){
@@ -68,15 +69,15 @@
  async function play(){
   if(!current){if(panel?.hidden)open();return}
   wanted=true;failure='';if(status)status.textContent='';
-  if(holds.size){paint();return}
+  if(pausing()){paint();return}
   const token=++loadToken;
   if(sourceId!==current.id){
    sourceId=current.id;audio.src='/api/music/stream/'+sourceId;
   }
   try{
    await audio.play();
-   if(token!==loadToken||!wanted||holds.size) {if(!wanted||holds.size)audio.pause();return}
-  }catch(e){if(token===loadToken&&!holds.size){wanted=false;report('Could not play this track. Check the music folder, then retry.');}}
+   if(token!==loadToken||!wanted||pausing()) {if(!wanted||pausing())audio.pause();return}
+  }catch(e){if(token===loadToken&&!pausing()){wanted=false;report('Could not play this track. Check the music folder, then retry.');}}
   paint();
  }
  function pause(){wanted=false;loadToken++;audio?.pause();paint();save()}
@@ -85,9 +86,13 @@
  let foreground=null,request=null;
  const tracked=new WeakSet();
  const capturing=()=>holds.has('assistant-mic')||holds.has('widget-mic');
+ const pausing=()=>[...holds.values()].includes(true);
+ // The wake word ('ear') and voice chats, microphone turns included, never pause.
+ const pauses=reason=>reason!=='ear'&&!reason.endsWith('-talk')
+  &&!(reason.endsWith('-mic')&&(holds.has('assistant-talk')||holds.has('widget-talk')));
  function mix(){
   if(!audio)return;
-  const ducked=!!foreground&&!foreground.paused&&!foreground.ended;
+  const ducked=(!!foreground&&!foreground.paused&&!foreground.ended)||[...holds.values()].includes(false);
   audio.volume=volume*(ducked?0.2:1);
   dock.dataset.ducked=String(ducked);
   paint();
@@ -105,13 +110,14 @@
  function hold(reason,on){
   if(on){
    if(holds.has(reason))return;
-   holds.add(reason);loadToken++;audio?.pause();
+   const stop=pauses(reason);holds.set(reason,stop);
+   if(stop){loadToken++;audio?.pause()}
    if(capturing())silence();
   }else{
    if(!holds.delete(reason))return;
-   if(!holds.size&&wanted&&current)play();
+   if(!pausing()&&wanted&&current)play();
   }
-  paint();
+  mix();paint();
  }
  function releaseVoice(voice){
   if(foreground!==voice)return;
@@ -402,7 +408,7 @@
   dock.addEventListener('input',input);panel.addEventListener('input',input);
   audio.addEventListener('loadedmetadata',()=>{if(resumeAt&&Number.isFinite(audio.duration)){audio.currentTime=Math.min(resumeAt,Math.max(0,audio.duration-0.1));resumeAt=0}paint()});
   audio.addEventListener('timeupdate',()=>{if(Date.now()-lastSaved>5000){lastSaved=Date.now();save()}if(!document.hidden)paint()});
-  for(const event of ['play','pause','durationchange'])audio.addEventListener(event,()=>{if(event==='play'&&holds.size)audio.pause();paint();save()});
+  for(const event of ['play','pause','durationchange'])audio.addEventListener(event,()=>{if(event==='play'&&pausing())audio.pause();paint();save()});
   audio.addEventListener('ended',()=>{if(wanted)next(true)});
   audio.addEventListener('error',()=>{if(sourceId){wanted=false;sourceId='';resumeAt=audio.currentTime||0;report('Track unavailable. Reconnect its folder or scan the library.')}}); 
   document.addEventListener('visibilitychange',()=>{hold('hidden',pauseHidden&&document.hidden);if(document.hidden){queryJob?.abort();clearTimeout(queryTimer)}else{paint();if(!panel.hidden)renderView()}});
