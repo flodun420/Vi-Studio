@@ -19,3 +19,4 @@ artifacts/
 /codex-desktop-linux/
 backup-*/
 backup-*/
+.venv-ear/

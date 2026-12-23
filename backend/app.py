@@ -24,10 +24,10 @@ from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store
+    from . import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands
     from .integrations import LocalServices, ServiceFailure
 except ImportError:
-    import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store
+    import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands
     from integrations import LocalServices, ServiceFailure
 
 try:
@@ -974,7 +974,7 @@ def standalone_request(text):
     text = " ".join(text.casefold().strip().rstrip(".!?").split())
     text = re.sub(r"^(?:(?:hey )?vi[, ]+)?(?:(?:can|could|would) you |peux-tu |tu peux )?(?:please )?", "", text)
     text = re.sub(r",? (?:please|stp|s'il te plaît)$", "", text)
-    return text, re.fullmatch(r"(open|launch|start|ouvre|ouvrir|lance|lancer|close|ferme|quitte) (?:the app |l['’]application |l['’]appli )?(.{1,120})", text)
+    return text, re.fullmatch(r"(open|launch|start|ouvre|ouvrir|lance|lancer|close|exit|quit|ferme|fermer|quitte|quitter) (?:the app |l['’]application |l['’]appli )?(.{1,120})", text)
 
 
 def bridge_intent(text):
@@ -983,7 +983,7 @@ def bridge_intent(text):
     if match:
         if FILE_REQUEST.search(match[2]):
             return None
-        return ("close" if match[1] in ("close","ferme","quitte") else "open", match[2])
+        return ("close" if match[1] in ("close","exit","quit","ferme","fermer","quitte","quitter") else "open", match[2])
     if not re.search(r"\b(gpu|cpu|ram|vram|r2d2|carte graphique|processeur|mémoire vive)\b",text):
         return None
     words = set("""check show tell give read what what's how much am using is are my me the of on do i have right now
@@ -1000,6 +1000,67 @@ def bridge_intent(text):
 def has_effects(actions):
     """Reading Studio data changes nothing, so it never needs a repeat confirmation."""
     return any(a.get("action") != vi_context.READ_ACTION for a in actions if isinstance(a, dict))
+
+
+def quiet_apps(value):
+    if not isinstance(value, list) or len(value) > 100 or any(
+            not isinstance(v, str) or not 1 <= len(v) <= 160 for v in value):
+        raise ValueError("Choose applications from the Vi Bridge list.")
+    return sorted(set(value))
+
+
+def preview_for(state, text):
+    """The command preview, without a question for applications set to close directly."""
+    plan = command_preview(text)
+    if plan.get("kind") == "close" and state.closes_quietly(plan["target"]):
+        plan["confirm"] = False
+    return plan
+
+
+def command_catalog(state):
+    """What Settings lists, and what a custom phrase can point at."""
+    rows = voice_commands.commands()
+    targets = [{"group": r["group"], "label": r["label"], "value": r["en"][0]} for r in rows if not r.get("pattern")]
+    named = voice_commands.names(state)
+    media = [e for e in voice_commands.music(state) if e["kind"] in ("Playlist", "Album")][:300]
+    targets += [{"group": "Game settings", "label": "New game in " + e["name"], "value": "new game in " + e["name"]}
+                for e in named if e["kind"] == "Game"]
+    targets += [{"group": e["kind"] + "s", "label": "Play " + e["name"], "value": f"play {e['kind'].lower()} {e['name']}"}
+                for e in media]
+    for item in (e for e in named if e["kind"] != "Game"):
+        inside = " in " + item["parent"] if item["parent"] else ""
+        kind = {"folder": "Writer folders", "Document": "Writer documents",
+                "Project": "Assistant projects", "Campaign": "Campaigns"}[item["kind"]]
+        targets.append({"group": kind, "label": item["name"] + inside, "value": "open " + item["name"] + inside})
+    try:
+        key = state.credentials.get("vi-bridge")
+        apps = state.services.bridge_applications(key) if key else []
+        targets += [{"group": "Applications", "label": str(a.get("name") or a["id"]),
+                     "value": "open " + str(a.get("name") or a["id"]).casefold()} for a in apps]
+    except ServiceFailure:
+        pass
+    return {"commands": [{k: r[k] for k in ("group", "label", "en", "fr")} for r in rows], "targets": targets}
+
+
+def describe_command(state, text):
+    """Dry run: what Vi would do with a phrase. Nothing is executed."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 200:
+        raise AppError(400, "invalid_phrase", "Enter a phrase of up to 200 characters.")
+    shortcuts = state.settings()["vi_voice"]["shortcuts"]
+    command = voice_commands.expand(text, shortcuts)
+    result = {"custom": command != text, "command": command, "ui": None, "arg": None, "say": None}
+    found = voice_commands.match(command, {}, voice_commands.names(state) + voice_commands.music(state))
+    intent = bridge_intent(command)
+    if found and "ui" in found:
+        result.update(label=found["label"], ui=found["ui"], arg=found["arg"])
+    elif intent:
+        result["label"] = {"open": "Open application: ", "close": "Close application: ", "read": "Read "}[intent[0]] + intent[1]
+    else:
+        result["label"] = found["say"] if found else "Voice chat"
+        # A typed sentence that merely starts like a command is still a message.
+        if found and len(voice_commands.fold(command).split()) <= 6:
+            result["say"] = found["say"]
+    return result
 
 
 def command_preview(text):
@@ -1087,6 +1148,7 @@ class StudioState:
         self._available_apps: list[dict[str, Any]] = []
         self.initialize()
         self.music = music.Library(self)
+        self.ear = ear.Ear(self, bridge_intent, local_answer, ServiceFailure)
         self.restore_vault_session()
 
     def session_keyring(self):
@@ -1143,6 +1205,26 @@ class StudioState:
                 yield connection
         finally:
             connection.close()
+
+    def find_app(self, target):
+        """The one Vi Bridge application called this, or None."""
+        wanted = str(target).strip().casefold()
+        try:
+            credential = self.credentials.get("vi-bridge")
+            apps = self.services.bridge_applications(credential) if credential else []
+        except (ServiceFailure, AppError):
+            return None
+        found = [a for a in apps if wanted in (str(a.get("name", "")).strip().casefold(), str(a["id"]).casefold())]
+        return found[0] if len(found) == 1 else None
+
+    def closes_quietly(self, target):
+        chosen = self.settings()["quiet_close"]
+        found = self.find_app(target) if chosen else None
+        return bool(found) and found["id"] in chosen
+
+    def set_quiet_close(self, app_id, quiet):
+        chosen = set(self.settings()["quiet_close"]) - {app_id}
+        self.save_settings({"quiet_close": sorted(chosen | {app_id} if quiet else chosen)})
 
     def initialize(self) -> None:
         old_mask = os.umask(0o077)
@@ -1257,6 +1339,8 @@ class StudioState:
             "voice_preferences": voice_preferences if isinstance(voice_preferences, dict) else {},
             "vi_local_model": rows.get("vi_local_model", ""),
             "vi_auto_model": rows.get("vi_auto_model", ""),
+            "vi_voice": vi_context.stored(rows.get("vi_voice"), ear.voice_settings, ear.DEFAULTS),
+            "quiet_close": vi_context.stored(rows.get("quiet_close"), quiet_apps, []),
             "vi_core": vi_context.stored(rows.get("vi_core"), vi_context.core_settings, {"enabled": False, "sources": [], "cloud": ["planner"]}),
             "dashboard_preferences": vi_context.stored(rows.get("dashboard_preferences"), vi_context.preferences, {}),
             "kwallet_enabled": getattr(self.credentials, "kwallet_enabled", None),
@@ -1322,16 +1406,24 @@ class StudioState:
                     clean[model_id] = {"system_monitor": values.get("system_monitor") is True,
                                        "application_control": values.get("application_control") is True}
                 db.execute("INSERT INTO settings(key,value) VALUES('model_tool_permissions',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(clean, separators=(",", ":")),))
-            for name in ("vi_core", "dashboard_preferences"):
+            if "quiet_close" in data:
+                try:
+                    chosen = quiet_apps(data["quiet_close"])
+                except ValueError as exc:
+                    raise AppError(400, "invalid_quiet_close", str(exc)) from None
+                db.execute("INSERT INTO settings(key,value) VALUES('quiet_close',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(chosen),))
+            for name in ("vi_core", "dashboard_preferences", "vi_voice"):
                 if name not in data:
                     continue
                 try:
-                    if name == "vi_core":
+                    if name == "vi_voice":
+                        clean = ear.voice_settings(data[name])
+                    elif name == "vi_core":
                         clean = vi_context.core_settings(data[name])
                     else:
                         row = db.execute("SELECT value FROM settings WHERE key=?", (name,)).fetchone()
                         clean = vi_context.preferences(data[name], vi_context.stored(row[0] if row else "", vi_context.preferences, {}))
-                except vi_context.Invalid as exc:
+                except (vi_context.Invalid, ValueError) as exc:
                     raise AppError(400, "invalid_" + name, str(exc)) from exc
                 db.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (name, json.dumps(clean, ensure_ascii=False)))
             if "voice_preferences" in data:
@@ -1355,6 +1447,8 @@ class StudioState:
                     raise AppError(400, "invalid_credential_storage", "Choose a supported credential storage option.")
                 db.execute("INSERT INTO settings(key,value) VALUES('credential_storage_mode',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (mode,))
                 self.credentials.mode = mode
+        if "vi_voice" in data:
+            self.ear.configure()
         return self.settings()
 
     def move_chat(self, chat_id: str, data: dict) -> dict:
@@ -3483,6 +3577,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(raw)))
             self.end_headers();self.wfile.write(raw);return
         if self.path.startswith("/api/") and self.path not in ("/api/build","/api/chat/access") and self._require_unlock():return
+        if self.path == "/api/ear" or self.path.startswith("/api/ear?since="):
+            since = self.path.partition("=")[2]
+            view = self.state.ear.snapshot(int(since) if since.isdigit() else None)
+            try:
+                return self.json_response(200, view)
+            except (BrokenPipeError, ConnectionResetError):
+                return      # the page left while the request was waiting
+        if self.path == "/api/voice/commands":
+            return self.json_response(200, command_catalog(self.state))
         if self.path == "/api/ops" and not ops:
             if __package__:
                 from .vi_ops import SERVICES, probe
@@ -3669,6 +3772,22 @@ class Handler(BaseHTTPRequestHandler):
                 raw, content_type = self.read_raw_body()
                 return self.json_response(200, self.state.services.transcribe(self.state.credentials.get("open-webui") or "", raw, content_type))
             data = self.read_json()
+            if self.path == "/api/ear":
+                action = data.get("action")
+                if action == "chat":
+                    self.state.ear.chat(data.get("active") is True)
+                    return self.json_response(200, self.state.ear.snapshot())
+                if action not in ("start", "stop"):
+                    raise AppError(400, "invalid_ear_action", "Choose start or stop.")
+                if action == "stop":
+                    self.state.ear.stop()
+                elif not ops:
+                    raise AppError(409, "ear_unavailable", "Vi Ear runs only in the launched Vi Studio app.")
+                else:
+                    self.state.ear.start()
+                return self.json_response(200, self.state.ear.snapshot())
+            if self.path == "/api/voice/commands":
+                return self.json_response(200, describe_command(self.state, data.get("text")))
             if self.path == "/api/game-master/campaigns":
                 try:
                     return self.json_response(200, gm_store.change(self.state, data))
@@ -3742,7 +3861,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise AppError(400, "gm_check", "Check the system, dice and difficulty.")
                 return self.json_response(200, result)
             if self.path=="/api/game-master":return self.json_response(200,game_master_call(data,self.state))
-            if self.path=="/api/commands/preview":return self.json_response(200,command_preview(data.get("text")))
+            if self.path=="/api/commands/preview":return self.json_response(200,preview_for(self.state,data.get("text")))
             if self.path=="/api/widget/save":return self.json_response(201,save_widget_conversation(self.state,data))
             if self.path=="/api/widget/stream":return self.stream_chat(data,widget=True)
             if self.path=="/api/writer":return self.json_response(200,writer_call(self.state,data))
@@ -4310,6 +4429,7 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        state.ear.stop()
         server.server_close()
     if server.restart_requested:
         os.execv(sys.executable,[sys.executable,str(Path(__file__).resolve())])

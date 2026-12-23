@@ -1,0 +1,227 @@
+"""Vi Ear: wake word, phrase segmentation, voice conversation. No microphone, no Vosk."""
+import array
+import tempfile
+import unittest
+from unittest.mock import Mock
+
+from backend import app, ear, ear_process
+from backend.vi_ops import Manager
+from tests.test_routes20 import RouteCase
+
+WAKE = ["vi", "hey vi", "vee"]
+LOUD = array.array("h", [8000, -8000] * 800).tobytes()
+QUIET = bytes(3200)
+
+
+class WakeTests(unittest.TestCase):
+    def test_only_a_leading_wake_word_counts(self):
+        self.assertEqual(ear_process.wake_match("vi", WAKE), "alone")
+        self.assertEqual(ear_process.wake_match("hey vi", WAKE), "alone")
+        self.assertEqual(ear_process.wake_match("vi [unk]", WAKE), "inline")
+        self.assertIsNone(ear_process.wake_match("[unk] vi", WAKE))
+        self.assertIsNone(ear_process.wake_match("[unk]", WAKE))
+        self.assertIsNone(ear_process.wake_match("", WAKE))
+
+
+class SensitivityTests(unittest.TestCase):
+    def test_speech_thirty_percent_quieter_than_before_is_heard(self):
+        heard = []
+        listener = ear_process.Listener(lambda audio: "[unk]", lambda e: None, lambda a: None)
+        listener.recognize = lambda audio: heard.append(audio) or "[unk]"
+        soft = array.array("h", [480, -480] * 800).tobytes()      # under the former floor of 600
+        for frame in [soft] * 5 + [QUIET] * 10:
+            listener.feed(frame)
+        self.assertEqual(len(heard), 1)
+
+
+class ListenerTests(unittest.TestCase):
+    def setUp(self):
+        self.heard, self.events, self.played = [], [], []
+        self.listener = ear_process.Listener(lambda audio: self.heard.pop(0), self.events.append, self.played.append)
+
+    def phrase(self):
+        for frame in [LOUD] * 5 + [QUIET] * 10:
+            self.listener.feed(frame)
+
+    def utterances(self):
+        return [e for e in self.events if e["event"] == "utterance"]
+
+    def test_standby_keeps_other_speech_private(self):
+        self.heard = ["[unk]"]
+        self.phrase()
+        self.assertEqual(self.utterances(), [])
+        self.assertEqual(self.listener.state, "standby")
+
+    def test_wake_alone_chimes_then_sends_the_next_phrase(self):
+        self.heard = ["vi"]
+        self.phrase()
+        self.assertEqual(self.listener.state, "listening")
+        self.assertEqual(self.utterances(), [])
+        self.assertEqual(len(self.played), 1)
+        self.phrase()
+        self.assertEqual(len(self.utterances()), 1)
+        self.assertFalse(self.utterances()[0]["inline"])
+        self.assertEqual(self.listener.state, "busy")
+
+    def test_wake_with_command_in_one_breath(self):
+        self.heard = ["vi [unk]"]
+        self.phrase()
+        self.assertTrue(self.utterances()[0]["inline"])
+
+    def test_listening_times_out_when_nothing_is_said(self):
+        self.listener.command({"cmd": "listen", "seconds": 2})
+        for _ in range(19):
+            self.listener.feed(QUIET)
+        self.assertEqual(self.listener.state, "listening")
+        self.listener.feed(QUIET)
+        self.listener.feed(QUIET)
+        self.assertEqual(self.listener.state, "standby")
+
+    def test_busy_ignores_the_microphone(self):
+        self.listener.command({"cmd": "busy"})
+        self.phrase()
+        self.assertEqual(self.events[-1], {"event": "state", "state": "busy"})
+
+
+class SettingsTests(unittest.TestCase):
+    def test_defaults_and_custom_values(self):
+        self.assertIn("vi", ear.voice_settings({})["wake"])
+        clean = ear.voice_settings({"wake": ["  Computer "], "stop": ["Stop"], "follow_up": 3,
+                                    "shortcuts": {"Music": "open Spotify"}})
+        self.assertEqual(clean["wake"], ["computer"])
+        self.assertEqual(clean["stop"], ["stop"])
+        self.assertEqual(clean["follow_up"], 3)
+        self.assertEqual(clean["shortcuts"], {"music": "open spotify"})
+
+    def test_rejects_unusable_values(self):
+        for bad in ({"wake": []}, {"wake": ["x" * 80]}, {"follow_up": 0}, {"follow_up": True},
+                    {"shortcuts": {"a": 1}}, "nope"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                ear.voice_settings(bad)
+
+    def test_saved_through_studio_settings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state = app.StudioState(temp, Keys())
+            state.save_settings({"vi_voice": {"wake": ["computer"]}})
+            self.assertEqual(state.settings()["vi_voice"]["wake"], ["computer"])
+            with self.assertRaises(app.AppError):
+                state.save_settings({"vi_voice": {"wake": []}})
+
+
+class Keys:
+    mode = "test"
+
+    def get(self, name):
+        return "dummy"
+
+    def available(self):
+        return True
+
+
+class ConversationTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.state = app.StudioState(temp.name, Keys())
+        self.state.save_settings({"selected_model": "local", "model_tool_permissions": {"local": {"application_control": True}}})
+        services = self.state.services = Mock()
+        services.bridge_applications.return_value = [{"id": "spotify", "name": "Spotify", "permission": "full_control"}]
+        services.bridge_application_action.return_value = {"application": "Spotify"}
+        services.kokoro_speech.return_value = (b"audio", "audio/mpeg")
+        self.sent = []
+        self.ear = self.state.ear
+        self.ear.send = self.sent.append
+
+    def say(self, text, inline=False):
+        self.state.services.transcribe.return_value = {"text": text}
+        self.ear.handle(b"RIFF", inline)
+        return self.sent[-1]
+
+    def spoken(self):
+        return [c.args[0]["input"] for c in self.state.services.kokoro_speech.call_args_list]
+
+    def opened(self):
+        return [c.args[1:] for c in self.state.services.bridge_application_action.call_args_list]
+
+    def test_open_then_anything_else_for_two_seconds(self):
+        reply = self.say("Open Spotify.")
+        self.assertEqual(self.opened(), [("spotify", "open")])
+        self.assertEqual(self.spoken(), ["Anything else?"])
+        self.assertEqual((reply["cmd"], reply["seconds"]), ("listen", 2))
+
+    def test_no_and_non_end_the_conversation(self):
+        for word in ("No.", "Non !"):
+            self.say("open spotify")
+            self.assertEqual(self.say(word)["cmd"], "standby")
+        self.assertEqual(len(self.opened()), 2)
+
+    def test_one_breath_drops_a_misheard_wake_word(self):
+        self.say("We, open Spotify.", inline=True)
+        self.assertEqual(self.opened(), [("spotify", "open")])
+
+    def test_close_waits_for_a_spoken_yes(self):
+        reply = self.say("close Spotify")
+        self.assertEqual(self.opened(), [])
+        self.assertEqual(reply["cmd"], "listen")
+        self.assertIn("Say yes or no", self.spoken()[-1])
+        self.say("Yes.")
+        self.assertEqual(self.opened(), [("spotify", "close")])
+
+    def test_close_cancelled(self):
+        self.say("close Spotify")
+        self.assertEqual(self.say("no")["cmd"], "standby")
+        self.assertEqual(self.opened(), [])
+
+    def test_custom_phrase(self):
+        self.state.save_settings({"vi_voice": {"shortcuts": {"music": "open spotify"}}})
+        self.say("Music!")
+        self.assertEqual(self.opened(), [("spotify", "open")])
+
+    def test_no_permission_no_action(self):
+        self.state.save_settings({"model_tool_permissions": {}})
+        self.assertEqual(self.say("open spotify")["cmd"], "standby")
+        self.assertEqual(self.opened(), [])
+
+    def test_uses_the_model_that_holds_the_needed_permission(self):
+        self.state.save_settings({"selected_model": "reader", "desktop_action_model": "local", "model_tool_permissions": {
+            "reader": {"system_monitor": True}, "local": {"application_control": True}}})
+        self.say("open spotify")
+        self.assertEqual(self.opened(), [("spotify", "open")])
+
+    def test_ordinary_speech_does_nothing(self):
+        self.assertEqual(self.say("nice day")["cmd"], "standby")
+        self.assertEqual(self.opened(), [])
+        self.assertEqual(self.spoken(), [])
+
+    def test_transcription_failure_returns_to_standby(self):
+        self.state.services.transcribe.side_effect = app.ServiceFailure("url", "Save an Open WebUI API key in Settings first.", 428)
+        self.ear.handle(b"RIFF", False)
+        self.assertEqual(self.sent[-1]["cmd"], "standby")
+        self.assertIn("API key", self.ear.snapshot()["message"])
+
+
+class RouteTests(RouteCase):
+    def test_state_is_readable_and_start_needs_the_launched_app(self):
+        self.serve(Keys())
+        self.assertEqual(self.call("/api/ear")[1]["state"], "off")
+        self.assertEqual(self.call("/api/ear", {"action": "stop"})[1]["state"], "off")
+        self.assertEqual(self.call("/api/ear", {"action": "start"})[0], 409)
+        self.assertEqual(self.call("/api/ear", {"action": "boom"})[0], 400)
+
+
+class LauncherTests(unittest.TestCase):
+    def test_vosk_is_one_of_the_launched_services(self):
+        with tempfile.TemporaryDirectory() as temp:
+            server = Mock()
+            server.state.ear.service_status.return_value = "Offline"
+            manager = Manager(temp, server)
+            self.assertIn("Vosk", manager.snapshot()["services"])
+            server.state.ear.start.side_effect = lambda: setattr(server.state.ear.service_status, "return_value", "Online")
+            manager.change("Vosk")
+            self.assertEqual(manager.snapshot()["services"]["Vosk"], "Online")
+            manager.stop("Vosk", True)
+            server.state.ear.stop.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

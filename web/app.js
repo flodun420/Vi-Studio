@@ -334,6 +334,9 @@ function bindDashboard(){
  form.onsubmit=async e=>{
   e.preventDefault();const text=input.value.trim();if(!text)return;
   if(state.sending||state.replaying){toast('Finish the current request first.');return}
+  // A command needs no new conversation.
+  const custom=await viTypedCommand(text);
+  if(custom===true){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));return}
   state.route='assistant';render();const draft=$('#message-input');draft.value=text;draft.dispatchEvent(new Event('input',{bubbles:true}));
   const previous=state.chat;state.chat=null;
   await createChat();
@@ -365,12 +368,13 @@ function organizeSettingsTabs(){
   const tab=document.createElement('button');tab.type='button';tab.id='settings-tab-'+i;tab.textContent=name;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','settings-panel-'+i);
   const panel=document.createElement('section');panel.id='settings-panel-'+i;panel.className='settings-tabpanel';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);
   if(i===4){
-   panel.innerHTML='<section class="card core-overview"><h2>Vi Core</h2><div class="core-reading"></div><h3>Status</h3><div class="core-summary"></div><h3>Widget lifecycle</h3><dl class="core-widgets"></dl><h3>Interface commands</h3><dl class="core-commands"></dl><h3>Model permissions</h3><p>Each model uses its own grants in Assistant → Vi tools.</p><dl class="core-grants"></dl></section>';
+   panel.innerHTML='<section class="card core-overview"><h2>Vi Core</h2><div class="core-reading"></div><h3>Status</h3><div class="core-summary"></div><h3>Widget lifecycle</h3><dl class="core-widgets"></dl><h3>Model permissions</h3><p>Each model uses its own grants in Assistant → Vi tools.</p><dl class="core-grants"></dl></section>';
    const row=(list,key,value)=>{
     const label=document.createElement('dt'),data=document.createElement('dd');
     label.textContent=key;data.textContent=value;list.append(label,data);
    };
    window.viContext.panel(panel.querySelector('.core-reading'),{api,toast,all:state.models,permission:id=>state.modelToolPermissions[id],onChange:({auto,local})=>{if(auto!==undefined)state.model=auto;if(local!==undefined)state.viLocalModel=local}});
+   panel.append(voiceCommandsCard());
    const core=window.viCore;
    for(const cap of core.catalog){
     if(cap.shortcut)row(panel.querySelector('.core-commands'),cap.title,cap.shortcut);
@@ -792,9 +796,10 @@ async function voiceDecision(channel,text,model){
   }
   viFx.log('Voice · cancelled');return {reply:'Cancelled.'}
  }
- if(!/\b(close|ferme|quitte)\b/i.test(text))return {text};
+ if(!/\b(close|exit|quit|ferme|fermer|quitte|quitter)\b/i.test(text))return {text};
  const plan=await api('/api/commands/preview',{method:'POST',body:JSON.stringify({text})});
  if(plan.kind!=='close')return {text};
+ if(plan.confirm===false)return {text,approved:true};
  voiceRequests.set(channel,{model,text,target:plan.target,until:Date.now()+30000});
  viFx.log('Voice · awaiting confirmation · '+plan.target);
  return {reply:'Close '+plan.target+'? Say yes or no.'}
@@ -880,7 +885,7 @@ async function reviewStudioCommand(text,approved=false){
  return true;
 }
 async function sendMessage(event,textOverride=null,operation=null,approved=false){event?.preventDefault();if(globalThis.viLinkedBusy?.()||state.sending||(!operation&&state.replaying)){toast("Please wait for the current request.");return}const input=$("#message-input"),button=$("#send-button"),regenerate=operation?.type==="regenerate",text=(textOverride??input.value).trim();if(!regenerate&&!text)return;
-if(!operation&&studioShortcut(text)){if(await viShortcut(studioShortcut(text))&&input.value.trim()===text){input.value='';input.dispatchEvent(new Event('input'))}return}
+if(!operation){const custom=await viTypedCommand(text);if(custom===true){input.value='';input.dispatchEvent(new Event('input'));if(talkMode)await playAssistantAudio('Done.',state.model);return}if(custom){input.value=custom;return sendMessage(null)}}if(!operation&&studioShortcut(text)){if(await viShortcut(studioShortcut(text))&&input.value.trim()===text){input.value='';input.dispatchEvent(new Event('input'))}return}
 if(webOn&&text.includes('[End of file]')){toast('Turn off web search before sending a file.');return}
 if($("#vi-access")?.isConnected&&!$("#vi-access").hidden){$("#vi-access button").click();return}
 if(!state.models.length||!state.model){toast("Refresh the model list and select an available model in Settings.");return}const webSearch=!operation&&webOn,provider=engine,followup=webSearch&&followupNote();
@@ -1186,7 +1191,7 @@ async function bindSettings(){
   }catch(error){remember.checked=!enabled;toast(error.message)}
   finally{remember.disabled=false}
  };
- renderVaultStatus(s)}catch(e){toast(e.message)}$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});if($("#watcher-state"))$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";if($("#watcher-dot"))$("#watcher-dot").className="status-dot";if($("#status-watcher"))$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
+ renderVaultStatus(s)}catch(e){toast(e.message)}$('#tool-model-permissions')?.closest('.card')?.after(quietCloseCard());$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});if($("#watcher-state"))$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";if($("#watcher-dot"))$("#watcher-dot").className="status-dot";if($("#status-watcher"))$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
 function renderVaultStatus(settings){const v=settings.encrypted_vault;const node=$("#vault-status");const vaultSelected=settings.credential_storage_mode==="encrypted_vault";$("#vault-heading").textContent=vaultSelected?"Credential vault":"Optional encrypted local vault";$("#vault-password").disabled=!vaultSelected;$("#vault-password-confirm").disabled=!vaultSelected;$("#vault-create").disabled=!vaultSelected;$("#vault-unlock").disabled=!vaultSelected;$("#vault-lock").disabled=!vaultSelected||!v.unlocked;if(!vaultSelected){node.textContent="System keyring selected. The local vault is not accessed while this option is active.";return}if(v.unlocked){node.textContent=`Encrypted vault unlocked · ${v.algorithm}. It will remain available for this server session.`;return}if(v.exists){node.textContent="Encrypted vault found and locked. Unlock it to use saved credentials.";return}node.textContent="Create an encrypted local vault to store credentials with a master password."}
 async function vaultRequest(action,password){return api(`/api/vault/${action}`,{method:"POST",body:JSON.stringify({password})})}
 async function createVault(){const password=$("#vault-password").value,confirm=$("#vault-password-confirm").value;if(password!==confirm){toast("The master passwords do not match.");return}try{const result=await vaultRequest("create",password);$("#vault-password").value="";$("#vault-password-confirm").value="";const settings=await api("/api/settings");settings.encrypted_vault=result.vault;renderVaultStatus(settings);toast("Encrypted vault created and unlocked.");bindSettings()}catch(e){$("#vault-password").value="";$("#vault-password-confirm").value="";toast(e.message)}}
@@ -1628,14 +1633,14 @@ function renderConnectionDiagnostics(payload){const host=$("#diagnostic-list"),i
 async function bindToolSettings(settings){const host=$("#tool-model-permissions"),modelSelect=$("#tool-model"),appSelect=$("#tool-application");let perms=settings.model_tool_permissions||{};host.replaceChildren();
 const activeModels=new Set([state.model,document.querySelector('#ask-vi-panel .presence select')?.value].filter(Boolean));
 const hint=document.createElement('p');hint.textContent='Active models first · Enable Application control for desktop commands and System monitor for live readings.';host.append(hint);
-modelSelect.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));if(!state.models.length)modelSelect.add(new Option("Refresh models first",""));const viModels=state.models.filter(m=>["vi","vi (clone)"].includes(String(m.name).trim().toLocaleLowerCase())).map(m=>({id:m.id,name:m.name}));if(!settings.vi_permissions_initialized&&viModels.length===2){try{const granted=await api("/api/settings",{method:"POST",body:JSON.stringify({initialize_vi_permissions:true,vi_models:viModels})});perms=granted.model_tool_permissions||perms;state.modelToolPermissions=perms;settings.vi_permissions_initialized=granted.vi_permissions_initialized===true;settings.model_tool_permissions=perms}catch(e){toast(`Could not initialize Vi model permissions: ${e.message}`)}}const savedDesktopModel=settings.desktop_action_model||"";const preferredVi=viModels.find(m=>m.name.trim().toLocaleLowerCase()==="vi")?.id||"";modelSelect.value=state.models.some(m=>m.id===savedDesktopModel)?savedDesktopModel:preferredVi;if(!modelSelect.value&&savedDesktopModel)modelSelect.add(new Option(`${savedDesktopModel} (unavailable)`,savedDesktopModel));if(!modelSelect.value&&!preferredVi)modelSelect.add(new Option("Select a model",""));if(!settings.desktop_action_model&&preferredVi){try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:preferredVi})});settings.desktop_action_model=preferredVi}catch(e){toast(`Could not save the default desktop model: ${e.message}`)}}modelSelect.onchange=async()=>{try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:modelSelect.value})});settings.desktop_action_model=modelSelect.value;toast("Desktop action model saved.")}catch(e){toast(e.message);modelSelect.value=settings.desktop_action_model||preferredVi}};for(const model of [...state.models].sort((a,b)=>Number(activeModels.has(b.id))-Number(activeModels.has(a.id)))){const row=document.createElement("div");row.className="tool-permission-row";const title=document.createElement("strong");title.textContent=model.name+(activeModels.has(model.id)?" · Active":"");title.title=model.id;const monitor=document.createElement("label"),monitorInput=document.createElement("input");monitorInput.type="checkbox";monitorInput.checked=perms[model.id]?.system_monitor===true;monitor.append(monitorInput,document.createTextNode(" System monitoring"));const actions=document.createElement("label"),actionsInput=document.createElement("input");actionsInput.type="checkbox";actionsInput.checked=perms[model.id]?.application_control===true;actions.append(actionsInput,document.createTextNode(" Application control"));let queue=window.viPermissionQueue||Promise.resolve();const save=async()=>{const next={...(settings.model_tool_permissions||{}),[model.id]:{system_monitor:monitorInput.checked,application_control:actionsInput.checked}};try{const saved=await api("/api/settings",{method:"POST",body:JSON.stringify({model_tool_permissions:next})});settings.model_tool_permissions=saved.model_tool_permissions;state.modelToolPermissions=saved.model_tool_permissions;toast("Model tool permissions saved.")}catch(e){const previous=settings.model_tool_permissions?.[model.id];monitorInput.checked=!!previous?.system_monitor;actionsInput.checked=!!previous?.application_control;toast(e.message)}};monitorInput.onchange=actionsInput.onchange=()=>{window.viPermissionQueue=(window.viPermissionQueue||queue).then(save,save)};row.append(title,monitor,actions);host.append(row)}$("#tools-refresh").onclick=async()=>{if(vaultClosed(settings)){$("#vault-notice button")?.click();return}try{const data=await api("/api/tools");appSelect.replaceChildren(...data.applications.map(a=>new Option(`${a.name} · ${a.permission}`,a.id)));const toolText=data.openwebui_tools.map(t=>t.id).join(", ")||"No Open WebUI tools found";const legacyStatus=data.status.openwebui_tools==="online"?(data.legacy_monitor_available?"available":"not found in tool list"):`could not be checked (${data.status.openwebui_tools})`;$("#tools-status").textContent=`Open WebUI tools: ${toolText}. Vi Bridge: ${data.status.bridge}. Legacy monitor tool: ${legacyStatus}. ${data.applications.length} applications listed.`;setOrbState("idle")}catch(e){$("#tools-status").textContent=`Tool refresh failed: ${e.message}`}};$("#tools-test").onclick=async()=>{const host=$("#diagnostic-list");if(vaultClosed(settings)){host.replaceChildren();$("#tools-status").textContent="Vault locked. Unlock before testing saved credentials.";$("#vault-notice button")?.click();return}host.innerHTML="<div class=\"empty-state\">Testing local connections…</div>";try{const data=await api("/api/tools/test",{method:"POST",body:JSON.stringify({})});renderConnectionDiagnostics(data);$("#tools-status").textContent="Connection test completed. Credentials are never shown.";setOrbState(Object.values(data.connections||{}).some(v=>["error","unavailable","unauthorized"].includes(v.status))?"warning":"idle")}catch(e){host.textContent=`Connection test failed: ${e.message}`;setOrbState("error")}};for(const [id,action] of [["app-open","open"],["app-close","close"]])$("#"+id).onclick=async()=>{const modelId=modelSelect.value,appId=appSelect.value;if(!modelId||!appId){toast("Select a model and an available application first.");return}if(settings.model_tool_permissions?.[modelId]?.application_control!==true){toast("Enable application control for this model first.");return}if(!await confirmAction(`${action==="open"?"Open":"Close"} application?`,`Send a ${action} request to Vi Bridge for ${appSelect.selectedOptions[0]?.textContent}?`))return;setOrbState("executing");try{const result=await api("/api/tools/application",{method:"POST",body:JSON.stringify({model_id:modelId,app_id:appId,action})});viFx.action({action,application:result.application});$("#app-action-status").textContent=`Vi Bridge confirmed the ${action} request for ${result.application}.`;setOrbState("idle")}catch(e){$("#app-action-status").textContent=`Action failed: ${e.message}`;setOrbState("error")}}}
+modelSelect.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));if(!state.models.length)modelSelect.add(new Option("Refresh models first",""));const viModels=state.models.filter(m=>["vi","vi (clone)"].includes(String(m.name).trim().toLocaleLowerCase())).map(m=>({id:m.id,name:m.name}));if(!settings.vi_permissions_initialized&&viModels.length===2){try{const granted=await api("/api/settings",{method:"POST",body:JSON.stringify({initialize_vi_permissions:true,vi_models:viModels})});perms=granted.model_tool_permissions||perms;state.modelToolPermissions=perms;settings.vi_permissions_initialized=granted.vi_permissions_initialized===true;settings.model_tool_permissions=perms}catch(e){toast(`Could not initialize Vi model permissions: ${e.message}`)}}const savedDesktopModel=settings.desktop_action_model||"";const preferredVi=viModels.find(m=>m.name.trim().toLocaleLowerCase()==="vi")?.id||"";modelSelect.value=state.models.some(m=>m.id===savedDesktopModel)?savedDesktopModel:preferredVi;if(!modelSelect.value&&savedDesktopModel)modelSelect.add(new Option(`${savedDesktopModel} (unavailable)`,savedDesktopModel));if(!modelSelect.value&&!preferredVi)modelSelect.add(new Option("Select a model",""));if(!settings.desktop_action_model&&preferredVi){try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:preferredVi})});settings.desktop_action_model=preferredVi}catch(e){toast(`Could not save the default desktop model: ${e.message}`)}}modelSelect.onchange=async()=>{try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:modelSelect.value})});settings.desktop_action_model=modelSelect.value;toast("Desktop action model saved.")}catch(e){toast(e.message);modelSelect.value=settings.desktop_action_model||preferredVi}};for(const model of [...state.models].sort((a,b)=>Number(activeModels.has(b.id))-Number(activeModels.has(a.id)))){const row=document.createElement("div");row.className="tool-permission-row";const title=document.createElement("strong");title.textContent=model.name+(activeModels.has(model.id)?" · Active":"");title.title=model.id;const monitor=document.createElement("label"),monitorInput=document.createElement("input");monitorInput.type="checkbox";monitorInput.checked=perms[model.id]?.system_monitor===true;monitor.append(monitorInput,document.createTextNode(" System monitoring"));const actions=document.createElement("label"),actionsInput=document.createElement("input");actionsInput.type="checkbox";actionsInput.checked=perms[model.id]?.application_control===true;actions.append(actionsInput,document.createTextNode(" Application control"));let queue=window.viPermissionQueue||Promise.resolve();const save=async()=>{const next={...(settings.model_tool_permissions||{}),[model.id]:{system_monitor:monitorInput.checked,application_control:actionsInput.checked}};try{const saved=await api("/api/settings",{method:"POST",body:JSON.stringify({model_tool_permissions:next})});settings.model_tool_permissions=saved.model_tool_permissions;state.modelToolPermissions=saved.model_tool_permissions;toast("Model tool permissions saved.")}catch(e){const previous=settings.model_tool_permissions?.[model.id];monitorInput.checked=!!previous?.system_monitor;actionsInput.checked=!!previous?.application_control;toast(e.message)}};monitorInput.onchange=actionsInput.onchange=()=>{window.viPermissionQueue=(window.viPermissionQueue||queue).then(save,save)};row.append(title,monitor,actions);host.append(row)}$("#tools-refresh").onclick=async()=>{if(vaultClosed(settings)){$("#vault-notice button")?.click();return}try{const data=await api("/api/tools");appSelect.replaceChildren(...data.applications.map(a=>new Option(`${a.name} · ${a.permission}`,a.id)));const toolText=data.openwebui_tools.map(t=>t.id).join(", ")||"No Open WebUI tools found";const legacyStatus=data.status.openwebui_tools==="online"?(data.legacy_monitor_available?"available":"not found in tool list"):`could not be checked (${data.status.openwebui_tools})`;$("#tools-status").textContent=`Open WebUI tools: ${toolText}. Vi Bridge: ${data.status.bridge}. Legacy monitor tool: ${legacyStatus}. ${data.applications.length} applications listed.`;setOrbState("idle")}catch(e){$("#tools-status").textContent=`Tool refresh failed: ${e.message}`}};$("#tools-test").onclick=async()=>{const host=$("#diagnostic-list");if(vaultClosed(settings)){host.replaceChildren();$("#tools-status").textContent="Vault locked. Unlock before testing saved credentials.";$("#vault-notice button")?.click();return}host.innerHTML="<div class=\"empty-state\">Testing local connections…</div>";try{const data=await api("/api/tools/test",{method:"POST",body:JSON.stringify({})});renderConnectionDiagnostics(data);$("#tools-status").textContent="Connection test completed. Credentials are never shown.";setOrbState(Object.values(data.connections||{}).some(v=>["error","unavailable","unauthorized"].includes(v.status))?"warning":"idle")}catch(e){host.textContent=`Connection test failed: ${e.message}`;setOrbState("error")}};for(const [id,action] of [["app-open","open"],["app-close","close"]])$("#"+id).onclick=async()=>{const modelId=modelSelect.value,appId=appSelect.value;if(!modelId||!appId){toast("Select a model and an available application first.");return}if(settings.model_tool_permissions?.[modelId]?.application_control!==true){toast("Enable application control for this model first.");return}if(!(action==="close"&&(await api('/api/settings')).quiet_close?.includes(appId))&&!await confirmAction(`${action==="open"?"Open":"Close"} application?`,`Send a ${action} request to Vi Bridge for ${appSelect.selectedOptions[0]?.textContent}?`))return;setOrbState("executing");try{const result=await api("/api/tools/application",{method:"POST",body:JSON.stringify({model_id:modelId,app_id:appId,action})});viFx.action({action,application:result.application});$("#app-action-status").textContent=`Vi Bridge confirmed the ${action} request for ${result.application}.`;setOrbState("idle")}catch(e){$("#app-action-status").textContent=`Action failed: ${e.message}`;setOrbState("error")}}}
 function bindVoiceRecorder(){const button=$("#voice-record");if(!button)return;const preview=$("#voice-preview");if(preview)window.viAudio?.trackVoice(preview);const release=e=>{if(state.heldPointer!==e.pointerId)return;state.heldPointer=null;const held=performance.now()-state.holdStarted;if(state.gestureStarted&&held>=350&&state.voiceMode==="recording")stopVoiceRecording();else if(state.gestureStarted&&held>=350&&state.voiceMode==="starting")state.stopOnStart=true;else if(!state.gestureStarted&&state.voiceMode==="recording")stopVoiceRecording();state.gestureStarted=false};button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();state.heldPointer=e.pointerId;state.holdStarted=performance.now();state.gestureStarted=state.voiceMode==="idle";if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")state.gestureStarted=false};button.onpointerup=release;window.onpointerup=release;window.onpointercancel=e=>{if(state.heldPointer===e.pointerId){state.heldPointer=null;if(state.voiceMode==="recording")stopVoiceRecording()}};button.onclick=e=>{if(e.detail!==0)return;if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")stopVoiceRecording()};$("#voice-stop").onclick=stopVoiceRecording;$("#voice-cancel").onclick=cancelVoiceRecording;$("#voice-transcribe").onclick=()=>transcribeVoice(false);$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript()}
 async function startVoiceRecording(){if(window.viAudio?.capturing())return;if(state.voiceMode!=="idle"||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("Voice recording is not supported in this browser context.");return}const session=++state.voiceSession;window.viAudio?.hold("assistant-mic",true);window.viEndWidgetVoice?.();stopAssistantAudio();state.voiceMode="starting";state.voiceChunks=[];state.recordingCancelled=false;state.stopOnStart=false;$("#voice-transcript").value="";$("#voice-transcript-wrap").hidden=true;$("#voice-send").disabled=false;$("#voice-transcribe").disabled=false;$("#voice-send").textContent="Transcribe & Send";$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript();$("#voice-panel").hidden=false;$("#composer").classList.add("voice-recording");$("#voice-state").textContent="Requesting microphone permission…";try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(session!==state.voiceSession){stream.getTracks().forEach(t=>t.stop());return}state.micStream=stream;state.audioContext=new AudioContext();await state.audioContext.resume();if(session!==state.voiceSession)return;const analyser=state.audioContext.createAnalyser();analyser.fftSize=512;state.audioContext.createMediaStreamSource(state.micStream).connect(analyser);const values=new Uint8Array(analyser.fftSize),canvas=$("#voice-waveform"),ctx=canvas.getContext("2d");state.recorder=new MediaRecorder(state.micStream);state.recorder.ondataavailable=event=>{if(event.data.size)state.voiceChunks.push(event.data)};state.recorder.onstop=()=>{if(session!==state.voiceSession)return;releaseMicResources();if(state.recordingCancelled||session!==state.voiceSession){return}if(!state.voiceChunks.length){cancelVoiceRecording();return}const blob=new Blob(state.voiceChunks,{type:state.recorder.mimeType||"audio/webm"});if(state.voiceUrl)URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=URL.createObjectURL(blob);$("#voice-preview").src=state.voiceUrl;$("#voice-preview").hidden=false;$("#voice-state").textContent="Preview recording";$("#voice-stop").hidden=true;$("#voice-transcribe").hidden=false;$("#voice-send").hidden=false;state.voiceMode="preview";setOrbState("idle");if(talkMode)transcribeVoice(true)};state.recorder.onerror=()=>{releaseMicResources();state.voiceStateError=true;state.voiceMode="idle";if(talkMode)endTalk();$("#voice-state").textContent="Recording failed. Check microphone permissions.";setOrbState("error")};state.recorder.start(200);state.voiceStarted=performance.now();state.voiceMode="recording";$("#voice-state").textContent="Recording · hold to preview or click once for hands-free recording";$("#voice-stop").hidden=false;$("#voice-transcribe").hidden=true;$("#voice-send").hidden=true;setOrbState("listening");if(talkMode)watchSpeechEnd(analyser,()=>{if(talkMode&&state.voiceMode==="recording")stopVoiceRecording()},()=>talkMode&&state.voiceMode==="recording"&&session===state.voiceSession);if(state.stopOnStart)stopVoiceRecording();const draw=()=>{if(state.voiceMode!=="recording")return;analyser.getByteTimeDomainData(values);let energy=0;for(const sample of values)energy+=Math.abs(sample-128);document.documentElement.style.setProperty("--vi-audio-level",String(Math.min(1,energy/values.length/18)));ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#71b8ff";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<values.length;i++){const x=i*canvas.width/values.length,y=values[i]/255*canvas.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();const seconds=Math.floor((performance.now()-state.voiceStarted)/1000);$("#voice-duration").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;state.voiceFrame=requestAnimationFrame(draw)};draw()}catch(error){if(session!==state.voiceSession)return;releaseMicResources();state.voiceMode="idle";$("#voice-state").textContent=error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access for Brave and reload Vi Studio.":error.name==="NotFoundError"?"No microphone was found.":`Microphone unavailable: ${error.message}`;setOrbState("error")}}
 function releaseMicResources(){cancelAnimationFrame(state.voiceFrame);if(state.micStream){state.micStream.getTracks().forEach(track=>track.stop());state.micStream=null}if(state.audioContext){state.audioContext.close().catch(()=>{});state.audioContext=null}window.viAudio?.hold("assistant-mic",false)}
 function stopVoiceRecording(){if(state.voiceMode==="starting")return;if(state.voiceMode!=="recording")return;state.voiceMode="stopping";$("#voice-stop").disabled=true;state.recorder.stop();$("#voice-stop").disabled=false}
 function cancelVoiceRecording(){state.recordingCancelled=true;state.voiceSession++;if(state.recorder&&["recording","starting","stopping"].includes(state.voiceMode)){state.voiceMode="cancelled";try{if(state.recorder.state!=="inactive")state.recorder.stop()}catch{}releaseMicResources()}state.voiceMode="idle";state.voiceChunks=[];releaseMicResources();if(state.voiceUrl){URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=null}$("#voice-panel").hidden=true;$("#voice-preview").pause();$("#voice-preview").removeAttribute("src");$("#voice-preview").hidden=true;$("#composer").classList.remove("voice-recording");setOrbState("idle")}
 async function transcribeVoice(sendAfter){const activeTurn=state.voiceSession;if(!state.voiceUrl)return;const button=$("#voice-transcribe");button.disabled=true;$("#voice-send").disabled=true;$("#voice-state").textContent="Transcribing with local Open WebUI Whisper…";try{const fd=new FormData();fd.append("file",await(await fetch(state.voiceUrl)).blob(),"recording.webm");const response=await fetch("/api/voice/transcribe",{method:"POST",body:fd});const data=await response.json();if(activeTurn!==state.voiceSession)return;if(!response.ok)throw Error(data.error?.message||"Whisper transcription failed.");$("#voice-transcript").value=(data.text||"").trim();if(!$("#voice-transcript").value)throw Error("No speech was detected.");viFx.log("Whisper · Transcript ready");$("#voice-transcript-wrap").hidden=false;$("#voice-state").textContent="Review or edit the transcription before sending.";state.voiceMode="transcribed";$("#voice-send").disabled=false;$("#voice-send").textContent="Send transcript";$("#voice-send").onclick=sendVoiceTranscript;if(sendAfter)await sendVoiceTranscript()}catch(error){if(activeTurn!==state.voiceSession)return;if(talkMode){endTalk();toast("Transcription failed. Voice chat stopped.");return}$("#voice-state").textContent=`Transcription failed: ${error.message}`;button.disabled=false;$("#voice-send").disabled=false}}
-async function sendVoiceTranscript(){const text=$("#voice-transcript").value.trim();if(!text){toast("Transcribe the recording or enter its text first.");return}cancelVoiceRecording();const decision=talkMode?await voiceDecision('assistant',text,state.model):{text};
+async function sendVoiceTranscript(){const text=$("#voice-transcript").value.trim();if(!text){toast("Transcribe the recording or enter its text first.");return}cancelVoiceRecording();if(talkMode&&window.viIsStop(text)){endTalk();return}const decision=talkMode?await voiceDecision('assistant',text,state.model):{text};
  if(decision.reply){if(!talkMode){voiceRequests.delete('assistant');return}if(talkMode)await playAssistantAudio(decision.reply,state.model);return}
  if(decision.approved&&!talkMode)return;
  $("#message-input").value=decision.text;await sendMessage(new Event("submit",{cancelable:true}),null,null,decision.approved)}
@@ -1885,7 +1890,7 @@ function installErrorClose(){
 
 const serviceUI=(()=>{
  let last=null,timer,tab;
- const names=['Ollama','Open WebUI','Kokoro','Vi Bridge'];
+ const names=['Ollama','Open WebUI','Kokoro','Vi Bridge','Vosk'];
  const card=`<section class="card vi-search-settings" id="ops-card"><span class="eyebrow">Smart Launcher</span><h2>Local services</h2><div id="ops-list"></div><p>Whisper uses Open WebUI. Check transcription in Test connections.</p>
  <div class="ops-buttons"><button data-op="check">Check</button><button data-op="retry">Start missing</button><button data-op="choose">Choose Bridge launcher</button></div>
  <label class="field">On exit<select id="op-mode"><option value="keep">Keep services running</option><option value="owned">Stop services started by Vi Studio</option><option value="full">Full shutdown · ask first</option></select></label>
@@ -3376,6 +3381,7 @@ function setupNotes(){
  active=r;here=d?d.node:to==='folder'?id:'';if(here){expanded.add('projects');path(here).forEach(n=>expanded.add(n.id));}screen=to;root.dataset.screen=screen;treeRender();scope=filter=term='';hits.clear();searchId++;drawerId++;
  if(to==='hub')hub();else if(d)editor();else browse()
  }
+ async function spoken(fn){while(busy)await new Promise(ok=>setTimeout(ok,50));await run(fn)}
  async function run(fn){
  if(busy)return;busy=true;book.inert=true;
  try{await fn()}catch(e){message(e);if(book.textContent==='Opening Writer…')book.innerHTML='<p>'+esc(e.message)+'</p>'+btn('hub','Retry')}
@@ -3519,7 +3525,7 @@ function setupNotes(){
  })
  };
  const openDestination=id=>run(()=>go(id?'folder':'notes',id));
- noteGuard={root,search,save,openNote:id=>run(()=>go('edit',id)),receive(r){if(active?.note.id===r.note.id&&!pending&&!saveJob&&q('b')){active.note=r.note;active.versions=r.versions;q('t').value=r.note.title;q('b').value=r.note.body;versions();counts();reindex(r);q('s').textContent='Saved · v'+r.note.rev}else if(!active)this.sync().catch(e=>toast(e.message))},openDestination,edit:ai,context:()=>active?.note.id||here||screen,destination:()=>here,
+ noteGuard={root,search,save,openNote:id=>run(()=>go('edit',id)),openFolder:id=>spoken(()=>go('folder',id)),openSection:id=>spoken(()=>go(id)),receive(r){if(active?.note.id===r.note.id&&!pending&&!saveJob&&q('b')){active.note=r.note;active.versions=r.versions;q('t').value=r.note.title;q('b').value=r.note.body;versions();counts();reindex(r);q('s').textContent='Saved · v'+r.note.rev}else if(!active)this.sync().catch(e=>toast(e.message))},openDestination,edit:ai,context:()=>active?.note.id||here||screen,destination:()=>here,
  noteDestination:async()=>{const p=project(here);return p?projectFolder(p.id,'Notes & Documents'):''},
  async sync(){if(!busy&&!active&&root.isConnected&&!dialog.open){await refresh();if(root.isConnected&&!active){if(screen==='hub')hub();else rows()}}},
  pending:()=>pending||saveJob||busy};
@@ -3637,7 +3643,7 @@ function bindNotes(){
  const askBox=document.createElement('section');
  askBox.id='ask-vi-panel';askBox.hidden=true;askBox.setAttribute('aria-label','Vi');
  askBox.append(box.querySelector('header').cloneNode(true),chat);
- askBox.querySelector('strong').textContent='Vi';chat.hidden=false;app.append(askBox);
+ askBox.querySelector('strong').textContent='Vi';chat.hidden=false;app.append(askBox);window.viEarMount?.();
 
  const clear=pane.querySelector('[data-note-clear]'),commit=pane.querySelector('button[title="Continue to Quick Note"]'),reset=chat.querySelector('[data-vi-clear]'),edit=chat.querySelector('[data-vi-edit]'),send=chat.querySelector('[data-vi-send]');
  const forwardIcon=widgetActionIcon('continue');
@@ -3941,7 +3947,7 @@ function bindNotes(){
   panel.querySelector('header button[aria-label="Minimize"]').onclick=()=>closeWindow(panel,trigger);
   panel.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();closeWindow(panel,trigger)}};
  }
- const updateSend=()=>{send.disabled=voiceConversation||session.waiting||!msg.value.trim()||(!model.value&&!studioShortcut(msg.value)&&!msg.value.trim().startsWith('/'))};
+ const updateSend=()=>{send.disabled=voiceConversation||session.waiting||!msg.value.trim()};
  msg.addEventListener('input',()=>{session.draft=msg.value;controls()});
  msg.addEventListener('change',updateSend);
  send.addEventListener('pointerdown',updateSend);
@@ -4058,6 +4064,38 @@ function bindNotes(){
   if(!recorder&&voiceConversation)stopConversation();
  });
  iconButtonLabel(voiceChat,'voice','Voice chat');voiceChat.setAttribute('aria-pressed','false');voiceChat.title='Automatically send speech and read replies until stopped';
+ // One turn of the voice chat: what is in the composer is sent, the reply is read, then Vi listens again.
+ async function converse(){
+      const epoch=voiceEpoch,turnCount=session.turns.length;
+      voiceBusy=false;recorder=null;
+      const decision=await voiceDecision('widget',msg.value.trim(),model.value);
+      if(!voiceConversation||epoch!==voiceEpoch){voiceRequests.delete('widget');return}
+      if(decision.reply){
+       msg.value=session.draft='';session.status='Ready';display();
+       if(await speakConversation(decision.reply,epoch)&&voiceConversation&&epoch===voiceEpoch)setTimeout(()=>{if(voiceConversation&&epoch===voiceEpoch)mic.onclick()},0);
+       else stopConversation();return
+      }
+      msg.value=session.draft=decision.text;
+      const linkedReply=await send.onclick(decision.approved===true);
+      if(voiceConversation&&epoch===voiceEpoch){
+       if(!linkedReply&&(session.turns.length!==turnCount+2||session.status!=='Ready')){stopConversation();return}
+       const played=await speakConversation(linkedReply||session.turns.at(-1),epoch);
+       if(played&&voiceConversation&&epoch===voiceEpoch)setTimeout(()=>{if(voiceConversation&&epoch===voiceEpoch)mic.onclick()},0);
+       else if(voiceConversation&&epoch===voiceEpoch)stopConversation();
+      }
+ }
+ window.viWidgetTalking=()=>voiceConversation;
+ window.viWidgetChat=async text=>{
+  await window.viCore.run('/ask','widget');
+  for(let i=0;i<50&&!model.value;i++)await new Promise(ok=>setTimeout(ok,100));
+  if(!model.value){toast('Choose a model in the Vi widget first.');return}
+  if(voiceConversation||voiceBusy||session.waiting||talkMode||state.voiceMode!=='idle')return;
+  stopAssistantAudio();voiceConversation=true;window.viAudio?.hold("widget-talk",true);voiceEpoch++;
+  iconButtonLabel(voiceChat,'stop','End voice chat');voiceChat.setAttribute('aria-pressed','true');controls();
+  if(!text){await mic.onclick();if(!recorder&&voiceConversation)stopConversation();return}
+  msg.value=session.draft=text;
+  try{await converse()}catch(e){session.status=e.message;stopConversation();display()}
+ };
  const mic=makeButton('Microphone',async()=>{
   if(recorder&&recorder.state==='recording'){recorder.stop();return}
   if(voiceBusy||state.voiceMode!=='idle'||talkMode||window.viAudio.capturing())return;
@@ -4103,24 +4141,9 @@ function bindNotes(){
      if(!r.ok)throw Error(data.error?.message||'Transcription failed.');
      if(captureEpoch!==voiceEpoch||askBox.hidden||document.hidden||autoEpoch!==null&&autoEpoch!==voiceEpoch)return;const transcript=data.text||data.transcript||'';msg.value+=(msg.value?' ':'')+transcript;
      session.draft=msg.value;session.status='Review transcript';msg.focus();
+     if(voiceConversation&&window.viIsStop(transcript)){msg.value=session.draft='';session.status='Ready';stopConversation();return}
      if(voiceConversation&&transcript.trim()){
-      const epoch=voiceEpoch,turnCount=session.turns.length;
-      voiceBusy=false;recorder=null;
-      const decision=await voiceDecision('widget',msg.value.trim(),model.value);
-      if(!voiceConversation||epoch!==voiceEpoch){voiceRequests.delete('widget');return}
-      if(decision.reply){
-       msg.value=session.draft='';session.status='Ready';display();
-       if(await speakConversation(decision.reply,epoch)&&voiceConversation&&epoch===voiceEpoch)setTimeout(()=>{if(voiceConversation&&epoch===voiceEpoch)mic.onclick()},0);
-       else stopConversation();return
-      }
-      msg.value=session.draft=decision.text;
-      const linkedReply=await send.onclick(decision.approved===true);
-      if(voiceConversation&&epoch===voiceEpoch){
-       if(!linkedReply&&(session.turns.length!==turnCount+2||session.status!=='Ready')){stopConversation();return}
-       const played=await speakConversation(linkedReply||session.turns.at(-1),epoch);
-       if(played&&voiceConversation&&epoch===voiceEpoch)setTimeout(()=>{if(voiceConversation&&epoch===voiceEpoch)mic.onclick()},0);
-       else if(voiceConversation&&epoch===voiceEpoch)stopConversation();
-      }
+      await converse();
      }else if(voiceConversation){stopConversation()}
     }catch(e){session.status=e.message;if(voiceConversation)stopConversation()}
     finally{voiceBusy=false;recorder=null;display()}
@@ -4219,9 +4242,13 @@ function bindNotes(){
  send.onclick=async(approved=false)=>{
   const text=msg.value.trim(),s=session,modelId=model.value;
   if(!text||s.waiting||moving||state.sending)return;
+  const custom=await viTypedCommand(text);
+  if(custom===true){s.draft=msg.value='';controls();return 'Command completed.'}
+  if(custom){msg.value=custom;return send.onclick(approved)}
   const shortcut=studioShortcut(text);
   if(shortcut&&s.chatId){if(await viShortcut(shortcut)){s.draft=msg.value='';controls();return 'Command completed.'}return}
   if(s.chatId&&text.startsWith('/'))return toast('Unknown command.');
+  if(!modelId&&!shortcut&&!text.startsWith('/'))return toast('Choose a model first.');
   const actions=[];s.metadata??=[];
   let answeredBy='';
 const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(actions)},{model:answeredBy||actions.find(a=>a.model)?.model||modelId,actions});
@@ -7814,7 +7841,7 @@ function watchSpeechEnd(analyser,onEnd,isActive){
   analyser.getFloatTimeDomainData(samples);
   const rms=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length);
   const now=performance.now();
-  if(rms>0.018){if(!voiceSince)voiceSince=now;if(now-voiceSince>120)heard=true;lastVoice=now}
+  if(rms>0.018/1.3){if(!voiceSince)voiceSince=now;if(now-voiceSince>120)heard=true;lastVoice=now}
   else voiceSince=0;
   if((heard&&now-lastVoice>1100)||now-started>30000){onEnd(heard);return}
   setTimeout(tick,80);
@@ -7906,4 +7933,252 @@ function watchSpeechEnd(analyser,onEnd,isActive){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.preventDefault();e.stopImmediatePropagation();close(true)}},true);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+
+// Vi Ear: the Commands card, the light, and the actions spoken commands ask of this page.
+async function saveQuietClose(id,quiet){
+ const chosen=new Set((await api('/api/settings')).quiet_close||[]);
+ if(quiet)chosen.add(id);else chosen.delete(id);
+ await api('/api/settings',{method:'POST',body:JSON.stringify({quiet_close:[...chosen]})});
+}
+function quietCloseCard(){
+ const card=document.createElement('section');card.className='card quiet-close';
+ card.innerHTML='<span class="eyebrow">ASSISTANT</span><h2>Close without confirmation</h2>'
+  +'<p>Checked applications close as soon as you ask, by voice or by text. Every other one still asks first. Only applications Vi Bridge marks full control are listed.</p>'
+  +'<p>By voice: "stop asking before closing Spotify" · "ne me demande plus pour fermer Spotify". To restore: "ask before closing Spotify" · "demande confirmation pour fermer Spotify".</p>'
+  +'<div class="quiet-close-list"></div><button type="button" class="button secondary" data-load>Reload applications</button><p role="status"></p>';
+ const list=card.querySelector('.quiet-close-list'),note=card.querySelector('[role="status"]');
+ async function load(){
+  try{
+   const [settings,tools]=await Promise.all([api('/api/settings'),api('/api/tools')]);
+   const apps=tools.applications.filter(a=>a.permission==='full_control');
+   list.replaceChildren(...apps.map(a=>{
+    const label=document.createElement('label'),box=document.createElement('input'),name=a.name||a.id;
+    box.type='checkbox';box.checked=(settings.quiet_close||[]).includes(a.id);
+    let queue=Promise.resolve();
+    box.onchange=()=>{const quiet=box.checked;queue=(window.viQuietQueue||queue).then(async()=>{
+     try{await saveQuietClose(a.id,quiet);note.textContent=quiet?name+' closes without confirmation.':'Vi asks before closing '+name+'.'}
+     catch(e){box.checked=!quiet;note.textContent=e.message}
+    });window.viQuietQueue=queue};
+    label.append(box,document.createTextNode(' '+name));return label;
+   }));
+   note.textContent=apps.length?'':'No application found. Unlock the vault, start Vi Bridge, then reload.';
+  }catch(e){note.textContent=e.message}
+ }
+ card.querySelector('[data-load]').onclick=load;load();
+ return card;
+}
+function voiceCommandsCard(){
+ const card=document.createElement('section');card.className='card ear-settings';
+ card.innerHTML='<h2>Commands</h2><p>Type a shortcut, or say a wake word then a command. Every voice command works in English and in French.</p>'
+  +'<details><summary>Typed shortcuts</summary><dl class="core-commands"></dl></details><div class="ear-builtin"></div>'
+  +'<h3>My commands</h3><ul class="ear-custom" aria-label="My commands"></ul>'
+  +'<div class="ear-row"><label class="field">When I say<input class="text-input" name="phrase" type="text" maxlength="60" autocomplete="off"></label>'
+  +'<label class="field">Vi does<select name="target"></select></label><button type="button" class="button secondary" data-add>Add command</button></div>'
+  +'<h3>Try a phrase</h3><div class="ear-row"><label class="field">Try a phrase<input class="text-input" name="try" type="text" maxlength="200" autocomplete="off"></label>'
+  +'<button type="button" class="button secondary" data-try>Test phrase</button></div><p class="ear-try" role="status"></p>'
+  +'<h3>Listening</h3><label class="field">Wake words<input class="text-input" name="wake" type="text" autocomplete="off"></label>'
+  +'<label class="field">Stop words<input class="text-input" name="stop" type="text" autocomplete="off"></label>'
+  +'<label class="field">Seconds to answer "Anything else?"<input class="text-input" name="follow_up" type="number" min="1" max="10" step="1"></label>'
+  +'<p>Separate words with commas. "stop" and "arrête" always end a voice chat.</p>'
+  +'<button type="button" class="button secondary" data-save>Save voice settings</button><p class="ear-note" role="status"></p><p class="ear-heard"></p>';
+ const field=name=>card.querySelector('[name="'+name+'"]'),note=card.querySelector('.ear-note'),custom=card.querySelector('.ear-custom');
+ const buttons=[...card.querySelectorAll('button')];
+ let voice=null,targets=[];
+ const element=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node};
+ function show(){
+  field('wake').value=voice.wake.join(', ');field('stop').value=voice.stop.join(', ');field('follow_up').value=voice.follow_up;
+  custom.replaceChildren(...Object.entries(voice.shortcuts).map(([phrase,command])=>{
+   const item=element('li',''),text=element('span',phrase+' → '+(targets.find(t=>t.value.toLowerCase()===command)?.label||command));
+   const remove=element('button','Remove');remove.type='button';remove.className='button secondary';remove.setAttribute('aria-label','Remove '+phrase);
+   remove.onclick=()=>{const shortcuts={...voice.shortcuts};delete shortcuts[phrase];store({...voice,shortcuts},'Command removed.')};
+   item.append(text,remove);return item;
+  }));
+ }
+ async function store(next,done){
+  buttons.forEach(b=>b.disabled=true);
+  try{
+   const saved=await api('/api/settings',{method:'POST',body:JSON.stringify({vi_voice:next})});
+   voice=saved.vi_voice;show();
+   const ear=await api('/api/ear');
+   note.textContent=ear.unknown_words.length?'Saved. Vosk does not know: '+ear.unknown_words.join(', ')+'.':done;
+   return true;
+  }catch(e){note.textContent=e.message;return false}finally{buttons.forEach(b=>b.disabled=false)}
+ }
+ const list=name=>field(name).value.split(',').map(x=>x.trim()).filter(Boolean);
+ card.querySelector('[data-save]').onclick=()=>store({...voice,wake:list('wake'),stop:list('stop'),follow_up:Number(field('follow_up').value)},'Voice settings saved.');
+ card.querySelector('[data-add]').onclick=async()=>{
+  const phrase=field('phrase').value.trim(),command=field('target').value;
+  if(!phrase||!command){note.textContent='Enter a phrase and choose what Vi does.';return}
+  if(await store({...voice,shortcuts:{...voice.shortcuts,[phrase]:command}},'Command added.'))field('phrase').value='';
+ };
+ card.querySelector('[data-try]').onclick=async()=>{
+  const out=card.querySelector('.ear-try');
+  try{out.textContent='Vi would do: '+(await api('/api/voice/commands',{method:'POST',body:JSON.stringify({text:field('try').value})})).label}
+  catch(e){out.textContent=e.message}
+ };
+ buttons.forEach(b=>b.disabled=true);
+ Promise.all([api('/api/settings'),api('/api/voice/commands'),api('/api/ear')]).then(([settings,catalog,ear])=>{
+  voice=settings.vi_voice;targets=catalog.targets;
+  const groups=new Map();
+  for(const row of catalog.commands){if(!groups.has(row.group))groups.set(row.group,[]);groups.get(row.group).push(row)}
+  card.querySelector('.ear-builtin').replaceChildren(...[...groups].map(([name,rows])=>{
+   const box=element('details',''),items=element('ul','');box.append(element('summary',name),items);
+   for(const row of rows){
+    const item=element('li',''),text=element('div','');
+    text.append(element('strong',row.label),element('small','EN: '+row.en.join(' · ')),element('small','FR: '+row.fr.join(' · ')));
+    item.append(text);items.append(item);
+   }
+   return box;
+  }));
+  const names=element('p','Writer folders, projects and documents, Assistant projects, campaigns and applications: say "open" or "ouvre" then the name.');
+  card.querySelector('.ear-builtin').append(names);
+  const options=new Map();
+  for(const t of targets){
+   if(!options.has(t.group)){const group=document.createElement('optgroup');group.label=t.group;options.set(t.group,group)}
+   options.get(t.group).append(new Option(t.label,t.value));
+  }
+  field('target').replaceChildren(new Option('Choose an action',''),...options.values());
+  if(ear.message)card.querySelector('.ear-heard').textContent='Last: '+ear.message;
+  show();buttons.forEach(b=>b.disabled=false);
+ }).catch(e=>{note.textContent=e.message});
+ return card;
+}
+// A typed command: true when it was handled here, or what a custom phrase stands for.
+async function viTypedCommand(text){
+ if(!text||text.length>200||text.startsWith('/'))return null;
+ let found;
+ try{found=await api('/api/voice/commands',{method:'POST',body:JSON.stringify({text})})}catch{return null}
+ if(found.ui){
+  // A failure is reported here: a command is never passed on to the model.
+  try{await window.viPerform(found.ui,found.arg)}catch(e){toast(e.message)}
+  return true;
+ }
+ if(found.say){toast(found.say);return true}
+ return found.custom&&found.command!==text?found.command:null;
+}
+(()=>{
+ const labels={off:'Vi is not listening. Click to start listening.',standby:'Vi is waiting for the wake word. Click to stop listening.',listening:'Vi is listening to you. Click to stop listening.',busy:'Vi is working. Click to stop listening.'};
+ const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
+ const lights=[];let current='off',chatting=false,starting=false;
+ window.viIsStop=text=>['stop','arrete','stop stop'].includes(String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]+/g,' ').trim());
+ function show(data){
+  current=labels[data.state]?data.state:'off';
+  for(const light of lights){
+   light.dataset.ear=current;light.setAttribute('aria-label',labels[current]);
+   light.title=data.message?labels[current]+'\n'+data.message:labels[current];
+  }
+ }
+ async function until(find){
+  for(let i=0;i<60;i++){const found=find();if(found)return found;await sleep(50)}
+  throw Error('That page is not ready.');
+ }
+ const route=name=>$('.nav-item[data-route="'+name+'"]')?.click();
+ function expanded(button,open){if(button&&(button.getAttribute('aria-expanded')==='true')!==open)button.click()}
+ // The Game Master page is driven through its own buttons, as a click would.
+ async function game({op,id,stock}){
+  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  route('game-master');
+  const root=await until(()=>$('#gm-root')?.querySelector('.gm-home-head,[data-act]')&&$('#gm-root'));
+  if(!root.querySelector('.gm-home-head'))(await until(()=>root.querySelector('[data-act="home"]'))).click();
+  await until(()=>root.querySelector('.gm-home-head'));
+  const unfold=selector=>{const box=root.querySelector(selector);if(box){box.open=true;box.scrollIntoView({block:'nearest'})}};
+  if(op==='settings')unfold('[data-game-settings]');
+  else if(op==='campaigns')unfold('[data-campaigns]');
+  else if(op==='new')root.querySelector('[data-act="new"]').click();
+  else if(op==='last'){const resume=root.querySelector('[data-act="resume"]');if(resume)resume.click();else toast('No campaign played yet.')}
+  else{
+   unfold('[data-settings-fold]');
+   const button=[...root.querySelectorAll('[data-act="preset"],[data-act="use-setting"]')].find(b=>b.dataset.id===id);
+   if(!button)toast('That game is hidden or no longer exists.');
+   else if(op==='new-game')button.click();
+   else{button.scrollIntoView({block:'center'});button.focus()}
+  }
+ }
+ // Only a typed custom phrase arrives here; a spoken one is handled by the backend.
+ async function quietClose({app,quiet}){
+  const found=(await api('/api/tools')).applications.find(a=>[a.name,a.id].some(v=>String(v).toLowerCase()===app));
+  if(!found){toast("I can't find "+app+' in Vi Bridge.');return}
+  if(quiet&&!await confirmAction('Close without confirmation?','Vi will close '+(found.name||found.id)+' without asking.'))return;
+  await saveQuietClose(found.id,quiet);
+ }
+ const setChat=async active=>{chatting=active;try{await api('/api/ear',{method:'POST',body:JSON.stringify({action:'chat',active})})}catch{}};
+ const talking=()=>talkMode||!!window.viWidgetTalking?.();
+ async function chat(text){
+  starting=true;await setChat(true);
+  try{
+   if(state.route!=='assistant')await window.viWidgetChat(text);
+   else if(!state.model)toast('Choose a model first.');
+   else if(!text){if(!talkMode)await beginTalk()}
+   else{
+    talkMode=true;window.viAudio?.hold('assistant-talk',true);$('#talk-banner').hidden=false;$('#vi-talk').setAttribute('aria-pressed','true');
+    $('#message-input').value=text;$('#composer').requestSubmit();
+   }
+  }finally{starting=false}
+ }
+ window.viPerform=async(ui,arg)=>{
+  if(['page','folder','result','settings','briefing'].includes(ui))document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  if(ui==='page')route(arg);
+  else if(ui==='quicknote')expanded($('#vi-pocket [aria-label="Quick Note"]'),arg==='open');
+  else if(ui==='music'){
+   if(arg==='open'||arg==='close')expanded($('[data-mp="open"]'),arg==='open');else await window.viMusic.command(arg);
+  }
+  else if(ui==='planner')window.viPlanner.open(api,arg,()=>{});
+  else if(ui==='loulou'){if(arg==='open')louOpen(()=>{});else await louWrite({op:arg,moment:louNow()})}
+  else if(ui==='shortcut'){
+   if(arg==='/search'&&state.route!=='writer'){route('writer');await until(()=>noteGuard?.root.isConnected&&noteGuard)}
+   toast(await window.viCore.run(arg,'widget'));
+  }
+  else if(ui==='search')$('.shell-dock-right button[title^="Global search"]')?.click();
+  else if(ui==='settings'){route('settings');(await until(()=>$('#settings-tab-'+arg))).click()}
+  else if(ui==='briefing'){route('dashboard');(await until(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Read briefing'))).click()}
+  else if(ui==='folder'){route('writer');await (await until(()=>noteGuard?.root.isConnected&&noteGuard)).openFolder(arg)}
+  else if(ui==='result')await window.viOpenResult(arg);
+  else if(ui==='writer'){route('writer');await (await until(()=>noteGuard?.root.isConnected&&noteGuard)).openSection(arg)}
+  else if(ui==='game')await game(arg);
+  else if(ui==='quiet_close')await quietClose(arg);
+  else if(ui==='chat')await chat(arg);
+ };
+ async function refresh(){try{show(await api('/api/ear'))}catch{show({state:'off'})}}
+ async function toggle(){
+  try{
+   const data=await api('/api/ear',{method:'POST',body:JSON.stringify({action:current==='off'?'start':'stop'})});
+   show(data);if(data.state==='off'&&data.message)toast(data.message);
+  }catch(e){toast(e.message)}
+ }
+ // Long poll: the server holds the request until something changes, so a covered window stays responsive.
+ async function listen(){
+  let version=null,last=null;
+  for(;;){
+   let wait=0;const started=performance.now();
+   try{
+    const data=await api('/api/ear'+(version===null?'':'?since='+version));
+    show(data);
+    if(last===null||data.sequence<last)last=data.sequence;
+    for(const action of data.actions.filter(a=>a.seq>last)){
+     last=action.seq;
+     window.viPerform(action.ui,action.arg).catch(e=>toast(e.message));
+    }
+    if(data.version===version&&performance.now()-started<500)wait=700;
+    version=data.version;
+   }catch{show({state:'off'});wait=2000}
+   await sleep(wait);
+  }
+ }
+ // While a voice chat runs, however it was started, Vi Ear stops listening for the wake word.
+ setInterval(()=>{if(!starting&&talking()!==chatting)setChat(talking())},700);
+ function light(){
+  const button=document.createElement('button');button.type='button';button.className='vi-ear-light';
+  button.append(document.createElement('i'));button.onclick=toggle;lights.push(button);return button;
+ }
+ const main=light();main.id='vi-ear-light';
+ const companion=light();
+ // The toolbar and the Vi widget are built after this script; they call this once ready.
+ window.viEarMount=()=>{
+  // Outside #vi-pocket, whose buttons are reorderable.
+  document.querySelector('#vi-pocket')?.before(main);
+  document.querySelector('#ask-vi-panel header strong')?.after(companion);
+ };
+ window.viEarMount();
+ show({state:'off'});listen();
 })();

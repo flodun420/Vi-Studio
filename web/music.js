@@ -330,5 +330,32 @@
   }
   mix();
  }
- window.viMusic=Object.freeze({boot,hold,trackVoice});
+ function setVolume(value){
+  volume=Math.round(Math.max(0,Math.min(1,value))*100)/100;
+  for(const v of document.querySelectorAll('.mp-volume'))v.value=String(volume);
+  mix();save();
+ }
+ let muted=0;
+ async function playNamed({kind,id,name,artist}){
+  const filter=kind==='Playlist'?{mode:'playlist',id}:kind==='Album'?{mode:'tracks',album:name,...(artist?{artist}:{})}:kind==='Artist'?{mode:'tracks',artist:name}:{mode:'tracks',q:name};
+  const data=await call('/api/music/tracks?'+new URLSearchParams({...filter,collection:'1'}));
+  let tracks=data.items.filter(t=>idOk(t.id)&&t.available!==0);
+  if(kind==='Track')tracks=tracks.filter(t=>t.id===id);
+  if(!tracks.length)throw Error('No available track for '+name+'.');
+  queue=tracks.map(sanitize);select(shuffle&&kind!=='Track'?queue[Math.floor(Math.random()*queue.length)]:queue[0]);save();
+ }
+ function command(name){
+  if(typeof name==='object'){
+   if('volume' in name)return setVolume(name.volume/100);
+   return playNamed(name);
+  }
+  if(name==='volume up')return setVolume(volume+0.1);
+  if(name==='volume down')return setVolume(volume-0.1);
+  if(name==='mute'){if(volume){muted=volume;setVolume(0)}return}
+  if(name==='unmute'){if(!volume)setVolume(muted||0.55);return}
+  if(name==='pause'){pause();return}
+  if(name==='play'){if(!current&&queue.length)select(queue[0]);else play();return}
+  if(name==='next')next();else if(name==='previous')previous();
+ }
+ window.viMusic=Object.freeze({boot,hold,trackVoice,command});
 })();
