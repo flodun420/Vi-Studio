@@ -477,6 +477,7 @@ function iconSvg(name){const paths={
  file:'<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6"/>',
  back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
  add:'<path d="M12 4v16M4 12h16"/>',
+ erase:'<path d="M9 20h11M4 15l9-10 7 7-8 8H9z"/>',
  link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>',
  move:'<path d="M12 3v18M3 12h18m-12-6 3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/>',
  playNext:'<path d="m6 4 12 8-12 8z"/>',
@@ -2074,9 +2075,9 @@ function setupNotes(){
  const root=$('#notes'),book=$('#book'),dialog=$('#paper'),q=id=>root.querySelector('#w'+id);
  const call=(op,data={})=>api('/api/writer',{method:'POST',body:JSON.stringify({op,...data})});
  const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const writerIcons={universe:'project',removeUniverse:'clear',writerBack:'back',save:'save',copyDocument:'copy',copyField:'copy',delete:'clear',deleteChoice:'clear',deleteRevision:'clear',eraseFolder:'clear',emptyTrash:'clear',purge:'clear',removeFolder:'clear',removeDoc:'clear',refs:'folder',linkedFiles:'link',details:'file',new:'add',add:'add',project:'add',import:'folder',transfer:'move',restore:'refresh',restoreFolder:'refresh',recover:'refresh',activate:'refresh',archive:'back',cancel:'stop',close:'x',outline:'file',edit:'edit',fileBatch:'move'};
+ const writerIcons={removeUniverse:'clear',removeNoteFolder:'clear',writerBack:'back',save:'save',copyDocument:'copy',copyField:'copy',delete:'clear',deleteChoice:'clear',deleteRevision:'clear',eraseFolder:'clear',emptyTrash:'clear',purge:'clear',removeFolder:'clear',removeDoc:'clear',refs:'folder',linkedFiles:'link',details:'file',new:'add',add:'add',project:'add',import:'folder',transfer:'move',restore:'refresh',restoreFolder:'refresh',recover:'refresh',activate:'refresh',archive:'back',cancel:'stop',close:'x',outline:'file',edit:'edit',fileBatch:'move'};
  const btn=(action,text,id='',cls='')=>{
-  const icon=action==='project'?'projectAdd':action==='new'?'fileAdd':action==='tools'?'more':writerIcons[action];
+  const icon=['project','universe','noteFolder'].includes(action)?'projectAdd':action==='new'?'fileAdd':action==='tools'?'more':writerIcons[action];
   const labeled=cls.includes('writer-labeled');
   return `<button type="button" class="${cls} ${icon&&!labeled?'action-icon':''} ${['project','new'].includes(action)&&!labeled?'writer-create-icon':''}" data-wact="${action}" data-wid="${esc(id)}" ${icon?'title="'+esc(action==='close'?'Close panel':text)+'" aria-label="'+esc(action==='close'?'Close panel':text)+'"':''}>${icon?iconSvg(icon)+(labeled?'<span>'+esc(text)+'</span>':''):esc(text)}</button>`;
  };
@@ -2200,7 +2201,8 @@ function setupNotes(){
  })}
  function treeRender(){
   root.classList.toggle('tree-closed',!treeOpen);
-  const primary=screen==='folder'||screen==='edit'&&here?'projects':screen==='edit'?(active?.meta.imported||active?.meta.attachment?'resources':'notes'):screen;
+  const inNotes=isNoteFolder(node(here));
+  const primary=inNotes?'notes':screen==='folder'||screen==='edit'&&here?'projects':screen==='edit'?(active?.meta.imported||active?.meta.attachment?'resources':'notes'):screen;
   const nav=(action,label,icon)=>'<button type="button" class="writer-nav-link" data-wact="'+action+'" '+(primary===action?'aria-current="page"':'')+'>'+icon+'<span>'+label+'</span></button>';
   const branch=(parent,depth,seen=new Set(),kind,pick)=>{
    if(depth>32)return '';
@@ -2228,15 +2230,26 @@ function setupNotes(){
   const panelLabel=treeOpen?'Collapse Writer sidebar':'Expand Writer sidebar';
   const toggleButton='<button type="button" class="writer-tree-toggle" data-tree-panel aria-label="'+panelLabel+'" aria-expanded="'+treeOpen+'" aria-controls="writer-navigation" title="'+panelLabel+'">'+iconSvg(treeOpen?'left':'right')+'</button>';
   tree.innerHTML='<header class="writer-tree-head">'+(treeOpen?'<strong>Workspace</strong>':'')+toggleButton+'</header><div id="writer-navigation" class="tree-list" '+(treeOpen?'':'hidden')+'>'+
-   (treeOpen?nav('hub','Overview',line27('dashboard'))+nav('notes','Quick Notes',iconSvg('notes'))+
+   (treeOpen?nav('hub','Overview',line27('dashboard'))+
+   '<div class="tree-row writer-projects-root"><button type="button" aria-label="Expand or collapse Quick Notes" data-tree-toggle="notes" aria-expanded="'+expanded.has('notes')+'">'+iconSvg(expanded.has('notes')?'down':'right')+'</button>'+nav('notes','Quick Notes',iconSvg('notes'))+'</div>'+
+   (expanded.has('notes')?noteTree():'')+
    '<div class="tree-row writer-projects-root"><button type="button" aria-label="Expand or collapse projects" data-tree-toggle="projects" aria-expanded="'+expanded.has('projects')+'">'+iconSvg(expanded.has('projects')?'down':'right')+'</button>'+nav('projects','Projects',iconSvg('folder'))+'</div>'+
-   (expanded.has('projects')?formats.map(kind=>{const content=branch('',1,new Set(),kind,n=>!universeOf(n));return content?'<div class="tree-row" style="--depth:0"><strong class="writer-tree-category">'+esc(projectCategories[kind]||kind)+'</strong></div>'+content:''}).join('')+(universes().length?'<div class="tree-row" style="--depth:0"><strong class="writer-tree-category">Folders</strong></div>':'')+universes().map(u=>{const open=expanded.has(u.id);
+   (expanded.has('projects')?(universes().length?'<div class="tree-row" style="--depth:0"><strong class="writer-tree-category">Folders</strong></div>':'')+universes().map(u=>{const open=expanded.has(u.id);
      return '<div class="tree-row" style="--depth:0"><button data-tree-toggle="'+esc(u.id)+'" aria-label="Expand or collapse" aria-expanded="'+open+'">'+(open?'▾':'▸')+'</button><button data-wact="folder" data-wid="'+esc(u.id)+'" '+(here===u.id?'aria-current="true"':'')+'>'+iconSvg('folder')+'<span class="writer-tree-name">'+esc(u.name)+'<small>Folder</small></span></button></div>'+
-      (open?branch('',1,new Set(),undefined,n=>universeOf(n)===u):'')}).join(''):'')+
+      (open?branch('',1,new Set(),undefined,n=>universeOf(n)===u):'')}).join('')+formats.map(kind=>{const content=branch('',1,new Set(),kind,n=>!universeOf(n));return content?'<div class="tree-row" style="--depth:0"><strong class="writer-tree-category">'+esc(projectCategories[kind]||kind)+'</strong></div>'+content:''}).join(''):'')+
    nav('resources','World & Files',iconSvg('file'))+nav('archive','Archive',iconSvg('folder'))+nav('trash','Trash',iconSvg('clear'))+
    '<button type="button" class="writer-search-shortcut" data-wact="search" title="Search Writer (Ctrl+X)">'+line27('search')+'<span>Search</span><kbd>Ctrl X</kbd></button>':'')+'</div>';
   if(treeOpen)tree.append(treeGrip);
   markReorderRows(tree,'.tree-row');
+ }
+ function treeDoc(d,depth){
+  return '<div class="tree-row tree-doc" style="--depth:'+depth+'"><button data-wact="edit" data-wid="'+esc(d.id)+'" '+(active?.note.id===d.id?'aria-current="true"':'')+'>'+iconSvg('file')+'<span class="writer-tree-name">'+esc(label(d))+'</span></button></div>';
+ }
+ function noteTree(){
+  const inside=id=>ordered(docs.filter(d=>(d.node||'')===id&&visible(d)&&!isImported(d)));
+  return noteFolders().map(f=>{const open=expanded.has(f.id);
+   return '<div class="tree-row" style="--depth:0"><button data-tree-toggle="'+esc(f.id)+'" aria-label="Expand or collapse" aria-expanded="'+open+'">'+(open?'▾':'▸')+'</button><button data-wact="folder" data-wid="'+esc(f.id)+'" '+(here===f.id?'aria-current="true"':'')+'>'+iconSvg('folder')+'<span class="writer-tree-name">'+esc(f.name)+'</span></button></div>'+
+    (open?inside(f.id).map(d=>treeDoc(d,1)).join(''):'')}).join('')+inside('').map(d=>treeDoc(d,0)).join('');
  }
  function toggleTree(){
   treeOpen=!treeOpen;
@@ -2262,12 +2275,16 @@ function setupNotes(){
  });
  const node=id=>nodes.find(n=>n.id===id);
  function path(id){const result=[];for(let n=node(id);n&&result.length<=nodes.length;n=node(n.parent))result.unshift(n);return result}
- const project=id=>path(id)[0],where=id=>path(id).map(n=>n.name).join(' / ')||'Quick Notes';
+ const project=id=>path(id)[0],where=id=>{const chain=path(id);return (chain[0]?.kind==='NoteFolder'?'Quick Notes / ':'')+chain.map(n=>n.name).join(' / ')||'Quick Notes'};
  // A folder is a top-level node that only groups projects.
  const isUniverse=n=>n?.kind==='Universe';
  const universes=()=>ordered(nodes.filter(isUniverse),true);
  const universeOf=n=>{const u=node(n?.meta?.universe);return isUniverse(u)?u:null};
- const projectNodes=()=>nodes.filter(n=>!n.parent&&!isUniverse(n));
+ // A note folder is a top-level node that only sorts Quick Notes.
+ const isNoteFolder=n=>n?.kind==='NoteFolder';
+ const noteFolders=()=>ordered(nodes.filter(isNoteFolder),true);
+ const inQuickNotes=d=>!d.node||isNoteFolder(node(d.node));
+ const projectNodes=()=>nodes.filter(n=>!n.parent&&!isUniverse(n)&&!isNoteFolder(n));
  const universeField=selected=>universes().length?'<label>Folder<select id="wuniverse">'+options([['','None'],...universes().map(u=>[u.id,u.name])],selected)+'</select></label>':'';
  let binFolders=[],library={},marks=[],fileLinks=[],fileProjects=[];
  const selectedFiles=new Set();
@@ -2281,12 +2298,13 @@ function setupNotes(){
   if(!here&&screen!=='edit')return '';
   const trail=here?path(here):[];
   if(universeOf(trail[0]))trail.unshift(universeOf(trail[0]));
-  return '<nav class="writer-path" aria-label="Document location">'+btn('hub','Writer')+'<span aria-hidden="true">/</span>'+
+  const quickTrail=isNoteFolder(trail[0])?btn('notes','Quick Notes')+'<span aria-hidden="true">/</span>':'';
+  return '<nav class="writer-path" aria-label="Document location">'+btn('hub','Writer')+'<span aria-hidden="true">/</span>'+quickTrail+
    (trail.length?trail.map((n,i)=>screen==='folder'&&i===trail.length-1?'<span aria-current="page">'+esc(n.name)+'</span>':btn('folder',n.name,n.id)).join('<span aria-hidden="true">/</span>'):btn(isImported(active?.meta||{})?'resources':'notes',isImported(active?.meta||{})?'World & Files':'Quick Notes'))+'</nav>';
  };
  function row(a,b,c,id){
- const folder=isUniverse(node(id)),title=folder?'Delete folder '+b:'Move '+b+' to Trash';
- return '<div class="witem"><button class="line" data-wact="'+a+'" data-wid="'+esc(id)+'"><span class="writer-row-icon">'+iconSvg(a==='folder'||a==='unpause'?'folder':'file')+'</span><b>'+esc(b)+'</b><small>'+esc(c)+'</small><span class="writer-row-arrow" aria-hidden="true">'+iconSvg('right')+'</span></button>'+(a==='outline'?'':'<button class="wdelete" data-wact="'+(folder?'removeUniverse':a==='edit'?'removeDoc':'removeFolder')+'" data-wid="'+esc(id)+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">×</button>')+'</div>'
+ const holder=isUniverse(node(id))?'removeUniverse':isNoteFolder(node(id))?'removeNoteFolder':'',title=holder?'Delete folder '+b:'Move '+b+' to Trash';
+ return '<div class="witem"><button class="line" data-wact="'+a+'" data-wid="'+esc(id)+'"><span class="writer-row-icon">'+iconSvg(a==='folder'||a==='unpause'?'folder':'file')+'</span><b>'+esc(b)+'</b><small>'+esc(c)+'</small><span class="writer-row-arrow" aria-hidden="true">'+iconSvg('right')+'</span></button>'+(a==='outline'?'':'<button class="wdelete" data-wact="'+(holder||(a==='edit'?'removeDoc':'removeFolder'))+'" data-wid="'+esc(id)+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">×</button>')+'</div>'
  }
  const docRow=d=>row('edit',label(d),[d.type,where(d.node),d.words.toLocaleString()+' words',d.status==='Active'?'':d.status,d.goal?Math.min(100,Math.round(d.words/d.goal*100))+'%':''].filter(Boolean).join(' · '),d.id);
  const empty='<p class="dim writer-empty">Nothing here yet.</p>';
@@ -2296,7 +2314,7 @@ function setupNotes(){
  const recent=docs.filter(d=>visible(d)&&!isImported(d)&&(d.words||d.title||d.rev>1)).slice(0,5),last=recent[0];
  const count=(n,singular,plural=singular+'s')=>n.toLocaleString()+' '+(n===1?singular:plural);
  const cards=[
- ['notes','Quick Notes',count(docs.filter(d=>visible(d)&&!d.node&&!isImported(d)).length,'note'),iconSvg('notes')],
+ ['notes','Quick Notes',count(docs.filter(d=>visible(d)&&inQuickNotes(d)&&!isImported(d)).length,'note'),iconSvg('notes')],
  ['projects','Projects',count(projectNodes().filter(n=>!n.meta.paused).length,'project'),iconSvg('folder')],
  ['resources','World & Files',count(docs.filter(d=>visible(d)&&isImported(d)).length,'file'),iconSvg('file')],
  ['archive','Archive',count(docs.filter(d=>!d.deleted&&d.status!=='Active').length+projectNodes().filter(n=>n.meta.paused).length,'item'),iconSvg('folder')],
@@ -2314,19 +2332,20 @@ function setupNotes(){
  const roots=projectNodes().filter(n=>!n.meta.paused);
  const collections=[...new Set(roots.map(n=>n.meta.collection).filter(Boolean))].sort();
  const scopes=screen==='projects'?collections:screen==='resources'?roots.map(n=>[n.id,n.name]):[];
- let actions=screen==='projects'?btn('project','New project','','main writer-labeled')+btn('universe','New folder','','writer-labeled'):screen==='notes'?btn('new','New note','','main writer-labeled'):screen==='folder'?btn('new','New document','','main writer-labeled')+btn('add','New folder','','writer-labeled'):screen==='resources'?btn('import','Import files','','main writer-labeled'):'';
+ let actions=screen==='projects'?btn('project','New project','','main writer-labeled')+btn('universe','New folder','','writer-labeled'):screen==='notes'?btn('new','New note','','main writer-labeled')+btn('noteFolder','New folder','','writer-labeled'):screen==='folder'?btn('new','New document','','main writer-labeled')+btn('add','New folder','','writer-labeled'):screen==='resources'?btn('import','Import files','','main writer-labeled'):'';
  
- const inUniverse=screen==='folder'&&isUniverse(node(here));
- if(screen==='folder'&&p&&!inUniverse){
+ const inUniverse=screen==='folder'&&isUniverse(node(here)),inNoteFolder=screen==='folder'&&isNoteFolder(node(here));
+ if(screen==='folder'&&p&&!inUniverse&&!inNoteFolder){
   actions=btn('new','Add to project','','main writer-labeled')+
    (inNotesAndDocuments(here)||['notes','sources'].includes(node(here)?.name.toLowerCase())?btn('import','Import files','','writer-labeled'):'')+btn('manage','Organize')+btn('order','Reorder');
  }
  if(screen==='resources')actions+=btn('fileBatch','Organize selected','','writer-labeled');
  if(screen==='trash'&&(binFolders.length||docs.some(d=>d.deleted)))actions+=btn('emptyTrash','Empty Trash','','danger');
  if(inUniverse)actions=btn('project','New project','','main writer-labeled')+btn('manage','Organize')+btn('removeUniverse','Delete folder',here,'danger');
+ else if(inNoteFolder)actions=btn('new','New note','','main writer-labeled')+btn('manage','Organize')+btn('removeNoteFolder','Delete folder',here,'danger');
  else if(screen==='folder'&&node(here))actions+=btn('removeFolder','Move to Trash',here,'danger');
  let info='';
- if(p&&!inUniverse){
+ if(p&&!inUniverse&&!inNoteFolder){
   const all=docs.filter(d=>project(d.node)?.id===p.id&&visible(d)),total=all.filter(d=>!resources.includes(d.type)).reduce((a,d)=>a+d.words,0);
   info='<p class="dim">'+esc(p.kind)+' · '+total.toLocaleString()+' words'+(p.kind==='Short story'?' · Target 3,000–7,000 words':'')+'</p>';
  }
@@ -2363,9 +2382,11 @@ function setupNotes(){
  const currentProject=project(here);
  if(screen==='folder'&&isUniverse(currentProject)){
   q('rows').innerHTML=ordered(projectNodes().filter(n=>universeOf(n)?.id===here&&!n.meta.paused&&match(n.name)),true).map(projectRow).join('')||empty;
+  markReorderRows(q('rows'),'.witem');
   return;
  }
- if(screen==='folder'&&here===currentProject?.id&&!term&&!filter){
+ const noteFolder=screen==='folder'&&isNoteFolder(currentProject);
+ if(screen==='folder'&&!noteFolder&&here===currentProject?.id&&!term&&!filter){
   q('rows').innerHTML=projectContents(here);
   markReorderRows(q('rows'),'.witem, [data-project-folder]');
   return;
@@ -2387,7 +2408,8 @@ function setupNotes(){
    html+=projectRow(p)
   }
  }
- if(screen==='folder'&&!filter){
+ if(screen==='notes'&&!filter)for(const f of noteFolders().filter(f=>match(f.name)))html+=row('folder',f.name,'Folder · '+docs.filter(d=>d.node===f.id&&visible(d)).length+(docs.filter(d=>d.node===f.id&&visible(d)).length===1?' note':' notes'),f.id);
+ if(screen==='folder'&&!noteFolder&&!filter){
   if(here===currentProject?.id&&!docs.some(d=>d.node===here&&d.outline))html+=row('outline','Outline','Project outline',here);
   html+='<h2>Folders</h2>';
   for(const n of ordered(nodes.filter(n=>n.parent===here&&match(n.name)&&!(n.parent===project(n.id)?.id&&/^outline$/i.test(n.name))),true)){
@@ -2413,7 +2435,7 @@ function setupNotes(){
   }
   else{
    if(!visible(d)||screen!=='resources'&&filter&&filter!==d.type)continue;
-   if(screen==='projects'||screen==='notes'&&(d.node||d.imported||d.attachment))continue;
+   if(screen==='projects'||screen==='notes'&&(d.node&&!(term&&inQuickNotes(d))||d.imported||d.attachment))continue;
    if(screen==='resources'){
     const ext=(d.attachment||d.title||'').split('.').pop().toLowerCase();
     const type=ext==='pdf'?'pdf':/^(png|jpe?g|gif|webp)$/.test(ext)?'image':/^(txt|md)$/.test(ext)?'text':'document';
@@ -2434,22 +2456,41 @@ function setupNotes(){
  };
  markReorderRows(q('rows'),'.witem');
  }
+ // What a row stands for when it is dragged; folders that only group things stay put.
+ function dragKind(id){
+  const n=node(id);
+  if(!n)return docs.some(d=>d.id===id&&!d.outline)?'doc':'';
+  return isUniverse(n)||isNoteFolder(n)?'':n.parent?'folder':'project';
+ }
  function markReorderRows(container,selector){
   for(const row of container.querySelectorAll(selector)){
    const action=row.querySelector('[data-wact="folder"],[data-wact="edit"]');
    const headingId=row.dataset.projectFolder;
    if(!action&&!headingId)continue;
    const id=headingId||action.dataset.wid;
+   if(!dragKind(id))continue;
    const folder=!!headingId||action.dataset.wact==='folder';
    const parent=folder?node(id)?.parent:docs.find(doc=>doc.id===id)?.node;
-   const quickNote=screen==='notes'&&!folder&&!parent;
-   if(!quickNote&&(!parent||!path(parent).some(n=>/^(manuscripts?|script|acts|characters)$/i.test(n.name))))continue;
    row.draggable=true;
    row.dataset.dragId=id;
+   row.style.cursor='grab';
+   const quickNote=!folder&&(screen==='notes'&&!parent||isNoteFolder(node(parent)));
+   if(!quickNote&&(!parent||!path(parent).some(n=>/^(manuscripts?|script|acts|characters)$/i.test(n.name))))continue;
    row.dataset.dragParent=parent||'';
    row.dataset.dragGroup=folder?'folders':'documents';
-   row.style.cursor='grab';
   }
+ }
+ // The call that drops an item into the folder or section under the pointer, if that is allowed.
+ function moveCall(id,action,target){
+  const kind=dragKind(id),to=node(target),n=node(id),doc=docs.find(d=>d.id===id);
+  if(kind==='project'){
+   if(action==='projects')return universeOf(n)?['projectMeta',{node:id,universe:''}]:null;
+   return action==='folder'&&isUniverse(to)&&universeOf(n)!==to?['projectMeta',{node:id,universe:target}]:null;
+  }
+  if(kind==='folder')return action==='folder'&&to&&!isUniverse(to)&&!isNoteFolder(to)&&target!==n.parent&&!path(target).some(x=>x.id===id)?['relocate',{id,node:target}]:null;
+  if(kind!=='doc')return null;
+  if(action==='notes')return doc.node?['move',{id,rev:doc.rev,node:''}]:null;
+  return action==='folder'&&to&&!isUniverse(to)&&target!==doc.node&&!project(target).meta.paused?['move',{id,rev:doc.rev,node:target}]:null;
  }
  function form(heading,inner,ok,fn,permanent,permanentInner=inner){
  dialog.innerHTML='<form><header><h2>'+esc(heading)+'</h2>'+btn('cancel','×')+'</header>'+inner+'<small id="werror" role="alert"></small><footer>'+btn('cancel','Cancel')+(permanent?btn('deleteChoice','Delete forever','','danger'):'')+'<button class="main action-icon" type="submit" title="'+esc(ok)+'" aria-label="'+esc(ok)+'">'+iconSvg('check')+'</button></footer></form>';
@@ -2469,7 +2510,7 @@ function setupNotes(){
  q('preview').textContent=(starter?({Novel:'Manuscript · '+q('group').value+' · Outline','Short story':'Draft · Version 1 · Revision · Intentions',Play:'Acts · Act 1 · Outline',Screenplay:'Script · Acts · Act 1 · Visual notes',Blank:''})[k]:'')+'\nCharacters · Locations · World & Lore · Notes & Documents'};
  for(const id of ['kind','group','starter'])q(id).onchange=preview;preview()
  }
- const destinations=(exclude='',quick=false)=>options([...(quick?[['','Quick Notes']]:[]),...nodes.filter(n=>!isUniverse(n)&&!project(n.id)?.meta.paused&&(!exclude||!path(n.id).some(x=>x.id===exclude))).map(n=>[n.id,where(n.id)]).sort((a,b)=>a[1].localeCompare(b[1]))],here);
+ const destinations=(exclude='',quick=false)=>options([...(quick?[['','Quick Notes']]:[]),...nodes.filter(n=>!isUniverse(n)&&(quick||!isNoteFolder(n))&&!project(n.id)?.meta.paused&&(!exclude||!path(n.id).some(x=>x.id===exclude))).map(n=>[n.id,where(n.id)]).sort((a,b)=>a[1].localeCompare(b[1]))],here);
  function reorderDialog(){
   const groups=[['folders',ordered(nodes.filter(n=>(n.parent||'')===here),true)]];
   if(here)groups.push(['documents',ordered(docs.filter(d=>d.node===here&&!d.deleted))]);
@@ -2522,7 +2563,7 @@ function setupNotes(){
  function downloadAsset(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click()}
  function organize(){
  const n=node(here);
- if(isUniverse(n))return form('Organize folder',nameBox(n.name),'Save',async()=>{
+ if(isUniverse(n)||isNoteFolder(n))return form('Organize folder',nameBox(n.name),'Save',async()=>{
   if(n.name!==q('name').value)await call('rename',{node:here,name:q('name').value});
   return ['folder',here]});
  if(n.parent){
@@ -3417,8 +3458,21 @@ function setupNotes(){
  side('Document',(active.meta.type==='Character'?'':btn('details','Details & word goal'))+btn('transfer','Move, copy or convert')+'<small>Current status · '+esc(active.meta.status||'Active')+'</small>'+(active.meta.status&&active.meta.status!=='Active'?btn('status','Return to workspace','Active'):btn('status','Archive','Archived'))+btn('delete','Move to Trash','','danger'))
  }
  let dragged=null;
- const dragRow=event=>event.target.closest('[data-drag-id][draggable=true]');
- const canDrop=row=>dragged&&row&&row.dataset.dragParent===dragged.dragParent&&row.dataset.dragGroup===dragged.dragGroup;
+ const dragRow=event=>event.target.closest?.('[data-drag-id][draggable=true]');
+ const canDrop=row=>dragged&&row&&dragged.dragGroup&&row.dataset.dragParent===dragged.dragParent&&row.dataset.dragGroup===dragged.dragGroup;
+ const clearDrop=()=>root.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));
+ // A drop either moves the item into what is under the pointer, or reorders it beside a sibling.
+ function dropPlan(event){
+  const el=event.target.closest?.('.tree-row,.witem,summary[data-project-folder],.writer-nav-link');
+  if(!dragged||!el)return null;
+  const button=el.matches('[data-wact]')?el:el.querySelector('[data-wact="folder"],[data-wact="edit"],[data-wact="notes"],[data-wact="projects"]');
+  const id=el.dataset.projectFolder||button?.dataset.wid||'',action=el.dataset.projectFolder?'folder':button?.dataset.wact;
+  const move=moveCall(dragged.dragId,action,id),row=dragRow(event);
+  const reorder=canDrop(row)&&row.dataset.dragId!==dragged.dragId?row:null;
+  const {top,height}=el.getBoundingClientRect(),edge=event.clientY<top+height/4||event.clientY>top+height*3/4;
+  if(move&&!(reorder&&edge))return {el,move};
+  return reorder?{el,reorder}:null;
+ }
  root.addEventListener('dragstart',e=>{
   const row=dragRow(e);if(!row)return;
   dragged={...row.dataset};
@@ -3426,15 +3480,29 @@ function setupNotes(){
   e.dataTransfer.setData('text/plain',dragged.dragId);
  });
  root.addEventListener('dragover',e=>{
-  if(canDrop(dragRow(e))){e.preventDefault();e.dataTransfer.dropEffect='move'}
+  const plan=dropPlan(e);clearDrop();
+  if(!plan)return;
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  if(plan.move)plan.el.classList.add('drop-target');
  });
- root.addEventListener('dragend',()=>dragged=null);
+ root.addEventListener('dragend',()=>{dragged=null;clearDrop()});
  root.addEventListener('drop',e=>{
-  const target=dragRow(e),source=dragged;
-  if(!canDrop(target)||target.dataset.dragId===source.dragId)return;
+  const plan=dropPlan(e),source=dragged;clearDrop();
+  if(!plan)return;
   e.preventDefault();
   dragged=null;
-  const parent=source.dragParent,group=source.dragGroup,folders=group==='folders';
+  if(plan.move)return run(async()=>{
+   if(!await save())return;
+   const [op,data]=plan.move;
+   // Saving an open document changes its revision, so read it again just before moving.
+   await refresh();
+   if(op==='move')data.rev=docs.find(d=>d.id===data.id).rev;
+   await call(op,data);
+   await refresh();
+   if(active?.note.id===source.dragId)await go('edit',source.dragId);
+   else if(!active){if(screen==='hub')hub();else browse()}
+  });
+  const target=plan.reorder,parent=source.dragParent,group=source.dragGroup,folders=group==='folders';
   const siblings=folders?nodes.filter(n=>n.parent===parent):docs.filter(d=>d.node===parent&&visible(d));
   const ids=ordered(siblings,folders).map(item=>item.id);
   const from=ids.indexOf(source.dragId);
@@ -3466,6 +3534,12 @@ function setupNotes(){
   return ['trash'];
  });
  if(a==='universe')return form('New folder',nameBox(),'Create',async()=>['folder',(await call('universe',{name:q('name').value})).node]);
+ if(a==='noteFolder')return form('New folder',nameBox(),'Create',async()=>['folder',(await call('noteFolder',{name:q('name').value})).node]);
+ if(a==='removeNoteFolder')return form('Delete folder?','<p>'+esc(node(id).name)+'</p><small>Notes inside are kept and return to Quick Notes.</small>','Delete folder',async()=>{
+  await call('removeNoteFolder',{id});toast('Folder deleted.');
+  if(here===id)return ['notes'];
+  await refresh();rows();
+ });
  if(a==='removeUniverse')return form('Delete folder?','<p>'+esc(node(id).name)+'</p><small>Projects inside are kept and return to Projects.</small>','Delete folder',async()=>{
   await call('removeUniverse',{id});toast('Folder deleted.');
   if(here===id)return ['projects'];
@@ -3535,7 +3609,7 @@ function setupNotes(){
  if(a==='order')return reorderDialog();
  if(a==='import')return importDialog();
  if(a==='asset')return openAsset(id);
- if(a==='new'&&here)return addToProject();
+ if(a==='new'&&here&&!isNoteFolder(node(here)))return addToProject();
  if(a==='resource')return newDoc(true);
  if(a==='add')return form('New folder',nameBox(),'Create',async()=>['folder',(await call('folder',{node:here,name:q('name').value})).node]);
  const actions={project:wizard,manage:organize,tools,details,transfer,refs:references,linkedFiles,versionHistory,fileBatch:organizeFiles,ai};
@@ -3546,7 +3620,7 @@ function setupNotes(){
  if(a==='save')return save(true);
  if(a==='new'){
   const parent=project(here);
-  const destination=parent?await projectFolder(parent.id,'Notes & Documents'):here;
+  const destination=parent&&!isNoteFolder(parent)?await projectFolder(parent.id,'Notes & Documents'):here;
   const created=await call('new',destination?{node:destination,meta:{type:'Text'}}:{});
   return go('edit',created.note.id);
  }
@@ -3560,7 +3634,7 @@ function setupNotes(){
  };
  const openDestination=id=>run(()=>go(id?'folder':'notes',id));
  noteGuard={root,search,save,openNote:id=>run(()=>go('edit',id)),openFolder:id=>spoken(()=>go('folder',id)),openSection:id=>spoken(()=>go(id)),receive(r){if(active?.note.id===r.note.id&&!pending&&!saveJob&&q('b')){active.note=r.note;active.versions=r.versions;q('t').value=r.note.title;q('b').value=r.note.body;versions();counts();reindex(r);q('s').textContent='Saved · v'+r.note.rev}else if(!active)this.sync().catch(e=>toast(e.message))},openDestination,edit:ai,context:()=>active?.note.id||here||screen,destination:()=>here,
- noteDestination:async()=>{const p=project(here);return p&&!isUniverse(p)?projectFolder(p.id,'Notes & Documents'):''},
+ noteDestination:async()=>{const p=project(here);if(isNoteFolder(p))return p.id;return p&&!isUniverse(p)?projectFolder(p.id,'Notes & Documents'):''},
  async sync(){if(!busy&&!active&&root.isConnected&&!dialog.open){await refresh();if(root.isConnected&&!active){if(screen==='hub')hub();else rows()}}},
  pending:()=>pending||saveJob||busy};
  const target=quickFolder;quickFolder=null;
@@ -3695,11 +3769,11 @@ function bindNotes(){
  }
  async function copyNote(value){try{await navigator.clipboard.writeText(value);toast('Copied')}catch{toast('Clipboard unavailable')}}
  pane.querySelector('[data-copy-draft]').onclick=()=>copyNote(body.value);
- async function continueNote(id){
+ async function continueNote(id,closePrimary=true){
    if(!writer())$('.nav-item[data-route="writer"]')?.click();
    for(let i=0;i<60;i++){
     const current=writer();
-    if(current&&!current.pending()){await current.openNote(id);if(current.context()===id){closeWindow(box,quick);return}break}
+    if(current&&!current.pending()){await current.openNote(id);if(current.context()===id){if(closePrimary)closeWindow(box,quick);return}break}
     await new Promise(resolve=>setTimeout(resolve,50));
    }
    toast('Note saved. Open it in Writer when ready.');
@@ -3794,6 +3868,16 @@ function bindNotes(){
   if(session.waiting)return;
   session.status='Ready';display();updateEditModel();
  };
+ function destinationPaths(nodes){
+  const lookup=new Map(nodes.map(n=>[n.id,n])),found=new Map([['',[]]]);
+  for(const n of nodes){
+   const chain=[];let x=n;while(x){chain.unshift(x);x=lookup.get(x.parent)}
+   if(chain.length===1&&n.kind==='NoteFolder'||!chain[0].meta.paused&&chain.length===2&&['Notes & Documents','World & Lore'].includes(n.name))
+    found.set(n.id,chain.map(t=>t.name))
+  }
+  return found;
+ }
+ const placeOptions=found=>[...found].sort((a,b)=>a[1].join('/').localeCompare(b[1].join('/'))).map(([id,path])=>new Option(path.join(' / ')||'Main Quick Notes',id));
  async function places(){
   if(saving)return;
   const ticket=++request;
@@ -3801,34 +3885,31 @@ function bindNotes(){
   try{
    const defaultDestination=!chosen&&!body.value&&!title.value?await writer()?.noteDestination():undefined;
    const r=await call('destinations');if(ticket!==request)return;
-   const lookup=new Map(r.nodes.map(n=>[n.id,n]));
-   paths=new Map([['',[]]]);
-   for(const n of r.nodes){
-    const chain=[];let x=n;while(x){chain.unshift(x);x=lookup.get(x.parent)}
-    if(!chain[0].meta.paused&&chain.length===2&&['Notes & Documents','World & Lore'].includes(n.name))
-     paths.set(n.id,chain.map(t=>t.name))
-   }
-   dest.replaceChildren(...[...paths].sort((a,b)=>a[1].join('/').localeCompare(b[1].join('/'))).map(([id,path])=>new Option(path.join(' / ')||'Main Quick Notes',id)));
+   paths=destinationPaths(r.nodes);
+   dest.replaceChildren(...placeOptions(paths));
    if(!chosen&&!body.value&&!title.value)preferred=paths.has(defaultDestination)?defaultDestination:'';
    dest.disabled=false;
    if(!paths.has(preferred)){dest.selectedIndex=-1;info.textContent='Destination unavailable. Choose another folder.';return}
    dest.value=preferred;commit.disabled=saveBtn.disabled=false;info.textContent=saved||'Destination · '+dest.selectedOptions[0].text
   }catch(e){info.textContent=e.message}
  }
- pane.querySelector('[data-open-destination]').onclick=()=>{
-  if(saving||dest.disabled||dest.selectedIndex<0||!paths.has(dest.value)){info.textContent='Choose an available destination first.';return}
+ function openWriterFolder(id,report,done){
   const current=writer();
   if(current){
-   if(current.pending()){info.textContent='Writer is busy. Try again after saving.';return}
-   current.openDestination(dest.value);
+   if(current.pending()){report.textContent='Writer is busy. Try again after saving.';return}
+   current.openDestination(id);
   }else{
    const target=$('.nav-item[data-route="writer"]');
-   if(!target){info.textContent='Writer unavailable.';return}
-   quickFolder=dest.value;
+   if(!target){report.textContent='Writer unavailable.';return}
+   quickFolder=id;
    try{target.click()}finally{quickFolder=null}
-   if(!writer()){info.textContent='Could not open Writer.';return}
+   if(!writer()){report.textContent='Could not open Writer.';return}
   }
-  closeWindow(box,quick);
+  done();
+ }
+ pane.querySelector('[data-open-destination]').onclick=()=>{
+  if(saving||dest.disabled||dest.selectedIndex<0||!paths.has(dest.value)){info.textContent='Choose an available destination first.';return}
+  openWriterFolder(dest.value,info,()=>closeWindow(box,quick));
  };
  dest.onchange=()=>{chosen=true;preferred=dest.value;saved='';commit.disabled=saveBtn.disabled=false;info.textContent='Destination · '+dest.selectedOptions[0].text};
  body.oninput=title.oninput=()=>{saved='';chosen=true;quick.classList.toggle('draft',!!(title.value||body.value));if(!dest.disabled&&dest.selectedIndex>=0)info.textContent='Destination · '+dest.selectedOptions[0].text};
@@ -3845,7 +3926,7 @@ function bindNotes(){
   }catch(e){info.textContent=e.message}
   finally{saving=false;dest.disabled=commit.disabled=saveBtn.disabled=clear.disabled=body.readOnly=title.readOnly=false}
  }
- commit.onclick=()=>saveDraft(true);
+ commit.onclick=()=>primary.entry&&!library.hidden?primary.entry.continue():saveDraft(true);
  saveBtn.onclick=()=>saveDraft(false);
  const noteWindow=panelControls(box,'note'),askWindow=panelControls(askBox,'vi');
  function mountTextSize(panel,key,base){
@@ -3881,7 +3962,7 @@ function bindNotes(){
  box.querySelector('header strong').after(browse);
  library.className='pocket-library';library.hidden=true;box.append(library);
  let readTicket=0;
- // Each opened note lives in its own window; unsaved blank notes get a temporary key.
+ // A note can be edited in the first window or in an extra one; unsaved notes get a temporary key.
  const noteWindows=new Map(),opening=new Set();
  const anyNoteDirty=()=>[...noteWindows.values()].some(w=>w.dirty);
  window.quickBusy=()=>!!(anyNoteDirty()||body.value||title.value||session?.waiting||voiceConversation||voiceBusy||saving||msg.value.trim());
@@ -3891,28 +3972,66 @@ function bindNotes(){
   button.innerHTML=name?'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+noteIcons[name]+'</svg>':iconSvg(icon);
   return button;
  }
- function createNoteWindow(doc){
-  const panel=document.createElement('section');panel.className='pocket-note';panel.setAttribute('aria-label','Quick Note window');
-  const head=document.createElement('header'),heading=document.createElement('strong'),add=noteButton('','New note','add'),close=noteButton('','Close note','x');
-  heading.className='pocket-note-title';close.dataset.noteClose='';add.dataset.noteNew='';head.append(heading,add,close);
-  const content=document.createElement('section'),name=document.createElement('input'),field=document.createElement('textarea'),status=document.createElement('small'),bar=document.createElement('footer');
-  content.className='pocket-library';bar.className='note-actions';status.setAttribute('role','status');
+ // A vertical drawer unfolding at the pointer; resolves to 'here', 'window' or ''.
+ function closeDrawer(host,value=''){
+  const open=host.drawer;if(!open)return;
+  host.drawer=null;document.removeEventListener('pointerdown',open.outside,true);open.element.remove();open.resolve(value);
+ }
+ function chooseTarget(host,name,at){
+  closeDrawer(host);
+  const drawer=document.createElement('div'),text=document.createElement('p'),actions=document.createElement('div');
+  drawer.className='note-drawer';drawer.setAttribute('role','group');drawer.setAttribute('aria-label','Open note');
+  text.textContent=name;actions.className='note-drawer-actions';
+  for(const [label,value,cls] of [['Open here','here',''],['New window','window','accent'],['Cancel','','']]){
+   const button=document.createElement('button');button.type='button';button.className=cls;button.textContent=label;
+   button.onclick=()=>closeDrawer(host,value);actions.append(button);
+  }
+  drawer.append(text,actions);
+  drawer.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeDrawer(host);host.slot.querySelector('input')?.focus()}};
+  // On the page body: the widget's blur would otherwise trap a fixed position inside it.
+  document.body.append(drawer);
+  const {offsetWidth:width,offsetHeight:height}=drawer;
+  drawer.style.left=Math.max(4,Math.min(at.x,innerWidth-width-4))+'px';
+  drawer.style.top=Math.max(4,Math.min(at.y,innerHeight-height-4))+'px';
+  actions.firstChild.focus({preventScroll:true});
+  const outside=event=>{if(!drawer.contains(event.target))closeDrawer(host)};
+  document.addEventListener('pointerdown',outside,true);
+  return new Promise(resolve=>host.drawer={element:drawer,resolve,outside});
+ }
+ function createEditor(doc){
+  const name=document.createElement('input'),field=document.createElement('textarea'),place=document.createElement('label'),select=document.createElement('select'),status=document.createElement('small'),bar=document.createElement('footer');
+  bar.className='note-actions';status.setAttribute('role','status');
   name.maxLength=160;name.placeholder='Title (optional)';name.setAttribute('aria-label','Note title');
   field.maxLength=500000;field.placeholder='Capture an idea…';field.setAttribute('aria-label','Edit note');
+  select.setAttribute('aria-label','Save to');select.disabled=true;place.append('Save to',select);
   name.value=doc?.note.title||'';field.value=doc?.note.body||'';
-  const copy=noteButton('copy','Copy'),store=noteButton('save','Save'),remove=noteButton('clear','Delete note'),forward=noteButton('','Continue to Quick Note','right');
-  bar.append(copy,store,remove,forward);content.append(name,field,status,bar);panel.append(head,content);app.append(panel);
+  const erase=noteButton('clear','Clear','x'),copy=noteButton('copy','Copy'),folder=noteButton('folder','Open folder'),remove=noteButton('clear','Delete note'),store=noteButton('save','Save');
+  erase.innerHTML=iconSvg('erase');
+  bar.append(erase,copy,folder,remove,store);
 
-  const entry={key:doc?.note.id||'new-'+crypto.randomUUID(),id:doc?.note.id||null,doc,panel,name,field,status,dirty:false,autoTitle:!doc};
-  let job,timer;
-  const label=()=>{heading.textContent=name.value.trim()||field.value.trim().split('\n')[0].slice(0,40)||'New note'};
+  const entry={key:doc?.note.id||'new-'+crypto.randomUUID(),id:doc?.note.id||null,doc,name,field,select,status,host:null,dirty:false,autoTitle:!doc,node:''};
+  entry.parts=[name,field,place,status,bar];
+  let job,timer,places=new Map([['',[]]]);
+  const label=()=>{const text=name.value.trim()||field.value.trim().split('\n')[0].slice(0,40)||'New note';if(entry.host?.heading)entry.host.heading.textContent=text;return text};
+  entry.label=label;
+  async function loadPlaces(){
+   try{
+    const [r,catalog]=await Promise.all([call('destinations'),entry.id?call('catalog'):null]);
+    places=destinationPaths(r.nodes);
+    if(entry.id)entry.node=catalog.docs.find(d=>d.id===entry.id)?.node||'';
+    const options=placeOptions(places);
+    // A note filed elsewhere in Writer keeps its place in the list.
+    if(!places.has(entry.node))options.push(new Option('Current folder',entry.node));
+    select.replaceChildren(...options);select.value=entry.node;select.disabled=false;
+   }catch(e){status.textContent=e.message}
+  }
   async function persist(){
    clearTimeout(timer);if(job)return job;
    job=(async()=>{try{while(entry.dirty){
     if(!entry.id){
      if(!field.value.trim()){status.textContent='Write a note first.';return false}
      const sent=[name.value,field.value];status.textContent='Saving…';
-     const captured=await call('capture',{title:sent[0],body:sent[1],node:'',path:[]});
+     const captured=await call('capture',{title:sent[0],body:sent[1],node:entry.node,path:places.get(entry.node)});
      entry.doc=await call('get',{id:captured.id});entry.id=captured.id;
      noteWindows.delete(entry.key);entry.key=entry.id;noteWindows.set(entry.key,entry);
      entry.dirty=sent[0]!==name.value||sent[1]!==field.value;
@@ -3928,77 +4047,71 @@ function bindNotes(){
   }
   const changed=()=>{entry.dirty=true;status.textContent='Unsaved';label();clearTimeout(timer);timer=setTimeout(persist,700)};
   field.oninput=changed;name.oninput=()=>{entry.autoTitle=false;changed()};
-  function dispose(){
-   clearTimeout(timer);noteWindows.delete(entry.key);workspacePanelStack.release(panel);panel.remove();
-  }
-  close.onclick=async()=>{
-   if(entry.dirty&&!await persist()){
-    if(entry.id||!await confirmAction('Discard this unsaved note?','Its text has not been saved.'))return;
-   }
-   dispose();
-  };
-  add.onclick=()=>openNoteWindow(null);
-  copy.onclick=()=>copyNote(field.value);
-  store.onclick=async()=>{if(!entry.id)entry.dirty=true;if(await persist())toast('Note saved.')};
-  forward.onclick=async()=>{if(!entry.id)entry.dirty=true;if(entry.dirty&&!await persist())return;const id=entry.id;await continueNote(id);if(writer()?.context()===id)dispose()};
-  remove.onclick=async()=>{
-   if(!await confirmAction('Move to Trash?',(heading.textContent||'Untitled')+' can be restored from Writer Trash.'))return;
-   clearTimeout(timer);if(job)await job;
-   if(!entry.id)return dispose();
+  select.onchange=async()=>{
+   const target=select.value;
+   if(!entry.id){entry.node=target;status.textContent='Destination · '+select.selectedOptions[0].text;return}
+   select.disabled=true;
    try{
-    const open=writer()?.context()===entry.id;
-    if(open&&!await writer().save())throw Error('Save Writer first.');
+    if(entry.dirty&&!await persist())throw Error('Save the note first.');
+    if(writer()?.context()===entry.id&&!await writer().save())throw Error('Save Writer first.');
     const latest=await call('get',{id:entry.id});
-    await call('trash',{id:entry.id,rev:latest.note.rev});
-    dispose();toast('Moved to Trash.');
-    if(open)await writer()?.openSection('notes');else await writer()?.sync();
+    await call('move',{id:entry.id,rev:latest.note.rev,node:target});
+    entry.doc=await call('get',{id:entry.id});entry.node=target;status.textContent='Moved to '+select.selectedOptions[0].text;
+    if(writer()?.context()===entry.id)await writer().openNote(entry.id);else await writer()?.sync();
+   }catch(e){select.value=entry.node;status.textContent=e.message}
+   finally{select.disabled=false}
+  };
+  // Saves what it can, then lets go of the note. False keeps it open.
+  entry.release=async()=>{
+   if(entry.dirty&&!await persist()){
+    if(entry.id||!await confirmAction('Discard this unsaved note?','Its text has not been saved.'))return false;
+   }
+   entry.drop();return true;
+  };
+  entry.drop=()=>{clearTimeout(timer);entry.dirty=false;noteWindows.delete(entry.key);if(entry.host)entry.host.entry=null};
+  entry.continue=async()=>{
+   if(!entry.id)entry.dirty=true;
+   if(entry.dirty&&!await persist())return;
+   const host=entry.host;
+   await continueNote(entry.id,host.primary);
+   if(writer()?.context()===entry.id){entry.drop();host.close()}
+  };
+  erase.onclick=()=>{if((name.value||field.value)&&!confirm('Clear this note?'))return;name.value=field.value='';changed();field.focus()};
+  copy.onclick=()=>copyNote(field.value);
+  folder.onclick=()=>{if(select.disabled)return;openWriterFolder(entry.node,status,()=>entry.host?.primary&&closeWindow(box,quick))};
+  store.onclick=async()=>{if(!entry.id)entry.dirty=true;if(await persist())toast('Note saved.')};
+  remove.onclick=async()=>{
+   if(!await confirmAction('Move to Trash?',label()+' can be restored from Writer Trash.'))return;
+   clearTimeout(timer);if(job)await job;
+   const host=entry.host;
+   try{
+    if(entry.id){
+     const open=writer()?.context()===entry.id;
+     if(open&&!await writer().save())throw Error('Save Writer first.');
+     const latest=await call('get',{id:entry.id});
+     await call('trash',{id:entry.id,rev:latest.note.rev});
+     toast('Moved to Trash.');
+     if(open)await writer()?.openSection('notes');else await writer()?.sync();
+    }
+    entry.drop();host.discard();
    }catch(e){status.textContent=e.message}
   };
-  label();return entry;
- }
- function placeNoteWindow(entry){
-  const controls=panelControls(entry.panel,'note'),step=noteWindows.size*44;
-  mountTextSize(entry.panel,'note',17);controls.restoreSize();
-  const {width,height}=entry.panel.getBoundingClientRect();
-  const edge=box.hidden?innerWidth-14:box.getBoundingClientRect().left-12;
-  entry.panel.style.left=Math.max(4,edge-width-step)+'px';
-  entry.panel.style.top=Math.max(4,innerHeight-height-52-step)+'px';
-  entry.panel.style.right=entry.panel.style.bottom='auto';
-  entry.panel.addEventListener('pointerdown',()=>controls.raise());
-  entry.controls=controls;controls.raise();
- }
- function openNoteWindow(doc){
-  const existing=doc&&noteWindows.get(doc.note.id);
-  if(existing){existing.controls.raise();existing.field.focus();return existing}
-  const entry=createNoteWindow(doc);
-  placeNoteWindow(entry);noteWindows.set(entry.key,entry);entry.field.focus();
+  loadPlaces();
   return entry;
  }
- async function openPocketDoc(id){
-  if(noteWindows.has(id))return openNoteWindow(noteWindows.get(id).doc);
-  if(opening.has(id))return;
-  opening.add(id);
-  try{
-   if(noteGuard?.root.isConnected&&noteGuard.context()===id&&!(await noteGuard.save()))throw Error('Save Writer first.');
-   openNoteWindow(await call('get',{id}));
-  }catch(e){toast(e.message)}finally{opening.delete(id)}
+ function attach(entry,host){
+  entry.host=host;host.entry=entry;noteWindows.set(entry.key,entry);
+  host.showEditor();entry.label();entry.field.focus();
  }
- window.openPocketDoc=openPocketDoc;
- window.noteChanged=r=>{const open=noteWindows.get(r.note.id);if(open&&!open.dirty){open.doc.note=r.note;open.doc.meta=r.meta||open.doc.meta;open.field.value=r.note.body;open.name.value=r.note.title}};
- const addNote=noteButton('','New note','add');addNote.dataset.noteNew='';addNote.onclick=()=>openNoteWindow(null);browse.after(addNote);
- 
- browse.onclick=async()=>{
-  const ticket=++readTicket;
-  library.hidden=!library.hidden;pane.hidden=!library.hidden;commit.hidden=!library.hidden;
-  iconButtonLabel(browse,library.hidden?'notes':'edit',library.hidden?'My notes':'Draft');
-  if(library.hidden){places();body.focus();return}
-  library.textContent='Loading…';
+ // The list of existing notes, shown inside whichever window asked for it.
+ async function showNoteList(host){
+  const ticket=host.ticket=++readTicket,slot=host.slot;
+  slot.textContent='Loading…';
   try{
-   const {docs,nodes}=await call('catalog');if(ticket!==readTicket)return;
+   const {docs,nodes}=await call('catalog');if(ticket!==host.ticket)return;
    const folders=new Map(nodes.map(n=>[n.id,n]));
    const search=document.createElement('input'),list=document.createElement('div');
    search.type='search';search.placeholder='Find a note…';search.setAttribute('aria-label','Find a note');
-   const showList=()=>{library.replaceChildren(search,list);search.focus()};
    search.oninput=()=>{
     list.replaceChildren();
     for(const d of docs){
@@ -4008,13 +4121,103 @@ function bindNotes(){
      const name=d.title||'Untitled',where=path.join(' / ')||'Main Quick Notes';
      if(!(name+' '+where).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
      const btn=document.createElement('button'),hint=document.createElement('small');
-     btn.textContent=name;hint.textContent=where;btn.append(hint);list.append(btn);
-     btn.onclick=()=>openPocketDoc(d.id);
+     btn.type='button';btn.textContent=name;hint.textContent=where;btn.append(hint);list.append(btn);
+     btn.onclick=event=>{
+      // A keyboard activation has no pointer, so anchor to the note instead.
+      const row=btn.getBoundingClientRect();
+      pickNote(d.id,name,host,event.detail?{x:event.clientX,y:event.clientY}:{x:row.left+24,y:row.bottom});
+     };
     }
     if(!list.children.length)list.textContent='No notes found.';
    };
-   search.oninput();showList()
-  }catch(e){if(ticket===readTicket)library.textContent=e.message}
+   search.oninput();slot.replaceChildren(search,list);search.focus();
+  }catch(e){if(ticket===host.ticket)slot.textContent=e.message}
+ }
+ async function pickNote(id,name,host,at){
+  const open=noteWindows.get(id);
+  if(open)return open.host.reveal();
+  const choice=await chooseTarget(host,name,at);
+  if(!choice||noteWindows.has(id))return;
+  if(choice==='window'){
+   await openPocketDoc(id);
+   // The window that was asked stays on what it was showing.
+   if(host.entry)host.showEditor();
+   return;
+  }
+  try{
+   if(writer()?.context()===id&&!await writer().save())throw Error('Save Writer first.');
+   const doc=await call('get',{id});
+   if(host.entry&&!await host.entry.release())return;
+   attach(createEditor(doc),host);
+  }catch(e){toast(e.message)}
+ }
+ function createNoteWindow(){
+  const panel=document.createElement('section');panel.className='pocket-note';panel.setAttribute('aria-label','Quick Note window');
+  const head=document.createElement('header'),heading=document.createElement('strong');
+  const notes=noteButton('','My notes','notes'),add=noteButton('','New note','fileAdd'),forward=noteButton('','Continue to Quick Note','x'),close=noteButton('','Close note','x');
+  heading.className='pocket-note-title';notes.className='pocket-browse action-icon';close.dataset.noteClose='';add.dataset.noteNew='';forward.innerHTML=forwardIcon;
+  head.append(heading,notes,add,forward,close);
+  const slot=document.createElement('section');slot.className='pocket-library';
+  panel.append(head,slot);app.append(panel);
+
+  const host={panel,heading,slot,entry:null,primary:false,listing:false};
+  const listMode=on=>{host.listing=on;forward.disabled=on;iconButtonLabel(notes,on?'edit':'notes',on?'Back to note':'My notes')};
+  host.showEditor=()=>{closeDrawer(host);host.ticket=++readTicket;listMode(false);slot.replaceChildren(...host.entry.parts)};
+  host.close=()=>{closeDrawer(host);workspacePanelStack.release(panel);panel.remove()};
+  host.discard=host.close;
+  host.reveal=()=>{host.controls.raise();host.showEditor();host.entry.field.focus()};
+  notes.onclick=()=>{if(host.listing)return host.showEditor();listMode(true);showNoteList(host)};
+  add.onclick=()=>openNoteWindow(null);
+  forward.onclick=()=>host.entry.continue();
+  close.onclick=async()=>{if(await host.entry.release())host.close()};
+  return host;
+ }
+ function placeNoteWindow(host){
+  const controls=panelControls(host.panel,'note'),step=document.querySelectorAll('.pocket-note').length*44-44;
+  mountTextSize(host.panel,'note',17);controls.restoreSize();
+  const {width,height}=host.panel.getBoundingClientRect();
+  const edge=box.hidden?innerWidth-14:box.getBoundingClientRect().left-12;
+  host.panel.style.left=Math.max(4,edge-width-step)+'px';
+  host.panel.style.top=Math.max(4,innerHeight-height-52-step)+'px';
+  host.panel.style.right=host.panel.style.bottom='auto';
+  host.panel.addEventListener('pointerdown',()=>controls.raise());
+  host.controls=controls;controls.raise();
+ }
+ function openNoteWindow(doc){
+  const existing=doc&&noteWindows.get(doc.note.id);
+  if(existing)return existing.host.reveal();
+  const host=createNoteWindow(),entry=createEditor(doc);
+  attach(entry,host);placeNoteWindow(host);entry.field.focus();
+ }
+ async function openPocketDoc(id){
+  if(noteWindows.has(id))return noteWindows.get(id).host.reveal();
+  if(opening.has(id))return;
+  opening.add(id);
+  try{
+   if(noteGuard?.root.isConnected&&noteGuard.context()===id&&!(await noteGuard.save()))throw Error('Save Writer first.');
+   openNoteWindow(await call('get',{id}));
+  }catch(e){toast(e.message)}finally{opening.delete(id)}
+ }
+ window.openPocketDoc=openPocketDoc;
+ window.noteChanged=r=>{const open=noteWindows.get(r.note.id);if(open&&!open.dirty){open.doc.note=r.note;open.doc.meta=r.meta||open.doc.meta;open.field.value=r.note.body;open.name.value=r.note.title}};
+ const addNote=noteButton('','New note','fileAdd');addNote.dataset.noteNew='';addNote.onclick=()=>openNoteWindow(null);browse.after(addNote);
+
+ // The first window: a draft, or a note opened here.
+ const primary={panel:box,slot:library,entry:null,primary:true,listing:false};
+ function primaryView(view){
+  closeDrawer(primary);
+  primary.listing=view==='list';
+  library.hidden=view==='draft';pane.hidden=view!=='draft';commit.hidden=view==='list';
+  iconButtonLabel(browse,view==='list'?'edit':'notes',view==='list'?'Draft':'My notes');
+ }
+ primary.showEditor=()=>{primary.ticket=++readTicket;primaryView('note');library.replaceChildren(...primary.entry.parts)};
+ primary.showDraft=()=>{primary.ticket=++readTicket;primaryView('draft');places();body.focus()};
+ primary.close=primary.discard=()=>primary.showDraft();
+ primary.reveal=()=>{if(box.hidden)quick.click();noteWindow.raise();primary.showEditor();primary.entry.field.focus()};
+ browse.onclick=async()=>{
+  if(!primary.listing){primaryView('list');return showNoteList(primary)}
+  if(primary.entry&&!await primary.entry.release())return;
+  primary.showDraft();
  };
 
  function toggleWindow(panel,trigger,controls,focus,prepare){
@@ -4037,6 +4240,7 @@ function bindNotes(){
  };
 
  function closeWindow(panel,trigger){
+  if(panel===box)closeDrawer(primary);
   if(panel===askBox){
    stopConversation();speechTicket++;speechPending=false;stopVoice();
    if(recorder?.state==='recording'){discardRecording=true;recorder.stop()}

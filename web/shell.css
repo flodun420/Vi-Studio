@@ -840,3 +840,5 @@
 
 /* Writer has its own heading; the top bar stays clear. */
 #app.studio-shell:has(#notes) #page-title {display:none}
+
+#notes .drop-target {outline:2px dashed #78dedb;outline-offset:-2px;background:#16353d}

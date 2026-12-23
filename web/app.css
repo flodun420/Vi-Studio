@@ -2121,3 +2121,13 @@ button.vi-ear-light[data-ear="listening"] i,button.vi-ear-light[data-ear="busy"]
 .pocket-note>header [data-note-close]{order:10}
 .pocket-note>header .widget-text-size{order:8}
 .pocket-note .pocket-library textarea{min-height:170px}
+
+/* Open-note choice: a vertical drawer unfolding at the pointer */
+.note-drawer{position:fixed;z-index:200;box-sizing:border-box;width:190px;padding:8px;border:1px solid #53668273;border-radius:12px;background:#132238;box-shadow:0 14px 34px #02071199;transform-origin:top;animation:noteDrawer .16s ease-out;font:14px/1.45 system-ui,sans-serif}
+.note-drawer p{margin:2px 6px 8px;color:#d4e4ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-drawer-actions{display:flex;flex-direction:column;gap:5px}
+.note-drawer button{padding:7px 10px;text-align:left;border:1px solid #53668273;border-radius:8px;background:#18273c;color:#9ae5ed;font:inherit;cursor:pointer}
+.note-drawer button:hover,.note-drawer button:focus-visible{border-color:#79b2c3;background:#263957;color:#d5fbff}
+.note-drawer button.accent{background:#9ae5ed;color:#0a1526}
+@keyframes noteDrawer{from{transform:scaleY(0);opacity:0}}
+@media (prefers-reduced-motion:reduce){.note-drawer{animation:none}}

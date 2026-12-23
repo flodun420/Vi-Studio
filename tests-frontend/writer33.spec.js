@@ -95,6 +95,7 @@ test('The widget opens several notes at once, creates and deletes them',async({p
  for(const title of [one,two]){
   if(!await panel.getByLabel('Find a note').isVisible())await panel.getByRole('button',{name:'My notes'}).click();
   await panel.locator('.pocket-library button',{hasText:title}).click();
+  await page.getByRole('group',{name:'Open note'}).getByRole('button',{name:'New window'}).click();
  }
  await expect(windows).toHaveCount(2);
  await expect(windows.nth(0).getByLabel('Note title')).toHaveValue(one);

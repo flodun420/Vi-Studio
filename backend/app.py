@@ -2863,7 +2863,7 @@ def writer_call(state,d):
         db.execute('CREATE TABLE IF NOT EXISTS writer_nodes(id TEXT PRIMARY KEY,parent TEXT REFERENCES writer_nodes(id),name TEXT NOT NULL,kind TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS writer_location(note TEXT PRIMARY KEY REFERENCES writer_notes(id),node TEXT NOT NULL REFERENCES writer_nodes(id))')
         db.execute('CREATE INDEX IF NOT EXISTS writer_by_node ON writer_location(node)')
-        if op in ('deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
+        if op in ('universe','removeUniverse','noteFolder','removeNoteFolder','deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
         # Writer links: store names alongside the source revision, never rendered HTML.
         db.execute('CREATE TABLE IF NOT EXISTS writer_links(source TEXT PRIMARY KEY, rev INTEGER NOT NULL, names TEXT NOT NULL)')
         db.execute("""CREATE TRIGGER IF NOT EXISTS writer_links_drop AFTER DELETE ON writer_notes
@@ -2886,6 +2886,10 @@ def writer_call(state,d):
             return value
         if dest and op not in ('rename','reorder','binFolder','restoreFolder') and is_universe(dest):
             fail('This folder only holds projects.')
+        def is_note_folder(k):
+            return bool(db.execute("SELECT 1 FROM writer_nodes WHERE id=? AND kind='NoteFolder'",(k,)).fetchone())
+        if dest and op not in ('new','capture','move','copy','reorder','rename','list') and is_note_folder(dest):
+            fail('This folder only holds notes.')
         db.execute('''CREATE TABLE IF NOT EXISTS writer_revision_time(
             id TEXT NOT NULL, rev INTEGER NOT NULL, updated INTEGER NOT NULL, captured INTEGER NOT NULL,
             PRIMARY KEY(id,rev), FOREIGN KEY(id,rev) REFERENCES writer_old(id,rev) ON DELETE CASCADE)''')
@@ -3279,6 +3283,20 @@ def writer_call(state,d):
                 m=details(project_id)
                 if m.get('universe')==key:
                     m['universe']='';put(project_id,m)
+            db.execute('DELETE FROM writer_details WHERE id=?',(key,))
+            db.execute('DELETE FROM writer_nodes WHERE id=?',(key,))
+            return dict(ok=True)
+        if op=='noteFolder':
+            name=d.get('name')
+            if not isinstance(name,str) or not 1<=len(name.strip())<=80 or any(ord(c)<32 for c in name):fail('Use a name of 1–80 characters.')
+            name=name.strip()
+            if any(x['name'].casefold()==name.casefold() for x in db.execute("SELECT name FROM writer_nodes WHERE kind='NoteFolder'")):fail('This name is already in use here.')
+            node=uuid.uuid4().hex
+            db.execute("INSERT INTO writer_nodes VALUES(?,NULL,?,'NoteFolder')",(node,name))
+            return dict(node=node)
+        if op=='removeNoteFolder':
+            if not isinstance(key,str) or not is_note_folder(key):fail('Folder not found.')
+            db.execute('DELETE FROM writer_location WHERE node=?',(key,))
             db.execute('DELETE FROM writer_details WHERE id=?',(key,))
             db.execute('DELETE FROM writer_nodes WHERE id=?',(key,))
             return dict(ok=True)
