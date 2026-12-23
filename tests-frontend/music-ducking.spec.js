@@ -90,3 +90,22 @@ test('An Assistant voice chat lowers the music without pausing it',async({page})
  await mix(page,0.5);
  expect(await pauses(page)).toBe(0);
 });
+
+// A recording already running is a dictation, not a voice chat turn: it keeps the music paused.
+test('A dictation keeps the music paused when a voice chat cannot start over it',async({page})=>{
+ await fakeVoice(page);await playMusic(page);
+ await page.locator('.nav-item[data-route="assistant"]').click();
+ await page.getByRole('combobox',{name:'Select a model'}).selectOption('local-test');
+ await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ const widget=page.locator('#ask-vi-panel');
+ await widget.getByRole('button',{name:'Microphone'}).click();
+ const stop=widget.getByRole('button',{name:'Stop recording'});
+ await expect(stop).toBeVisible();
+ await expect.poll(()=>music(page).evaluate(a=>a.paused)).toBe(true);
+ await page.locator('#vi-talk').dispatchEvent('click');
+ await expect(page.locator('#talk-banner')).toBeHidden();
+ await expect(stop).toBeVisible();
+ expect(await music(page).evaluate(a=>a.paused)).toBe(true);
+ await stop.click();
+ await mix(page,0.5);
+});

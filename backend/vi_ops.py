@@ -77,11 +77,12 @@ class Manager:
             return 'Online' if self.loaded==self.webui() else 'Not loaded'
         key=self.server.state.credentials.get('vi-bridge') or '' if name=='Vi Bridge' else ''
         return probe(name,key)
-    def snapshot(self):
-        services=self.status.copy()
+    def follow_ear(self):
         # The Listening switch and the Vi logos drive Vi Ear without this manager: read it live.
-        if services['Vosk']!='Starting':services['Vosk']=self.probe('Vosk')
-        return dict(services=services,diagnostics=self.diag,mode=self.mode,busy=self.lock.locked())
+        if self.status['Vosk']!='Starting':self.status['Vosk']=self.probe('Vosk')
+    def snapshot(self):
+        self.follow_ear()
+        return dict(services=self.status.copy(),diagnostics=self.diag,mode=self.mode,busy=self.lock.locked())
     def change(self,name,restart=False,wait=True):
         """Start a service. With wait=False, return the function that waits for it."""
         follow=self.launch(name,restart)
@@ -228,6 +229,7 @@ class Manager:
         background(later)
     def download(self):
         import io
+        self.follow_ear()
         raw=io.BytesIO()
         with zipfile.ZipFile(self.home/'diagnostics/Vi-Diagnostic.zip') as src,zipfile.ZipFile(raw,'w',zipfile.ZIP_DEFLATED) as dst:
             for n in src.namelist():
@@ -240,6 +242,7 @@ class Manager:
     def diagnose(self):
         if not self.diaglock.acquire(False):return
         self.diag='Running'
+        self.follow_ear()
         def job():
             try:self.diag=diagnostics(self.home,self.errors,self.status)
             except Exception:self.diag='Report failed'

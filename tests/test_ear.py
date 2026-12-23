@@ -1,10 +1,13 @@
 """Vi Ear: wake word, phrase segmentation, voice conversation. No microphone, no Vosk."""
 import array
 import base64
+import io
+import json
 import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from unittest.mock import Mock, patch
 
 from backend import app, ear, ear_process
@@ -267,6 +270,22 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(manager.snapshot()["services"]["Vosk"], "Online")
             ear.service_status.return_value = "Offline"
             self.assertEqual(manager.snapshot()["services"]["Vosk"], "Offline")
+
+    def test_diagnostics_report_the_listening_switch_without_a_service_list_read(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manager, ear = self.manager(temp)
+            self.run_now(lambda: manager.boot(True))
+            (manager.home / "diagnostics").mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(manager.home / "diagnostics/Vi-Diagnostic.zip", "w") as report:
+                report.writestr("summary.json", "{}")
+            ear.service_status.return_value = "Online"      # switched on with a Vi logo
+            summary = json.loads(zipfile.ZipFile(io.BytesIO(manager.download())).read("summary.json"))
+            self.assertEqual(summary["services"]["Vosk"], "Online")
+            ear.service_status.return_value = "Offline"
+            seen = []
+            with patch("backend.vi_ops.diagnostics", lambda home, errors, status: seen.append(status["Vosk"]) or "Done"):
+                self.run_now(manager.diagnose)
+            self.assertEqual(seen, ["Offline"])
 
     def test_starting_vi_ear_by_name_still_works(self):
         with tempfile.TemporaryDirectory() as temp:
