@@ -248,7 +248,7 @@ class LauncherTests(unittest.TestCase):
             manager, ear = self.manager(temp)
             with patch.object(manager, "change", wraps=manager.change) as change:
                 self.run_now(lambda: manager.boot(False))
-            change.assert_called_once_with("Vosk", False)
+            change.assert_called_once_with("Vosk", False, wait=False)
             ear.start.assert_called_once()
 
 
