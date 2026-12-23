@@ -96,9 +96,9 @@ class OrderTests(StartupCase):
         manager, _ = self.manager(world)
         manager.boot(True)
         # Whisper lives inside Open WebUI, so it is loaded as soon as that answers
-        # and must not hold back Vi Ear or Vi Bridge.
+        # and must not hold back Vi Bridge. Vi Ear is left for the user to switch on.
         self.assertEqual([x for x in world.launches if x != "whisper"],
-                         ["vi-ollama", "vi-webui", "vi-kokoro", "vosk", "vi-bridge"])
+                         ["vi-ollama", "vi-webui", "vi-kokoro", "vi-bridge"])
         self.assertEqual(world.launches.count("whisper"), 1)
 
 
@@ -161,7 +161,7 @@ class WhisperTests(StartupCase):
         server.state.ear.transcribe.side_effect = ServiceFailure("whisper", "rejected", 500)
         manager.boot(True)
         self.assertEqual(manager.status["Whisper"], "Load failed")
-        self.assertEqual({manager.status[name] for name in ORDER if name != "Whisper"}, {"Online"})
+        self.assertEqual({manager.status[name] for name in ORDER if name not in ("Whisper", "Vosk")}, {"Online"})
 
     def test_checking_sends_no_audio_and_forgets_a_restarted_open_webui(self):
         world = World()
