@@ -394,6 +394,26 @@ async function startSession(){
  if(state.route!=='dashboard')return toast('The Daily Briefing is ready on the Dashboard.');
  await window.viPerform('briefing').catch(()=>toast('Show the Daily Briefing widget on the Dashboard to hear it at start.'));
 }
+function remindersCard(){
+ const card=document.createElement('section');card.className='card reminders-card';
+ card.innerHTML='<h2>Reminders</h2><label class="check-row"><input type="checkbox" name="enabled" disabled> Desktop reminders</label><label class="check-row"><input type="checkbox" name="speak" disabled> Speak reminders</label><p>Planner events, due tasks and LouLou vet visits, while the Vi Studio server runs. With Full shutdown, closing the window stops it: choose Keep services running to stay reminded.</p><p class="reminders-missing" role="status" hidden>Desktop notifications are unavailable: notify-send was not found.</p>';
+ const boxes=[...card.querySelectorAll('input')];
+ const show=saved=>boxes.forEach(b=>{b.checked=saved[b.name];b.disabled=false});
+ for(const box of boxes)box.onchange=async()=>{
+  const wanted=box.checked;box.disabled=true;
+  try{show((await api('/api/settings',{method:'POST',body:JSON.stringify({desktop_reminders:{[box.name]:wanted}})})).desktop_reminders)}
+  catch(e){box.checked=!wanted;box.disabled=false;toast(e.message)}
+ };
+ api('/api/settings').then(s=>{show(s.desktop_reminders);card.querySelector('.reminders-missing').hidden=s.reminders_available}).catch(e=>toast(e.message));
+ return card;
+}
+function backupCard(){
+ const card=document.createElement('section');card.className='card backup-card';
+ card.innerHTML='<h2>Daily backup</h2><p role="status">Checking…</p><p>One copy a day of the database and the encrypted vault, in ~/.local/share/vi-studio/backups/daily. The last seven are kept, on the same disk as the originals.</p>';
+ const line=card.querySelector('[role=status]');
+ api('/api/settings').then(s=>{line.textContent=s.last_backup?'Last backup: '+s.last_backup:'No daily backup yet.'}).catch(e=>{line.textContent=e.message});
+ return card;
+}
 function organizeSettingsTabs(){
  const view=$('#view'), groups=[...view.querySelectorAll('.settings-group')];
  if(!groups.length)return;
@@ -448,6 +468,7 @@ function organizeSettingsTabs(){
    for(const [card,index] of assigned)if(index===i)grid.append(card);
    panel.append(grid);
   }
+  if(i===3)panel.append(remindersCard(),backupCard());
   tabs.push(tab);panels.push(panel);nav.append(tab);shell.append(panel);
  });
  function select(i,focus=false){
@@ -4617,7 +4638,7 @@ function bindNotes(){
  send.onclick=async(approved=false)=>{
   const text=msg.value.trim(),s=session,modelId=model.value;
   if(!text||s.waiting||moving||state.sending)return;
-  const custom=await viTypedCommand(text);
+  const custom=await viTypedCommand(text,modelId);
   if(custom===true){s.draft=msg.value='';controls();return 'Command completed.'}
   if(custom){msg.value=custom;return send.onclick(approved)}
   const shortcut=studioShortcut(text);
@@ -8435,8 +8456,9 @@ function voiceCommandsCard(){
  return [card,listen];
 }
 // A typed command: true when it was handled here, or what a custom phrase stands for.
-async function viTypedCommand(text){
- if(!text||text.length>200||text.startsWith('/'))return null;
+async function viTypedCommand(text,model=state.model){
+ if(!text||text.length>2000||text.startsWith('/'))return null;
+ if(text.length>200)return await viCapture(text,model)?true:null;
  let found;
  try{found=await api('/api/voice/commands',{method:'POST',body:JSON.stringify({text})})}catch{return null}
  if(found.ui){
@@ -8445,7 +8467,16 @@ async function viTypedCommand(text){
   return true;
  }
  if(found.say){toast(found.say);return true}
- return found.custom&&found.command!==text?found.command:null;
+ const command=found.custom&&found.command!==text?found.command:null;
+ return await viCapture(command||text,model)?true:command;
+}
+// The server decides: null means an ordinary message.
+async function viCapture(text,model){
+ let say,log;
+ try{({say,log}=await api('/api/capture',{method:'POST',body:JSON.stringify({text,model})}))}catch{return false}
+ for(const line of log||[])viFx.log(line);
+ if(!say)return false;
+ toast(say);return true;
 }
 (()=>{
  const labels={off:'Vi is not listening. Click to start listening.',standby:'Vi is waiting for the wake word. Click to stop listening.',listening:'Vi is listening to you. Click to stop listening.',busy:'Vi is working. Click to stop listening.'};
@@ -8523,6 +8554,7 @@ async function viTypedCommand(text){
  window.viPerform=async(ui,arg)=>{
   if(['page','folder','result','settings','briefing'].includes(ui))document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   if(ui==='page')route(arg);
+  else if(ui==='log')viFx.log(arg);
   else if(ui==='quicknote')expanded($('#vi-pocket [aria-label="Quick Note"]'),arg==='open');
   else if(ui==='music'){
    if(arg==='open'||arg==='close')expanded($('[data-mp="open"]'),arg==='open');else await window.viMusic.command(arg);
@@ -8591,6 +8623,14 @@ async function viTypedCommand(text){
  }
  // While a voice chat runs, however it was started, Vi Ear stops listening for the wake word.
  setInterval(()=>{if(!starting&&talking()!==chatting)setChat(talking())},700);
+ // A spoken capture is done by the model the open Vi widget shows.
+ let told='';
+ setInterval(()=>{
+  const panel=document.querySelector('#ask-vi-panel'),model=panel&&!panel.hidden?panel.querySelector('.presence select')?.value||'':'';
+  if(model===told)return;
+  told=model;
+  api('/api/ear',{method:'POST',body:JSON.stringify({action:'model',model})}).catch(()=>{told=null});
+ },700);
  // The toolbar and the Vi widget are built after this script; they call this once ready.
  // Commands wait for them, or one queued during a reload would find nothing to act on.
  let ready;const built=new Promise(done=>{ready=done});

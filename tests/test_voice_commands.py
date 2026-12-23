@@ -328,6 +328,31 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(self.say("hmm okay")["cmd"], "standby")
         self.assertEqual(self.actions(), [("page", "writer")])
 
+    def tasks(self):
+        with self.state.db_session() as db:
+            return [r[0] for r in db.execute("SELECT title FROM planner_items")]
+
+    def test_a_spoken_capture_is_saved_and_acknowledged_without_a_question(self):
+        for said in ("Add task pay rent.", "Vi, add task water plants."):
+            reply = self.say(said)
+            self.assertIn(self.spoken()[-1], app.capture.DONE, said)
+            self.assertEqual(reply["cmd"], "listen")
+        self.assertEqual(sorted(self.tasks()), ["Pay rent", "Water plants"])
+        self.assertEqual(self.actions(), [("log", "Capture · fixed phrase, no model")] * 2)
+
+    def test_a_spoken_capture_goes_to_the_model_shown_in_the_widget(self):
+        asked = []
+        self.ear.chosen = "gemini"
+        with unittest.mock.patch.object(app, "ask_capture_model",
+                                        side_effect=lambda state, model, messages: asked.append(model) or '{"type":"none"}'):
+            self.say("remind me to call mom next month")
+        self.assertEqual(asked[0], "gemini")
+
+    def test_a_capture_needs_no_open_page(self):
+        self.ear.seen = None
+        self.say("add task pay rent")
+        self.assertEqual(self.tasks(), ["Pay rent"])
+
     def test_without_an_open_page_nothing_is_claimed(self):
         self.ear.seen = None
         self.assertEqual(self.say("go to writer")["cmd"], "standby")

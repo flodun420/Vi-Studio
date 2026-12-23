@@ -70,6 +70,8 @@ class Ear:
         self.actions, self.sequence = [], 0
         self.version, self.signature = 0, None
         self.turn = threading.Lock()     # one utterance at a time; replaced on stop
+        self.capture = lambda said: None  # set by Studio: keep a reminder, task, note or meal
+        self.chosen = ""                  # the model shown in the open Vi widget
 
     # --- process -----------------------------------------------------------
 
@@ -242,6 +244,11 @@ class Ear:
         if discuss and folded in YES:
             return self.start_chat("")
         command, intent = self.find(text, inline, preferences)
+        if not intent and "ui" not in (command or {}):
+            kept = self.keep(said, inline, preferences)
+            if kept:
+                self.follow = True
+                return self.reply("listen", say=kept, seconds=preferences["follow_up"])
         if command:
             return self.perform(command)
         if intent:
@@ -252,6 +259,17 @@ class Ear:
         if folded not in THANKS and (discuss or len(folded.split()) >= 3):
             return self.start_chat(said.strip())
         self.reply("standby", chime="end" if follow else "fail")
+
+    def keep(self, said, inline, preferences):
+        """What Vi says when the user's own words were kept, or None."""
+        words = said.split()
+        if inline and words and normalize(words[0]) in (*preferences["wake"], *HEARD_AS):
+            said = " ".join(words[1:])
+        try:
+            return self.capture(said)
+        except Exception as exc:     # never turn a failed save into a claimed one
+            self.message = "Capture failed: " + type(exc).__name__
+            return None
 
     def find(self, text, inline, preferences):
         """A Studio command, or else a Bridge request."""

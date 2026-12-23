@@ -281,6 +281,13 @@ def change(state,data):
             return dict(ok=True,id=ident)
         if not old:
             fail('Select an item.')
+        if op=='delete':
+            # Subtasks and skipped dates go with the item; history holds its title, so it goes too.
+            db.execute('DELETE FROM planner_steps WHERE parent=?',(ident,))
+            db.execute('DELETE FROM planner_exceptions WHERE item=?',(ident,))
+            db.execute('DELETE FROM planner_history WHERE item=?',(ident,))
+            db.execute('DELETE FROM planner_items WHERE id=?',(ident,))
+            return dict(ok=True,id=ident)
         if op=='skip_occurrence':
             if old['kind']!='event' or old['deleted'] or old['repeat']=='none':
                 fail('Select a recurring event.')

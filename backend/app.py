@@ -24,10 +24,10 @@ from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands
+    from . import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
     from .integrations import LocalServices, ServiceFailure
 except ImportError:
-    import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands
+    import gm_local, gm_scene, gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
     from integrations import LocalServices, ServiceFailure
 
 try:
@@ -1149,6 +1149,8 @@ class StudioState:
         self.initialize()
         self.music = music.Library(self)
         self.ear = ear.Ear(self, bridge_intent, local_answer, ServiceFailure)
+        self.ear.capture = lambda said: capture_text(self, said, model=self.ear.chosen,
+                                                   log=lambda line: self.ear.push("log", line))
         self.restore_vault_session()
 
     def session_keyring(self):
@@ -1345,6 +1347,9 @@ class StudioState:
             "hidden_models": vi_context.stored(rows.get("hidden_models"), vi_context.hidden_models, []),
             "session_start": vi_context.stored(rows.get("session_start"), vi_context.session_start, {"briefing": False}),
             "dashboard_preferences": vi_context.stored(rows.get("dashboard_preferences"), vi_context.preferences, {}),
+            "desktop_reminders": vi_context.stored(rows.get("desktop_reminders"), vi_context.reminder_settings, {"enabled": True, "speak": False}),
+            "reminders_available": reminders.available(),
+            "last_backup": backup.latest(self),
             "kwallet_enabled": getattr(self.credentials, "kwallet_enabled", None),
             "secret_service_configured": getattr(self.credentials, "secret_service_configured", None),
             "project_id": "personal",
@@ -1414,7 +1419,7 @@ class StudioState:
                 except ValueError as exc:
                     raise AppError(400, "invalid_quiet_close", str(exc)) from None
                 db.execute("INSERT INTO settings(key,value) VALUES('quiet_close',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(chosen),))
-            for name in ("vi_core", "dashboard_preferences", "vi_voice", "hidden_models", "session_start"):
+            for name in ("vi_core", "dashboard_preferences", "vi_voice", "hidden_models", "session_start", "desktop_reminders"):
                 if name not in data:
                     continue
                 try:
@@ -1425,7 +1430,7 @@ class StudioState:
                     elif name == "hidden_models":
                         clean = vi_context.hidden_models(data[name])
                     else:       # partial updates keep the keys that were not sent
-                        merge = vi_context.session_start if name == "session_start" else vi_context.preferences
+                        merge = {"session_start": vi_context.session_start, "desktop_reminders": vi_context.reminder_settings}.get(name, vi_context.preferences)
                         row = db.execute("SELECT value FROM settings WHERE key=?", (name,)).fetchone()
                         clean = merge(data[name], vi_context.stored(row[0] if row else "", merge, {}))
                 except (vi_context.Invalid, ValueError) as exc:
@@ -2320,6 +2325,34 @@ def gm_player_call(data, state, cloud, trace):
         return {"decisions": clean}
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise AppError(502, "gm_turn", "Invalid AI player response. Try again.") from exc
+
+
+def capture_models(state, model=""):
+    """The model chosen where Flo is writing or talking, cloud included; then the Local model."""
+    settings = state.settings()
+    first = model if isinstance(model, str) and len(model) <= 256 else ""
+    chosen = (first or settings["vi_auto_model"] or settings["selected_model"], settings["vi_local_model"])
+    return list(dict.fromkeys(m for m in chosen if m))
+
+
+def ask_capture_model(state, model, messages):
+    key = state.credentials.get("open-webui")
+    if not key:
+        raise AppError(428, "credential_missing", "Connect Open WebUI in Settings.")
+    request = Request(OPEN_WEBUI + "/api/chat/completions",
+                      data=json.dumps({"model": model, "messages": messages, "stream": False, "tool_ids": []}).encode(),
+                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    with state.http_open(request, timeout=20) as response:
+        return json.load(response)["choices"][0]["message"]["content"]
+
+
+def capture_text(state, text, now=None, ask=None, log=lambda line: None, model=""):
+    """Keep what the user's own sentence asks for. Returns what Vi says, or None."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return None
+    return capture.capture(state, text, now or datetime.now(), capture_models(state, model),
+                           ask or (lambda model, messages: ask_capture_model(state, model, messages)),
+                           lambda body: writer_call(state, {"op": "capture", "body": body, "path": []}), log)
 
 
 def writer_assistant_edit(state, data):
@@ -3829,6 +3862,10 @@ class Handler(BaseHTTPRequestHandler):
             data = self.read_json()
             if self.path == "/api/ear":
                 action = data.get("action")
+                if action == "model":       # the Vi widget's choice, for spoken captures
+                    chosen = data.get("model")
+                    self.state.ear.chosen = chosen if isinstance(chosen, str) and len(chosen) <= 256 else ""
+                    return self.json_response(200, {})
                 if action == "chat":
                     self.state.ear.chat(data.get("active") is True)
                     return self.json_response(200, self.state.ear.snapshot())
@@ -3841,6 +3878,10 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self.state.ear.start()
                 return self.json_response(200, self.state.ear.snapshot())
+            if self.path == "/api/capture":
+                lines = []
+                say = capture_text(self.state, data.get("text"), log=lines.append, model=data.get("model"))
+                return self.json_response(200, {"say": say, "log": lines})
             if self.path == "/api/voice/commands":
                 return self.json_response(200, describe_command(self.state, data.get("text")))
             if self.path == "/api/game-master/campaigns":
@@ -4479,6 +4520,8 @@ def main() -> None:
         except ImportError:from vi_ops import Manager
         server.ops=Manager(default_data_dir(),server)
         server.ops.boot(os.environ.pop("VI_START_SERVICES","")=="1")
+        reminders.start(state)      # only the real server: development copies stay silent
+        backup.start(state)
 
     print(f"{APP_TITLE} development server: http://127.0.0.1:{port}")
     print("Manual start only. Press Ctrl+C to stop.")
