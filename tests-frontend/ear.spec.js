@@ -1,38 +1,9 @@
 import {test,expect} from '@playwright/test';
 /* global talkMode, sendMessage, bindSettings */
 const save=(page,body)=>page.evaluate(async body=>{const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok)throw Error('Settings save failed: '+response.status)},body);
-const defaults={vi_voice:{},quiet_close:[]};
+const defaults={vi_voice:{},quiet_close:[],session_start:{briefing:false}};
 test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();await save(page,defaults)});
 test.afterEach(async({page})=>{await page.unrouteAll();await save(page,defaults)});
-
-test('The light shows whether Vi listens and toggles the ear',async({page})=>{
- const errors=[],actions=[];page.on('pageerror',e=>errors.push(e.message));
- let state='off';
- await page.route(/\/api\/ear(\?.*)?$/,route=>{
-  if(route.request().method()==='POST'){const action=route.request().postDataJSON().action;actions.push(action);state=action==='start'?'standby':'off'}
-  return route.fulfill({json:{state,message:'',unknown_words:[],actions:[],sequence:0,version:state.length}});
- });
- await page.reload();
- const light=page.locator('#vi-ear-light');
- await expect(light).toHaveAttribute('data-ear','off');
- await light.click();
- await expect(light).toHaveAttribute('data-ear','standby');
- await expect(light).toHaveAccessibleName('Vi is waiting for the wake word. Click to stop listening.');
- state='listening';
- await expect(light).toHaveAttribute('data-ear','listening');
- await expect(light.locator('i')).toHaveCSS('background-color','rgb(61, 220, 132)');
- await expect(page.locator('#vi-dock #vi-ear-light')).toBeVisible();
- await page.screenshot({path:'artifacts/vi-ear-light.png'});
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
- const widgetLight=page.locator('#ask-vi-panel .vi-ear-light');
- await expect(widgetLight).toBeVisible();
- await expect(widgetLight).toHaveAttribute('data-ear','listening');
- await page.screenshot({path:'artifacts/vi-ear-widget.png'});
- await light.click();
- await expect(light).toHaveAttribute('data-ear','off');
- expect(actions).toEqual(['start','stop']);
- expect(errors).toEqual([]);
-});
 
 test('Voice commands are customised in Settings → Vi Core',async({page})=>{
  const open=async()=>{await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click()};
@@ -46,7 +17,7 @@ test('Voice commands are customised in Settings → Vi Core',async({page})=>{
  await wake.fill('computer, hey computer');
  await page.getByLabel('Seconds to answer "Anything else?"').fill('3');
  await page.getByRole('button',{name:'Save voice settings'}).click();
- await expect(page.locator('.ear-note')).toHaveText('Voice settings saved.');
+ await expect(page.locator('.listening-note')).toHaveText('Voice settings saved.');
  await page.getByLabel('When I say').fill('mes idées');
  await page.getByLabel('Vi does').selectOption({label:'Open Quick Note'});
  await page.getByRole('button',{name:'Add command'}).click();
@@ -70,7 +41,7 @@ test('Voice commands are customised in Settings → Vi Core',async({page})=>{
  await expect(card.locator('.ear-custom li')).toHaveCount(0);
  await wake.fill('');
  await page.getByRole('button',{name:'Save voice settings'}).click();
- await expect(page.locator('.ear-note')).toContainText('wake words');
+ await expect(page.locator('.listening-note')).toContainText('wake words');
 });
 
 // A scripted Vi Ear: each pushed action is delivered once to the page.
@@ -82,7 +53,7 @@ async function fakeEar(page){
   return route.fulfill({json:{state:'standby',message:'',unknown_words:[],actions:ear.actions,sequence:ear.sequence,version:ear.sequence+1}});
  });
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await expect(page.locator('#vi-ear-light')).toHaveAttribute('data-ear','standby');
+ await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','standby');
  return ear;
 }
 
@@ -270,7 +241,7 @@ test('A command queued during a reload runs once',async({page})=>{
  await page.goto('/');
  await expect(page.locator('#pocket-panel')).toBeVisible();
  await page.reload();
- await expect(page.locator('#vi-ear-light')).toHaveAttribute('data-ear','standby');
+ await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','standby');
  await expect(page.locator('#pocket-panel')).toBeHidden();
 });
 

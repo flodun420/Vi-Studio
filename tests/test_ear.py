@@ -5,7 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from backend import app, ear, ear_process
 from backend.vi_ops import Manager
@@ -224,6 +224,32 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(manager.snapshot()["services"]["Vosk"], "Online")
             manager.stop("Vosk", True)
             server.state.ear.stop.assert_called_once()
+
+    # Vi Ear is on when Vi Studio starts, from the launcher or after a restart.
+    def manager(self, temp):
+        server = Mock()
+        server.state.ear.service_status.return_value = "Offline"
+        server.state.ear.start.side_effect = lambda: setattr(server.state.ear.service_status, "return_value", "Online")
+        return Manager(temp, server), server.state.ear
+
+    def run_now(self, work):
+        # The other services answer already, so nothing is started with Podman or systemd.
+        with patch("backend.vi_ops.probe", return_value="Online"), patch("backend.vi_ops.background", lambda fn, *a: fn(*a)):
+            work()
+
+    def test_the_launcher_starts_vi_ear(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manager, ear = self.manager(temp)
+            self.run_now(lambda: manager.boot(True))
+            ear.start.assert_called_once()
+
+    def test_a_restart_starts_vi_ear_and_no_other_service(self):
+        with tempfile.TemporaryDirectory() as temp:
+            manager, ear = self.manager(temp)
+            with patch.object(manager, "change", wraps=manager.change) as change:
+                self.run_now(lambda: manager.boot(False))
+            change.assert_called_once_with("Vosk", False)
+            ear.start.assert_called_once()
 
 
 if __name__ == "__main__":

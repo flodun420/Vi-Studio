@@ -1342,6 +1342,8 @@ class StudioState:
             "vi_voice": vi_context.stored(rows.get("vi_voice"), ear.voice_settings, ear.DEFAULTS),
             "quiet_close": vi_context.stored(rows.get("quiet_close"), quiet_apps, []),
             "vi_core": vi_context.stored(rows.get("vi_core"), vi_context.core_settings, {"enabled": False, "sources": [], "cloud": ["planner"]}),
+            "hidden_models": vi_context.stored(rows.get("hidden_models"), vi_context.hidden_models, []),
+            "session_start": vi_context.stored(rows.get("session_start"), vi_context.session_start, {"briefing": False}),
             "dashboard_preferences": vi_context.stored(rows.get("dashboard_preferences"), vi_context.preferences, {}),
             "kwallet_enabled": getattr(self.credentials, "kwallet_enabled", None),
             "secret_service_configured": getattr(self.credentials, "secret_service_configured", None),
@@ -1412,7 +1414,7 @@ class StudioState:
                 except ValueError as exc:
                     raise AppError(400, "invalid_quiet_close", str(exc)) from None
                 db.execute("INSERT INTO settings(key,value) VALUES('quiet_close',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(chosen),))
-            for name in ("vi_core", "dashboard_preferences", "vi_voice"):
+            for name in ("vi_core", "dashboard_preferences", "vi_voice", "hidden_models", "session_start"):
                 if name not in data:
                     continue
                 try:
@@ -1420,9 +1422,12 @@ class StudioState:
                         clean = ear.voice_settings(data[name])
                     elif name == "vi_core":
                         clean = vi_context.core_settings(data[name])
-                    else:
+                    elif name == "hidden_models":
+                        clean = vi_context.hidden_models(data[name])
+                    else:       # partial updates keep the keys that were not sent
+                        merge = vi_context.session_start if name == "session_start" else vi_context.preferences
                         row = db.execute("SELECT value FROM settings WHERE key=?", (name,)).fetchone()
-                        clean = vi_context.preferences(data[name], vi_context.stored(row[0] if row else "", vi_context.preferences, {}))
+                        clean = merge(data[name], vi_context.stored(row[0] if row else "", merge, {}))
                 except (vi_context.Invalid, ValueError) as exc:
                     raise AppError(400, "invalid_" + name, str(exc)) from exc
                 db.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (name, json.dumps(clean, ensure_ascii=False)))
@@ -4468,7 +4473,7 @@ def main() -> None:
         try:from .vi_ops import Manager
         except ImportError:from vi_ops import Manager
         server.ops=Manager(default_data_dir(),server)
-        if os.environ.pop("VI_START_SERVICES","")=="1":server.ops.jobs("start")
+        server.ops.boot(os.environ.pop("VI_START_SERVICES","")=="1")
 
     print(f"{APP_TITLE} development server: http://127.0.0.1:{port}")
     print("Manual start only. Press Ctrl+C to stop.")

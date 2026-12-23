@@ -71,7 +71,7 @@ Say "Vi", then a command such as "open Spotify". Install once on the host:
 bash scripts/setup-ear.sh
 ```
 
-The launcher starts it with the other services ("Vosk"). The light in the status bar is green while Vi listens, red while it waits for the wake word and grey when stopped. Click it to stop or start listening. Wake words, stop words and custom phrases are in Settings → Vi Core → Voice commands. Spoken replies use Kokoro and transcription uses Open WebUI Whisper, so the vault must be unlocked. Commands use the same per-model permission as typed ones, and closing an application asks for a spoken yes.
+It starts listening by itself when Vi Studio opens or restarts. The Vi icon in the status bar shows a dot: green (`#62fbba`) at the top right while Vi listens for commands, violet (`#c562fb`) at the bottom left while it waits for the wake word, and no dot when stopped. The Vi logo at the top left of the window, and the animated one of the Vi widget, show the same dot; click either to start or stop listening, or use the Listening switch in Settings → Vi Core. Dragging the widget logo still resizes the widget. Wake words, stop words and custom phrases are in Settings → Vi Core → Voice commands. Spoken replies use Kokoro and transcription uses Open WebUI Whisper, so the vault must be unlocked. Commands use the same per-model permission as typed ones, and closing an application asks for a spoken yes.
 
 ### Voice commands and conversation
 
