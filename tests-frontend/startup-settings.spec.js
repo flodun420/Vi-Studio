@@ -54,6 +54,15 @@ test('Unchecked models are left out of the Assistant',async({page})=>{
  expect(errors).toEqual([]);
 });
 
+test('A hidden selection gives way to a shown model when the list loads late',async({page})=>{
+ await fake(page);await post(page,{selected_model:'beta',hidden_models:['beta']});
+ // Open WebUI answers after the settings are read.
+ await page.route('**/api/models',async route=>{await new Promise(done=>setTimeout(done,1500));return route.fulfill({json:{models}})});
+ await page.reload();await page.locator('[data-route=assistant]').click();
+ await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha','gamma']);
+ await expect(page.locator('#assistant-model')).toHaveValue('alpha');
+});
+
 test('Unchecked models are left out of the Game Master',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  page.on('dialog',d=>d.accept());
@@ -111,6 +120,18 @@ test('A session with the briefing off stays silent',async({page})=>{
  await page.waitForTimeout(2000);
  expect(asked.ear).toEqual([]);
  expect(asked.speech).toBe(0);
+});
+
+test('A reload tries the briefing again when the settings could not be read',async({page})=>{
+ const asked=await fake(page);await post(page,{session_start:{briefing:true}});
+ let down=true;
+ await page.route('**/api/settings',route=>down&&route.request().method()==='GET'?route.fulfill({status:503,json:{error:'Unavailable'}}):route.fallback());
+ await page.evaluate(()=>sessionStorage.clear());await page.reload();
+ await expect(page.locator('#vi-pocket')).toBeVisible();
+ await page.waitForTimeout(1500);
+ expect(asked.speech).toBe(0);
+ down=false;await page.reload();
+ await expect.poll(()=>asked.speech).toBe(1);
 });
 
 test('A browser that blocks sound reads the briefing at the first click',async({page})=>{

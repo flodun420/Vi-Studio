@@ -141,6 +141,7 @@ test('Settings → Vi Core switches listening and explains the dot',async({page}
  // Listening sits right under "When Vi Studio opens".
  await expect(page.locator('.session-start + .listening-settings')).toHaveCount(1);
  await expect(page.locator('.listening-settings')).toContainText('Wake words');
+ await expect(page.locator('.ear-settings')).toHaveCount(1);
  await expect(page.locator('.ear-settings').getByLabel('Wake words')).toHaveCount(0);
  await card.screenshot({path:'artifacts/settings-vi-dot.png'});
  expect(errors).toEqual([]);

@@ -24,7 +24,7 @@ async function health(){try{const h=await api("/api/health");viBackendOnline=h.o
 async function refreshModels(show=true){try{const result=await api("/api/models");state.models=result.models||[];if(state.model&&!state.models.some(m=>m.id===state.model)){state.models.unshift({id:state.model,name:`${state.model} (currently selected)`})}updateModelSelects();if(show)toast(`Model list refreshed · ${result.models.length} model${result.models.length===1?"":"s"} available.`);return result.models}catch(e){if(show)toast(e.message);throw e}}
 // Unchecked in Settings → Assistant: left out of the Assistant and Game Master lists only.
 function shownModels(){return state.models.filter(m=>!(state.hiddenModels||[]).includes(m.id))}
-function updateModelSelects(){if((state.hiddenModels||[]).includes(state.model))state.model=shownModels()[0]?.id||'';const select=$("#assistant-model");if(select){const old=state.model;const shown=shownModels();select.innerHTML=shown.length?shown.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join(""):'<option value="">No models available</option>';select.value=old;select.disabled=!shown.length}modelVisibilityList();$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
+function updateModelSelects(){if(state.models.length&&(state.hiddenModels||[]).includes(state.model))state.model=shownModels()[0]?.id||'';const select=$("#assistant-model");if(select){const old=state.model;const shown=shownModels();select.innerHTML=shown.length?shown.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join(""):'<option value="">No models available</option>';select.value=old;select.disabled=!shown.length}modelVisibilityList();$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 async function persistModel(){const select=$("#assistant-model");state.model=select.value;await api("/api/settings",{method:"POST",body:JSON.stringify({selected_model:state.model})});$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 function pageHead(kicker,title,description,action=""){return `<div class="page-heading"><div><span class="eyebrow">${kicker}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`}
 let disposeDashboard;
@@ -384,8 +384,8 @@ function sessionStartCard(){
 // Once per window: a reload keeps sessionStorage, so nothing is replayed.
 async function startSession(){
  if(sessionStorage.getItem('vi.session.started'))return;
- sessionStorage.setItem('vi.session.started','1');
  const {session_start:start}=await api('/api/settings');
+ sessionStorage.setItem('vi.session.started','1'); // only once read: a failed read is tried again on reload
  if(!start?.briefing)return;
  // Kokoro may still be starting with the other services.
  for(let tries=0;tries<30;tries++){

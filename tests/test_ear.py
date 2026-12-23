@@ -246,9 +246,10 @@ class LauncherTests(unittest.TestCase):
     def test_a_restart_starts_vi_ear_and_no_other_service(self):
         with tempfile.TemporaryDirectory() as temp:
             manager, ear = self.manager(temp)
-            with patch.object(manager, "change") as change:
+            with patch.object(manager, "change", wraps=manager.change) as change:
                 self.run_now(lambda: manager.boot(False))
             change.assert_called_once_with("Vosk", False)
+            ear.start.assert_called_once()
 
 
 if __name__ == "__main__":
