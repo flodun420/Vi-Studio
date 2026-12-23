@@ -62,3 +62,28 @@ The wrappers use the project-pinned Node runtime under `.tools/`. Backend and fr
 ## Game Master
 
 The Python service in `backend/gm_checks.py` resolves live checks, dice pools and counter-results; if it is unavailable, there is no JavaScript fallback. `web/gm-rules.js` remains for campaign UI helpers and regression comparison. See [Game Master 15.2](GM-15.2.md); older GM-14 documents are retained as version references. `backend/gm_rules.py` is a legacy pack reference.
+
+## Vi Ear (wake word)
+
+Say "Vi", then a command such as "open Spotify". Install once on the host:
+
+```bash
+bash scripts/setup-ear.sh
+```
+
+The launcher starts it with the other services ("Vosk"). The light in the status bar is green while Vi listens, red while it waits for the wake word and grey when stopped. Click it to stop or start listening. Wake words, stop words and custom phrases are in Settings → Vi Core → Voice commands. Spoken replies use Kokoro and transcription uses Open WebUI Whisper, so the vault must be unlocked. Commands use the same per-model permission as typed ones, and closing an application asks for a spoken yes.
+
+### Voice commands and conversation
+
+All commands, with their English and French phrases, are listed in Settings → Vi Core → Commands, where you can also add your own ("When I say" / "Vi does") and test a phrase. Writer folders, projects and documents, Assistant projects, campaigns and applications open by name ("open …", "ouvre …"). After a command, answer within the follow-up delay with another command or a question: a question starts a voice chat in Assistant or in the Vi widget. Say "stop" or "arrête" to end it. Studio must be open for page commands and for conversations; Quit, Restart, the terminal and deletions are not available by voice.
+
+Further commands, in English and French:
+
+- **Writer:** "open quick notes" / "ouvre mes notes", "open projects", "open world and files", "open trash". The singular "quick note" / "note rapide" opens the floating widget.
+- **Game Master:** "open game settings", "open saved campaigns", "new campaign", "new game in Star Wars", "open Cyberpunk setting", "continue my last campaign", "continue <campaign name>".
+- **Music:** "volume up", "volume down", "mute", "set volume to 40", "play <title>", "play album <name>", "play artist <name>", "play playlist <name>".
+- **Closing applications:** Settings → Assistant → Close without confirmation lists the applications Vi Bridge marks full control. By voice, "stop asking before closing Spotify" (confirmed once with yes) and "ask before closing Spotify". Model permissions and Bridge access levels still apply.
+
+Every phrase listed in Settings → Vi Core → Commands works spoken or typed: in the Dashboard field, the Assistant composer and the Vi widget, and during a voice chat. No model is needed to run one.
+
+Microphone detection is 30% more sensitive than the initial Vi Ear thresholds, for the wake word and for voice chat.

@@ -56,6 +56,7 @@
    }
   }catch(e){toast(e.message)}
  }
+ window.viOpenResult=openResult;
  function show(){if(dialog.open)return;dialog.showModal();input.focus();search()}
  dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();dialog.close()}});
  dialog.querySelector('header button').onclick=()=>dialog.close();

@@ -2095,3 +2095,23 @@ html,body{height:100%;margin:0}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Vi Ear light: green listening, red waiting for the wake word, grey stopped. */
+.vi-ear-light{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;background:none;border:0;border-radius:50%;cursor:pointer;flex:none}
+button.vi-ear-light i{display:block;width:10px;height:10px;border:0;border-radius:50%;background:#6b7489}
+button.vi-ear-light[data-ear="standby"] i{background:#ff5d6c;box-shadow:0 0 8px #ff5d6c}
+button.vi-ear-light[data-ear="listening"] i,button.vi-ear-light[data-ear="busy"] i{background:#3ddc84;box-shadow:0 0 10px #3ddc84}
+.vi-ear-light:focus-visible{outline:2px solid #6fd3ff;outline-offset:2px}
+.ear-settings{margin-top:16px}
+.ear-settings textarea{resize:vertical}
+.ear-settings h3{margin:18px 0 8px}
+.ear-settings details{margin:6px 0}.ear-settings summary{cursor:pointer;color:#cfe3f3}
+.ear-settings ul{list-style:none;margin:6px 0;padding:0}
+.ear-settings li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.ear-settings li small{display:block;color:var(--muted)}
+.ear-settings .ear-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.ear-settings .ear-row .field{flex:1;min-width:180px;margin:0}
+.ear-settings .ear-row select{width:100%;min-width:0}
+
+.quiet-close-list{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 12px}
+.quiet-close-list label{display:inline-flex;align-items:center;gap:6px}
