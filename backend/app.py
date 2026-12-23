@@ -2868,7 +2868,9 @@ def writer_call(state,d):
         db.execute('CREATE TABLE IF NOT EXISTS writer_nodes(id TEXT PRIMARY KEY,parent TEXT REFERENCES writer_nodes(id),name TEXT NOT NULL,kind TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS writer_location(note TEXT PRIMARY KEY REFERENCES writer_notes(id),node TEXT NOT NULL REFERENCES writer_nodes(id))')
         db.execute('CREATE INDEX IF NOT EXISTS writer_by_node ON writer_location(node)')
-        if op in ('universe','removeUniverse','noteFolder','removeNoteFolder','deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
+        # 'catalog' is here too: it stores the links it indexes, and SQLite refuses at once,
+        # without waiting, a reader that starts writing while another request holds the lock.
+        if op in ('catalog','universe','removeUniverse','noteFolder','removeNoteFolder','deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
         # Writer links: store names alongside the source revision, never rendered HTML.
         db.execute('CREATE TABLE IF NOT EXISTS writer_links(source TEXT PRIMARY KEY, rev INTEGER NOT NULL, names TEXT NOT NULL)')
         db.execute("""CREATE TRIGGER IF NOT EXISTS writer_links_drop AFTER DELETE ON writer_notes
