@@ -221,7 +221,6 @@
   #app.studio-shell #vi-dock #studio-power button {width:28px;min-width:28px;flex-basis:28px;height:28px}
 }
 .studio-shell .shell-context-action {display:none}
-#app.studio-shell:has(#notes [data-wact="save"]) #shell-writer-save,
 #app.studio-shell:has(#gm-root [data-act="new"]) #shell-gm-new {display:grid}
 #app.studio-shell:has(#new-chat:disabled) #shell-new-chat {opacity:.45;cursor:default}
 #app.studio-shell #vi-dock #vi-pocket [aria-label="Vi"] {color:var(--vi-violet)}
@@ -838,3 +837,6 @@
 #view .core-model-choice select {min-height:36px;min-width:0}
 #view .core-model-choice small {grid-column:2;font-weight:400;opacity:.75}
 @media (max-width:520px) {#view .core-model-choice {grid-template-columns:minmax(0,1fr)} #view .core-model-choice small {grid-column:1}}
+
+/* Writer has its own heading; the top bar stays clear. */
+#app.studio-shell:has(#notes) #page-title {display:none}

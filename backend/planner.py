@@ -83,7 +83,7 @@ def projects(db):
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='writer_nodes'").fetchone():
         has_bin = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='writer_bin'").fetchone()
         condition = ' AND id NOT IN (SELECT root FROM writer_bin)' if has_bin else ''
-        rows += [dict(id='writer:'+r['id'], name=r['name'], source='Writer') for r in db.execute('SELECT id,name FROM writer_nodes WHERE parent IS NULL'+condition+' ORDER BY name COLLATE NOCASE LIMIT 1000')]
+        rows += [dict(id='writer:'+r['id'], name=r['name'], source='Writer') for r in db.execute('SELECT id,name FROM writer_nodes WHERE parent IS NULL AND kind!=\'Universe\''+condition+' ORDER BY name COLLATE NOCASE LIMIT 1000')]
     return rows
 
 
