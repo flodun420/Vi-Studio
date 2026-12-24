@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {drag} from './drag.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -28,10 +29,10 @@ test('A project is dragged into a folder and back out in the sidebar',async({pag
  const meta=async()=>(await catalog(page)).nodes.find(n=>n.id===project).meta.universe;
  await openWriter(page);
  await expand(page,'projects');
- await treeItem(page,'Drift '+id).dragTo(treeItem(page,'Shelf '+id));
+ await drag(page,treeItem(page,'Drift '+id),treeItem(page,'Shelf '+id));
  await expect.poll(meta).toBe(folder);
  await expand(page,folder);
- await treeItem(page,'Drift '+id).dragTo(tree(page).locator('.writer-nav-link[data-wact=projects]'));
+ await drag(page,treeItem(page,'Drift '+id),tree(page).locator('.writer-nav-link[data-wact=projects]'));
  await expect.poll(meta).toBe('');
 });
 
@@ -43,9 +44,9 @@ test('Texts and folders are dragged between folders in the sidebar',async({page}
  await writer(page,{op:'new',node:from,title:'Text '+id});
  await openWriter(page);
  for(const node of ['projects',project,from])await expand(page,node);
- await treeItem(page,'Text '+id).dragTo(tree(page).locator('.tree-row [data-wid="'+to+'"]'));
+ await drag(page,treeItem(page,'Text '+id),tree(page).locator('.tree-row [data-wid="'+to+'"]'));
  await expect.poll(async()=>(await docByTitle(page,'Text '+id)).node).toBe(to);
- await treeItem(page,'Sub '+id).dragTo(tree(page).locator('.tree-row [data-wid="'+to+'"]'));
+ await drag(page,treeItem(page,'Sub '+id),tree(page).locator('.tree-row [data-wid="'+to+'"]'));
  await expect.poll(async()=>(await catalog(page)).nodes.find(n=>n.id===sub).parent).toBe(to);
 });
 
@@ -59,14 +60,14 @@ test('Quick Notes are sorted into folders',async({page})=>{
  await page.locator('#notes dialog button[type=submit]').click();
  await expect(page.locator('#notes h1')).toHaveText(name);
  await tree(page).locator('[data-wact=notes]').click();
- await page.locator('#wrows .witem',{hasText:title}).dragTo(page.locator('#wrows .witem',{hasText:name}));
+ await drag(page,page.locator('#wrows .witem',{hasText:title}),page.locator('#wrows .witem',{hasText:name}));
  await expect(page.locator('#wrows')).not.toContainText(title);
  await page.locator('#wrows button.line',{hasText:name}).click();
  await expect(page.locator('#wrows')).toContainText(title);
  const folder=(await catalog(page)).nodes.find(n=>n.name===name).id;
  expect((await docByTitle(page,title)).node).toBe(folder);
  await expand(page,'notes');await expand(page,folder);
- await treeItem(page,title).dragTo(tree(page).locator('.writer-nav-link[data-wact=notes]'));
+ await drag(page,treeItem(page,title),tree(page).locator('.writer-nav-link[data-wact=notes]'));
  await expect.poll(async()=>(await docByTitle(page,title)).node).toBe('');
  await tree(page).locator('[data-wact=notes]').click();
  await page.getByRole('button',{name:'Delete folder '+name}).click();

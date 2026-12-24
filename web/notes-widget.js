@@ -31,11 +31,12 @@ function mountViPresets(panel,msg){
    if(!target)throw Error('Section unavailable.');
    target.click();return 'Navigation requested.';
   }
-  if(command==='/note'||command==='/ask'){
-   const button=command==='/note'?$('#vi-pocket button[aria-label="Quick Note"]'):$('#vi-pocket button[aria-label="Vi"]');
+  if(command==='/note'){window.viShowQuickNote();return 'Quick Note is open.'}
+  if(command==='/ask'){
+   const button=$('#vi-pocket button[aria-label="Vi"]');
    if(!button)throw Error('Widget unavailable.');
    if(button.getAttribute('aria-expanded')!=='true')button.click();
-   return command==='/note'?'Quick Note is open.':'Vi is open.';
+   return 'Vi is open.';
   }
   if(command==='/save'||command==='/search'){
    const w=noteGuard?.root.isConnected?noteGuard:null;
@@ -61,21 +62,7 @@ function bindNotes(){
   quitButton.title='Quit Vi Studio';
   quitButton.setAttribute('aria-label','Quit Vi Studio');
   quitButton.onclick=()=>serviceUI.quit();
-  const restart=document.createElement('button');restart.id='vi-restart';restart.title='Reload Vi Studio · Shift+click to restart server';restart.setAttribute('aria-label',restart.title);restart.type='button';restart.innerHTML=iconSvg('regen');power.append(restart,quitButton);
-  restart.onclick=async event=>{
-   if(state.sending||talkMode||state.voiceMode!=='idle'||$('#message-input')?.value.trim()||window.viLinkedBusy?.()||window.quickBusy?.())return toast('Finish the request or save your draft first.');
-   if(noteGuard?.root.isConnected&&noteGuard.pending()&&(!await noteGuard.save()||noteGuard.pending()))return;
-   restart.disabled=true;
-   try{sessionStorage.setItem('studio.restore',state.route);if(!event.shiftKey){
-    const status=await api('/api/studio/reload',{method:'POST',body:'{}'});
-    viFx.log('Studio · Reload '+status.count+'/5'+(status.locked?' · Vault locked':''));
-    location.reload();return
-   }
-   viFx.log('Studio restart requested');const r=await api('/api/studio/restart',{method:'POST',body:'{}'});
-    for(let i=0;i<60;i++){await new Promise(done=>setTimeout(done,500));try{const info=await fetch('/api/build',{cache:'no-store'}).then(x=>x.json());if(info.instance&&info.instance!==r.instance){viFx.log('Studio restarted');location.reload();return}}catch{}}
-    throw Error('Restart timed out.')
-   }catch(e){sessionStorage.removeItem('studio.restore');viFx.log(e.message,true);toast(e.message);restart.disabled=false}
-  };
+  power.append(quitButton);
  }
  document.addEventListener('keydown',e=>{
   if(noteGuard?.root.isConnected&&(e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='x'&&(!(e.target instanceof Element)||!e.target.closest('input,textarea,[contenteditable=true]')||!(e.target.selectionStart!==e.target.selectionEnd))){
@@ -143,6 +130,7 @@ function bindNotes(){
 
  // Initialize shared widget state before binding or rendering any controls.
  let moving=false,widgetReady=false;
+ const noteSizers=new Set();
  let speechTicket=0,discardRecording=false,speechPending=false;
  let pendingController=null,widgetAudio=null,recorder=null,micStream=null,voiceBusy=false;
  const footer=chat.querySelector('footer');
@@ -176,7 +164,7 @@ function bindNotes(){
    const body=document.createElement('div');body.textContent=session.turns[i];
    const bar=document.createElement('div');bar.className='vi-message-actions';
    const add=(icon,title,fn)=>{const b=iconButton(icon,title,icon);b.onclick=fn;bar.append(b);return b};
-   add('copy','Copy message',b=>copyMessage(session.turns[i],b));
+   add('copy','Copy message',e=>copyMessage(session.turns[i],e.currentTarget));
    if(reply){
     const listen=add('listen','Listen',()=>playReply(session.turns[i],listen));
     listen.dataset.listen='true';
@@ -331,7 +319,7 @@ function bindNotes(){
   button.innerHTML=name?'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+noteIcons[name]+'</svg>':iconSvg(icon);
   return button;
  }
- // A vertical drawer unfolding at the pointer; resolves to 'here', 'window' or ''.
+ // A vertical drawer unfolding at the pointer; resolves to 'here', 'window', 'delete' or ''.
  function closeDrawer(host,value=''){
   const open=host.drawer;if(!open)return;
   host.drawer=null;document.removeEventListener('pointerdown',open.outside,true);open.element.remove();open.resolve(value);
@@ -341,7 +329,7 @@ function bindNotes(){
   const drawer=document.createElement('div'),text=document.createElement('p'),actions=document.createElement('div');
   drawer.className='note-drawer';drawer.setAttribute('role','group');drawer.setAttribute('aria-label','Open note');
   text.textContent=name;actions.className='note-drawer-actions';
-  for(const [label,value,cls] of [['Open here','here',''],['New window','window','accent'],['Cancel','','']]){
+  for(const [label,value,cls] of [['Open here','here',''],['New window','window','accent'],['Delete','delete','danger'],['Cancel','','']]){
    const button=document.createElement('button');button.type='button';button.className=cls;button.textContent=label;
    button.onclick=()=>closeDrawer(host,value);actions.append(button);
   }
@@ -356,6 +344,15 @@ function bindNotes(){
   const outside=event=>{if(!drawer.contains(event.target))closeDrawer(host)};
   document.addEventListener('pointerdown',outside,true);
   return new Promise(resolve=>host.drawer={element:drawer,resolve,outside});
+ }
+ const confirmTrash=name=>confirmAction('Move to Trash?',name+' can be restored from Writer Trash.');
+ async function trashNote(id){
+  const open=writer()?.context()===id;
+  if(open&&!await writer().save())throw Error('Save Writer first.');
+  const latest=await call('get',{id});
+  await call('trash',{id,rev:latest.note.rev});
+  toast('Moved to Trash.');
+  if(open)await writer()?.openSection('notes');else await writer()?.sync();
  }
  function createEditor(doc){
   const name=document.createElement('input'),field=document.createElement('textarea'),place=document.createElement('label'),select=document.createElement('select'),status=document.createElement('small'),bar=document.createElement('footer');
@@ -440,18 +437,11 @@ function bindNotes(){
   folder.onclick=()=>{if(select.disabled)return;openWriterFolder(entry.node,status,()=>entry.host?.primary&&closeWindow(box,quick))};
   store.onclick=async()=>{if(!entry.id)entry.dirty=true;if(await persist())toast('Note saved.')};
   remove.onclick=async()=>{
-   if(!await confirmAction('Move to Trash?',label()+' can be restored from Writer Trash.'))return;
+   if(!await confirmTrash(label()))return;
    clearTimeout(timer);if(job)await job;
    const host=entry.host;
    try{
-    if(entry.id){
-     const open=writer()?.context()===entry.id;
-     if(open&&!await writer().save())throw Error('Save Writer first.');
-     const latest=await call('get',{id:entry.id});
-     await call('trash',{id:entry.id,rev:latest.note.rev});
-     toast('Moved to Trash.');
-     if(open)await writer()?.openSection('notes');else await writer()?.sync();
-    }
+    if(entry.id)await trashNote(entry.id);
     entry.drop();host.discard();
    }catch(e){status.textContent=e.message}
   };
@@ -480,11 +470,11 @@ function bindNotes(){
      const name=d.title||'Untitled',where=path.join(' / ')||'Main Quick Notes';
      if(!(name+' '+where).toLowerCase().includes(search.value.trim().toLowerCase()))continue;
      const btn=document.createElement('button'),hint=document.createElement('small');
-     btn.type='button';btn.textContent=name;hint.textContent=where;btn.append(hint);list.append(btn);
+     btn.type='button';btn.textContent=name;paintColor(btn,d.color);hint.textContent=where;btn.append(hint);list.append(btn);
      btn.onclick=event=>{
       // A keyboard activation has no pointer, so anchor to the note instead.
       const row=btn.getBoundingClientRect();
-      pickNote(d.id,name,host,event.detail?{x:event.clientX,y:event.clientY}:{x:row.left+24,y:row.bottom});
+      pickNote(d.id,name,host,event.detail?{x:event.clientX,y:event.clientY}:{x:row.left+24,y:row.bottom},()=>{d.deleted=true;search.oninput();search.focus()});
      };
     }
     if(!list.children.length)list.textContent='No notes found.';
@@ -492,11 +482,15 @@ function bindNotes(){
    search.oninput();slot.replaceChildren(search,list);search.focus();
   }catch(e){if(ticket===host.ticket)slot.textContent=e.message}
  }
- async function pickNote(id,name,host,at){
+ async function pickNote(id,name,host,at,removed){
   const open=noteWindows.get(id);
   if(open)return open.host.reveal();
   const choice=await chooseTarget(host,name,at);
   if(!choice||noteWindows.has(id))return;
+  if(choice==='delete'){
+   try{if(await confirmTrash(name)){await trashNote(id);removed()}}catch(e){toast(e.message)}
+   return;
+  }
   if(choice==='window'){
    await openPocketDoc(id);
    // The window that was asked stays on what it was showing.
@@ -522,9 +516,9 @@ function bindNotes(){
   const host={panel,heading,slot,entry:null,primary:false,listing:false};
   const listMode=on=>{host.listing=on;forward.disabled=on;iconButtonLabel(notes,on?'edit':'notes',on?'Back to note':'My notes')};
   host.showEditor=()=>{closeDrawer(host);host.ticket=++readTicket;listMode(false);slot.replaceChildren(...host.entry.parts)};
-  host.close=()=>{closeDrawer(host);workspacePanelStack.release(panel);panel.remove()};
+  host.close=()=>{closeDrawer(host);workspacePanelStack.release(panel);panel.remove();stowed.delete(panel);dockState()};
   host.discard=host.close;
-  host.reveal=()=>{host.controls.raise();host.showEditor();host.entry.field.focus()};
+  host.reveal=()=>{panel.hidden=false;stowed.delete(panel);dockState();host.controls.clamp();host.controls.raise();host.showEditor();host.entry.field.focus()};
   notes.onclick=()=>{if(host.listing)return host.showEditor();listMode(true);showNoteList(host)};
   add.onclick=()=>openNoteWindow(null);
   forward.onclick=()=>host.entry.continue();
@@ -540,7 +534,7 @@ function bindNotes(){
   host.panel.style.top=Math.max(4,innerHeight-height-52-step)+'px';
   host.panel.style.right=host.panel.style.bottom='auto';
   host.panel.addEventListener('pointerdown',()=>controls.raise());
-  host.controls=controls;controls.raise();
+  host.controls=controls;controls.raise();dockState();
  }
  function openNoteWindow(doc){
   const existing=doc&&noteWindows.get(doc.note.id);
@@ -572,7 +566,7 @@ function bindNotes(){
  primary.showEditor=()=>{primary.ticket=++readTicket;primaryView('note');library.replaceChildren(...primary.entry.parts)};
  primary.showDraft=()=>{primary.ticket=++readTicket;primaryView('draft');places();body.focus()};
  primary.close=primary.discard=()=>primary.showDraft();
- primary.reveal=()=>{if(box.hidden)quick.click();noteWindow.raise();primary.showEditor();primary.entry.field.focus()};
+ primary.reveal=()=>{if(box.hidden)showMain();noteWindow.raise();primary.showEditor();primary.entry.field.focus()};
  browse.onclick=async()=>{
   if(!primary.listing){primaryView('list');return showNoteList(primary)}
   if(primary.entry&&!await primary.entry.release())return;
@@ -586,7 +580,25 @@ function bindNotes(){
   controls.restoreSize();controls.clamp();controls.raise();
   prepare();focus.focus();
  }
- quick.onclick=()=>toggleWindow(box,quick,noteWindow,body,places);
+ // The dock icon hides every open note window, then brings the same ones back where they were.
+ const stowed=new Set(),noteWindowsShown=()=>[box,...document.querySelectorAll('.pocket-note')].filter(panel=>!panel.hidden);
+ function dockState(){quick.setAttribute('aria-expanded',String(noteWindowsShown().length>0))}
+ function showMain(){stowed.delete(box);if(box.hidden)toggleWindow(box,quick,noteWindow,body,places)}
+ function restoreNotes(){
+  const back=[...stowed].filter(panel=>panel.isConnected);stowed.clear();
+  for(const panel of back)panel.hidden=false;
+  // A window resized while they were hidden may have left some outside.
+  for(const panel of back)(panel===box?noteWindow:[...noteWindows.values()].find(entry=>entry.host?.panel===panel)?.host.controls)?.clamp();
+  dockState();return back.length;
+ }
+ quick.onclick=()=>{
+  const shown=noteWindowsShown();
+  if(!shown.length){if(!restoreNotes())showMain();return}
+  closeDrawer(primary);for(const entry of noteWindows.values())if(entry.host)closeDrawer(entry.host);
+  for(const panel of shown){panel.hidden=true;stowed.add(panel)}
+  dockState();
+ };
+ window.viShowQuickNote=()=>{restoreNotes();showMain()};
  vi.onclick=()=>toggleWindow(askBox,vi,askWindow,msg,()=>{sync();models()});
  window.viWatcherAsk=async prompt=>{
   if(askBox.hidden){askBox.hidden=false;vi.setAttribute('aria-expanded','true');sync();askWindow.restoreSize();askWindow.clamp();askWindow.raise()}
@@ -604,7 +616,7 @@ function bindNotes(){
    stopConversation();speechTicket++;speechPending=false;stopVoice();
    if(recorder?.state==='recording'){discardRecording=true;recorder.stop()}
   }
-  panel.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.focus();
+  panel.hidden=true;trigger.setAttribute('aria-expanded','false');if(panel===box)dockState();trigger.focus();
  }
  for(const [panel,trigger] of [[box,quick],[askBox,vi]]){
   panel.querySelector('header button[aria-label="Minimize"]').onclick=()=>closeWindow(panel,trigger);
@@ -985,7 +997,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
  if(mode==='vi'){head.classList.add('studio-vi-head');grip.tabIndex=0;grip.setAttribute('role','button');head.prepend(grip);box.querySelector('.presence b').remove()}
  else{grip.type='button';grip.className='pocket-resize';grip.innerHTML=iconSvg('quick')}
  // The Vi logo is named by Vi Ear: it is the listening switch as well as the grip.
- if(mode!=='vi'){grip.title='Resize (drag or use arrow keys)';grip.setAttribute('aria-label','Resize panel')}
+ if(mode!=='vi'){grip.title='Resize (drag or use arrow keys) · Hold Shift to resize every Quick Note window';grip.setAttribute('aria-label','Resize panel')}
  head.prepend(grip);grip.ondblclick=()=>{localStorage.removeItem(sizeKey());restoreSize();clamp()};
  const sizeKey=()=> 'vi.pocket.size.'+mode;
  let drag,resize;
@@ -1012,20 +1024,27 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
  }
  grip.onpointerdown=e=>{
   if(e.button!==0)return;
-  const r=box.getBoundingClientRect();
-  resize={x:e.clientX,y:e.clientY,width:r.width,height:r.height,right:r.right,bottom:r.bottom};
+  resize={x:e.clientX,y:e.clientY,all:together(e)};for(const one of resize.all)one.start();
   grip.setPointerCapture(e.pointerId);e.preventDefault();
  };
  grip.onpointermove=e=>{
-  if(resize)resizeFromCorner(resize.width+resize.x-e.clientX,resize.height+resize.y-e.clientY,resize.right,resize.bottom);
+  if(resize)for(const one of resize.all)one.by(resize.x-e.clientX,resize.y-e.clientY);
  };
  grip.onlostpointercapture=()=>{if(resize&&mode)rememberSize();resize=null};
+ // With Shift, every visible note window is resized or moved by the same amount.
+ let from;
+ const sizer={box,start(){from=box.getBoundingClientRect()},by(dx,dy){resizeFromCorner(from.width+dx,from.height+dy,from.right,from.bottom)},
+  at(){return from},to(dx,dy){clamp(from.left+dx,from.top+dy)}};
+ if(mode==='note')noteSizers.add(sizer);
+ function together(e){
+  if(!e.shiftKey||mode!=='note')return [sizer];
+  for(const one of noteSizers)if(!one.box.isConnected)noteSizers.delete(one);
+  return [...noteSizers].filter(one=>!one.box.hidden);
+ }
  grip.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
   e.preventDefault();
-  const r=box.getBoundingClientRect();
-  resizeFromCorner(r.width+(e.key==='ArrowLeft'?16:e.key==='ArrowRight'?-16:0),
-   r.height+(e.key==='ArrowUp'?16:e.key==='ArrowDown'?-16:0),r.right,r.bottom);
+  for(const one of together(e)){one.start();one.by(e.key==='ArrowLeft'?16:e.key==='ArrowRight'?-16:0,e.key==='ArrowUp'?16:e.key==='ArrowDown'?-16:0)}
   rememberSize();
  };
  function clamp(x,y){
@@ -1035,8 +1054,16 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
   box.style.top=Math.max(4,Math.min(y??r.top,innerHeight-r.height-46))+'px';
   box.style.bottom=box.style.right='auto'
  }
- head.onpointerdown=e=>{if(e.target.closest('button,.mini-vi'))return;const r=box.getBoundingClientRect();drag=[e.clientX-r.left,e.clientY-r.top];head.setPointerCapture(e.pointerId)};
- head.onpointermove=e=>{if(drag)clamp(e.clientX-drag[0],e.clientY-drag[1])};
+ head.onpointerdown=e=>{if(e.target.closest('button,.mini-vi'))return;drag={x:e.clientX,y:e.clientY,all:together(e)};for(const one of drag.all)one.start();head.setPointerCapture(e.pointerId)};
+ head.onpointermove=e=>{
+  if(!drag)return;
+  // The group stops together at the edges, so the windows keep their arrangement.
+  const rects=drag.all.map(one=>one.at()),within=(value,low,high)=>Math.max(Math.min(0,low),Math.min(value,Math.max(0,high)));
+  const dx=within(e.clientX-drag.x,Math.max(...rects.map(r=>4-r.left)),Math.min(...rects.map(r=>innerWidth-r.width-4-r.left)));
+  const dy=within(e.clientY-drag.y,Math.max(...rects.map(r=>4-r.top)),Math.min(...rects.map(r=>innerHeight-r.height-46-r.top)));
+  for(const one of drag.all)one.to(dx,dy);
+ };
+ if(mode==='note')head.title='Drag to move · Hold Shift to move every Quick Note window';
  head.onlostpointercapture=()=>{drag=null;try{localStorage.setItem(sizeKey()+'.position',JSON.stringify([box.offsetLeft,box.offsetTop]))}catch{}};
  function raise(){
   workspacePanelStack.raise(box);

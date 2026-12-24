@@ -29,19 +29,14 @@
   backdrop-filter:none;
   z-index:4;
 }
-.studio-shell .shell-header .brand {
-  width:36px;height:36px;padding:4px;
-  display:grid;place-items:center;justify-self:start;
-}
-.studio-shell .shell-header .brand svg {width:27px;height:27px}
 #app.studio-shell #primary-nav {
+  grid-column:2;
   display:flex;
   align-items:center;
   justify-content:center;
   gap:6px;
 }
-#app.studio-shell #primary-nav .nav-item,
-#app.studio-shell #vi-settings {
+#app.studio-shell #primary-nav .nav-item {
   display:grid;
   place-items:center;
   width:40px;height:36px;
@@ -55,16 +50,13 @@
   flex:none;
 }
 #app.studio-shell .nav-text {display:none}
-#app.studio-shell #primary-nav .nav-item svg,
-#app.studio-shell #vi-settings svg {width:20px;height:20px}
+#app.studio-shell #primary-nav .nav-item svg {width:20px;height:20px}
 #app.studio-shell #primary-nav .nav-item [data-icon] {width:auto;height:auto}
-#app.studio-shell #primary-nav .nav-item:hover,
-#app.studio-shell #vi-settings:hover {
+#app.studio-shell #primary-nav .nav-item:hover {
   color:var(--vi-text);
   background:var(--vi-surface-raised);
 }
-#app.studio-shell #primary-nav .nav-item[aria-current=page],
-#app.studio-shell #vi-settings[aria-current=page] {
+#app.studio-shell #primary-nav .nav-item[aria-current=page] {
   color:var(--vi-accent);
   border-color:#355462;
   background:#18333c;
@@ -78,15 +70,11 @@
   border-radius:2px;
 }
 .studio-shell .topbar-actions {
+  grid-column:3;
   display:flex;
   justify-content:flex-end;
   gap:6px;
   min-width:0;
-}
-.studio-shell #page-title {
-  color:var(--vi-muted);
-  font-size:12px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .studio-shell .shell-icon {
   display:grid;
@@ -183,10 +171,8 @@
 #app.studio-shell #vi-dock #vi-pocket #workspace-release[data-pressure=critical] {color:var(--vi-error)}
 #app.studio-shell #vi-dock #vi-pocket #workspace-release[data-pressure=medium] {color:#ffb15e}
 #app.studio-shell #vi-dock #studio-power {
-  display:flex;gap:2px;
-  border-left:1px solid var(--vi-border);padding-left:5px;
+  display:flex;gap:2px;flex:none;
 }
-#app.studio-shell #vi-dock #studio-power #vi-restart {color:var(--vi-muted)!important;background:transparent!important;border-color:transparent!important}
 #app.studio-shell #vi-dock #studio-power button svg {width:17px;height:17px}
 #app.studio-shell #studio-clock {font-variant-numeric:tabular-nums;font-size:11px;gap:6px;color:var(--vi-muted)}
 #app.studio-shell #vi-dock #wt-detail.workspace-watcher {bottom:calc(var(--dock-height) + 10px);background:var(--vi-surface-raised)}
@@ -208,20 +194,16 @@
   #app.studio-shell #vi-dock {padding:0 8px}
 }
 @media(max-width:520px) {
-  #app.studio-shell:not([hidden]) {--shell-height:80px}
   #app.studio-shell>.workspace:has(#main-content)>.shell-header {
-    grid-template-columns:1fr 1fr;grid-template-rows:36px 38px;gap:0;padding:0 10px;
+    grid-template-columns:auto minmax(0,1fr);gap:6px;padding:0 10px;
   }
-  .studio-shell .shell-header .brand {grid-column:1;grid-row:1}
-  .studio-shell .topbar-actions {grid-column:2;grid-row:1}
-  #app.studio-shell #primary-nav {grid-column:1/-1;grid-row:2}
-  #app.studio-shell #primary-nav .nav-item[aria-current=page]::after {bottom:0}
+  .studio-shell .topbar-actions {grid-column:2}
+  #app.studio-shell #primary-nav {grid-column:1}
   #app.studio-shell #studio-clock {font-size:10px}
   #app.studio-shell #vi-dock #vi-pocket button,
   #app.studio-shell #vi-dock #studio-power button {width:28px;min-width:28px;flex-basis:28px;height:28px}
 }
 .studio-shell .shell-context-action {display:none}
-#app.studio-shell:has(#gm-root [data-act="new"]) #shell-gm-new {display:grid}
 #app.studio-shell:has(#new-chat:disabled) #shell-new-chat {opacity:.45;cursor:default}
 #app.studio-shell #vi-dock #vi-pocket [aria-label="Vi"] {color:var(--vi-violet)}
 /* Minimal mode keeps the two primary metrics. Standard mode can show memory. */
@@ -263,7 +245,7 @@
 :is(#vx-face,.mini-vi)[data-mode="offline"] :is(.vi-orbit-point,.vi-rings) {animation:none}
 
 /* Assistant and companion */
-#app:has(#assistant-layout) #page-title,#app #shell-new-chat,
+#app #shell-new-chat,
 #app .chat-head #vi-history span,#app .chat-head #vi-history::after {display:none}
 #app .chat-head #vi-history:not([hidden]) {display:inline-flex;justify-content:center;padding:0;width:34px;height:34px;flex:none}
 #app .chat-head #vi-history svg {display:block}
@@ -283,6 +265,21 @@
 
 #app #vx-face:not(.vx-small) #vx-state {position:absolute;left:50%;top:auto;bottom:2px;transform:translateX(-50%);align-self:auto;margin:0;white-space:nowrap;z-index:3}
 
+/* The logo keeps the left corner of the conversation; messages run beside it when there is room. */
+#app #assistant-layout .chat-panel #vx-face:not(.vx-small) {
+ --face:clamp(120px,18dvh,190px);width:var(--face);height:calc(var(--face) + 26px);align-self:flex-start;background:none
+}
+#app #assistant-layout .chat-panel #vx-face:not(.vx-small)>svg {
+ inset:0 auto auto 50%;margin:0;width:calc(var(--face) * 480 / 260);max-width:none;height:var(--face);transform:translateX(-50%)
+}
+#app #assistant-layout .chat-panel #vx-face.vx-small {justify-content:flex-start}
+@media(min-height:566px) and (min-width:761px) {
+ @container(min-width:640px) {
+  #app #assistant-layout .chat-panel #vx-face:not(.vx-small) {margin-bottom:calc(-26px - var(--face))}
+  #app #assistant-layout .chat-panel #vx-face:not(.vx-small)+#chat-messages {padding-left:calc(clamp(120px,18dvh,190px) + 14px)}
+ }
+}
+
 /* Writer 1.5 — compact navigation, library and document workspace. */
 #app #main-content:has(#notes) {padding:16px clamp(12px,1.4vw,24px)}
 #app #view:has(#notes) {max-width:none;width:100%;margin:0}
@@ -293,11 +290,6 @@
 #notes button:focus-visible,#notes :is(input,textarea,select,summary):focus-visible {outline:2px solid var(--vi-accent);outline-offset:2px}
 #notes h1 {font-size:clamp(22px,2vw,29px);font-weight:620;letter-spacing:-.025em}
 #notes h2 {font-size:14px;font-weight:600;letter-spacing:.01em;color:var(--vi-text)}
-#notes .writer-labeled {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 12px;white-space:nowrap}
-#notes .writer-labeled svg {flex:none;width:16px;height:16px}
-#notes .writer-labeled.main {color:#baf1ed;background:#16353d;border-color:#37626a}
-#notes .writer-labeled.main:hover {color:#e4fffc;background:#204953;border-color:#78dedb}
-#notes .writer-labeled.writer-save {color:#0a1526!important}
 #notes .wtree {background:#0e1823;border:1px solid #263948;border-radius:10px;padding:8px;top:0;gap:7px;cursor:default;min-height:0;
  max-height:calc(100dvh - var(--shell-height,54px) - var(--dock-height,44px) - 32px);font-size:13px}
 #notes .wtree .writer-tree-head {justify-content:space-between;padding:1px 3px 7px;border-bottom:1px solid #263948;gap:6px;flex:none}
@@ -342,7 +334,6 @@
 #notes .writer-resume-icon svg,#notes .writer-tile-icon svg {width:22px;height:22px;margin:0;color:inherit}
 #notes .writer-resume-name {display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
 #notes .writer-resume-name strong {font-size:17px;font-weight:600}
-#notes .writer-resume-action {display:flex;align-items:center;gap:7px;flex:none;font-size:12px;color:#aee6e3}
 #notes .writer-blank {border:1px dashed #304454;border-radius:9px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#101b27;color:var(--vi-muted);min-height:80px}
 #notes .writer-blank p {margin:0}
 #notes .hub .tiles {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
@@ -391,7 +382,13 @@
 #notes .trashline {padding:11px 6px;margin:0;gap:8px;border-bottom:1px solid #263747}
 #notes .trashline b {font-size:14px;font-weight:550}
 #notes .trashline small {font-size:12px;color:var(--vi-muted)}
-#notes .danger {color:#e9a1aa;border-color:#633f49;background:#2b202b}
+/* Quiet action icons: the color comes with the pointer or the keyboard. */
+#notes button.action-icon:not(.main,[aria-pressed=true]) {color:#a9c5d5;background:transparent;border-color:#304454}
+#notes button.action-icon:not(.danger):is(:hover,:focus-visible):enabled {color:#b9fff5;background:#1a333d;border-color:#6ec8c7}
+#notes a.action-icon {color:#a9c5d5;border:1px solid #304454;border-radius:7px}
+#notes a.action-icon:is(:hover,:focus-visible) {color:#b9fff5;background:#1a333d;border-color:#6ec8c7}
+#notes button.danger:is(:hover,:focus-visible):enabled {color:#ffc3c8;background:#3a2430;border-color:#9a5562}
+#notes button.action-icon[aria-pressed=true] {color:#b4f0e9;background:#19353e;border-color:#579a9e}
 
 /* The editor keeps its original textarea, formatting controls and auxiliary panes. */
 #notes .desk {height:calc(100dvh - var(--shell-height,54px) - var(--dock-height,44px) - 70px);min-height:490px;gap:14px}
@@ -475,8 +472,6 @@
  #notes .witem .line small {grid-column:2}
  #notes .witem .line .writer-row-icon {display:grid}
  #notes .witem .line .writer-row-arrow {display:none}
- #notes .writer-resume-action {font-size:0}
- #notes .writer-resume-action svg {width:16px;height:16px}
  #notes .writer-resume {padding:12px}
  #notes .writer-resume-name strong {font-size:15px}
  #notes .hub .tiles button {min-height:72px;padding:10px;gap:9px}
@@ -491,7 +486,6 @@
 }
 @media (max-width:440px) {
  #notes .hub .tiles {grid-template-columns:minmax(0,1fr)}
- #notes .writer-hub-head .writer-labeled {flex:1 1 auto}
  #notes .desk>article {padding:9px}
 }
 @media (prefers-reduced-motion:reduce) {#notes button {transition:none!important}}
@@ -510,7 +504,8 @@
 #gm-root .gm-btn svg {flex:none;width:15px;height:15px}
 #gm-root .gm-btn:not(:disabled):hover {border-color:#69c4c6;background:#1a303d;color:#e5f7f6}
 #gm-root .gm-btn.primary,#gm-root .gm-btn[data-act=new],#gm-root .gm-btn[data-act=begin],#gm-root .gm-btn[data-act=create] {background:#9be5e5!important;border-color:#9be5e5!important;color:#10212c!important;font-weight:600}
-#gm-root .gm-btn[aria-pressed=true] {border-color:#4b8188;background:#18333d;color:#a8e8e5}
+/* app.css outlines every button with !important, so the selected look needs it too. */
+#gm-root .gm-btn[aria-pressed=true] {border-color:#71e6e2!important;background:#1d4d57!important;color:#b9fff5!important;box-shadow:inset 0 0 0 1px #71e6e266}
 #gm-root .gm-btn:disabled {opacity:.45;cursor:not-allowed}
 #gm-root .gm-btn:focus-visible,#gm-root summary:focus-visible,#gm-root button:focus-visible {outline:2px solid var(--vi-accent);outline-offset:2px}
 #gm-root :is(input,textarea,select) {border:1px solid #2e4354;border-radius:6px;background:#0e1925;color:var(--vi-text);padding:7px 9px;min-width:0}
@@ -574,10 +569,7 @@
 #gm-root .gm-session-name {flex:1;min-width:0}
 #gm-root .gm-session-name h1 {font-size:21px;overflow-wrap:anywhere}
 #gm-root .gm-session-name small {color:var(--vi-muted)}
-#gm-root .gm-companion {display:flex;align-items:center;gap:4px;border:1px solid #30455a;border-radius:7px;background:#142331;padding:2px 11px 2px 4px;color:#bdd2e6;font:inherit;cursor:pointer}
-#gm-root .gm-companion .mini-vi {height:42px;width:42px;display:grid;place-items:center;background:none;border:0;margin:0}
-#gm-root .gm-companion:hover {border-color:var(--vi-accent)}
-#gm-root .gm-tabs {margin:0;gap:6px;justify-content:flex-start;padding:0}
+#gm-root .gm-tabs {margin:0;gap:6px;justify-content:center;padding:0}
 #gm-root .gm-tabs .gm-btn {min-height:30px;font-size:12px}
 #gm-root[data-gm-view=play] {max-width:100%;width:100%;gap:10px}
 #gm-root[data-gm-view=play] .gm-session.gm-arranged-grid {
@@ -599,7 +591,7 @@
 #gm-root .gm-panel-body[hidden] {display:none!important}
 #gm-root .gm-panel-body :is(p,h4) {margin:3px 0;line-height:1.5;font-size:12px}
 #gm-root .gm-panel-body h4 {color:#b4cad8;font-weight:600;margin-top:8px}
-#gm-root .gm-panel-body .sw-face {width:min(100%,150px);margin:0 auto 6px}
+#gm-root .gm-panel-body .sw-face {width:min(100%,420px);margin:0 auto 6px}
 #gm-root .gm-panel-body .gm-stat {margin-top:5px;line-height:1.35}
 #gm-root .gm-panel-body .sw-stats>div {padding:5px 0;gap:5px}
 #gm-root .gm-panel-body .sw-stats span {text-transform:none;letter-spacing:0;font-size:12px;color:#abbfd0}
@@ -658,7 +650,6 @@
  #gm-root .gm-campaign-copy {flex:1 1 65%}
  #gm-root .gm-campaign-grid .gm-row {margin-left:auto}
  #gm-root .gm-session-head .gm-session-name {flex:1 1 58%;order:1}
- #gm-root .gm-session-head .gm-companion {margin-left:auto}
  #gm-root[data-gm-view=play] .gm-session.gm-arranged-grid {grid-template-columns:minmax(0,1fr);grid-template-areas:"story" "journal" "panel"}
  #gm-root[data-gm-view=play] .gm-session.gm-no-character {grid-template-areas:"story" "panel"}
  #gm-root[data-gm-view=play] .gm-session.gm-no-world {grid-template-areas:"story" "journal"}
@@ -681,10 +672,8 @@
 #gm-root .gm-settings-menu[open]>summary {border-color:#69c4c6;color:#a8e8e5}
 #gm-root .gm-settings-menu[open]>.gm-launch {position:absolute;right:0;top:calc(100% + 8px);width:min(360px,calc(100vw - 32px));z-index:10;box-shadow:0 10px 24px #0006}
 #gm-root .gm-game-files {flex-wrap:wrap}
-#app.studio-shell #vi-dock #studio-power #vi-quit {color:#ff7587!important;background:#401e2a!important;border-color:#91384c!important}
-#app.studio-shell #vi-dock #studio-power #vi-restart {color:#f4c95f!important;background:#493719!important;border-color:#a47b28!important}
-#app.studio-shell #vi-dock #studio-power #vi-quit:hover {background:#662737!important}
-#app.studio-shell #vi-dock #studio-power #vi-restart:hover {background:#604820!important}
+#app.studio-shell #vi-dock #studio-power #vi-quit {color:#ff7587!important;background:transparent!important;border-color:transparent!important}
+#app.studio-shell #vi-dock #studio-power #vi-quit:is(:hover,:focus-visible) {color:#ffdce2!important;background:#662737!important;border-color:#91384c!important}
 
 /* Settings and floating surfaces */
 #view:has(.settings-group) {max-width:1320px}
@@ -777,13 +766,18 @@
 /* Consistent dashboard composer controls */
 .dashboard-compose{gap:8px;align-items:center}
 .dashboard-compose .button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;border-radius:8px;line-height:1;flex:0 0 auto}
-.dashboard-compose [data-dash-action]:not([data-dash-action="vi-web"]){width:40px;padding:0}
+.dashboard-compose :is(.composer-start,.composer-actions){display:contents}
+.dashboard-compose .button:not(#vi-web,[type=submit]){width:40px;padding:0;margin:0}
+/* The recorder takes the place of the message bar until it is sent or cancelled. */
+.dashboard-compose.voice-recording{display:none}
+.daily-dashboard>.voice-panel{width:min(1200px,100%);max-height:none;box-sizing:border-box;margin:0 auto 12px}
+#voice-transcript-wrap[hidden]{display:none}
 .dashboard-compose .button svg{width:18px;height:18px;flex:none}
 .dashboard-compose textarea{height:40px;min-height:40px;box-sizing:border-box;padding:9px 10px;border:1px solid #2c4657;border-radius:8px;line-height:20px}
 
 /* Dashboard composer offset at CSS reference resolution */
-.dashboard-compose{position:relative;top:-76px}
-@media(max-height:650px),(max-width:760px){.dashboard-compose{top:0}}
+.daily-dashboard>:is(.dashboard-compose,.voice-panel){position:relative;top:-76px}
+@media(max-height:650px),(max-width:760px){.daily-dashboard>:is(.dashboard-compose,.voice-panel){top:0}}
 .daily-head{z-index:3;pointer-events:none}
 .daily-head button,.daily-head .dashboard-options{pointer-events:auto}
 .daily-column{min-width:0;align-content:start}
@@ -803,7 +797,7 @@
 .dw-line details label{margin:8px 0}
 .dw-line button:disabled{opacity:.35;cursor:default}
 .dw-line details button{margin-right:15px}
-.daily-dashboard:has(.daily-column .daily-widget:nth-child(3):not([hidden])) .dashboard-compose{top:0}
+.daily-dashboard:has(.daily-column .daily-widget:nth-child(3):not([hidden]))>:is(.dashboard-compose,.voice-panel){top:0}
 
 /* LouLou Tracker — local personal journal */
 .lou-dialog{width:min(920px,94vw);max-height:88dvh;overflow:auto;background:#101b28;color:#dce7f1;border:1px solid #344d60;border-radius:16px;padding:0;box-shadow:0 24px 80px #0009}
@@ -861,7 +855,11 @@
 #view .core-model-choice small {grid-column:2;font-weight:400;opacity:.75}
 @media (max-width:520px) {#view .core-model-choice {grid-template-columns:minmax(0,1fr)} #view .core-model-choice small {grid-column:1}}
 
-/* Writer has its own heading; the top bar stays clear. */
-#app.studio-shell:has(#notes) #page-title {display:none}
+/* Writer: Export and History are icons. The real list lies, invisible, over the Export icon. */
+#notes .writer-actions :is(.writer-export,#whistoryButton) {position:relative;display:grid;place-items:center;flex:none;box-sizing:border-box;width:32px;height:32px;padding:0;border:1px solid #304454;border-radius:6px;background:transparent;color:#a9c5d5}
+#notes .writer-actions :is(.writer-export,#whistoryButton):is(:hover,:focus-within,:focus-visible) {border-color:#6ec8c7;color:var(--vi-accent);background:#1a333d}
+#notes .writer-actions .writer-export:focus-within {outline:2px solid var(--vi-accent);outline-offset:2px}
+#notes .writer-actions :is(.writer-export,#whistoryButton) svg {width:16px;height:16px}
+#notes .writer-actions .writer-export #wformat {position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}
 
 #notes .drop-target {outline:2px dashed #78dedb;outline-offset:-2px;background:#16353d}

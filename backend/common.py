@@ -1,5 +1,6 @@
 """What the backend modules share: service addresses, errors, the clock and the local Ollama call."""
 import json
+import re
 from datetime import datetime, timezone
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -27,6 +28,13 @@ class ModelSwitchRequired(AppError):
     def __init__(self):
         super().__init__(409, "model_switch_confirmation_required",
                          "This conversation belongs to another model. Confirm before sending its history to the selected model.")
+
+
+def clean_color(value) -> str:
+    """A color the person picked, as #rrggbb, or '' for none. It ends up in a style attribute."""
+    if not isinstance(value, str) or value and not re.fullmatch(r"#[0-9a-f]{6}", value):
+        raise AppError(400, "invalid_color", "Choose a color from the list.")
+    return value
 
 
 def now_iso() -> str:

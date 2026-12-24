@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {drag} from './drag.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -18,7 +19,7 @@ test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('
 
 test('Writer header has no page title and no save button',async({page})=>{
  await openWriter(page);
- await expect(page.locator('#page-title')).toBeHidden();
+ await expect(page.locator('#page-title')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Save current document'})).toHaveCount(0);
 });
 
@@ -50,11 +51,36 @@ test('Archive moves a note to the Archive folder, without a drafts option',async
  await note(page,title);
  await openQuickNotes(page);
  await page.locator('#wrows button.line',{hasText:title}).click();
- await page.locator('#notes [data-wact=tools]').click();
+ const options=page.getByRole('button',{name:'Document options',exact:true}),drawer=page.locator('#wmenu');
+ await options.click();
+ // A small drawer under its button: the document keeps its width, and every action is an icon.
+ await expect(drawer).toBeVisible();
+ await expect(page.locator('#wside')).toBeHidden();
  await expect(page.getByRole('button',{name:'Send to drafts'})).toHaveCount(0);
- await page.locator('#notes [data-wact=status][data-wid=Archived]').click();
+ await expect(drawer).toHaveText('');
+ expect(await drawer.getByRole('button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label')))).toEqual(['Details & word goal','Move, copy or convert','Archive','Move to Trash']);
+ const [from,menu]=[await options.boundingBox(),await drawer.boundingBox()];
+ await page.screenshot({path:'artifacts/writer-options.png'});
+ expect(menu.width).toBeLessThan(200);
+ expect(menu.y).toBeGreaterThanOrEqual(from.y+from.height);
+ expect(menu.y-from.y-from.height).toBeLessThan(10);
+ // The same button, Escape or a click elsewhere closes it.
+ await options.click();await expect(drawer).toBeHidden();
+ await options.click();await page.keyboard.press('Escape');await expect(drawer).toBeHidden();
+ await options.click();await page.locator('#wb').click();await expect(drawer).toBeHidden();
+ // Details still open in the side panel, and the drawer gets out of the way.
+ await options.click();await drawer.getByRole('button',{name:'Details & word goal'}).click();
+ await expect(drawer).toBeHidden();await expect(page.locator('#wside')).toContainText('Word goal');
+ await options.click();
+ await drawer.getByRole('button',{name:'Archive',exact:true}).click();
  await expect(page.locator('#notes h1')).toHaveText('Archive');
  await expect(page.locator('#wrows')).toContainText(title);
+ // An archived document offers the way back instead.
+ await page.locator('#wrows .trashline',{hasText:title}).getByRole('button',{name:'Open'}).click();
+ await options.click();
+ await expect(drawer.getByRole('button',{name:'Return to workspace'})).toBeVisible();
+ await expect(drawer.getByRole('button',{name:'Archive',exact:true})).toHaveCount(0);
+ await page.keyboard.press('Escape');
  await page.locator('#writer-navigation [data-wact=trash]').click();
  await expect(page.locator('#notes h1')).toHaveText('Trash');
  await expect(page.locator('#wrows')).not.toContainText(title);
@@ -69,8 +95,8 @@ test('Deleting a Quick Note forever stays in Quick Notes',async({page})=>{
  await expect(page.locator('#notes h1')).toHaveText('Quick Notes');
  await expect(page.locator('#wrows')).not.toContainText(one);
  await page.locator('#wrows button.line',{hasText:two}).click();
- await page.locator('#notes [data-wact=tools]').click();
- await page.locator('#notes [data-wact=delete]').first().click();
+ await page.getByRole('button',{name:'Document options',exact:true}).click();
+ await page.locator('#wmenu [data-wact=delete]').click();
  await deleteForever(page);
  await expect(page.locator('#notes h1')).toHaveText('Quick Notes');
 });
@@ -81,7 +107,7 @@ test('Quick Notes are reordered by drag and drop and keep their order',async({pa
  await openQuickNotes(page);
  const titles=async()=>(await page.locator('#wrows .witem b').allTextContents()).filter(t=>t.endsWith(id));
  expect(await titles()).toEqual(['aa '+id,'zz '+id]);
- await page.locator('#wrows .witem',{hasText:'zz '+id}).dragTo(page.locator('#wrows .witem',{hasText:'aa '+id}),{targetPosition:{x:40,y:4}});
+ await drag(page,page.locator('#wrows .witem',{hasText:'zz '+id}),page.locator('#wrows .witem',{hasText:'aa '+id}),{x:40,y:4});
  await expect.poll(titles).toEqual(['zz '+id,'aa '+id]);
  await page.reload();await openQuickNotes(page);
  expect(await titles()).toEqual(['zz '+id,'aa '+id]);
@@ -117,4 +143,16 @@ test('The widget opens several notes at once, creates and deletes them',async({p
  expect(after.deleted).toBeTruthy();
  await windows.nth(0).getByRole('button',{name:'Close note'}).click();
  await expect(windows).toHaveCount(1);
+});
+
+test('Continue writing opens its document from the whole card, without a label',async({page})=>{
+ const title='Resume '+tag();
+ await note(page,title);
+ await page.reload();await page.locator('.nav-item[data-route=writer]').click();
+ const card=page.locator('.writer-resume');
+ await expect(card).toContainText(title);
+ await expect(card).not.toContainText('Open document');
+ await page.screenshot({path:'artifacts/writer-continue.png'});
+ await card.click();
+ await expect(page.locator('#notes [aria-label=Title]')).toHaveValue(title);
 });

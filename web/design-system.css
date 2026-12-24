@@ -50,3 +50,41 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.vi-button,.vi-panel,.vi-dialog) { animation: none; transition: none; }
 }
+
+/* Colors chosen for conversations, projects, notes and folders (colors.js) */
+.color-swatches {display:grid;grid-template-columns:repeat(5,24px);gap:6px;padding:7px 6px}
+.color-swatches .color-swatch,#row-options .color-swatch {
+  box-sizing:border-box;width:24px;height:24px;padding:0;border:2px solid transparent;border-radius:50%;
+  background:var(--item-color,linear-gradient(135deg,transparent 46%,var(--vi-error) 46% 54%,transparent 54%));
+  cursor:pointer;
+}
+.color-swatches .color-swatch:not([data-color]) {border-color:#51697b}
+.color-swatches .color-swatch[aria-pressed=true] {border-color:var(--vi-surface);outline:2px solid var(--vi-text)}
+.color-swatches .color-swatch:hover {filter:brightness(1.15)}
+.color-swatches .color-swatch:focus-visible {outline:2px solid var(--vi-accent);outline-offset:2px}
+.color-drawer {position:fixed;inset:auto;margin:0;padding:4px;border:1px solid #33506a;border-radius:10px;background:#132335;box-shadow:0 10px 24px #020711aa}
+.writer-options:popover-open {display:flex;gap:6px;padding:6px}
+.project-color .color-swatches {grid-template-columns:repeat(9,24px);padding:7px 2px}
+
+#vi-history-panel .chat-row[data-color],#vi-history-panel .project-entry[data-color] .project-row {
+  background:color-mix(in srgb,var(--item-color) 11%,transparent);
+  box-shadow:inset 3px 0 var(--item-color);
+}
+#vi-history-panel .chat-row.active[data-color] {background:color-mix(in srgb,var(--item-color) 24%,transparent)}
+#vi-history-panel .chat-row[data-color] .chat-open :is(span,svg),
+#vi-history-panel .project-entry[data-color] .project-row span,
+#history-project-name[data-color] span {color:var(--item-color)}
+
+#notes .witem[data-color] .line {background:color-mix(in srgb,var(--item-color) 8%,transparent);box-shadow:inset 3px 0 var(--item-color)}
+#notes .witem[data-color] .line:is(:hover,:focus-visible) {background:color-mix(in srgb,var(--item-color) 16%,transparent)}
+#notes .witem[data-color] :is(.line b,.writer-row-icon),
+#notes .writer-project-folder>summary[data-color],
+#notes .wtree .tree-row button[data-color] :is(svg,.writer-tree-name),
+#notes .writer-list-head h1[data-color],
+#notes .hub button[data-color] :is(strong,svg:first-child),
+.pocket-library button[data-color] {color:var(--item-color)!important}
+#notes .wcolor {display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:1px solid transparent;background:none;color:#94a9bb}
+#notes .wcolor:is(:hover,:focus-visible) {color:var(--vi-accent);background:#1a333d}
+#notes .wcolor svg {width:16px;height:16px}
+#notes summary .wcolor {display:inline-grid;vertical-align:middle;margin-left:6px;width:26px;height:26px}
+#notes .writer-list-head .wcolor {width:36px;height:36px;border-color:#304454;color:#a9c5d5}

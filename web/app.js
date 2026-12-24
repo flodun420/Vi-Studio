@@ -321,28 +321,32 @@ function showGreeting(){
  title.textContent=state.greeting;title.style.animationDelay=(greetingSince-performance.now())+'ms';
 }
 function sizeGreeting(percent){document.documentElement.style.setProperty('--greeting-scale',percent/100)}
+// The Dashboard and the Assistant show one message bar each, never together: same controls, same ids, same code.
+const composerInput=()=>$('#message-input,#dashboard-message');
+const composerParts={
+ get start(){return `<div class="composer-start"><input type="file" id="vi-file" hidden multiple accept=".txt,.md,.csv,.log,.json,.srt"><button class="button" id="vi-attach" type="button" title="Add text files · TXT, MD, CSV, LOG, JSON, SRT" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" id="vi-emoji" title="Emoji" aria-label="Emoji" aria-controls="emoji-picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button> </div>`},
+ get actions(){return `<div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div>`},
+ panels:`<div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section>`
+};
 function dashboard(){
  const portrait=viFx.portrait.slice(viFx.portrait.indexOf("<svg"),viFx.portrait.indexOf("</svg>")+6).replaceAll("vxGradient","dashboardGradient");
  return `<div class="daily-dashboard"><header class="daily-head"><button class="button secondary" id="dashboard-customize" aria-expanded="false" aria-controls="dashboard-options">Customize</button><div id="dashboard-options" class="dashboard-options" hidden></div></header>
  <div class="daily-grid"><aside class="daily-column"></aside>
  <section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div><div class="daily-greeting"><h1></h1></div></section>
  <aside class="daily-column"></aside></div>
- <form id="dashboard-compose" class="dashboard-compose"><button type="button" class="button secondary" data-dash-action="vi-attach" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" data-dash-action="vi-emoji" aria-label="Emoji"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button><label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea><button type="button" class="button secondary" data-dash-action="vi-web">Web search</button><button type="button" class="button secondary" data-dash-action="vi-engine-menu" aria-label="Choose search engine"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="button secondary" data-dash-action="voice-record" aria-label="Record a voice message">${line27("mic")}</button><button type="button" class="button secondary" data-dash-action="vi-talk" aria-label="Voice chat">${line27("talk")}</button><button class="button primary" type="submit">Send</button></form></div>`
+ <form id="dashboard-compose" class="dashboard-compose">${composerParts.start}<label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea>${composerParts.actions}</form>${composerParts.panels}</div>`
+}
+// Reads the widgets again without touching the message bar, where a draft or a recording may be under way.
+function refreshDashboardWidgets(){
+ disposeDashboard?.();
+ for(const column of $$('.daily-column'))column.replaceChildren();
+ disposeDashboard=mountDashboardWidgets($('.daily-dashboard'),$('#dashboard-options'),$('#dashboard-customize'));
 }
 function bindDashboard(){
  const form=$('#dashboard-compose'),input=$('#dashboard-message'),options=$('#dashboard-options'),toggle=$('#dashboard-customize');
- disposeDashboard=mountDashboardWidgets($('.daily-dashboard'),options,toggle);
+ refreshDashboardWidgets();
  showGreeting();
- for(const button of form.querySelectorAll('[data-dash-action]')){
-  button.onclick=()=>{
-   if(state.sending||state.replaying){toast('Finish the current request first.');return}
-   const action=button.dataset.dashAction,draft=input.value;
-   state.route='assistant';render();
-   const target=$('#'+action),composer=$('#message-input');
-   if(composer){composer.value=draft;composer.dispatchEvent(new Event('input',{bubbles:true}))}
-   if(target)target.click();else composer?.focus();
-  };
- }
+ bindVoiceRecorder();bindComposerKeys();bindAttachments();$('#vi-talk').onclick=beginTalk;
  toggle.onclick=()=>{options.hidden=!options.hidden;toggle.setAttribute('aria-expanded',String(!options.hidden))};
 
  form.onsubmit=async e=>{
@@ -358,10 +362,9 @@ function bindDashboard(){
   if($("#vi-access")&&!$("#vi-access").hidden){toast("Unlock the vault before sending. Your message is ready in Assistant.");return}
   await sendMessage(null);
  };
- input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}});
 }
 
-function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label><div class="composer-start"><input type="file" id="vi-file" hidden multiple accept=".txt,.md,.csv,.log,.json,.srt"><button class="button" id="vi-attach" type="button" title="Add text files · TXT, MD, CSV, LOG, JSON, SRT" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" id="vi-emoji" title="Emoji" aria-label="Emoji" aria-controls="emoji-picker" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button> </div><textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea><div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div></form><div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section></section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-move>Move to project…</button><button data-remove>Delete…</button></div><div id="history-list" class="history-list"></div></aside></div>`}
+function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label>${composerParts.start}<textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea>${composerParts.actions}</form>${composerParts.panels}</section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-rename>Rename…</button><button data-move>Move to project…</button><button data-remove title="Delete conversation" aria-label="Delete conversation">${iconSvg("clear")}</button></div><div id="history-list" class="history-list"></div></aside></div>`}
 function modelVisibilityList(){
  const host=$('#model-visibility-list');if(!host)return;
  if(!state.models.length){host.textContent='No models loaded. Check the Open WebUI connection.';return}
@@ -575,7 +578,7 @@ function bindWidgetLibrary(){
   }
 
 }
-function render(){if(state.route!=='dashboard')greetingDone=true;if(briefingReset)stopAssistantAudio();disposeDashboard?.();disposeDashboard=null;endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();const title=({"game-master":"Game Master",library:"Builder"}[state.route]||state.route[0].toUpperCase()+state.route.slice(1));$("#page-title").textContent=title;$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="dashboard")bindDashboard();if(state.route==="settings"){organizeSettingsTabs();bindWidgetLibrary();bindSettings()}if(state.route==="writer")setupNotes()}
+function render(){if(state.voiceMode!=="idle"&&$("#voice-panel"))cancelVoiceRecording();if(state.route!=='dashboard')greetingDone=true;if(briefingReset)stopAssistantAudio();disposeDashboard?.();disposeDashboard=null;endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="dashboard")bindDashboard();if(state.route==="settings"){organizeSettingsTabs();bindWidgetLibrary();bindSettings()}if(state.route==="writer")setupNotes()}
 function iconButtonLabel(button,icon,label){
  button.innerHTML=iconSvg(icon);button.title=label;button.setAttribute('aria-label',label);button.classList.add('action-icon');
 }
@@ -597,6 +600,8 @@ function viBadge(){
  badge.className='vi-badge';dot.className='vi-badge-dot';badge.append(logo,dot);return badge;
 }
 function iconSvg(name){const paths={
+ palette:'<path d="M12 3a9 9 0 0 0 0 18c1.6 0 2-1 1.6-2.2-.5-1.4.3-2.3 1.7-2.3H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><circle cx="7.5" cy="12" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+ export:'<path d="M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
  fileAdd:'<path d="M5 3h10l4 4v5M5 3v18h9M14 3v5h5m-1 7v7m-3.5-3.5h7"/>',
  projectAdd:'<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v3M3 7v12h10M18 15v7m-3.5-3.5h7"/>',
  more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -604,6 +609,22 @@ function iconSvg(name){const paths={
  chat:'<path d="M20 15a3 3 0 0 1-3 3h-5l-5 4v-4H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z"/>',
  x:'<path d="m6 6 12 12M18 6 6 18"/>',
  up:'<path d="m6 15 6-6 6 6"/>',
+ deleteForever:'<path d="M6 12V3h9l3 3v6M3 12h18M7 16v5m3.3-5v2.5m3.4-2.5v5M17 16v2.5"/>',
+ bookAdd:'<path d="M12 19H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11v8M5 17a2 2 0 0 1 2-2h5M18 14v8m-4-4h8"/>',
+ import:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+ reorder:'<path d="M7 20V4M3 8l4-4 4 4M17 4v16m-4-4 4 4 4-4"/>',
+ star:'<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/>',
+ tag:'<path d="M3 4h8l10 10-7 7L3 11zM7.5 8h.01"/>',
+ unlink:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2M4 4l16 16"/>',
+ zoomIn:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 7v6m-3-3h6"/>',
+ zoomOut:'<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6"/>',
+ rotateLeft:'<path d="M4 4v6h6M4.5 10a8 8 0 1 1-.4 4"/>',
+ rotateRight:'<path d="M20 4v6h-6M19.5 10a8 8 0 1 0 .4 4"/>',
+ fit:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12h10M9 10l-2 2 2 2m6-4 2 2-2 2"/>',
+ fullscreen:'<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+ exitFullscreen:'<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
+ blocks:'<rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/>',
+ lines:'<path d="M4 6h16M4 12h16M4 18h10"/>',
  clear:'<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/>',
  save:'<path d="M4 3h13l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"/>',
  folder:'<path d="M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -616,6 +637,7 @@ function iconSvg(name){const paths={
  terminal:'<path d="m4 6 6 6-6 6m8 0h8"/>',
  file:'<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6"/>',
  back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
+ archive:'<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>',
  add:'<path d="M12 4v16M4 12h16"/>',
  erase:'<path d="M9 20h11M4 15l9-10 7 7-8 8H9z"/>',
  link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>',
@@ -623,7 +645,7 @@ function iconSvg(name){const paths={
  playNext:'<path d="m6 4 12 8-12 8z"/>',
  projectMemory:'<path d="M6 4h12v17l-6-4-6 4zM9 10h6m-3-3v6"/>',copy:'<rect x="4" y="4" width="12" height="14" rx="2"/><path d="M8 4V3a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>',check:'<path d="m4 12 5 5L20 6"/>',listen:'<path d="M3 10v4h4l5 4V6l-5 4H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18 5a10 10 0 0 1 0 14"/>',pause:'<path d="M8 5v14M16 5v14"/>',play:'<path d="m7 4 13 8-13 8V4Z"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="2"/>',regen:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3"/>',edit:'<path d="m4 16-.8 4.8L8 20l11-11-4-4L4 16Z"/><path d="m13.10 6.5 4 4"/>',resend:'<path d="M4 12V8a3 3 0 0 1 3-3h12"/><path d="m15 2 4 3-4 3M20 12v4a3 3 0 0 1-3 3H5"/><path d="m9 22-4-3 4-3"/>',left:'<path d="m14 5-7 7 7 7"/>',right:'<path d="m10 5 7 7-7 7"/>',refresh:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',down:'<path d="m6 9 6 6 6-6"/>'};return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||""}</svg>`}
 function iconButton(icon,label,action){const button=document.createElement("button");button.type="button";button.className="message-action";button.dataset.action=action;button.title=label;button.setAttribute("aria-label",label);button.innerHTML=iconSvg(icon);return button}
-async function copyMessage(text,button){try{await navigator.clipboard.writeText(text);button.innerHTML=iconSvg("check");button.title="Copied";button.setAttribute("aria-label","Copied");button.classList.add("copied");setTimeout(()=>{if(button.isConnected){button.innerHTML=iconSvg("copy");button.title="Copy message";button.setAttribute("aria-label","Copy message");button.classList.remove("copied")}},1400)}catch{toast("Clipboard access is unavailable in this browser.")}}
+async function copyMessage(text,button,label="Copy message"){try{await navigator.clipboard.writeText(text);button.innerHTML=iconSvg("check");button.title="Copied";button.setAttribute("aria-label","Copied");button.classList.add("copied");setTimeout(()=>{if(button.isConnected){button.innerHTML=iconSvg("copy");button.title=label;button.setAttribute("aria-label",label);button.classList.remove("copied")}},1400)}catch{toast("Clipboard access is unavailable in this browser.")}}
 function messageHasSideEffects(message){return message.side_effects_possible===true||window.viContext.effects(message.tool_actions)||[state.model,state.viLocalModel].some(id=>state.modelToolPermissions[id]?.application_control===true)}
 async function confirmRepeat(message){return !messageHasSideEffects(message)||await confirmAction("Repeat desktop action?","This conversation may have opened or closed an application. Continue and allow the action to run again?")}
 async function selectMessageVersion(messageId,index){try{const result=await api(`/api/chats/${encodeURIComponent(state.chat.id)}/messages/${messageId}/version`,{method:"POST",body:JSON.stringify({version_index:index})});state.chat=result.chat;renderMessages()}catch(e){toast(e.message)}}
@@ -720,7 +742,9 @@ function projectCaption(){
  const caption=$('#history-project-name');
  if(!caption)return;
  caption.hidden=historyTab!=='chats';
- caption.querySelector('span').textContent=projectList.find(p=>p.id===activeProject)?.name||(activeProject==='personal'?'Personal workspace':'Project');
+ const project=projectList.find(p=>p.id===activeProject);
+ caption.querySelector('span').textContent=project?.name||(activeProject==='personal'?'Personal workspace':'Project');
+ paintColor(caption,project?.color);
 }
 function bindProjectUI(){
  $('#history-project-name button').onclick=()=>editProject(activeProject);
@@ -744,9 +768,10 @@ function bindProjectUI(){
 async function editProject(id,remember=''){
  try{
   const path='/api/projects/'+encodeURIComponent(id)+'/settings',profile=await api(path);
-  const files=profile.files.slice();
+  const files=profile.files.slice();let color=profile.color;
   const d=projectDialog('Project settings',`
    <label>Project name<input class="text-input" name="projectName" maxlength="100" required></label>
+   <div class="project-color"><span>Color</span></div>
    <label>Instructions<textarea name="instructions" maxlength="1500" rows="3" placeholder="How should Vi respond in this project?"></textarea></label>
    <label>Project memory<textarea name="memory" maxlength="2000" rows="4" placeholder="Facts and decisions to remember across chats…"></textarea></label>
    <div class="project-files"><div><strong>Reference files</strong><button class="button" type="button" data-add>Add files</button></div>
@@ -757,13 +782,14 @@ async function editProject(id,remember=''){
    <p class="project-notice">Stored locally. The selected model, including cloud models, receives instructions, memory and matching file excerpts with project messages. Keep secrets out of this project.</p>`,
    'Save changes',async form=>{
     const data={name:form.elements.projectName.value.trim(),instructions:form.elements.instructions.value,
-     memory:form.elements.memory.value,files,revision:profile.revision};
+     memory:form.elements.memory.value,color,files,revision:profile.revision};
     if(data.memory.length>2000)throw Error('Shorten the memory to 2,000 characters.');
     const saved=await projectPost(path,data);
     projectList=projectList.filter(p=>p.id!==id);projectList.push(saved);
     await loadChats();toast('Project settings saved.')
    });
   const form=d.querySelector('form'),fields=form.elements;
+  d.querySelector('.project-color').append(colorSwatches('Project color',color,value=>{color=value}));
   fields.projectName.value=profile.name;fields.instructions.value=profile.instructions;
   fields.memory.value=[profile.memory,remember].filter(Boolean).join('\n');
   const err=d.querySelector('[role=alert]'),save=d.querySelector('[type=submit]');
@@ -807,6 +833,14 @@ async function editProject(id,remember=''){
   };
  }catch(e){toast(e.message)}
 }
+function renameChat(chat){
+ const d=projectDialog('Rename conversation','<label>Name<input name="title" maxlength="120" autocomplete="off"></label>','Rename',async form=>{
+  const {title}=await projectPost('/api/chats/'+encodeURIComponent(chat.id)+'/rename',{title:form.elements.title.value});
+  if(state.chat?.id===chat.id){state.chat.title=title;$('#chat-title').textContent=title}
+  await loadChats();$('[data-options="'+chat.id+'"]')?.focus()
+ });
+ const name=d.querySelector('input');name.value=chat.title;name.focus();name.select()
+}
 async function moveToProject(chat){
  if(!chat||projectBusy())return toast('Finish the current turn first.');
  try{
@@ -844,7 +878,7 @@ async function loadProjectHistory(request){
  const host=$('#history-list'),q=($('#history-search')?.value||'').trim().toLowerCase();
  if(!host)return;
  host.innerHTML=projects.filter(p=>p.name.toLowerCase().includes(q)).map(p=>
-  '<div class="project-entry"><button type="button" class="project-row" data-project-id="'+escapeHtml(p.id)+'"><span>'+escapeHtml(p.name)+'</span>'+(Number.isInteger(p.chat_count)?'<small>'+p.chat_count+(p.chat_count===1?' chat':' chats')+'</small>':'')+'</button><button type="button" data-project-settings="'+escapeHtml(p.id)+'" title="Project settings" aria-label="Settings for '+escapeHtml(p.name)+'">'+projectGear()+'</button></div>'
+  '<div class="project-entry"'+colorAttributes(p.color)+'><button type="button" class="project-row" data-project-id="'+escapeHtml(p.id)+'"><span>'+escapeHtml(p.name)+'</span>'+(Number.isInteger(p.chat_count)?'<small>'+p.chat_count+(p.chat_count===1?' chat':' chats')+'</small>':'')+'</button><button type="button" data-project-settings="'+escapeHtml(p.id)+'" title="Project settings" aria-label="Settings for '+escapeHtml(p.name)+'">'+projectGear()+'</button></div>'
  ).join('')||'<div class="empty-state">No projects found.</div>';
  $$('[data-project-settings]').forEach(b=>b.onclick=()=>editProject(b.dataset.projectSettings));
  $$('[data-project-id]').forEach(b=>b.onclick=()=>selectProject(b.dataset.projectId));
@@ -875,27 +909,62 @@ async function loadChats(){
    const group=pinned(c)?'Pinned':key===new Date().toDateString()?'Today':key===y.toDateString()?'Yesterday':d.toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric'});
    const heading=group===last?'':'<div class="history-date">'+escapeHtml(group)+'</div>';last=group;
    const title=escapeHtml(c.title),id=escapeHtml(String(c.id));
-   return heading+'<div class="chat-row '+(state.chat?.id===c.id?'active':'')+'"><button class="chat-open" data-chat-id="'+id+'" title="'+title+' · '+escapeHtml(c.model_id||'')+' · '+c.message_count+' messages">'+(pinned(c)?line27('pin'):'')+'<span>'+title+'</span></button><button type="button" class="chat-more" aria-label="Options for '+title+'" data-options="'+id+'">⋯</button></div>'
+   return heading+'<div class="chat-row '+(state.chat?.id===c.id?'active':'')+'"'+colorAttributes(c.color)+'><button class="chat-open" data-chat-id="'+id+'" title="'+title+' · '+escapeHtml(c.model_id||'')+' · '+c.message_count+' messages">'+(pinned(c)?line27('pin'):'')+'<span>'+title+'</span></button><button type="button" class="chat-more" aria-label="Options for '+title+'" data-options="'+id+'">⋯</button></div>'
   }).join('')||'<div class="empty-state">No conversations yet.</div>';
   $$('[data-chat-id]').forEach(b=>b.onclick=()=>{endTalk();openChat(b.dataset.chatId)});
   $$('[data-options]').forEach(b=>b.onclick=()=>{
-   const id=b.dataset.options,menu=$('#row-options'),r=b.getBoundingClientRect();
-   menu.style.top=Math.max(6,Math.min(innerHeight-152,r.bottom))+'px';menu.style.left=Math.max(6,r.right-166)+'px';
+   const id=b.dataset.options,menu=$('#row-options'),chat=data.chats.find(c=>c.id===id);
    const pin=menu.querySelector('[data-pin]');pin.textContent=pins.has(id)?'Unpin':'Pin conversation';
    pin.onclick=()=>{
     menu.hidePopover();
     try{const saved=readPins();if(saved.has(id))saved.delete(id);else saved.add(id);localStorage.setItem('vi.pinnedChats',JSON.stringify([...saved]));loadChats()}catch{toast('Could not save your pins.')}
    };
-   menu.querySelector('[data-move]').onclick=()=>{menu.hidePopover();moveToProject(data.chats.find(c=>c.id===id))};
+   menu.querySelector('[data-rename]').onclick=()=>{menu.hidePopover();renameChat(chat)};
+   menu.querySelector('[data-move]').onclick=()=>{menu.hidePopover();moveToProject(chat)};
+   menu.querySelector('.color-swatches')?.remove();
+   menu.querySelector('[data-remove]').before(colorSwatches('Conversation color',chat.color,async color=>{
+    menu.hidePopover();
+    try{await projectPost('/api/chats/'+encodeURIComponent(id)+'/color',{color});await loadChats();$('[data-options="'+id+'"]')?.focus()}catch(e){toast(e.message)}
+   }));
    menu.querySelector('[data-remove]').onclick=()=>{menu.hidePopover();deleteChat(id)};
-   menu.showPopover()
+   menu.showPopover();placeDrawer(menu,b)
   })
  }catch(e){toast(e.message)}
 }
+// Cuts a reply into plain text and fenced code. A fence still open at the end holds the rest.
+function codeParts(text){
+ const parts=[{lines:[]}];let fence=null;
+ for(const line of text.split('\n')){
+  if(fence){
+   if(new RegExp('^\\s*'+fence.mark[0]+'{'+fence.mark.length+',}\\s*$').test(line)){fence=null;parts.push({lines:[]})}
+   // Code inside a list is indented with its fence.
+   else parts.at(-1).lines.push(line.slice(Math.min(fence.indent,line.length-line.trimStart().length)));
+   continue;
+  }
+  const open=line.match(/^(\s*)(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/);
+  if(open){fence={indent:open[1].length,mark:open[2]};parts.push({code:true,language:open[3],lines:[]})}
+  else parts.at(-1).lines.push(line);
+ }
+ return parts.map(({lines,...part})=>({...part,text:part.code?lines.join('\n'):lines.join('\n').replace(/^\n+|\s+$/g,'')})).filter(part=>part.code||part.text);
+}
+function codeBlock(language,code){
+ const block=document.createElement('div'),head=document.createElement('header'),name=document.createElement('span'),pre=document.createElement('pre'),body=document.createElement('code');
+ const copy=iconButton('copy','Copy code','copy-code');copy.onclick=()=>copyMessage(code,copy,'Copy code');
+ block.className='code-block';name.textContent=language||'code';body.textContent=code;
+ pre.tabIndex=0;pre.setAttribute('role','region');pre.setAttribute('aria-label','Code · '+name.textContent);
+ pre.append(body);head.append(name,copy);block.append(head,pre);return block
+}
 function formatted27(body,text){
- if(!document.createTextNode||text.includes('\n\nWeb sources:\n')||text.includes('```'))return;
- const lines=text.split('\n');if(lines.length>500)return;
- body.replaceChildren();
+ if(!document.createTextNode||text.includes('\n\nWeb sources:\n'))return;
+ body.replaceChildren();formattedParts(body,text)
+}
+function formattedParts(body,text){
+ // Without code the text is kept as it is, blank lines included.
+ const parts=/^\s*(```|~~~)/m.test(text)?codeParts(text):[{text}];
+ for(const part of parts)if(part.code)body.append(codeBlock(part.language,part.text));else formattedLines(body,part.text)
+}
+function formattedLines(body,text){
+ const lines=text.split('\n');if(lines.length>500){body.append(document.createTextNode(text));return}
  for(const line of lines){
   const block=document.createElement('div'),m=line.match(/^\s*(\d{1,3}\.|[-*•])\s+(.+)/);
   if(m){block.className='message-list-point';block.dataset.marker=m[1].length===1?'•':m[1].slice(0,-1).padStart(2,'0')}
@@ -957,18 +1026,24 @@ function endTalk(){
 async function beginTalk(){
  if(talkMode){endTalk();return}
  if(state.sending||state.voiceMode!=='idle'||!state.model||webOn){toast('Choose a model, finish recording and turn off web search first.');return}
- if($('#message-input').value.trim()){toast('Finish your draft before starting voice chat.');return}
- 
+ if(composerInput().value.trim()){toast('Finish your draft before starting voice chat.');return}
+ // The conversation is followed in the Assistant.
+ if(state.route!=='assistant'){state.route='assistant';render()}
  talkMode=true;window.viAudio?.hold('assistant-talk',true);$('#talk-banner').hidden=false;$('#vi-talk').setAttribute('aria-pressed','true');await startVoiceRecording();
  if(state.voiceMode==='idle')endTalk()
 }
 function bindStudio27(){
- const input=$('#message-input'),file=$('#vi-file'),form=$('#composer');
  $('#vi-talk').onclick=beginTalk;
  $('#talk-exit').onclick=endTalk;
  $('#vi-web').addEventListener('click',endTalk,true);
  $('#vi-engine-menu').addEventListener('click',endTalk,true);
  $('#voice-cancel').onclick=()=>{if(talkMode)endTalk();else cancelVoiceRecording()};
+ $('#new-chat').addEventListener('click',endTalk,true);
+ $('#assistant-model').addEventListener('change',endTalk,true);
+ bindAttachments()
+}
+function bindAttachments(){
+ const input=composerInput(),file=$('#vi-file'),form=input.form;
  $('#vi-attach').onclick=()=>file.click();
  async function insert(files){
   if(!files.length)return;
@@ -991,8 +1066,6 @@ function bindStudio27(){
  file.onchange=()=>{insert([...file.files]);file.value=''};
  form.ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault()};
  form.ondrop=e=>{if(e.dataTransfer.files.length){e.preventDefault();insert([...e.dataTransfer.files])}};
- $('#new-chat').addEventListener('click',endTalk,true);
- $('#assistant-model').addEventListener('change',endTalk,true);
 }
 
 async function createChat(){try{const result=await api("/api/chats",{method:"POST",body:JSON.stringify({model_id:state.model,project_id:activeProject})});state.chat=result.chat;historyTab='chats';state.search='';$('#history-search').value='';renderMessages();$("#chat-title").textContent=state.chat.title;await loadChats();$("#message-input").focus()}catch(e){toast(e.message)}}
@@ -1094,7 +1167,7 @@ function followupNote(){
 }
 
 function bindWeb(){
- const btn=$("#vi-web"),input=$("#message-input");
+ const btn=$("#vi-web"),input=composerInput();
  function draw(){
   followupNote();btn.setAttribute('aria-pressed',String(webOn));
   input.placeholder=webOn?'Search with '+engines[engine]+'…':'Write a message…';
@@ -1150,7 +1223,7 @@ function showUnlock(){
   submit.disabled=true;
   try{
    await vaultRequest('unlock',password.value);password.value='';d.close();
-   if(await checkAccess()){await refreshModels(false);setOrbState('idle');toast('Vault unlocked. You can send your message.');$('#message-input')?.focus()}
+   if(await checkAccess()){await refreshModels(false);setOrbState('idle');toast('Vault unlocked. You can send your message.');composerInput()?.focus()}
   }catch(err){password.value='';if(d.open)d.querySelector('[role=alert]').textContent=err.message;else toast(err.message)}
   finally{submit.disabled=false}
  };d.showModal()
@@ -1213,7 +1286,7 @@ function sourceLinks(body,raw){
   }
  }
  if(!headings.length||text.includes('```')){
-  if(text.includes('```'))add(view,'p','',text);else paragraphs(view,text)
+  if(text.includes('```'))formattedParts(view,text);else paragraphs(view,text)
  }else{
   paragraphs(view,text.slice(0,headings[0].index));
   for(const [i,h] of headings.entries()){
@@ -1306,7 +1379,7 @@ function bindEmoji(input){
  }
 }
 
-function bindComposerKeys(){bindWeb();bindEmoji($("#message-input"));const input=$("#message-input");if(!input)return;const resize=()=>{input.style.height="auto";input.style.height=`${Math.min(input.scrollHeight+2,168)}px`};input.addEventListener("input",resize);input.addEventListener("keydown",event=>{if(event.key!=="Enter"||event.shiftKey||event.isComposing||event.keyCode===229)return;event.preventDefault();if(!state.sending)$("#composer").requestSubmit()});resize()}
+function bindComposerKeys(){const input=composerInput();if(!input)return;bindWeb();bindEmoji(input);const resize=()=>{input.style.height="auto";input.style.height=`${Math.min(input.scrollHeight+2,168)}px`};input.addEventListener("input",resize);input.addEventListener("keydown",event=>{if(event.key!=="Enter"||event.shiftKey||event.isComposing||event.keyCode===229)return;event.preventDefault();if(!state.sending)input.form.requestSubmit()});resize()}
 function credentialLabel(kind){return "Checking credential store…"}
 function gmAutoOrder(){try{const v=localStorage.getItem('vi.gm.autoOrder');if(['local','local-only'].includes(v))return v}catch{}return 'cloud'}
 async function bindSettings(){
@@ -1725,7 +1798,7 @@ const logWindow=(()=>{
  }
  return {boot,sync,float,free:()=>!!box}
 })();
-function bindGlobal(){document.addEventListener("visibilitychange",()=>document.documentElement.classList.toggle("vi-background",document.hidden));document.addEventListener("keydown",e=>{if(e.key==="Escape"&&talkMode)endTalk()});document.addEventListener("visibilitychange",()=>{if(document.hidden)endTalk()});$$("[data-icon]").forEach(n=>n.innerHTML=art27[n.dataset.icon]?line27(n.dataset.icon):"•");document.addEventListener("click",e=>{const route=e.target.closest("[data-route]")?.dataset.route;if(route){if(state.route==="assistant"&&route!=="assistant"&&state.voiceMode!=="idle")cancelVoiceRecording();if(route==="settings"||route==="assistant"||["dashboard","writer","game-master","library"].includes(route)){state.route=route;render();$("#main-content").focus()}}const close=e.target.closest("[data-close-dialog]")?.dataset.closeDialog;if(close)$(`#${close}`).close()});document.addEventListener("visibilitychange",()=>{if(document.hidden){setOrbState("sleeping");if(state.voiceMode==="recording")stopVoiceRecording();if(briefingReset)stopAssistantAudio();else if(state.audio&&!state.audio.paused)state.audio.pause()}else{setOrbState("idle");if(state.route==="assistant")loadChats()}})}
+function bindGlobal(){document.addEventListener("visibilitychange",()=>document.documentElement.classList.toggle("vi-background",document.hidden));document.addEventListener("keydown",e=>{if(e.key==="Escape"&&talkMode)endTalk()});document.addEventListener("visibilitychange",()=>{if(document.hidden)endTalk()});$$("[data-icon]").forEach(n=>n.innerHTML=art27[n.dataset.icon]?line27(n.dataset.icon):"•");document.addEventListener("click",e=>{const route=e.target.closest("[data-route]")?.dataset.route;if(route){if(route==="settings"||route==="assistant"||["dashboard","writer","game-master","library"].includes(route)){state.route=route;render();$("#main-content").focus()}}const close=e.target.closest("[data-close-dialog]")?.dataset.closeDialog;if(close)$(`#${close}`).close()});document.addEventListener("visibilitychange",()=>{if(document.hidden){setOrbState("sleeping");if(state.voiceMode==="recording")stopVoiceRecording();if(briefingReset)stopAssistantAudio();else if(state.audio&&!state.audio.paused)state.audio.pause()}else{setOrbState("idle");if(state.route==="assistant")loadChats()}})}
 
 function setOrbState(value){if(value==="idle"&&viBackendOnline===false)value="offline";viFx.set(value);for(const node of document.querySelectorAll("[data-orb]")){node.dataset.state=value;node.title=`Assistant ${value}`}const badge=$("#orb-state");if(badge)badge.textContent=value[0].toUpperCase()+value.slice(1);const daily=$("#daily-vi-status");if(daily)daily.textContent="Vi · "+value[0].toUpperCase()+value.slice(1)}
 let playbackEpoch=0,briefingReset=null;
@@ -1790,14 +1863,15 @@ const activeModels=new Set([state.model,document.querySelector('#ask-vi-panel .p
 const hint=document.createElement('p');hint.textContent='Active models first · Enable Application control for desktop commands and System monitor for live readings.';host.append(hint);
 modelSelect.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));if(!state.models.length)modelSelect.add(new Option("Refresh models first",""));const viModels=state.models.filter(m=>["vi","vi (clone)"].includes(String(m.name).trim().toLocaleLowerCase())).map(m=>({id:m.id,name:m.name}));if(!settings.vi_permissions_initialized&&viModels.length===2){try{const granted=await api("/api/settings",{method:"POST",body:JSON.stringify({initialize_vi_permissions:true,vi_models:viModels})});perms=granted.model_tool_permissions||perms;state.modelToolPermissions=perms;settings.vi_permissions_initialized=granted.vi_permissions_initialized===true;settings.model_tool_permissions=perms}catch(e){toast(`Could not initialize Vi model permissions: ${e.message}`)}}const savedDesktopModel=settings.desktop_action_model||"";const preferredVi=viModels.find(m=>m.name.trim().toLocaleLowerCase()==="vi")?.id||"";modelSelect.value=state.models.some(m=>m.id===savedDesktopModel)?savedDesktopModel:preferredVi;if(!modelSelect.value&&savedDesktopModel)modelSelect.add(new Option(`${savedDesktopModel} (unavailable)`,savedDesktopModel));if(!modelSelect.value&&!preferredVi)modelSelect.add(new Option("Select a model",""));if(!settings.desktop_action_model&&preferredVi){try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:preferredVi})});settings.desktop_action_model=preferredVi}catch(e){toast(`Could not save the default desktop model: ${e.message}`)}}modelSelect.onchange=async()=>{try{await api("/api/settings",{method:"POST",body:JSON.stringify({desktop_action_model:modelSelect.value})});settings.desktop_action_model=modelSelect.value;toast("Desktop action model saved.")}catch(e){toast(e.message);modelSelect.value=settings.desktop_action_model||preferredVi}};for(const model of [...state.models].sort((a,b)=>Number(activeModels.has(b.id))-Number(activeModels.has(a.id)))){const row=document.createElement("div");row.className="tool-permission-row";const title=document.createElement("strong");title.textContent=model.name+(activeModels.has(model.id)?" · Active":"");title.title=model.id;const monitor=document.createElement("label"),monitorInput=document.createElement("input");monitorInput.type="checkbox";monitorInput.checked=perms[model.id]?.system_monitor===true;monitor.append(monitorInput,document.createTextNode(" System monitoring"));const actions=document.createElement("label"),actionsInput=document.createElement("input");actionsInput.type="checkbox";actionsInput.checked=perms[model.id]?.application_control===true;actions.append(actionsInput,document.createTextNode(" Application control"));let queue=window.viPermissionQueue||Promise.resolve();const save=async()=>{const next={...(settings.model_tool_permissions||{}),[model.id]:{system_monitor:monitorInput.checked,application_control:actionsInput.checked}};try{const saved=await api("/api/settings",{method:"POST",body:JSON.stringify({model_tool_permissions:next})});settings.model_tool_permissions=saved.model_tool_permissions;state.modelToolPermissions=saved.model_tool_permissions;toast("Model tool permissions saved.")}catch(e){const previous=settings.model_tool_permissions?.[model.id];monitorInput.checked=!!previous?.system_monitor;actionsInput.checked=!!previous?.application_control;toast(e.message)}};monitorInput.onchange=actionsInput.onchange=()=>{window.viPermissionQueue=(window.viPermissionQueue||queue).then(save,save)};row.append(title,monitor,actions);host.append(row)}$("#tools-refresh").onclick=async()=>{if(vaultClosed(settings)){$("#vault-notice button")?.click();return}try{const data=await api("/api/tools");appSelect.replaceChildren(...data.applications.map(a=>new Option(`${a.name} · ${a.permission}`,a.id)));const toolText=data.openwebui_tools.map(t=>t.id).join(", ")||"No Open WebUI tools found";const legacyStatus=data.status.openwebui_tools==="online"?(data.legacy_monitor_available?"available":"not found in tool list"):`could not be checked (${data.status.openwebui_tools})`;$("#tools-status").textContent=`Open WebUI tools: ${toolText}. Vi Bridge: ${data.status.bridge}. Legacy monitor tool: ${legacyStatus}. ${data.applications.length} applications listed.`;setOrbState("idle")}catch(e){$("#tools-status").textContent=`Tool refresh failed: ${e.message}`}};$("#tools-test").onclick=async()=>{const host=$("#diagnostic-list");if(vaultClosed(settings)){host.replaceChildren();$("#tools-status").textContent="Vault locked. Unlock before testing saved credentials.";$("#vault-notice button")?.click();return}host.innerHTML="<div class=\"empty-state\">Testing local connections…</div>";try{const data=await api("/api/tools/test",{method:"POST",body:JSON.stringify({})});renderConnectionDiagnostics(data);$("#tools-status").textContent="Connection test completed. Credentials are never shown.";setOrbState(Object.values(data.connections||{}).some(v=>["error","unavailable","unauthorized"].includes(v.status))?"warning":"idle")}catch(e){host.textContent=`Connection test failed: ${e.message}`;setOrbState("error")}};for(const [id,action] of [["app-open","open"],["app-close","close"]])$("#"+id).onclick=async()=>{const modelId=modelSelect.value,appId=appSelect.value;if(!modelId||!appId){toast("Select a model and an available application first.");return}if(settings.model_tool_permissions?.[modelId]?.application_control!==true){toast("Enable application control for this model first.");return}if(!(action==="close"&&(await api('/api/settings')).quiet_close?.includes(appId))&&!await confirmAction(`${action==="open"?"Open":"Close"} application?`,`Send a ${action} request to Vi Bridge for ${appSelect.selectedOptions[0]?.textContent}?`))return;setOrbState("executing");try{const result=await api("/api/tools/application",{method:"POST",body:JSON.stringify({model_id:modelId,app_id:appId,action})});viFx.action({action,application:result.application});$("#app-action-status").textContent=`Vi Bridge confirmed the ${action} request for ${result.application}.`;setOrbState("idle")}catch(e){$("#app-action-status").textContent=`Action failed: ${e.message}`;setOrbState("error")}}}
 function bindVoiceRecorder(){const button=$("#voice-record");if(!button)return;const preview=$("#voice-preview");if(preview)window.viAudio?.trackVoice(preview);const release=e=>{if(state.heldPointer!==e.pointerId)return;state.heldPointer=null;const held=performance.now()-state.holdStarted;if(state.gestureStarted&&held>=350&&state.voiceMode==="recording")stopVoiceRecording();else if(state.gestureStarted&&held>=350&&state.voiceMode==="starting")state.stopOnStart=true;else if(!state.gestureStarted&&state.voiceMode==="recording")stopVoiceRecording();state.gestureStarted=false};button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();state.heldPointer=e.pointerId;state.holdStarted=performance.now();state.gestureStarted=state.voiceMode==="idle";if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")state.gestureStarted=false};button.onpointerup=release;window.onpointerup=release;window.onpointercancel=e=>{if(state.heldPointer===e.pointerId){state.heldPointer=null;if(state.voiceMode==="recording")stopVoiceRecording()}};button.onclick=e=>{if(e.detail!==0)return;if(state.voiceMode==="idle")startVoiceRecording();else if(state.voiceMode==="recording")stopVoiceRecording()};$("#voice-stop").onclick=stopVoiceRecording;$("#voice-cancel").onclick=cancelVoiceRecording;$("#voice-transcribe").onclick=()=>transcribeVoice(false);$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript()}
-async function startVoiceRecording(){if(window.viAudio?.capturing())return;if(state.voiceMode!=="idle"||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("Voice recording is not supported in this browser context.");return}const session=++state.voiceSession;window.viAudio?.hold("assistant-mic",true);window.viEndWidgetVoice?.();stopAssistantAudio();state.voiceMode="starting";state.voiceChunks=[];state.recordingCancelled=false;state.stopOnStart=false;$("#voice-transcript").value="";$("#voice-transcript-wrap").hidden=true;$("#voice-send").disabled=false;$("#voice-transcribe").disabled=false;$("#voice-send").textContent="Transcribe & Send";$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript();$("#voice-panel").hidden=false;$("#composer").classList.add("voice-recording");$("#voice-state").textContent="Requesting microphone permission…";try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(session!==state.voiceSession){stream.getTracks().forEach(t=>t.stop());return}state.micStream=stream;state.audioContext=new AudioContext();await state.audioContext.resume();if(session!==state.voiceSession)return;const analyser=state.audioContext.createAnalyser();analyser.fftSize=512;state.audioContext.createMediaStreamSource(state.micStream).connect(analyser);const values=new Uint8Array(analyser.fftSize),canvas=$("#voice-waveform"),ctx=canvas.getContext("2d");state.recorder=new MediaRecorder(state.micStream);state.recorder.ondataavailable=event=>{if(event.data.size)state.voiceChunks.push(event.data)};state.recorder.onstop=()=>{if(session!==state.voiceSession)return;releaseMicResources();if(state.recordingCancelled||session!==state.voiceSession){return}if(!state.voiceChunks.length){cancelVoiceRecording();return}const blob=new Blob(state.voiceChunks,{type:state.recorder.mimeType||"audio/webm"});if(state.voiceUrl)URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=URL.createObjectURL(blob);$("#voice-preview").src=state.voiceUrl;$("#voice-preview").hidden=false;$("#voice-state").textContent="Preview recording";$("#voice-stop").hidden=true;$("#voice-transcribe").hidden=false;$("#voice-send").hidden=false;state.voiceMode="preview";setOrbState("idle");if(talkMode)transcribeVoice(true)};state.recorder.onerror=()=>{releaseMicResources();state.voiceStateError=true;state.voiceMode="idle";if(talkMode)endTalk();$("#voice-state").textContent="Recording failed. Check microphone permissions.";setOrbState("error")};state.recorder.start(200);state.voiceStarted=performance.now();state.voiceMode="recording";$("#voice-state").textContent="Recording · hold to preview or click once for hands-free recording";$("#voice-stop").hidden=false;$("#voice-transcribe").hidden=true;$("#voice-send").hidden=true;setOrbState("listening");if(talkMode)watchSpeechEnd(analyser,()=>{if(talkMode&&state.voiceMode==="recording")stopVoiceRecording()},()=>talkMode&&state.voiceMode==="recording"&&session===state.voiceSession);if(state.stopOnStart)stopVoiceRecording();const draw=()=>{if(state.voiceMode!=="recording")return;analyser.getByteTimeDomainData(values);let energy=0;for(const sample of values)energy+=Math.abs(sample-128);document.documentElement.style.setProperty("--vi-audio-level",String(Math.min(1,energy/values.length/18)));ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#71b8ff";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<values.length;i++){const x=i*canvas.width/values.length,y=values[i]/255*canvas.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();const seconds=Math.floor((performance.now()-state.voiceStarted)/1000);$("#voice-duration").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;state.voiceFrame=requestAnimationFrame(draw)};draw()}catch(error){if(session!==state.voiceSession)return;releaseMicResources();state.voiceMode="idle";$("#voice-state").textContent=error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access for Brave and reload Vi Studio.":error.name==="NotFoundError"?"No microphone was found.":`Microphone unavailable: ${error.message}`;setOrbState("error")}}
+async function startVoiceRecording(){if(window.viAudio?.capturing())return;if(state.voiceMode!=="idle"||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("Voice recording is not supported in this browser context.");return}const session=++state.voiceSession;window.viAudio?.hold("assistant-mic",true);window.viEndWidgetVoice?.();stopAssistantAudio();state.voiceMode="starting";state.voiceChunks=[];state.recordingCancelled=false;state.stopOnStart=false;$("#voice-transcript").value="";$("#voice-transcript-wrap").hidden=true;$("#voice-send").disabled=false;$("#voice-transcribe").disabled=false;$("#voice-send").textContent="Transcribe & Send";$("#voice-send").onclick=()=>state.voiceMode==="preview"?transcribeVoice(true):sendVoiceTranscript();$("#voice-panel").hidden=false;composerInput().form.classList.add("voice-recording");$("#voice-state").textContent="Requesting microphone permission…";try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(session!==state.voiceSession){stream.getTracks().forEach(t=>t.stop());return}state.micStream=stream;state.audioContext=new AudioContext();await state.audioContext.resume();if(session!==state.voiceSession)return;const analyser=state.audioContext.createAnalyser();analyser.fftSize=512;state.audioContext.createMediaStreamSource(state.micStream).connect(analyser);const values=new Uint8Array(analyser.fftSize),canvas=$("#voice-waveform"),ctx=canvas.getContext("2d");state.recorder=new MediaRecorder(state.micStream);state.recorder.ondataavailable=event=>{if(event.data.size)state.voiceChunks.push(event.data)};state.recorder.onstop=()=>{if(session!==state.voiceSession)return;releaseMicResources();if(state.recordingCancelled||session!==state.voiceSession){return}if(!state.voiceChunks.length){cancelVoiceRecording();return}const blob=new Blob(state.voiceChunks,{type:state.recorder.mimeType||"audio/webm"});if(state.voiceUrl)URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=URL.createObjectURL(blob);$("#voice-preview").src=state.voiceUrl;$("#voice-preview").hidden=false;$("#voice-state").textContent="Preview recording";$("#voice-stop").hidden=true;$("#voice-transcribe").hidden=false;$("#voice-send").hidden=false;state.voiceMode="preview";setOrbState("idle");if(talkMode)transcribeVoice(true)};state.recorder.onerror=()=>{releaseMicResources();state.voiceStateError=true;state.voiceMode="idle";if(talkMode)endTalk();$("#voice-state").textContent="Recording failed. Check microphone permissions.";setOrbState("error")};state.recorder.start(200);state.voiceStarted=performance.now();state.voiceMode="recording";$("#voice-state").textContent="Recording · hold to preview or click once for hands-free recording";$("#voice-stop").hidden=false;$("#voice-transcribe").hidden=true;$("#voice-send").hidden=true;setOrbState("listening");if(talkMode)watchSpeechEnd(analyser,()=>{if(talkMode&&state.voiceMode==="recording")stopVoiceRecording()},()=>talkMode&&state.voiceMode==="recording"&&session===state.voiceSession);if(state.stopOnStart)stopVoiceRecording();const draw=()=>{if(state.voiceMode!=="recording")return;analyser.getByteTimeDomainData(values);let energy=0;for(const sample of values)energy+=Math.abs(sample-128);document.documentElement.style.setProperty("--vi-audio-level",String(Math.min(1,energy/values.length/18)));ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle="#71b8ff";ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<values.length;i++){const x=i*canvas.width/values.length,y=values[i]/255*canvas.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();const seconds=Math.floor((performance.now()-state.voiceStarted)/1000);$("#voice-duration").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;state.voiceFrame=requestAnimationFrame(draw)};draw()}catch(error){if(session!==state.voiceSession)return;releaseMicResources();state.voiceMode="idle";$("#voice-state").textContent=error.name==="NotAllowedError"?"Microphone permission denied. Allow microphone access for Brave and reload Vi Studio.":error.name==="NotFoundError"?"No microphone was found.":`Microphone unavailable: ${error.message}`;setOrbState("error")}}
 function releaseMicResources(){cancelAnimationFrame(state.voiceFrame);if(state.micStream){state.micStream.getTracks().forEach(track=>track.stop());state.micStream=null}if(state.audioContext){state.audioContext.close().catch(()=>{});state.audioContext=null}window.viAudio?.hold("assistant-mic",false)}
 function stopVoiceRecording(){if(state.voiceMode==="starting")return;if(state.voiceMode!=="recording")return;state.voiceMode="stopping";$("#voice-stop").disabled=true;state.recorder.stop();$("#voice-stop").disabled=false}
-function cancelVoiceRecording(){state.recordingCancelled=true;state.voiceSession++;if(state.recorder&&["recording","starting","stopping"].includes(state.voiceMode)){state.voiceMode="cancelled";try{if(state.recorder.state!=="inactive")state.recorder.stop()}catch{}releaseMicResources()}state.voiceMode="idle";state.voiceChunks=[];releaseMicResources();if(state.voiceUrl){URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=null}$("#voice-panel").hidden=true;$("#voice-preview").pause();$("#voice-preview").removeAttribute("src");$("#voice-preview").hidden=true;$("#composer").classList.remove("voice-recording");setOrbState("idle")}
+function cancelVoiceRecording(){state.recordingCancelled=true;state.voiceSession++;if(state.recorder&&["recording","starting","stopping"].includes(state.voiceMode)){state.voiceMode="cancelled";try{if(state.recorder.state!=="inactive")state.recorder.stop()}catch{}releaseMicResources()}state.voiceMode="idle";state.voiceChunks=[];releaseMicResources();if(state.voiceUrl){URL.revokeObjectURL(state.voiceUrl);state.voiceUrl=null}$("#voice-panel").hidden=true;$("#voice-preview").pause();$("#voice-preview").removeAttribute("src");$("#voice-preview").hidden=true;composerInput().form.classList.remove("voice-recording");setOrbState("idle")}
 async function transcribeVoice(sendAfter){const activeTurn=state.voiceSession;if(!state.voiceUrl)return;const button=$("#voice-transcribe");button.disabled=true;$("#voice-send").disabled=true;$("#voice-state").textContent="Transcribing with local Open WebUI Whisper…";try{const fd=new FormData();fd.append("file",await(await fetch(state.voiceUrl)).blob(),"recording.webm");const response=await fetch("/api/voice/transcribe",{method:"POST",body:fd});const data=await response.json();if(activeTurn!==state.voiceSession)return;if(!response.ok)throw Error(data.error?.message||"Whisper transcription failed.");$("#voice-transcript").value=(data.text||"").trim();if(!$("#voice-transcript").value)throw Error("No speech was detected.");viFx.log("Whisper · Transcript ready");$("#voice-transcript-wrap").hidden=false;$("#voice-state").textContent="Review or edit the transcription before sending.";state.voiceMode="transcribed";$("#voice-send").disabled=false;$("#voice-send").textContent="Send transcript";$("#voice-send").onclick=sendVoiceTranscript;if(sendAfter)await sendVoiceTranscript()}catch(error){if(activeTurn!==state.voiceSession)return;if(talkMode){endTalk();toast("Transcription failed. Voice chat stopped.");return}$("#voice-state").textContent=`Transcription failed: ${error.message}`;button.disabled=false;$("#voice-send").disabled=false}}
 async function sendVoiceTranscript(){const text=$("#voice-transcript").value.trim();if(!text){toast("Transcribe the recording or enter its text first.");return}cancelVoiceRecording();if(talkMode&&window.viIsStop(text)){endTalk();return}const decision=talkMode?await voiceDecision('assistant',text,state.model):{text};
  if(decision.reply){if(!talkMode){voiceRequests.delete('assistant');return}if(talkMode)await playAssistantAudio(decision.reply,state.model);return}
  if(decision.approved&&!talkMode)return;
+ if(state.route==="dashboard"){const input=composerInput();input.value=decision.text;input.form.requestSubmit();return}
  $("#message-input").value=decision.text;await sendMessage(new Event("submit",{cancelable:true}),null,null,decision.approved)}
 
 const viFx=(()=>{
@@ -1917,7 +1991,8 @@ const conversationFit=(()=>{
   function fit(){
    const first=host.firstElementChild,last=host.lastElementChild;
    let rise=0;
-   if(first?.matches('.message.user')&&host.childElementCount<=2&&host.clientWidth>=450&&face.offsetHeight>40){
+   const beside=parseFloat(getComputedStyle(face).marginBottom)<0;
+   if(!beside&&first?.matches('.message.user')&&host.childElementCount<=2&&host.clientWidth>=450&&face.offsetHeight>40){
     const status=document.getElementById('vx-state');
     const space=first.getBoundingClientRect().left-status.getBoundingClientRect().right;
     face.style.setProperty('--wave-end',Math.max(0,space-18)+'px');
@@ -1963,7 +2038,6 @@ const panels=(()=>{
   if(!btn)return;
   btn.hidden=!layout;
   $('#shell-new-chat').hidden=true;
-  $('#page-title').hidden=!!layout;
   if(!layout)return;
   const head=$('.vi-chat-actions');
   if(btn.parentNode!==head)head.append(btn);
@@ -1987,8 +2061,6 @@ const panels=(()=>{
   rail();
   $('#shell-new-chat').innerHTML=iconSvg('add');
   $('#shell-new-chat').onclick=()=>$('#new-chat')?.click();
-  $('#shell-gm-new').innerHTML=iconSvg('add');
-  $('#shell-gm-new').onclick=()=>$('#gm-root [data-act="new"]')?.click();
   $('.topbar-actions').insertAdjacentHTML('afterbegin','<button id="vi-history" type="button" hidden><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M12 3v14"/></svg><span>History</span></button>');
   $('#vi-history').onclick=()=>{
    if(narrow.matches)mobile=!mobile;
@@ -2159,7 +2231,6 @@ async function init(){
     return;
   }
   bindNotes();
-  const restore=sessionStorage.getItem('studio.restore');sessionStorage.removeItem('studio.restore');
   installErrorClose();
   try{
     serviceUI.boot();await welcome();
@@ -2170,10 +2241,9 @@ async function init(){
       if(result.build!=="vi-studio-23")throw Error();
     }).catch(()=>toast("Restart Vi Studio to load R2.3."));
     render();
-    if(restore&&restore!=='dashboard')Array.from(document.querySelectorAll('.nav-item')).find(b=>b.dataset.route===restore)?.click();
     // Keep the shell usable while optional local services are checked.
     await Promise.allSettled([health(),loadSettings(),requestModels(false)]);
-    if(state.route==="dashboard")render();
+    if(state.route==="dashboard")refreshDashboardWidgets();
     startSession().catch(e=>toast(e.message));
   }catch(error){
     window.viReportStartupError?.(error);
@@ -2482,7 +2552,7 @@ function voiceCommandsCard(){
   +'<h3>Try a phrase</h3><div class="ear-row"><label class="field">Try a phrase<input class="text-input" name="try" type="text" maxlength="200" autocomplete="off"></label>'
   +'<button type="button" class="button secondary" data-try>Test phrase</button></div><p class="ear-try" role="status"></p><p class="ear-note" role="status"></p>';
  const listen=document.createElement('section');listen.className='card listening-settings';
- listen.innerHTML='<h2>Listening</h2><p>Click the Vi logo at the top left of the window or of the Vi widget to start or stop listening. The listening shortcut makes Vi listen for a command at once, without the wake word; press it again while Vi listens to stop.</p><label class="check-row"><input type="checkbox" role="switch" name="listening" data-ear-switch> Listening</label>'
+ listen.innerHTML='<h2>Listening</h2><p>Click the Vi logo at the top left of the Vi widget to start or stop listening. The listening shortcut makes Vi listen for a command at once, without the wake word; press it again while Vi listens to stop.</p><label class="check-row"><input type="checkbox" role="switch" name="listening" data-ear-switch> Listening</label>'
   +'<label class="field">Listening shortcut<input class="text-input" name="hotkey" type="text" readonly placeholder="Off"></label>'
   +'<p>Select the field, then press the keys. Backspace turns the shortcut off. It works while Vi Studio has the keyboard.</p>'
   +'<ul class="vi-badge-legend" aria-label="Dot on the Vi icon"></ul><label class="field">Wake words<input class="text-input" name="wake" type="text" autocomplete="off"></label>'
@@ -2598,8 +2668,7 @@ async function viCapture(text,model){
  const labels={off:'Vi is not listening. Click to start listening.',standby:'Vi is waiting for the wake word. Click to stop listening.',listening:'Vi is listening to you. Click to stop listening.',busy:'Vi is working. Click to stop listening.'};
  const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
  const dotStates={off:'Not listening',standby:'Waiting for the wake word',listening:'Listening for commands',busy:'Listening for commands'};
- // The logo top left is the switch; it and the Vi icon carry the same dot.
- const brand=$('.brand');
+ // The widget logo is the switch; it and the Vi icon in the dock carry the same dot.
  let current='off',chatting=false,starting=false,heard='';
  window.viIsStop=text=>['stop','arrete','stop stop'].includes(String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]+/g,' ').trim());
  function show(data){
@@ -2610,11 +2679,10 @@ async function viCapture(text,model){
   paint();
  }
  function paint(){
-  const title=heard?labels[current]+'\n'+heard:labels[current],face=$('#ask-vi-panel .mini-vi');
-  for(const logo of [brand,face]){
-   if(!logo)continue;
-   logo.dataset.ear=current;logo.setAttribute('aria-label',labels[current]);
-   logo.title=logo===face?title+'\nDrag or use the arrow keys to resize.':title;
+  const face=$('#ask-vi-panel .mini-vi');
+  if(face){
+   face.dataset.ear=current;face.setAttribute('aria-label',labels[current]);
+   face.title=labels[current]+(heard?'\n'+heard:'')+'\nDrag or use the arrow keys to resize.';
   }
   const icon=$('#vi-pocket [aria-label="Vi"]');
   if(icon){icon.dataset.ear=current;icon.setAttribute('aria-description',dotStates[current])}
@@ -2671,7 +2739,7 @@ async function viCapture(text,model){
   if(['page','folder','result','settings','briefing'].includes(ui))document.querySelectorAll('dialog[open]').forEach(d=>d.close());
   if(ui==='page')route(arg);
   else if(ui==='log')viFx.log(arg);
-  else if(ui==='quicknote')expanded($('#vi-pocket [aria-label="Quick Note"]'),arg==='open');
+  else if(ui==='quicknote'){if(arg==='open')window.viShowQuickNote();else expanded($('#vi-pocket [aria-label="Quick Note"]'),false)}
   else if(ui==='music'){
    if(arg==='open'||arg==='close')expanded($('[data-mp="open"]'),arg==='open');else await window.viMusic.command(arg);
   }
@@ -2712,7 +2780,7 @@ async function viCapture(text,model){
   face.addEventListener('click',e=>{if(!from||Math.hypot(e.clientX-from[0],e.clientY-from[1])<5)toggle();from=null});
   face.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();if(!e.repeat)toggle()});
  }
- brand.onclick=toggle;window.viEarState=()=>current;window.viEarToggle=toggle;
+ window.viEarState=()=>current;window.viEarToggle=toggle;
  let hotkey='';
  window.viEarHotkey=combo=>{hotkey=combo};
  api('/api/settings').then(settings=>{hotkey=settings.vi_voice.hotkey}).catch(()=>{});

@@ -70,6 +70,6 @@
   if(window.getSelection()?.toString()||document.querySelector('dialog[open]'))return;
   e.preventDefault();e.stopImmediatePropagation();show();
  },true);
- const button=document.createElement('button');button.type='button';button.className='button secondary';button.textContent='Search';button.title='Global search (Ctrl + X)';button.onclick=show;
- document.querySelector('.shell-dock-right')?.prepend(button);
+ const button=document.createElement('button');button.type='button';button.className='shell-icon';button.innerHTML=line27('search');button.setAttribute('aria-label','Search');button.title='Global search (Ctrl + X)';button.onclick=show;
+ document.querySelector('.shell-dock-right')?.append(button);
 })();

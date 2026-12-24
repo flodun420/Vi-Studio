@@ -525,7 +525,8 @@ main:has(#assistant-layout){padding-top:2px}
 .chat-more{padding:3px;font-size:19px}
 #row-options{position:fixed;inset:auto;margin:0;width:166px;padding:5px;border-radius:10px;border:1px solid #33506a;background:#132335;box-shadow:0 10px 24px #020711aa}
 #row-options button{width:100%;text-align:left;padding:9px 10px}
-#row-options [data-remove]{color:#ffb0ac}
+#row-options [data-remove]{display:flex;color:#a9bccf}
+#row-options [data-remove]:is(:hover,:focus-visible){color:#ffb0ac;background:#3a2430}
 .chat-more:hover,#row-options button:hover{background:#284058}
 #vx-face{width:100%}
 #vx-face:not(.vx-small) #vx-state{align-self:flex-start;margin-top:22cqh;white-space:nowrap;color:#c6ebfc;font:500 13px/1.25 system-ui;text-transform:none;letter-spacing:.02em}
@@ -566,6 +567,11 @@ main:has(#assistant-layout){padding-top:2px}
 .message-list-point:before{content:attr(data-marker);position:absolute;left:0;color:#9be2e4}
 .vi-break{height:.65em}
 .vi-subhead{font-weight:600}
+.code-block{margin:10px 0;border:1px solid #2c4256;border-radius:9px;overflow:hidden;background:#0a131f;white-space:normal}
+.code-block header{display:flex;align-items:center;justify-content:space-between;padding:3px 6px 3px 12px;background:#17273a;color:#9fb4c8;font-size:12px}
+.code-block pre{margin:0;padding:12px;overflow-x:auto;white-space:pre;tab-size:4;color:#dcebf7;font:13px/1.55 ui-monospace,monospace;scrollbar-width:thin}
+.code-block code{font:inherit;background:none;padding:0;border:0;color:inherit}
+.code-block pre:focus-visible{outline:2px solid #71e6e2;outline-offset:-2px}
 @media(max-width:760px){
  #app.folded:has(#assistant-layout) .rail .brand{left:calc(var(--side-gap) + 4px);top:calc(var(--top-gap) + 6px)}
 }
@@ -594,7 +600,7 @@ main:has(#assistant-layout){padding-top:2px}
 #notes :is(button,input,select,textarea){font:inherit;color:inherit;min-width:0;padding:9px 13px;border:1px solid var(--edge);background:#101f2d;border-radius:9px;box-sizing:border-box}
 #notes button{cursor:pointer;font-size:14px}
 #notes button:disabled{opacity:.55;cursor:default}
-#notes button.main{color:#08282e;background:var(--a);font-weight:650}
+#notes button.main{color:#baf1ed;background:#16353d;border-color:#37626a}
 #notes button:hover:enabled{border-color:var(--a);background:#193542;color:white}
 #notes :focus-visible{outline:2px solid var(--a);outline-offset:2px}
 #notes h1,#notes h2{margin:0;line-height:1.25;letter-spacing:-.025em;overflow-wrap:anywhere}
@@ -666,7 +672,6 @@ main:has(#assistant-layout){padding-top:2px}
 #notes .cells label :is(input,textarea){background:#0b1825;line-height:1.55;font-size:15px}
 #notes .extra{display:block;margin:20px 0 8px}
 #notes .character #wb{width:100%;padding:16px;resize:vertical}
-#notes .danger{color:#ffb6bc;border-color:#653841;background:#2c1e2b}
 #notes .trashline{border-bottom:1px solid var(--edge);padding:14px 0}
 #notes .trashline div{margin-right:auto;overflow-wrap:anywhere}
 #notes .trashline small{display:block}
@@ -1762,8 +1767,6 @@ html,body{height:100%;margin:0}
 .gm-game-export form,.gm-game-export label{display:flex;flex-direction:column;gap:8px}
 .gm-game-export select{padding:8px;color:inherit;background:#172b39;border:1px solid #365464;border-radius:6px}
 
-#vi-restart{flex:0 0 34px;height:34px;border-radius:9px;border:1px solid #416174;background:#142639;color:#a6f1ed;font-size:21px;cursor:pointer}
-#app.folded #vi-restart{display:none}
 #studio-clock{white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;align-self:center;color:#c5dbe5}
 :is(#ask-vi-panel,:is(#pocket-panel,.pocket-note),#vx-log){background:rgba(10,22,36,.5)!important;backdrop-filter:blur(16px)!important;font:14px/1.45 system-ui,sans-serif!important}
 :is(#ask-vi-panel,:is(#pocket-panel,.pocket-note),#vx-log) :is(input,textarea,button,select,.vi-message,#vx-list,.pocket-library button){font:14px/1.45 system-ui,sans-serif!important}
@@ -1819,8 +1822,6 @@ html,body{height:100%;margin:0}
 :is(#pocket-panel,.pocket-note) .pocket-library .note-actions button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;order:0;margin:0}
 :is(#pocket-panel,.pocket-note) .pocket-library .note-actions svg{width:16px;height:16px;flex:none}
 /* Compact actions */
-#vi-restart{color:#f4c95f!important;border-color:#a47b28!important;background:#493719!important}
-#vi-restart:hover,#vi-restart:focus-visible{color:#ffe49a!important;border-color:#f4c95f!important}
 .action-icon{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box;min-width:30px;width:30px;height:30px;padding:0!important;flex-shrink:0}
 .action-icon svg{width:16px;height:16px;flex:none}
 :is(#pocket-panel,.pocket-note) .note-hidden-title,#vx-log>header>b{display:none!important}
@@ -1832,8 +1833,6 @@ html,body{height:100%;margin:0}
 #ask-vi-panel .action-icon,#vx-log .action-icon{width:30px;height:30px;min-width:30px;padding:0}
 #vi-history span{display:none!important}
 #vi-dock #vi-pocket .action-icon,#vi-dock #vi-pocket #vx-toggle{width:30px;min-width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}
-#notes .desk>article>header .action-icon,#notes dialog .action-icon{color:#b9e8ed}
-#notes .desk>article>header .danger{color:#ff979f}
 .action-icon[hidden],#vi-dock #vi-pocket .action-icon[hidden]{display:none!important}
 #vx-log .vx-shell-controls .action-icon{width:30px;min-width:30px;padding:0}
 /* Quick Note header */
@@ -1883,8 +1882,6 @@ html,body{height:100%;margin:0}
 :is(#pocket-panel,.pocket-note)>header [aria-label="Minimize"]{order:10;margin-inline-start:0}
 :is(#pocket-panel,.pocket-note)>header .pocket-browse{margin-inline-end:auto}
 /* Writer actions */
-#notes .desk>article>footer .writer-save{color:#08252b;background:#79ded7;border-color:#79ded7}
-#notes .desk>article>footer .writer-save:hover{background:#a4f4ed;border-color:#a4f4ed}
 #notes .desk>article>footer:has(.writer-save){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #notes .desk>article>footer:has(.writer-save) #ws{margin-right:auto}
 /* The same outlined surface as Choose era. */
@@ -1915,11 +1912,11 @@ html,body{height:100%;margin:0}
 }
 .gm-root .gm-btn:is([data-act="new"],[data-act="host-start"],[data-act="save-setting"]):hover{filter:brightness(1.12)!important}
 #notes [data-wact="close"].action-icon svg{width:16px;height:16px}
-/* Writer and Quick Note Save */
-#notes .writer-save,:is(#pocket-panel,.pocket-note) [data-note-save]{
+/* Quick Note Save */
+:is(#pocket-panel,.pocket-note) [data-note-save]{
  color:#0a1526!important;background:#9ae5ed!important;border-color:#9ae5ed!important
 }
-#notes .writer-save:hover,:is(#pocket-panel,.pocket-note) [data-note-save]:hover{background:#b4f4f4!important}
+:is(#pocket-panel,.pocket-note) [data-note-save]:hover{background:#b4f4f4!important}
 /* Independent text sizes for the floating widgets */
 .widget-text-size{display:inline-flex;align-items:center;gap:3px;flex:none}
 :is(:is(#pocket-panel,.pocket-note),#ask-vi-panel)>header .widget-text-size button{
@@ -2013,14 +2010,12 @@ html,body{height:100%;margin:0}
  #app #vi-dock #vi-pocket{grid-column:1/-1;justify-self:end}
 }
 #app>.rail{display:flex;flex-direction:column;align-items:center}
-#app>.rail #vi-restart{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center}
 #app>.rail #vi-quit{margin-top:auto;margin-bottom:4px}
 #app #vi-dock:not(:has(.workspace-watcher)){grid-template-rows:auto 32px}
 #app #vi-dock:has(.workspace-watcher){grid-template-rows:32px}
 #app #vi-dock:has(#vi-pocket){grid-template-columns:minmax(0,1fr) auto}
 #app #vi-dock #watcher-open{grid-column:1;height:30px}
 #app #vi-dock #vi-pocket{grid-column:2}
-#app>.rail #vi-restart{margin-top:auto;margin-bottom:6px}
 #app>.rail #vi-quit{margin-top:0}
 #app #vi-dock #vi-pocket{margin-inline-end:3cm}
 @media(max-width:650px){#app #vi-dock #vi-pocket{margin-inline-end:min(3cm,5vw)}}
@@ -2100,8 +2095,6 @@ html,body{height:100%;margin:0}
 }
 
 /* The logo top left is the listening switch: a button that looks like the logo alone. */
-.shell-header .brand{border:0;background:none}
-.vi-brand{position:relative;display:block;line-height:0}
 /* Vi icon: the Dashboard's V with its Vi Ear dot, 6px on a 24px logo, top right listening, bottom left waiting. */
 .vi-badge{position:relative;display:inline-block;flex:none;width:24px;height:24px;line-height:0}
 #app .vi-badge svg{width:24px;height:24px;overflow:visible;filter:drop-shadow(0 0 3px #9ae4f9a0)}
@@ -2144,6 +2137,7 @@ html,body{height:100%;margin:0}
 .note-drawer button{padding:7px 10px;text-align:left;border:1px solid #53668273;border-radius:8px;background:#18273c;color:#9ae5ed;font:inherit;cursor:pointer}
 .note-drawer button:hover,.note-drawer button:focus-visible{border-color:#79b2c3;background:#263957;color:#d5fbff}
 .note-drawer button.accent{background:#9ae5ed;color:#0a1526}
+.note-drawer button.danger{color:#ffb0ac;border-color:#653841}
 @keyframes noteDrawer{from{transform:scaleY(0);opacity:0}}
 @media (prefers-reduced-motion:reduce){.note-drawer{animation:none}}
 .model-visibility [role=group]{display:grid;gap:8px;max-height:260px;overflow:auto}
