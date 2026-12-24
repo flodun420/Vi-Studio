@@ -28,6 +28,9 @@ MODULES = {
     "common": {"AppError": True, "ModelSwitchRequired": True, "now_iso": True, "local_ollama": True},
     "writer": {"writer_call": True, "writer_assistant_edit": False},
     "game_master": {"game_master_call": True, "gm_catalog": False, "gm_cloud_reply": False, "gm_player_call": False},
+    "credentials": {"CredentialStore": True, "EncryptedCredentialVault": True},
+    "web_search": {"vi_web_search": True, "enrich_sources": True, "web_followup": True, "us_summary": True,
+                   "public_page": True, "external_search": False, "get_public": False},
 }
 
 
