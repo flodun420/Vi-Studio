@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {drag} from './drag.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -106,7 +107,7 @@ test('Quick Notes are reordered by drag and drop and keep their order',async({pa
  await openQuickNotes(page);
  const titles=async()=>(await page.locator('#wrows .witem b').allTextContents()).filter(t=>t.endsWith(id));
  expect(await titles()).toEqual(['aa '+id,'zz '+id]);
- await page.locator('#wrows .witem',{hasText:'zz '+id}).dragTo(page.locator('#wrows .witem',{hasText:'aa '+id}),{targetPosition:{x:40,y:4}});
+ await drag(page,page.locator('#wrows .witem',{hasText:'zz '+id}),page.locator('#wrows .witem',{hasText:'aa '+id}),{x:40,y:4});
  await expect.poll(titles).toEqual(['zz '+id,'aa '+id]);
  await page.reload();await openQuickNotes(page);
  expect(await titles()).toEqual(['zz '+id,'aa '+id]);
