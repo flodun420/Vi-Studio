@@ -3703,8 +3703,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
-        if self.path == "/app.js":
-            return self.static("app.js", "text/javascript; charset=utf-8")
+        if self.path in ("/app.js", "/writer.js", "/notes-widget.js", "/game-master.js"):
+            return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")
         if self.path == "/vi-dice.js":

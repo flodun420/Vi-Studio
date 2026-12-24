@@ -1,3 +1,5 @@
+const shared = names => Object.fromEntries(names.split(" ").map(name => [name, "readonly"]));
+
 export default [
   {
     files: ["web/**/*.js", "scripts/**/*.mjs", "tests-frontend/**/*.js"],
@@ -23,5 +25,10 @@ export default [
       }
     },
     rules: { "no-undef": "error", "no-unreachable": "error", "no-duplicate-imports": "error" }
+  },
+  // What each file split out of app.js uses from the other page scripts.
+  {
+    files: ["web/game-master.js"],
+    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio") }
   }
 ];
