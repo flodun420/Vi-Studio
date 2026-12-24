@@ -13,6 +13,7 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 SCRIPTS = {
     "game-master.js": ["window.__viGm=true"],
     "writer.js": ["function imageViewer(", "function writer(", "let noteGuard=", "function setupNotes("],
+    "notes-widget.js": ["function mountViPresets(", "function bindNotes("],
 }
 
 
@@ -58,6 +59,7 @@ class PageScriptTests(unittest.TestCase):
         self.assertGreater(order.index("game-master.js"), order.index("app.js"))
         # init() uses these as soon as app.js runs.
         self.assertLess(order.index("writer.js"), order.index("app.js"))
+        self.assertLess(order.index("notes-widget.js"), order.index("app.js"))
 
 
 if __name__ == "__main__":
