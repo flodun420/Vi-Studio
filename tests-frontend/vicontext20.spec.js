@@ -1,11 +1,12 @@
 import {test,expect} from '@playwright/test';
+import {unfold} from './unfold.js';
 const post=(page,url,body)=>page.evaluate(async([url,body])=>{
  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};
 },[url,body]);
 const off={vi_core:{enabled:false,sources:[],cloud:['planner']},vi_local_model:''};
 async function settings(page){
  await page.locator('#vi-settings').click();
- await page.getByRole('tab',{name:'Vi Core'}).click();
+ await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
  const main=page.getByLabel('Let Vi read Studio data');
  await expect(main).toBeEnabled();return main;
 }

@@ -32,6 +32,9 @@ Open WebUI must be available at `127.0.0.1:3000`. Add its API key under Settings
 
 ## Features and local data
 
+- **Unlock screen** text is set in Settings → Vi Core → Unlock screen messages; its local service list is folded.
+- **Settings** cards are collapsed by default; click a title to open one.
+- **Greeting** shows one message at random under the Vi logo when the app opens; after you visit another tab it stays off the Dashboard until the next opening. The message changes when Vi Studio restarts. Edit or add messages, and set the text size (50% to 250%), in Settings → Assistant → Greeting messages.
 - **Dashboard and Assistant** provide local chat history, streaming, model permissions, and optional Watcher integration. Desktop actions use the live Vi Bridge catalog and its allowlist.
 - **Writer and Game Master** keep documents and campaign state local. Writer documents are stored in the Studio database. Game Master campaigns are saved there too, with the browser's local storage as the immediate working copy; map images stay in the browser that added them. Use the Game Master export controls to make a portable copy that includes the maps. See [GM 14](GM-14.md).
 - **Music** indexes MP3, FLAC and MP4 audio files only inside folders the user adds. It stores track metadata, favorites, and playlists in the Vi Studio SQLite database; audio files stay in their original folders. See [Music 2.5](MUSIC-2.5.md).

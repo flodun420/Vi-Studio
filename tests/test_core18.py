@@ -12,6 +12,7 @@ class CoreTest(unittest.TestCase):
         server.state = Mock()
         server.state.credentials.mode = "test"
         server.state.settings.return_value = {"watcher_enabled": False}
+        server.state.entry_greeting.return_value = "Welcome back, Flo"
         self.origin = "http://127.0.0.1:" + str(server.server_port)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)

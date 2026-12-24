@@ -505,9 +505,12 @@ main:has(#assistant-layout){padding-top:2px}
 @container(max-width:480px){#composer{flex-wrap:wrap}#composer #message-input{flex-basis:100%}#composer .composer-actions{margin-left:auto}}
 #entry-face{width:min(302.4px,54.32vw);margin:0 0 6px;mask-image:linear-gradient(#000 94%,transparent)}
 #entry-face svg{height:min(19.04dvh,162.4px);display:block}
-#vi-entry h1{font-size:clamp(16.8px,2.8vh,23.8px)}
+#vi-entry h1{font-size:clamp(16.8px,2.8vh,23.8px);min-height:1.2em}
 #entry-note:empty{display:none}
-#startup-services{margin-bottom:16px}
+#entry-services{margin-bottom:16px;font:12px/1.6 system-ui;color:#98dfeb}
+#entry-services:has(#startup-services:empty){display:none}
+#entry-services>summary{cursor:pointer;padding:4px 0}
+#entry-services[open]>summary{margin-bottom:6px}
 
 #vi-entry #entry-key,#vi-entry #entry-go{box-sizing:border-box;width:70%;height:35px;line-height:19px;padding:6px 12px;border-radius:8px;margin-inline:auto}
 #vi-entry #entry-go{margin-block:10px 12px}

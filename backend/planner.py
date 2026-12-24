@@ -237,7 +237,8 @@ def read(state, params):
             end=day(params.get('end'))
             if not 0 < (end-start).days <= 42:
                 fail('Choose a period of 1–42 days.')
-            return dict(events=calendar_rows(db,datetime.combine(start,datetime.min.time()),datetime.combine(end,datetime.min.time())),projects=projects(db),summary=summary(db,today))
+            due=[dict(r) for r in db.execute("SELECT * FROM planner_items WHERE kind='task' AND deleted=0 AND due>=? AND due<? ORDER BY due,CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,updated DESC,id",(str(start),str(end)))]
+            return dict(events=calendar_rows(db,datetime.combine(start,datetime.min.time()),datetime.combine(end,datetime.min.time())),tasks=due,projects=projects(db),summary=summary(db,today))
         if mode not in ('tasks','history'):
             fail('Invalid planner view.')
         try:

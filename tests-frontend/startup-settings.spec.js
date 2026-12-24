@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {unfold} from './unfold.js';
 /* global HTMLMediaElement, addEventListener, DOMException */
 const post=(page,body)=>page.evaluate(async body=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Settings save failed: '+r.status)},body);
 const defaults={hidden_models:[],session_start:{briefing:false},selected_model:''};
@@ -26,7 +27,7 @@ async function fake(page){
  await page.route('**/api/voice/speech',route=>{asked.speech++;return route.fulfill({status:200,contentType:'audio/mpeg',path:'tests-frontend/fixtures/music-silence.mp3'})});
  return asked;
 }
-const open=async(page,tab)=>{await page.locator('#vi-settings').click();await page.getByRole('tab',{name:tab}).click()};
+const open=async(page,tab)=>{await page.locator('#vi-settings').click();await page.getByRole('tab',{name:tab}).click();await unfold(page)};
 const values=select=>select.locator('option').evaluateAll(all=>all.map(o=>o.value).filter(Boolean));
 
 test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();await post(page,defaults)});

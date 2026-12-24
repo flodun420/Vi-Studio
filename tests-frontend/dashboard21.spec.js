@@ -3,7 +3,7 @@ test('Dashboard settings and new Assistant conversation',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/api/models',r=>r.fulfill({json:{models:[{id:'vi',name:'Vi'}]}}));
  await page.goto('/');
- await expect(page.getByRole('heading',{name:'Welcome back, Flo'})).toBeVisible();
+ await expect(page.locator('.daily-greeting h1')).toBeVisible();
  await expect(page.locator('.daily-hologram')).toBeVisible();
  await page.locator('#dashboard-customize').click();
  await page.getByRole('checkbox',{name:'Writer',exact:true}).uncheck();

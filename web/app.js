@@ -18,7 +18,7 @@ function confirmAction(title,message){
     dialog.showModal();
   });
 }
-async function loadSettings(){try{const s=await api("/api/settings");state.model=s.selected_model||"";state.modelToolPermissions=s.model_tool_permissions||{};state.hiddenModels=s.hidden_models||[];updateModelSelects();state.viLocalModel=s.vi_local_model||'';window.viContext.sync(api,s).catch(()=>{});state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#watcher-state").textContent=s.watcher_enabled?"Enabled":"Paused";$("#status-watcher").textContent=`Watcher · ${s.watcher_enabled?"Enabled":"Paused"}`;$("#watcher-dot").className="status-dot";if(s.watcher_enabled)startWatcherPolling();else stopWatcherPolling()}catch(e){toast(e.message)}}
+async function loadSettings(){try{const s=await api("/api/settings");state.model=s.selected_model||"";state.modelToolPermissions=s.model_tool_permissions||{};state.hiddenModels=s.hidden_models||[];state.greeting=s.greeting;sizeGreeting(s.greeting_size);showGreeting();updateModelSelects();state.viLocalModel=s.vi_local_model||'';window.viContext.sync(api,s).catch(()=>{});state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#watcher-state").textContent=s.watcher_enabled?"Enabled":"Paused";$("#status-watcher").textContent=`Watcher · ${s.watcher_enabled?"Enabled":"Paused"}`;$("#watcher-dot").className="status-dot";if(s.watcher_enabled)startWatcherPolling();else stopWatcherPolling()}catch(e){state.greeting||='Welcome back, Flo';showGreeting();toast(e.message)}}
 let viBackendOnline=null;
 async function health(){try{const h=await api("/api/health");viBackendOnline=h.openwebui.status==="online";$("#status-overall").innerHTML=`<i class="status-dot ${h.openwebui.status==="online"?"online":"offline"}"></i> Open WebUI · ${h.openwebui.status==="online"?"Online":"Unavailable"}`}catch{viBackendOnline=false;$("#status-overall").innerHTML='<i class="status-dot offline"></i> Local services unavailable'}finally{if(!state.sending&&state.voiceMode==="idle"&&(!state.audio||state.audio.paused))setOrbState("idle")}}
 async function refreshModels(show=true){try{const result=await api("/api/models");state.models=result.models||[];if(state.model&&!state.models.some(m=>m.id===state.model)){state.models.unshift({id:state.model,name:`${state.model} (currently selected)`})}updateModelSelects();if(show)toast(`Model list refreshed · ${result.models.length} model${result.models.length===1?"":"s"} available.`);return result.models}catch(e){if(show)toast(e.message);throw e}}
@@ -309,18 +309,30 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
  return ()=>{dead=true;document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
 }
+// The server picks one message per run; a redraw of the Dashboard carries its entrance on.
+// It welcomes the opening only: once another tab has been shown, greetingDone stays set.
+let greetingSince=0,greetingDone=false;
+function showGreeting(){
+ const title=$('.daily-greeting h1');
+ if(!title)return;
+ title.parentElement.hidden=greetingDone;
+ if(greetingDone||!state.greeting)return;
+ greetingSince||=performance.now();
+ title.textContent=state.greeting;title.style.animationDelay=(greetingSince-performance.now())+'ms';
+}
+function sizeGreeting(percent){document.documentElement.style.setProperty('--greeting-scale',percent/100)}
 function dashboard(){
- const date=new Intl.DateTimeFormat('en',{weekday:'long',month:'long',day:'numeric'}).format(new Date());
  const portrait=viFx.portrait.slice(viFx.portrait.indexOf("<svg"),viFx.portrait.indexOf("</svg>")+6).replaceAll("vxGradient","dashboardGradient");
- return `<div class="daily-dashboard"><header class="daily-head"><div><h1>Welcome back, Flo</h1><p>${escapeHtml(date)}</p></div><button class="button secondary" id="dashboard-customize" aria-expanded="false" aria-controls="dashboard-options">Customize</button><div id="dashboard-options" class="dashboard-options" hidden></div></header>
+ return `<div class="daily-dashboard"><header class="daily-head"><button class="button secondary" id="dashboard-customize" aria-expanded="false" aria-controls="dashboard-options">Customize</button><div id="dashboard-options" class="dashboard-options" hidden></div></header>
  <div class="daily-grid"><aside class="daily-column"></aside>
- <section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div></section>
+ <section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div><div class="daily-greeting"><h1></h1></div></section>
  <aside class="daily-column"></aside></div>
  <form id="dashboard-compose" class="dashboard-compose"><button type="button" class="button secondary" data-dash-action="vi-attach" aria-label="Attach text files">${line27("clip")}</button><button type="button" class="button secondary" data-dash-action="vi-emoji" aria-label="Emoji"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14q4 5 8 0M9 9v.5M15 9v.5"/></svg></button><label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea><button type="button" class="button secondary" data-dash-action="vi-web">Web search</button><button type="button" class="button secondary" data-dash-action="vi-engine-menu" aria-label="Choose search engine"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m6 9 6 6 6-6"/></svg></button><button type="button" class="button secondary" data-dash-action="voice-record" aria-label="Record a voice message">${line27("mic")}</button><button type="button" class="button secondary" data-dash-action="vi-talk" aria-label="Voice chat">${line27("talk")}</button><button class="button primary" type="submit">Send</button></form></div>`
 }
 function bindDashboard(){
  const form=$('#dashboard-compose'),input=$('#dashboard-message'),options=$('#dashboard-options'),toggle=$('#dashboard-customize');
  disposeDashboard=mountDashboardWidgets($('.daily-dashboard'),options,toggle);
+ showGreeting();
  for(const button of form.querySelectorAll('[data-dash-action]')){
   button.onclick=()=>{
    if(state.sending||state.replaying){toast('Finish the current request first.');return}
@@ -366,6 +378,38 @@ function modelVisibilityList(){
   };
   row.append(box,document.createTextNode(' '+m.name));return row;
  }));
+}
+function greetingsCard(entry=false){
+ const field=entry?'entry_greetings':'greetings',id=entry?'entry-greeting-list':'greeting-list';
+ const title=entry?'Unlock screen messages':'Greeting messages',place=entry?'unlock screen':'Dashboard';
+ const card=document.createElement('details');card.className='card message-settings '+(entry?'entry-greeting-settings':'greeting-settings');
+ card.innerHTML='<summary>'+title+'</summary><p>One message per line, up to 100 messages of 80 characters. The '+place+' shows one of them and picks another each time Vi Studio restarts.</p><label for="'+id+'">Messages</label><textarea id="'+id+'" rows="'+(entry?5:12)+'" disabled></textarea><div class="inline-actions"><button type="button" class="button primary" name="save" disabled>Save messages</button><button type="button" class="button secondary" name="defaults" disabled>Restore defaults</button></div>'+(entry?'':'<label for="greeting-size">Text size <output for="greeting-size">100%</output></label><input id="greeting-size" type="range" min="50" max="250" step="5" disabled><p class="greeting-preview" aria-hidden="true"></p>');
+ const list=card.querySelector('textarea'),[save,defaults]=card.querySelectorAll('button');
+ const size=card.querySelector('input[type=range]'),percent=card.querySelector('output');
+ let savedSize=100;
+ const resize=value=>{size.value=value;percent.textContent=value+'%';sizeGreeting(value)};
+ const busy=on=>[list,save,defaults].forEach(n=>n.disabled=on);
+ const show=saved=>{
+  list.value=saved[field].join('\n');busy(false);
+  if(entry)return;
+  state.greeting=saved.greeting;
+  savedSize=saved.greeting_size;resize(savedSize);size.disabled=false;
+  card.querySelector('.greeting-preview').textContent=saved.greeting;
+ };
+ if(size)size.oninput=()=>resize(Number(size.value));
+ if(size)size.onchange=async()=>{
+  try{savedSize=(await api('/api/settings',{method:'POST',body:JSON.stringify({greeting_size:Number(size.value)})})).greeting_size}
+  catch(e){resize(savedSize);toast(e.message)}
+ };
+ const send=async greetings=>{
+  busy(true);
+  try{show(await api('/api/settings',{method:'POST',body:JSON.stringify({[field]:greetings})}));toast(title+' saved.')}
+  catch(e){busy(false);toast(e.message)}
+ };
+ save.onclick=()=>send(list.value.split('\n').filter(line=>line.trim()));
+ defaults.onclick=async()=>{if(await confirmAction('Restore the default messages?','Your own list of messages is replaced.'))send([])};
+ api('/api/settings').then(show).catch(e=>toast(e.message));
+ return card;
 }
 function sessionStartCard(){
  const card=document.createElement('section');card.className='card session-start';
@@ -414,6 +458,22 @@ function backupCard(){
  api('/api/settings').then(s=>{line.textContent=s.last_backup?'Last backup: '+s.last_backup:'No daily backup yet.'}).catch(e=>{line.textContent=e.message});
  return card;
 }
+// Every Settings card is a closed <details>; its heading becomes the line that opens it.
+function foldCard(card){
+ if(card.matches('details')){card.classList.add('settings-fold');return card}
+ const fold=document.createElement('details'),summary=document.createElement('summary');
+ fold.className='card settings-fold';summary.append(card.querySelector('h2'));
+ card.replaceWith(fold);card.classList.add('fold-body');fold.append(summary,card);
+ return fold;
+}
+function foldPanel(panel){
+ const grid=document.createElement('div');grid.className='grid settings-grid';
+ const columns=[0,1].map(()=>{const column=document.createElement('div');column.className='settings-column';return column});
+ const folds=[...panel.querySelectorAll('.card')].filter(card=>!card.parentElement.closest('.card')).map(foldCard);
+ // Down the first column, then the second: neighbours in the list stay stacked.
+ folds.forEach((fold,i)=>columns[i<Math.ceil(folds.length/2)?0:1].append(fold));
+ grid.append(...columns);panel.replaceChildren(grid);
+}
 function organizeSettingsTabs(){
  const view=$('#view'), groups=[...view.querySelectorAll('.settings-group')];
  if(!groups.length)return;
@@ -440,7 +500,7 @@ function organizeSettingsTabs(){
     label.textContent=key;data.textContent=value;list.append(label,data);
    };
    window.viContext.panel(panel.querySelector('.core-reading'),{api,toast,all:state.models,permission:id=>state.modelToolPermissions[id],onChange:({auto,local})=>{if(auto!==undefined)state.model=auto;if(local!==undefined)state.viLocalModel=local}});
-   const [commands,listening]=voiceCommandsCard();panel.prepend(sessionStartCard(),listening);panel.append(commands);
+   const [commands,listening]=voiceCommandsCard();panel.prepend(sessionStartCard(),listening);panel.append(commands,greetingsCard(true));
    const core=window.viCore;
    for(const cap of core.catalog){
     if(cap.shortcut)row(panel.querySelector('.core-commands'),cap.title,cap.shortcut);
@@ -468,6 +528,7 @@ function organizeSettingsTabs(){
    for(const [card,index] of assigned)if(index===i)grid.append(card);
    panel.append(grid);
   }
+  if(i===1)panel.append(greetingsCard());
   if(i===3)panel.append(remindersCard(),backupCard());
   tabs.push(tab);panels.push(panel);nav.append(tab);shell.append(panel);
  });
@@ -483,6 +544,7 @@ function organizeSettingsTabs(){
    if(next!==undefined){e.preventDefault();select(next,true)}
   });
  });
+ panels.forEach(foldPanel);
  groups[0].before(shell);groups.forEach(g=>g.remove());
  let initial=0;try{const saved=Number(sessionStorage.getItem('vi-settings-tab'));if(Number.isInteger(saved)&&saved>=0&&saved<tabs.length)initial=saved}catch{}
  select(initial);modelVisibilityList();
@@ -513,7 +575,7 @@ function bindWidgetLibrary(){
   }
 
 }
-function render(){if(briefingReset)stopAssistantAudio();disposeDashboard?.();disposeDashboard=null;endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();const title=({"game-master":"Game Master",library:"Builder"}[state.route]||state.route[0].toUpperCase()+state.route.slice(1));$("#page-title").textContent=title;$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="dashboard")bindDashboard();if(state.route==="settings"){organizeSettingsTabs();bindWidgetLibrary();bindSettings()}if(state.route==="writer")setupNotes()}
+function render(){if(state.route!=='dashboard')greetingDone=true;if(briefingReset)stopAssistantAudio();disposeDashboard?.();disposeDashboard=null;endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();const title=({"game-master":"Game Master",library:"Builder"}[state.route]||state.route[0].toUpperCase()+state.route.slice(1));$("#page-title").textContent=title;$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27()}if(state.route==="dashboard")bindDashboard();if(state.route==="settings"){organizeSettingsTabs();bindWidgetLibrary();bindSettings()}if(state.route==="writer")setupNotes()}
 function iconButtonLabel(button,icon,label){
  button.innerHTML=iconSvg(icon);button.title=label;button.setAttribute('aria-label',label);button.classList.add('action-icon');
 }
@@ -1270,7 +1332,7 @@ async function bindSettings(){
   }catch(error){remember.checked=!enabled;toast(error.message)}
   finally{remember.disabled=false}
  };
- renderVaultStatus(s)}catch(e){toast(e.message)}$('.quiet-close')?.remove();$('#tool-model-permissions')?.closest('.card')?.after(quietCloseCard());$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});if($("#watcher-state"))$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";if($("#watcher-dot"))$("#watcher-dot").className="status-dot";if($("#status-watcher"))$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
+ renderVaultStatus(s)}catch(e){toast(e.message)}$('.quiet-close')?.closest('.settings-fold').remove();$('#tool-model-permissions')?.closest('.settings-fold')?.after(foldCard(quietCloseCard()));$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});if($("#watcher-state"))$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";if($("#watcher-dot"))$("#watcher-dot").className="status-dot";if($("#status-watcher"))$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
 function renderVaultStatus(settings){const v=settings.encrypted_vault;const node=$("#vault-status");const vaultSelected=settings.credential_storage_mode==="encrypted_vault";$("#vault-heading").textContent=vaultSelected?"Credential vault":"Optional encrypted local vault";$("#vault-password").disabled=!vaultSelected;$("#vault-password-confirm").disabled=!vaultSelected;$("#vault-create").disabled=!vaultSelected;$("#vault-unlock").disabled=!vaultSelected;$("#vault-lock").disabled=!vaultSelected||!v.unlocked;if(!vaultSelected){node.textContent="System keyring selected. The local vault is not accessed while this option is active.";return}if(v.unlocked){node.textContent=`Encrypted vault unlocked · ${v.algorithm}. It will remain available for this server session.`;return}if(v.exists){node.textContent="Encrypted vault found and locked. Unlock it to use saved credentials.";return}node.textContent="Create an encrypted local vault to store credentials with a master password."}
 async function vaultRequest(action,password){return api(`/api/vault/${action}`,{method:"POST",body:JSON.stringify({password})})}
 async function createVault(){const password=$("#vault-password").value,confirm=$("#vault-password-confirm").value;if(password!==confirm){toast("The master passwords do not match.");return}try{const result=await vaultRequest("create",password);$("#vault-password").value="";$("#vault-password-confirm").value="";const settings=await api("/api/settings");settings.encrypted_vault=result.vault;renderVaultStatus(settings);toast("Encrypted vault created and unlocked.");bindSettings()}catch(e){$("#vault-password").value="";$("#vault-password-confirm").value="";toast(e.message)}}
@@ -1306,16 +1368,18 @@ function signInFace(){
 async function welcome(){
  const screen=$('#vi-entry'),form=$('#vi-entry form'),input=$('#entry-key'),note=$('#entry-note'),go=$('#entry-go');
  $('#entry-face').innerHTML=signInFace();
+ const title=$('#vi-entry h1'),fallback='Welcome back, Flo';
  let retry=false;
  async function probe(){
   go.disabled=true;note.textContent='Checking vault…';
   try{
    const status=await api('/api/chat/access');
    if(!status.locked)return true;
+   title.textContent=status.entry_greeting||fallback;
    retry=false;input.hidden=false;input.required=true;go.textContent='Unlock';
    note.textContent='';input.focus();
   }catch{
-   retry=true;input.hidden=true;input.required=false;go.textContent='Try again';
+   title.textContent||=fallback;retry=true;input.hidden=true;input.required=false;go.textContent='Try again';
    note.textContent='Vi Studio is not responding. Check the local server.';
   }
   go.disabled=false;return false
@@ -1948,7 +2012,10 @@ function vaultNotice(s){
  if(slot.hidden)return;
  slot.querySelector('button').onclick=()=>{
   const field=$('#vault-password');
-  if(field){field.scrollIntoView({block:'center'});field.focus({preventScroll:true})}
+  if(!field)return;
+  $('#'+field.closest('[role=tabpanel]')?.getAttribute('aria-labelledby'))?.click();
+  for(let box=field.closest('details');box;box=box.parentElement.closest('details'))box.open=true;
+  field.scrollIntoView({block:'center'});field.focus({preventScroll:true});
  };
 }
 async function requestModels(show=false){

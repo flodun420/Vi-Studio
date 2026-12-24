@@ -36,6 +36,10 @@
    const name=esc(e.title),full=esc(time+' '+e.title+(e.category?' · '+e.category:''));
    return '<button class="pl-event '+(compact?'pl-compact':'')+'" type="button" data-pl="event:'+esc(e.id)+'" data-occurrence="'+esc(e.occurrence_start)+'" title="'+full+'" aria-label="'+full+'"><span>'+esc(time)+'</span><strong>'+name+'</strong>'+(compact?'':'<small>'+esc(e.category||'Event')+(e.repeat!=='none'?' · Repeats '+esc(e.repeat):'')+'</small>')+'</button>';
   }
+  function dueCard(t,compact){
+   const label=t.done?'Task · Done':'Task',full=esc(label+' '+t.title+(t.category?' · '+t.category:''));
+   return '<button class="pl-event pl-duetask '+(compact?'pl-compact':'')+'" type="button" data-pl="task:'+esc(t.id)+'" title="'+full+'" aria-label="'+full+'"><span>'+label+'</span><strong class="'+(t.done?'pl-done':'')+'">'+esc(t.title)+'</strong>'+(compact?'':'<small>'+esc(t.category||t.priority+' priority')+'</small>')+'</button>';
+  }
   function reminderText(rows){return '<strong>Reminders</strong> '+rows.map(e=>esc(e.start.slice(11)+' '+e.title)).join(' · ')}
   let reminderTimer=null,reminderRequest=null;
   async function checkReminders(){
@@ -54,13 +58,13 @@
    const bounds=range(),days=[];for(let d=bounds.start;d<bounds.end;d=shift(d,1))days.push(d);
    const title=view==='month'?format(selected,{month:'long',year:'numeric'}):view==='day'?labelDay(selected):format(bounds.start,{day:'numeric',month:'short'})+' – '+format(shift(bounds.end,-1),{day:'numeric',month:'short',year:'numeric'});
    const reminders=data.summary.reminders;
-   return '<div class="pl-toolbar"><div class="pl-actions">'+['day','week','month'].map(v=>btn(v[0].toUpperCase()+v.slice(1),'view:'+v,'aria-pressed="'+(view===v)+'"')).join('')+'</div><div class="pl-actions">'+btn('‹','prev','aria-label="Previous period"')+btn('Today','today')+btn('›','next','aria-label="Next period"')+'<input type="date" min="1901-01-01" max="9997-12-31" data-pl-date aria-label="Calendar date" value="'+selected+'"></div>'+btn('+ Event','new:event','',true)+'</div><h3 class="pl-period">'+esc(title)+'</h3>'+
+   return '<div class="pl-toolbar"><div class="pl-actions">'+['day','week','month'].map(v=>btn(v[0].toUpperCase()+v.slice(1),'view:'+v,'aria-pressed="'+(view===v)+'"')).join('')+'</div><div class="pl-actions">'+btn('‹','prev','aria-label="Previous period"')+btn('Today','today')+btn('›','next','aria-label="Next period"')+'<input type="date" min="1901-01-01" max="9997-12-31" data-pl-date aria-label="Calendar date" value="'+selected+'"></div>'+'<div class="pl-actions">'+btn('+ Event','new:event','',true)+btn('+ Task','new:task','',true)+'</div></div><h3 class="pl-period">'+esc(title)+'</h3>'+
     '<div class="pl-reminders" role="status" '+(reminders.length?'':'hidden')+'>'+reminderText(reminders)+'</div>'+
     (view==='month'?'<div class="pl-weekdays">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>'<span>'+d+'</span>').join('')+'</div>':'')+
     '<div class="pl-calendar pl-'+view+'">'+days.map(d=>{
-     const entries=data.events.filter(e=>e.occurrence_start.slice(0,10)<=d&&e.occurrence_end>d+'T00:00');
+     const entries=[...data.events.filter(e=>e.occurrence_start.slice(0,10)<=d&&e.occurrence_end>d+'T00:00').map(e=>eventCard(e,d,view!=='day')),...data.tasks.filter(t=>t.due===d).map(t=>dueCard(t,view!=='day'))];
      const limit=view==='month'?3:entries.length;
-     return '<section class="pl-daycell '+(d===today()?'pl-today ':'')+(view==='month'&&d.slice(0,7)!==selected.slice(0,7)?'pl-other':'')+'"><button class="pl-daylabel" type="button" data-pl="day:'+d+'" aria-label="'+esc(labelDay(d))+'">'+esc(view==='month'?Number(d.slice(8)):shortDay(d))+'</button>'+entries.slice(0,limit).map(e=>eventCard(e,d,view!=='day')).join('')+(entries.length>limit?btn('+'+(entries.length-limit)+' more','day:'+d):'')+(!entries.length&&view==='day'?'<p class="pl-empty">No events scheduled.</p>':'')+'</section>';
+     return '<section class="pl-daycell '+(d===today()?'pl-today ':'')+(view==='month'&&d.slice(0,7)!==selected.slice(0,7)?'pl-other':'')+'"><button class="pl-daylabel" type="button" data-pl="day:'+d+'" aria-label="'+esc(labelDay(d))+'">'+esc(view==='month'?Number(d.slice(8)):shortDay(d))+'</button>'+entries.slice(0,limit).join('')+(entries.length>limit?btn('+'+(entries.length-limit)+' more','day:'+d):'')+(!entries.length&&view==='day'?'<p class="pl-empty">Nothing scheduled.</p>':'')+'</section>';
     }).join('')+'</div>';
   }
   function taskCard(t){
@@ -130,9 +134,9 @@
    }
    if(action==='status'){status=arg;category='';page=0;edit=null;return load()}
    if(action==='pageprev'||action==='pagenext'){page=Math.max(0,page+(action==='pageprev'?-1:1));edit=null;return load()}
-   if(action==='new'){if(arg==='task'&&status!=='open'){status='open';category='';page=0;edit={kind:arg};await load();host.querySelector('.pl-editor input[name=title]')?.focus();return}return openEdit({kind:arg})}
+   if(action==='new'){if(arg==='task'&&tab==='calendar')return openEdit({kind:arg,due:selected});if(arg==='task'&&status!=='open'){status='open';category='';page=0;edit={kind:arg};await load();host.querySelector('.pl-editor input[name=title]')?.focus();return}return openEdit({kind:arg})}
    if(action==='cancel'){edit=null;draw();return}
-   if(action==='event'||action==='task'){const item=(action==='event'?data.events:data.items).find(r=>r.id===arg&&(action!=='event'||r.occurrence_start===b.dataset.occurrence));if(item)return openEdit({...item})}
+   if(action==='event'||action==='task'){const item=(action==='event'?data.events:tab==='calendar'?data.tasks:data.items).find(r=>r.id===arg&&(action!=='event'||r.occurrence_start===b.dataset.occurrence));if(item)return openEdit({...item})}
    if(action==='archive'){if(window.confirm('Move this item to the archive? Recurring events are archived as a series.'))return write({op:'archive',id:arg},'Moved to archive.')}
    if(action==='skip'&&edit?.occurrence_start){if(window.confirm('Skip only this occurrence?'))return write({op:'skip_occurrence',id:arg,occurrence:edit.occurrence_start},'Occurrence skipped.')};
    if(action==='restore')return write({op:'restore',id:arg},'Restored.');
