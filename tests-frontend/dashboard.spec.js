@@ -60,7 +60,7 @@ test("Persistent shell preserves navigation and controls across pages and viewpo
   } }));
   await page.goto("/");
   const nav = page.locator("#primary-nav");
-  await expect(nav.locator("button")).toHaveCount(5);
+  await expect(nav.locator("button")).toHaveCount(6);
   await expect(page.locator(".rail")).toHaveCount(0);
   await expect(page.locator("#vi-pocket")).toBeVisible();
   await page.evaluate(() => { window.shellPlayerSlot = document.querySelector("#music-slot"); });

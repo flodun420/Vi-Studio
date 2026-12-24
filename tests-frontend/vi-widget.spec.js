@@ -34,11 +34,10 @@ async function corner(page){
  return {x:Math.sign(dot.x+dot.width/2-mark.x-mark.width/2),y:Math.sign(dot.y+dot.height/2-mark.y-mark.height/2),width:dot.width,height:dot.height};
 }
 
-test('The Vi icon is the Dashboard logo, not the one top left',async({page})=>{
+test('The Vi icon is the Dashboard logo',async({page})=>{
  await scriptedEar(page);
  const center=page.locator('.daily-hologram path.vi-mark'),mine=icon(page).locator('svg path');
  await expect(mine).toHaveAttribute('d',await center.getAttribute('d'));
- expect(await mine.getAttribute('d')).not.toBe(await page.locator('.brand svg path').getAttribute('d'));
  const colors=stops=>stops.evaluateAll(all=>all.map(s=>s.getAttribute('stop-color')));
  expect(await colors(icon(page).locator('stop'))).toEqual(await colors(page.locator('.daily-hologram stop')));
  const box=await icon(page).locator('svg').boundingBox();
@@ -67,43 +66,6 @@ test('The dot on the Vi icon follows what Vi Ear does',async({page})=>{
  await page.screenshot({path:'artifacts/vi-icon-listening.png'});
  ear.set('off');
  await expect(dot).toBeHidden();
-});
-
-const brand=page=>page.locator('.shell-header .brand');
-async function brandCorner(page){
- const mark=await brand(page).locator('svg').boundingBox(),dot=await brand(page).locator('.vi-badge-dot').boundingBox();
- return {x:Math.sign(dot.x+dot.width/2-mark.x-mark.width/2),y:Math.sign(dot.y+dot.height/2-mark.y-mark.height/2),width:dot.width,height:dot.height};
-}
-
-test('The logo top left carries the same listening dot, and keeps its look',async({page})=>{
- const ear=await scriptedEar(page),dot=brand(page).locator('.vi-badge-dot');
- await expect(dot).toBeHidden();
- await expect(brand(page)).toHaveAccessibleName('Vi is not listening. Click to start listening.');
- await expect(brand(page)).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
- await expect(brand(page)).toHaveCSS('border-top-width','0px');
- const box=await brand(page).locator('svg').boundingBox();
- expect([box.width,box.height]).toEqual([27,27]);
- ear.set('standby');
- await expect(dot).toHaveCSS('background-color',STANDBY);
- expect(await brandCorner(page)).toEqual({x:-1,y:1,width:6,height:6});
- ear.set('listening');
- await expect(dot).toHaveCSS('background-color',LISTENING);
- expect(await brandCorner(page)).toEqual({x:1,y:-1,width:6,height:6});
- await page.screenshot({path:'artifacts/vi-logo-listening.png'});
-});
-
-test('Clicking the logo starts and stops listening',async({page})=>{
- const ear=await scriptedEar(page);
- await page.locator('#primary-nav [data-route=writer]').click();
- await brand(page).click();
- await expect(brand(page)).toHaveAttribute('data-ear','standby');
- await expect(brand(page)).toHaveAccessibleName('Vi is waiting for the wake word. Click to stop listening.');
- await expect(icon(page)).toHaveAttribute('data-ear','standby');
- // By keyboard too.
- await brand(page).press('Enter');
- await expect(brand(page)).toHaveAttribute('data-ear','off');
- expect(ear.actions).toEqual(['start','stop']);
- await expect(page.locator('#primary-nav [data-route=writer]')).toHaveAttribute('aria-current','page');
 });
 
 test('No grey button is left, in the dock or in the Vi widget',async({page})=>{
@@ -138,7 +100,7 @@ test('Settings → Vi Core switches listening and explains the dot',async({page}
  expect(text.x-mark.x-mark.width).toBeLessThanOrEqual(24);
  await expect(page.getByLabel('Turn Vi Ear on')).toHaveCount(0);
  await expect(page.locator('.session-start')).toContainText('Read the Daily Briefing aloud');
- await expect(card).toContainText('Click the Vi logo at the top left of the window or of the Vi widget to start or stop listening.');
+ await expect(card).toContainText('Click the Vi logo at the top left of the Vi widget to start or stop listening.');
  // Listening sits right under "When Vi Studio opens".
  await expect(page.locator('.settings-fold:has(>.session-start) + .settings-fold:has(>.listening-settings)')).toHaveCount(1);
  await expect(page.locator('.listening-settings')).toContainText('Wake words');

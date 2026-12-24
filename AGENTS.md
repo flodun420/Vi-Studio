@@ -9,7 +9,7 @@ Speak with Flo in French. All product UI text, accessibility labels, errors, and
 - `backend/writer.py`, `backend/game_master.py`, `backend/credentials.py`, `backend/web_search.py`: Writer, Game Master narration, encrypted vault and keyring, web search.
 - `backend/integrations.py`: fixed-route adapters for Vi Bridge, Open WebUI audio, Kokoro, and local service health. Keep arbitrary process execution out of this module.
 - `web/index.html`, `web/app.css`, `web/app.js`: application shell, visual system, and interaction logic.
-- `web/writer.js`, `web/notes-widget.js` (loaded before `app.js`) and `web/game-master.js` (after it): Writer, the Quick Note and Vi widget, Game Master. They share the page's global scope; a new script must be added to `index.html`, to the served files in `backend/app.py`, and to `eslint.config.js`.
+- `web/writer.js`, `web/notes-widget.js` (loaded before `app.js`) and `web/game-master.js` (after it): Writer, the Quick Note and Vi widget, Game Master. `web/colors.js` (before `writer.js`) holds the colors given to conversations, projects, notes and folders. They share the page's global scope; a new script must be added to `index.html`, to the served files in `backend/app.py`, and to `eslint.config.js`.
 - `tests/test_app.py`: isolated Python regression tests; use temporary directories and dummy credentials.
 - `.agents/skills/`: project-specific Codex skills. Read the relevant skill before work in that domain.
 - `reference/Vi-Studio.html`: visual and interaction baseline; it is a static mock, not a live implementation.

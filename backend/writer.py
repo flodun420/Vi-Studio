@@ -9,10 +9,10 @@ from urllib.request import Request
 
 if __package__:
     from . import vi_context
-    from .common import OPEN_WEBUI, AppError, local_ollama
+    from .common import OPEN_WEBUI, AppError, clean_color, local_ollama
 else:
     import vi_context
-    from common import OPEN_WEBUI, AppError, local_ollama
+    from common import OPEN_WEBUI, AppError, clean_color, local_ollama
 
 
 def writer_assistant_edit(state, data):
@@ -150,7 +150,7 @@ def writer_call(state,d):
         db.execute('CREATE INDEX IF NOT EXISTS writer_by_node ON writer_location(node)')
         # 'catalog' is here too: it stores the links it indexes, and SQLite refuses at once,
         # without waiting, a reader that starts writing while another request holds the lock.
-        if op in ('catalog','universe','removeUniverse','noteFolder','removeNoteFolder','deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
+        if op in ('catalog','color','universe','removeUniverse','noteFolder','removeNoteFolder','deleteRevision','fileBatch','fileLibrary','fileMark','fileLink','emptyTrash','deleteFolder','deleteDocument','outline','reorder','importFile','binFolder','restoreFolder','eraseFolder','capture','trash','recover','purge','relocate','projectMeta','new','save','restore','move','copy','folder','project','rename'):db.execute('BEGIN IMMEDIATE')
         # Writer links: store names alongside the source revision, never rendered HTML.
         db.execute('CREATE TABLE IF NOT EXISTS writer_links(source TEXT PRIMARY KEY, rev INTEGER NOT NULL, names TEXT NOT NULL)')
         db.execute("""CREATE TRIGGER IF NOT EXISTS writer_links_drop AFTER DELETE ON writer_notes
@@ -222,6 +222,11 @@ def writer_call(state,d):
             value=d.get('collection','')
             if not isinstance(value,str) or len(value)>240:fail('Invalid collection.')
             return ' / '.join(v.strip() for v in value.split('/') if v.strip())
+        # Kept apart from the notes: a new color is not a new revision, so open editors are not disturbed.
+        db.execute('CREATE TABLE IF NOT EXISTS writer_colors(id TEXT PRIMARY KEY,color TEXT NOT NULL)')
+        for table in ('writer_notes','writer_nodes'):
+            db.execute(f'''CREATE TRIGGER IF NOT EXISTS {table}_color_drop AFTER DELETE ON {table}
+                          BEGIN DELETE FROM writer_colors WHERE id=old.id; END''')
         db.execute('CREATE TABLE IF NOT EXISTS writer_bin(root TEXT PRIMARY KEY,stamp TEXT NOT NULL)')
         forest={x['id']:dict(x) for x in db.execute('SELECT id,name,parent,kind FROM writer_nodes')}
         bins=dict(db.execute('SELECT root,stamp FROM writer_bin'))
@@ -322,6 +327,12 @@ def writer_call(state,d):
             row=db.execute("SELECT COALESCE(node,'') FROM writer_notes "
                 "LEFT JOIN writer_location ON note=id WHERE id=? AND id NOT IN (SELECT id FROM writer_trash)",(note_id,)).fetchone()
             return bool(row and row[0] not in hidden)
+        if op=='color':
+            if not isinstance(key,str) or key not in forest and not available_note(key):fail('Item not found.')
+            color=clean_color(d.get('color'))
+            db.execute('DELETE FROM writer_colors WHERE id=?',(key,))
+            if color:db.execute('INSERT INTO writer_colors VALUES(?,?)',(key,color))
+            return dict(ok=True)
         if op=='fileBatch':
             ids,tags,project_id=d.get('files'),d.get('tags',[]),d.get('project','')
             if not isinstance(ids,list) or not 1<=len(ids)<=200 or any(not available_note(i) or not any(details(i).get(k) for k in ('imported','attachment')) for i in ids):
@@ -551,6 +562,8 @@ def writer_call(state,d):
                 a.update({k:m.get(k,v) for k,v in [('type','Text'),('status','Active'),('goal',0),('sortOrder',''),('attachment',''),('outline',''),('imported','')]})
                 docs.append(a)
             for x in nodes:x['meta']=details(x['id'])
+            colors=dict(db.execute('SELECT id,color FROM writer_colors'))
+            for x in nodes+docs:x['color']=colors.get(x['id'],'')
             return dict(nodes=nodes,docs=docs,binFolders=[binrow(k) for k in bins],
                 library={r['file']:dict(favorite=bool(r['favorite']),tags=json.loads(r['tags']),recent=r['recent']) for r in db.execute('SELECT * FROM writer_file_library')},
                 marks=[dict(id=r['id'],file=r['file'],label=r['label'],view=json.loads(r['view'])) for r in db.execute('SELECT * FROM writer_file_marks')],

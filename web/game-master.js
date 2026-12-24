@@ -2544,12 +2544,8 @@ function vPlay(){
   const content={history,character,npcs:npcPanel,inventory,map,cheats:adjustments+dice}[tab];
   const sidebar=content?'<aside class="gm-col gm-panel" aria-label="'+viewTabs[tab]+'">'+content+'</aside>':'';
   const rightContent=(right==='map'?map:right==='history'?history: '')+(stateOn?worldPanel(c):'')+(logOn?logView(c):'');
-  return '<header class="gm-session-head"><button class="gm-btn gm-back" data-act="home">'+gmIcon('back')+'<span>Campaigns</span></button><div class="gm-session-name"><h1>'+esc(c.name)+'</h1><small>'+esc(c.setup?.profile?.period||c.setup?.era?.[0]||(c.setup?worldOf(c)[0]:PACK.name))+' · '+(hosted(c)?'Game Master':'Player')+'</small></div>'+gmCompanion()+'</header>'+tabs+msg()+
+  return '<header class="gm-session-head"><button class="gm-btn gm-back" data-act="home">'+gmIcon('back')+'<span>Campaigns</span></button><div class="gm-session-name"><h1>'+esc(c.name)+'</h1><small>'+esc(c.setup?.profile?.period||c.setup?.era?.[0]||(c.setup?worldOf(c)[0]:PACK.name))+' · '+(hosted(c)?'Game Master':'Player')+'</small></div></header>'+tabs+msg()+
     '<div class="gm-grid gm-session'+(rightContent?' has-panel':'')+(sidebar?' show-log':' no-left')+'">'+sidebar+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(rightContent?'<aside class="gm-col gm-left">'+rightContent+'</aside>':'')+'</div>'}
-function gmCompanion(){
- const svg=viFx.portrait.slice(viFx.portrait.indexOf('<svg'),viFx.portrait.indexOf('</svg>')+6).replaceAll('vx','gmVX').replace('0 0 480 260','104 -6 272 272');
- return '<button class="gm-companion" data-act="companion" aria-label="Open Vi companion" title="Open Vi companion"><span class="mini-vi" data-mode="idle">'+svg+'</span><span>Vi</span></button>';
-}
 function arrangePanels(c){
  const session=root?.querySelector('.gm-session');if(!session)return;
  const character=session.querySelector('.gm-panel'), world=session.querySelector('.gm-left'), center=session.querySelector('.gm-play');
@@ -2659,7 +2655,6 @@ async function onClick(e){
   if(a==='clear-atlas'){const x=ui.view==='stock'?ui.draft:ui.template;delete x.atlasKey;delete x.atlasName;render();return}
   if(a!=='roll'&&a!=='export')ui.msg=null;
   if(['edit-stock','reset-stock','branch-stock','hide-stock','restore-stock','edit-run','instant','full-form','expand-quick','commit-draft'].includes(a))return catalogAction(a,b.dataset.id);
-  if(a==='companion'){const panel=document.querySelector('#ask-vi-panel');if(panel?.hidden)document.querySelector('#vi-pocket [aria-label="Vi"]')?.click();else panel?.querySelector('textarea')?.focus();return}
   if(a==='npc-roster')return npcRoster(c);
   if(a==='memory')return editMemory(c);
   if(a==='open-map')return openGalaxy(c,b.dataset.id);

@@ -29,11 +29,11 @@ export default [
   // What each file split out of app.js uses from the other page scripts.
   {
     files: ["web/app.js"],
-    languageOptions: { globals: { ...shared("writer setupNotes bindNotes"), noteGuard: "writable", quickFolder: "writable" } }
+    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer"), noteGuard: "writable", quickFolder: "writable" } }
   },
   {
     files: ["web/writer.js"],
-    languageOptions: { globals: shared("$ api toast iconSvg line27 confirmAction iconButtonLabel") }
+    languageOptions: { globals: shared("$ api toast iconSvg line27 confirmAction iconButtonLabel colorAttributes paintColor openColorDrawer placeDrawer") }
   },
   {
     files: ["web/notes-widget.js"],
@@ -42,7 +42,7 @@ export default [
         ...shared("$ api toast state viFx iconSvg iconButton iconButtonLabel widgetActionIcon viBadge confirmAction copyMessage"),
         ...shared("serviceUI workspacePanelStack createChat refreshModels renderMessages loadChats activeProject historyTab"),
         ...shared("talkMode endTalk stopAssistantAudio voiceRequests voiceDecision watchSpeechEnd"),
-        ...shared("viTypedCommand studioShortcut viShortcut reviewStudioCommand"),
+        ...shared("paintColor viTypedCommand studioShortcut viShortcut reviewStudioCommand"),
         noteGuard: "readonly", quickFolder: "writable"
       }
     }

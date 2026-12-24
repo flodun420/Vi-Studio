@@ -45,6 +45,7 @@
   <script defer src="/vi-context.js"></script>
   <script defer src="/music.js"></script>
   <script defer src="/planner.js"></script>
+  <script defer src="/colors.js"></script>
   <script defer src="/writer.js"></script>
   <script defer src="/notes-widget.js"></script>
   <script defer src="/app.js"></script>
@@ -70,20 +71,16 @@
   <div id="app" class="studio-shell" hidden>
     <section class="workspace">
       <header class="topbar shell-header">
-      <button type="button" class="brand" aria-label="Vi is not listening. Click to start listening.">
-        <b class="vi-brand"><svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="brand-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7ce7ef"/><stop offset="1" stop-color="#b487ff"/></linearGradient></defs><path d="M3 5h8l10 19-4 8z M26 14h7L22 33h-8z M29 5h6l-3 6h-6z" fill="url(#brand-gradient)"/></svg><b class="vi-badge-dot"></b></b>
-      </button>
       <nav id="primary-nav" aria-label="Main navigation">
         <button data-route="dashboard" class="nav-item active" aria-current="page"><span data-icon="dashboard"></span><span class="nav-text">Dashboard</span></button>
         <button data-route="assistant" class="nav-item"><span data-icon="assistant"></span><span class="nav-text">Assistant</span></button>
         <button data-route="writer" class="nav-item"><span data-icon="writer"></span><span class="nav-text">Writer</span></button>
         <button data-route="game-master" class="nav-item"><span data-icon="game"></span><span class="nav-text">Game Master</span></button>
         <button data-route="library" class="nav-item"><span data-icon="library"></span><span class="nav-text">Builder</span></button>
+        <button id="vi-settings" data-route="settings" class="nav-item" title="Settings" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polygon points="19.39,8.94 20.10,9.98 22.37,10.36 22.37,13.64 20.10,14.02 19.39,15.06 19.16,16.30 20.49,18.17 18.17,20.49 16.30,19.16 15.06,19.39 14.02,20.10 13.64,22.37 10.36,22.37 9.98,20.10 8.94,19.39 7.70,19.16 5.83,20.49 3.51,18.17 4.84,16.30 4.61,15.06 3.90,14.02 1.63,13.64 1.63,10.36 3.90,9.98 4.61,8.94 4.84,7.70 3.51,5.83 5.83,3.51 7.70,4.84 8.94,4.61 9.98,3.90 10.36,1.63 13.64,1.63 14.02,3.90 15.06,4.61 16.30,4.84 18.17,3.51 20.49,5.83 19.16,7.70"/><circle cx="12" cy="12" r="3.6"/></svg><span class="nav-text">Settings</span></button>
       </nav>
         <div class="topbar-actions">
-          <span id="page-title" aria-live="polite">Dashboard</span>
           <button id="shell-new-chat" class="shell-icon" type="button" aria-label="New chat" title="New chat" hidden></button>
-          <button id="shell-gm-new" class="shell-icon shell-context-action" type="button" aria-label="Start new adventure" title="Start new adventure"></button>
           <span id="assistant-orb-indicator" class="orb-indicator" data-orb data-state="idle" aria-label="Assistant idle" title="Assistant idle" hidden><span id="orb-state">Idle</span></span>
         </div>
       </header>
@@ -101,14 +98,14 @@
  </div>
         <div id="shell-dock-row">
           <div class="shell-dock-left">
-        <button id="vi-settings" data-route="settings" class="nav-item" title="Settings" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polygon points="19.39,8.94 20.10,9.98 22.37,10.36 22.37,13.64 20.10,14.02 19.39,15.06 19.16,16.30 20.49,18.17 18.17,20.49 16.30,19.16 15.06,19.39 14.02,20.10 13.64,22.37 10.36,22.37 9.98,20.10 8.94,19.39 7.70,19.16 5.83,20.49 3.51,18.17 4.84,16.30 4.61,15.06 3.90,14.02 1.63,13.64 1.63,10.36 3.90,9.98 4.61,8.94 4.84,7.70 3.51,5.83 5.83,3.51 7.70,4.84 8.94,4.61 9.98,3.90 10.36,1.63 13.64,1.63 14.02,3.90 15.06,4.61 16.30,4.84 18.17,3.51 20.49,5.83 19.16,7.70"/><circle cx="12" cy="12" r="3.6"/></svg></button>
+            <div id="studio-power"></div>
             <div class="shell-monitor">
               <button id="watcher-open" type="button" aria-controls="wt-detail" aria-expanded="false" aria-label="Toggle system monitor" title="System monitor"><span id="vi-strip"><span>CPU —</span><span>GPU —</span></span></button>
               <button id="watcher-mode" class="shell-icon" type="button" aria-label="System monitor display mode" aria-haspopup="menu" aria-expanded="false" title="System monitor display mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m7 15 5-5 5 5"/></svg></button>
             </div>
           </div>
           <div id="music-slot" aria-label="Music player"></div>
-          <div class="shell-dock-right"><div id="studio-power"></div></div>
+          <div class="shell-dock-right"></div>
         </div>
  <div hidden><i id="watcher-dot"></i><span id="watcher-state"></span></div>
         <span class="status-app">Vi Studio · 0.1 preview</span>

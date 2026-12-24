@@ -24,7 +24,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 try:
     from . import gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
-    from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, local_ollama, now_iso
+    from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
     from .game_master import game_master_call
     from .integrations import LocalServices, ServiceFailure
@@ -32,7 +32,7 @@ try:
     from .writer import writer_call
 except ImportError:
     import gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
-    from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, local_ollama, now_iso
+    from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
     from game_master import game_master_call
     from integrations import LocalServices, ServiceFailure
@@ -522,6 +522,9 @@ class StudioState:
                 chat_columns = {row[1] for row in db.execute("PRAGMA table_info(chats)")}
                 if "parent_chat_id" not in chat_columns:
                     db.execute("ALTER TABLE chats ADD COLUMN parent_chat_id TEXT")
+                for table in ("chats", "projects"):
+                    if "color" not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
+                        db.execute(f"ALTER TABLE {table} ADD COLUMN color TEXT NOT NULL DEFAULT ''")
                 message_columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
                 if "active_version" not in message_columns:
                     db.execute("ALTER TABLE messages ADD COLUMN active_version INTEGER NOT NULL DEFAULT 0")
@@ -745,19 +748,35 @@ class StudioState:
             db.execute("UPDATE chats SET project_id=? WHERE id=?", (target, chat_id))
         return {"id": chat_id, "project_id": target}
 
+    def color_chat(self, chat_id: str, color: Any) -> dict:
+        color = clean_color(color)
+        with self.db_session() as db:
+            if not db.execute("UPDATE chats SET color=? WHERE id=?", (color, chat_id)).rowcount:
+                raise AppError(404, "chat_not_found", "Conversation not found.")
+        return {"id": chat_id, "color": color}
+
+    def rename_chat(self, chat_id: str, title: Any) -> dict:
+        title = " ".join(title.split()) if isinstance(title, str) else ""
+        if not 1 <= len(title) <= 120:
+            raise AppError(400, "invalid_name", "Enter a name of 1 to 120 characters.")
+        with self.db_session() as db:
+            if not db.execute("UPDATE chats SET title=? WHERE id=?", (title, chat_id)).rowcount:
+                raise AppError(404, "chat_not_found", "Conversation not found.")
+        return {"id": chat_id, "title": title}
+
     def project_settings(self, project_id: str, changes: dict | None = None) -> dict:
         with self.db_session() as db:
             if changes is not None:
                 db.execute("BEGIN IMMEDIATE")
             row = db.execute("""
-                SELECT p.name, s.revision, s.instructions, s.memory, s.files
+                SELECT p.name, p.color, s.revision, s.instructions, s.memory, s.files
                 FROM projects p LEFT JOIN assistant_project_settings s ON s.project_id=p.id
                 WHERE p.id=?""", (project_id,)).fetchone()
             if not row:
                 raise AppError(404, "invalid_project", "Project not found.")
             revision = row["revision"] or 0
             if changes is None:
-                return dict(id=project_id, name=row["name"], revision=revision,
+                return dict(id=project_id, name=row["name"], color=row["color"], revision=revision,
                             instructions=row["instructions"] or "", memory=row["memory"] or "",
                             files=json.loads(row["files"] or "[]"))
             if changes.get("revision") != revision:
@@ -771,6 +790,7 @@ class StudioState:
             name = field(changes, "name", 100, True).strip()
             instructions = field(changes, "instructions", 1500).strip()
             memory = field(changes, "memory", 2000).strip()
+            color = clean_color(changes.get("color", row["color"]))
             files = changes.get("files")
             if not isinstance(files, list) or len(files) > 10:
                 raise AppError(400, "invalid_files", "Use up to 10 text files.")
@@ -785,12 +805,12 @@ class StudioState:
                     raise AppError(400, "invalid_file", "Check duplicate names, format and file size (200 KB max).")
                 seen.add(title.casefold())
                 clean.append(dict(name=title, text=content))
-            db.execute("UPDATE projects SET name=? WHERE id=?", (name, project_id))
+            db.execute("UPDATE projects SET name=?,color=? WHERE id=?", (name, color, project_id))
             db.execute("""INSERT INTO assistant_project_settings(project_id,revision,instructions,memory,files)
                 VALUES(?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET revision=excluded.revision,
                 instructions=excluded.instructions,memory=excluded.memory,files=excluded.files""",
                 (project_id, revision+1, instructions, memory, json.dumps(clean, ensure_ascii=False)))
-        return dict(id=project_id, name=name, revision=revision+1)
+        return dict(id=project_id, name=name, color=color, revision=revision+1)
 
     def project_context(self, chat_id: str, prompt: str) -> dict:
         # Resolve membership from the saved chat, never from a client-supplied project.
@@ -826,7 +846,7 @@ class StudioState:
     def list_projects(self) -> list[dict[str, Any]]:
         with self.db_session() as db:
             rows = db.execute("""
-                SELECT p.id,p.name,p.created_at,COUNT(c.id) AS chat_count
+                SELECT p.id,p.name,p.color,p.created_at,COUNT(c.id) AS chat_count
                 FROM projects p LEFT JOIN chats c ON c.project_id=p.id
                 GROUP BY p.id ORDER BY CASE WHEN p.id='personal' THEN 0 ELSE 1 END,p.name COLLATE NOCASE
             """).fetchall()
@@ -859,7 +879,7 @@ class StudioState:
         term = "%" + search.strip().replace("%", "\\%").replace("_", "\\_") + "%"
         with self.db_session() as db:
             rows = db.execute("""
-                SELECT c.id,c.title,c.model_id,c.project_id,c.created_at,c.updated_at,
+                SELECT c.id,c.title,c.color,c.model_id,c.project_id,c.created_at,c.updated_at,
                        (SELECT COUNT(*) FROM messages m WHERE m.chat_id=c.id) AS message_count,
                        (SELECT content FROM messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_message
                 FROM chats c WHERE c.project_id=? AND (?='' OR c.title LIKE ? ESCAPE '\\')
@@ -1618,7 +1638,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
-        if self.path in ("/app.js", "/writer.js", "/notes-widget.js", "/game-master.js"):
+        if self.path in ("/app.js", "/colors.js", "/writer.js", "/notes-widget.js", "/game-master.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")
@@ -1823,10 +1843,17 @@ class Handler(BaseHTTPRequestHandler):
                     raise AppError(400,"tracker",str(exc)) from exc
             profile = re.fullmatch(r"/api/projects/([a-z0-9-]+)/settings", self.path)
             move = re.fullmatch(r"/api/chats/([a-z0-9-]+)/move", self.path)
-            if profile or move:
+            chat_color = re.fullmatch(r"/api/chats/([a-z0-9-]+)/color", self.path)
+            chat_name = re.fullmatch(r"/api/chats/([a-z0-9-]+)/rename", self.path)
+            if profile or move or chat_color or chat_name:
                 if not isinstance(data, dict):
                     raise AppError(400, "invalid_input", "Expected a JSON object.")
-                result = self.state.project_settings(profile[1], data) if profile else self.state.move_chat(move[1], data)
+                if chat_color:
+                    result = self.state.color_chat(chat_color[1], data.get("color"))
+                elif chat_name:
+                    result = self.state.rename_chat(chat_name[1], data.get("title"))
+                else:
+                    result = self.state.project_settings(profile[1], data) if profile else self.state.move_chat(move[1], data)
                 return self.json_response(200, result)
             if self.path=="/api/studio/reload":
                 if not self.headers.get("Origin") or self.headers.get_content_type()!="application/json":
