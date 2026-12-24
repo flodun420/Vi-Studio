@@ -2415,7 +2415,9 @@ function voiceCommandsCard(){
   +'<h3>Try a phrase</h3><div class="ear-row"><label class="field">Try a phrase<input class="text-input" name="try" type="text" maxlength="200" autocomplete="off"></label>'
   +'<button type="button" class="button secondary" data-try>Test phrase</button></div><p class="ear-try" role="status"></p><p class="ear-note" role="status"></p>';
  const listen=document.createElement('section');listen.className='card listening-settings';
- listen.innerHTML='<h2>Listening</h2><p>Click the Vi logo at the top left of the window or of the Vi widget to start or stop listening.</p><label class="check-row"><input type="checkbox" role="switch" name="listening" data-ear-switch> Listening</label>'
+ listen.innerHTML='<h2>Listening</h2><p>Click the Vi logo at the top left of the window or of the Vi widget to start or stop listening. The listening shortcut makes Vi listen for a command at once, without the wake word; press it again while Vi listens to stop.</p><label class="check-row"><input type="checkbox" role="switch" name="listening" data-ear-switch> Listening</label>'
+  +'<label class="field">Listening shortcut<input class="text-input" name="hotkey" type="text" readonly placeholder="Off"></label>'
+  +'<p>Select the field, then press the keys. Backspace turns the shortcut off. It works while Vi Studio has the keyboard.</p>'
   +'<ul class="vi-badge-legend" aria-label="Dot on the Vi icon"></ul><label class="field">Wake words<input class="text-input" name="wake" type="text" autocomplete="off"></label>'
   +'<label class="field">Stop words<input class="text-input" name="stop" type="text" autocomplete="off"></label>'
   +'<label class="field">Seconds to answer "Anything else?"<input class="text-input" name="follow_up" type="number" min="1" max="10" step="1"></label>'
@@ -2432,7 +2434,7 @@ function voiceCommandsCard(){
  const listening=field('listening');listening.checked=window.viEarState()!=='off';
  listening.onchange=async()=>{listening.disabled=true;await window.viEarToggle();listening.disabled=false};
  function show(){
-  field('wake').value=voice.wake.join(', ');field('stop').value=voice.stop.join(', ');field('follow_up').value=voice.follow_up;
+  field('wake').value=voice.wake.join(', ');field('stop').value=voice.stop.join(', ');field('follow_up').value=voice.follow_up;field('hotkey').value=voice.hotkey;
   custom.replaceChildren(...Object.entries(voice.shortcuts).map(([phrase,command])=>{
    const item=element('li',''),text=element('span',phrase+' → '+(targets.find(t=>t.value.toLowerCase()===command)?.label||command));
    const remove=element('button','Remove');remove.type='button';remove.className='button secondary';remove.setAttribute('aria-label','Remove '+phrase);
@@ -2444,14 +2446,20 @@ function voiceCommandsCard(){
   buttons.forEach(b=>b.disabled=true);
   try{
    const saved=await api('/api/settings',{method:'POST',body:JSON.stringify({vi_voice:next})});
-   voice=saved.vi_voice;show();
+   voice=saved.vi_voice;show();window.viEarHotkey(voice.hotkey);
    const ear=await api('/api/ear');
    out.textContent=ear.unknown_words.length?'Saved. Vosk does not know: '+ear.unknown_words.join(', ')+'.':done;
    return true;
   }catch(e){out.textContent=e.message;return false}finally{buttons.forEach(b=>b.disabled=false)}
  }
  const list=name=>field(name).value.split(',').map(x=>x.trim()).filter(Boolean);
- listen.querySelector('[data-save]').onclick=()=>store({...voice,wake:list('wake'),stop:list('stop'),follow_up:Number(field('follow_up').value)},'Voice settings saved.',listenNote);
+ listen.querySelector('[data-save]').onclick=()=>store({...voice,wake:list('wake'),stop:list('stop'),follow_up:Number(field('follow_up').value),hotkey:field('hotkey').value},'Voice settings saved.',listenNote);
+ field('hotkey').onkeydown=e=>{
+  if(e.key==='Tab'||e.key==='Escape')return;
+  e.preventDefault();
+  if(e.key==='Backspace'||e.key==='Delete'){e.target.value='';return}
+  const combo=viCombo(e);if(combo)e.target.value=combo;
+ };
  card.querySelector('[data-add]').onclick=async()=>{
   const phrase=field('phrase').value.trim(),command=field('target').value;
   if(!phrase||!command){note.textContent='Enter a phrase and choose what Vi does.';return}
@@ -2488,6 +2496,13 @@ function voiceCommandsCard(){
   show();buttons.forEach(b=>b.disabled=false);
  }).catch(e=>{note.textContent=listenNote.textContent=e.message});
  return [card,listen];
+}
+// 'Ctrl+Q' for a key press, or '' when it cannot be a shortcut. Digits go by
+// position, so that AZERTY keyboards need no Shift.
+function viCombo(e){
+ const key=/^Digit\d$/.test(e.code)?e.code.slice(5):e.code==='Space'?'Space':/^([a-z0-9]|f([1-9]|1[0-2]))$/i.test(e.key)?e.key.toUpperCase():'';
+ if(!key||!(e.ctrlKey||e.altKey||e.metaKey))return '';
+ return [e.ctrlKey&&'Ctrl',e.altKey&&'Alt',e.shiftKey&&'Shift',e.metaKey&&'Meta',key].filter(Boolean).join('+');
 }
 // A typed command: true when it was handled here, or what a custom phrase stands for.
 async function viTypedCommand(text,model=state.model){
@@ -2612,10 +2627,12 @@ async function viCapture(text,model){
  async function refresh(){try{show(await api('/api/ear'))}catch{show({state:'off'})}}
  // One switch at a time, so that two quick clicks end where they started.
  let switching=Promise.resolve();
- const toggle=()=>switching=switching.then(flip);
- async function flip(){
+ const toggle=()=>switching=switching.then(()=>ask(current==='off'?'start':'stop'));
+ // The shortcut skips the wake word; pressed while Vi listens, it stops.
+ const shortcut=()=>switching=switching.then(()=>ask(current==='listening'||current==='busy'?'stop':'listen'));
+ async function ask(action){
   try{
-   const data=await api('/api/ear',{method:'POST',body:JSON.stringify({action:current==='off'?'start':'stop'})});
+   const data=await api('/api/ear',{method:'POST',body:JSON.stringify({action})});
    show(data);if(data.state==='off'&&data.message)toast(data.message);
   }catch(e){toast(e.message);paint()}
  }
@@ -2629,6 +2646,15 @@ async function viCapture(text,model){
   face.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();if(!e.repeat)toggle()});
  }
  brand.onclick=toggle;window.viEarState=()=>current;window.viEarToggle=toggle;
+ let hotkey='';
+ window.viEarHotkey=combo=>{hotkey=combo};
+ api('/api/settings').then(settings=>{hotkey=settings.vi_voice.hotkey}).catch(()=>{});
+ // Capture phase: the shortcut works in fields and dialogs too, except in its own setting.
+ document.addEventListener('keydown',e=>{
+  if(!hotkey||e.defaultPrevented||e.isComposing||viCombo(e)!==hotkey||e.target.name==='hotkey')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat)shortcut();
+ },true);
  // Long poll: the server holds the request until something changes, so a covered window stays responsive.
  async function listen(){
   // The last command taken by this tab survives a reload, so a queued one still runs, once.

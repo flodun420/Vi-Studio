@@ -1753,12 +1753,14 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "chat":
                     self.state.ear.chat(data.get("active") is True)
                     return self.json_response(200, self.state.ear.snapshot())
-                if action not in ("start", "stop"):
-                    raise AppError(400, "invalid_ear_action", "Choose start or stop.")
+                if action not in ("start", "stop", "listen"):
+                    raise AppError(400, "invalid_ear_action", "Choose start, stop or listen.")
                 if action == "stop":
                     self.state.ear.stop()
                 elif not ops:
                     raise AppError(409, "ear_unavailable", "Vi Ear runs only in the launched Vi Studio app.")
+                elif action == "listen":
+                    self.state.ear.listen()
                 else:
                     self.state.ear.start()
                 return self.json_response(200, self.state.ear.snapshot())

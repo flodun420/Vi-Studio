@@ -18,7 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / ".venv-ear/bin/python"
 MODEL = ROOT / ".tools/vosk/vosk-model-small-en-us-0.15"
 MISSING = "Not installed · run scripts/setup-ear.sh"
-DEFAULTS = {"wake": ["vi", "hey vi", "vee"], "stop": ["no", "non", "stop"], "follow_up": 2, "shortcuts": {}}
+DEFAULTS = {"wake": ["vi", "hey vi", "vee"], "stop": ["no", "non", "stop"], "follow_up": 2, "shortcuts": {}, "hotkey": "Ctrl+Q"}
+# A combination needs Ctrl, Alt or Meta, so that typing never switches the ear.
+HOTKEY = re.compile(r"(?=.*(?:Ctrl|Alt|Meta))(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:Meta\+)?(?:[A-Z0-9]|F(?:[1-9]|1[0-2])|Space)")
 YES = ("yes", "yeah", "yep", "oui")
 CONFIRM_SECONDS = 5
 PAGE_SECONDS = 15           # a Studio page polls at least this often
@@ -53,9 +55,13 @@ def voice_settings(data):
             not isinstance(k, str) or not isinstance(v, str) or not normalize(k) or not normalize(v)
             or len(k) > 60 or len(v) > 120 for k, v in shortcuts.items()):
         raise ValueError("Custom phrases need a phrase and a command, up to 30.")
+    hotkey = data.get("hotkey", DEFAULTS["hotkey"])
+    if not isinstance(hotkey, str) or hotkey and not HOTKEY.fullmatch(hotkey):
+        raise ValueError("The listening shortcut needs Ctrl, Alt or Meta with a letter, a digit, Space or F1 to F12.")
     return {"wake": _phrases(data.get("wake", DEFAULTS["wake"]), "wake words"),
             "stop": _phrases(data.get("stop", DEFAULTS["stop"]), "stop words"),
             "follow_up": follow_up,
+            "hotkey": hotkey,
             "shortcuts": {normalize(k): normalize(v) for k, v in shortcuts.items()}}
 
 
@@ -72,6 +78,7 @@ class Ear:
         self.turn = threading.Lock()     # one utterance at a time; replaced on stop
         self.capture = lambda said: None  # set by Studio: keep a reminder, task, note or meal
         self.chosen = ""                  # the model shown in the open Vi widget
+        self.wanted = False               # listen as soon as the helper is ready
 
     # --- process -----------------------------------------------------------
 
@@ -94,12 +101,19 @@ class Ear:
                 self.message = MISSING
                 return
             self.follow, self.pending, self.message = False, None, ""
-            self.discuss, self.chatting = False, False
+            self.discuss, self.chatting, self.wanted = False, False, False
             env = dict(os.environ, PYTHONPATH="", PYTHONDONTWRITEBYTECODE="1")
             self.process = subprocess.Popen(
                 [str(PYTHON), str(ROOT / "backend/ear_process.py"), str(MODEL)], env=env, text=True,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             threading.Thread(target=self.read, args=(self.process,), daemon=True).start()
+
+    def listen(self):
+        """Take the next phrase as a command, as if the wake word had been heard."""
+        if self.running() and self.mode != "off":
+            return self.reply("listen", chime="wake")
+        self.start()
+        self.wanted = True      # the "ready" event sends it
 
     def stop(self):
         with self.lock:
@@ -127,6 +141,9 @@ class Ear:
         if name == "ready":
             self.mode = "standby"
             self.configure()
+            if self.wanted:
+                self.wanted = False
+                self.reply("listen", chime="wake")
         elif name == "state":
             self.mode = data.get("state", "standby")
             if self.mode == "standby":

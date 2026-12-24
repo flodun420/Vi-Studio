@@ -259,3 +259,45 @@ test('The last of two quick play requests wins',async({page})=>{
  answerJazz();await slow;
  await expect(page.locator('.mp-track-title')).toHaveText('Rock song');
 });
+
+test('A keyboard shortcut switches listening, Ctrl+Q by default and changeable',async({page})=>{
+ let state='off';const actions=[];
+ await page.route(/\/api\/ear(\?.*)?$/,route=>{
+  const body=route.request().method()==='POST'?route.request().postDataJSON():null;
+  if(['start','stop','listen'].includes(body?.action)){actions.push(body.action);state={start:'standby',stop:'off',listen:'listening'}[body.action]}
+  return route.fulfill({json:{state,message:'',unknown_words:[],actions:[],sequence:0,version:Date.now()}});
+ });
+ await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
+ await page.keyboard.press('Control+q');
+ await expect.poll(()=>actions).toEqual(['listen']);
+ await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','listening');
+ await page.keyboard.press('Control+q');
+ await expect.poll(()=>actions).toEqual(['listen','stop']);
+ state='standby';actions.length=0;
+ await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','standby');
+ await page.keyboard.press('Control+q');
+ await expect.poll(()=>actions).toEqual(['listen']);
+ await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','listening');
+ state='off';actions.splice(0,1,'listen','stop');
+ await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','off');
+ await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();
+ const field=page.getByLabel('Listening shortcut');
+ await expect(field).toHaveValue('Ctrl+Q');
+ await field.press('Alt+v');
+ await expect(field).toHaveValue('Alt+V');
+ await page.getByRole('button',{name:'Save voice settings'}).click();
+ await expect(page.locator('.listening-note')).toHaveText('Voice settings saved.');
+ await page.locator('.listening-settings').screenshot({path:'artifacts/vi-ear-hotkey.png'});
+ await page.keyboard.press('Control+q');
+ await page.keyboard.press('Alt+v');
+ await expect.poll(()=>actions).toEqual(['listen','stop','listen']);
+ await field.press('Backspace');
+ await expect(field).toHaveValue('');
+ await page.getByRole('button',{name:'Save voice settings'}).click();
+ await expect(page.locator('.listening-note')).toHaveText('Voice settings saved.');
+ await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
+ await page.keyboard.press('Alt+v');
+ await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();
+ await expect(field).toHaveValue('');
+ expect(actions).toEqual(['listen','stop','listen']);
+});
