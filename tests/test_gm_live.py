@@ -7,7 +7,7 @@ from threading import Thread
 import unittest
 from unittest.mock import Mock, patch
 
-from backend import app
+from backend import app, common, game_master, gm_local
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -19,7 +19,7 @@ class GameMaster(unittest.TestCase):
     def test_model_cannot_write_mechanics(self):
         proposal = {"skill": "stealth", "dc": "moderate", "stakes": "Alarm", "total": 20}
         context = {"rules": {"skills": ["stealth"], "difficulty": {"moderate": 12}}}
-        with patch.object(app, "local_ollama", side_effect=self.local):
+        with patch.object(game_master, "local_ollama", side_effect=self.local):
             self.result.update(check=proposal, hp=999, credits=1000000, dice=[20])
             result = app.game_master_call(dict(self.request, context=context))
             self.assertEqual(result["check"], dict(skill="stealth", dc="moderate", stakes="Alarm"))
@@ -48,7 +48,7 @@ class GameMaster(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(thread.join, 2)
         self.addCleanup(server.shutdown)
-        provider = patch.object(app, "local_ollama", side_effect=self.local)
+        provider = patch.object(game_master, "local_ollama", side_effect=self.local)
         self.addCleanup(provider.stop)
         provider.start()
         self.server = server
@@ -110,7 +110,7 @@ class GameMaster(unittest.TestCase):
     def test_free_action(self):
         self.start_api()
         del self.result["choices"]
-        with patch.object(app, "local_ollama", side_effect=self.local) as model:
+        with patch.object(game_master, "local_ollama", side_effect=self.local) as model:
             for ctx in ({"opening": True}, {"action":"I ask about Xylos", "previous":[["", "Rain falls."]]}):
                 self.assertEqual(self.post(context=ctx)["choices"], [])
                 req=model.call_args.args[1]
@@ -123,7 +123,7 @@ class GameMaster(unittest.TestCase):
         self.start_api()
         ctx={"previous":[["", "THE DOOR opens."]],"action":"Enter"}
         self.assertEqual(self.post(502,context=ctx)["error"]["code"], "gm_repeat")
-        with patch.object(app, "local_ollama") as model:
+        with patch.object(game_master, "local_ollama") as model:
             def respond(path, body=None, **kw):
                 result=self.local(path, body, **kw)
                 if path == "/api/chat":
@@ -136,7 +136,7 @@ class GameMaster(unittest.TestCase):
     def test_local_retry(self):
         self.start_api()
         self.reason = "length"
-        with patch.object(app, "local_ollama") as provider:
+        with patch.object(game_master, "local_ollama") as provider:
             def respond(path, body=None, **kw):
                 result = self.local(path, body, **kw)
                 if path == "/api/chat":
@@ -152,7 +152,7 @@ class GameMaster(unittest.TestCase):
 
     def test_hot_window(self):
         self.start_api()
-        with patch.object(app, "local_ollama", side_effect=self.local) as model:
+        with patch.object(game_master, "local_ollama", side_effect=self.local) as model:
             for ctx in ({"setting":"Star Wars","opening":True}, {"action":"Talk."},
                         {"action":"Ask about the ship.", "journal":[["note","y"*300]]*10}):
                 self.post(context=ctx)
@@ -174,13 +174,13 @@ class GameMaster(unittest.TestCase):
                    journal=[["note","x"*320]]*8,previous=[["a","b"*600]]*2,
                    rules=dict(skills=["stealth"],difficulty={"moderate":12}))
         original=json.dumps(ctx)
-        data=app.gm_local.compact(ctx)
+        data=gm_local.compact(ctx)
         self.assertEqual(json.dumps(ctx),original)
         for key in ["inventory","boundaries","vitality","rules","resolution","action","directorInstructions"]:
             self.assertEqual(data[key],ctx[key])
         self.assertEqual(data["campaignMemory"]["pinned"],ctx["campaignMemory"]["pinned"])
         self.assertLess(len(json.dumps(data)),len(original)//2)
-        with patch.object(app,"local_ollama",side_effect=self.local) as model:
+        with patch.object(game_master, "local_ollama",side_effect=self.local) as model:
             self.post(context=ctx)
             self.post(400,context={"action":"x"*13000})
             self.assertEqual(sum(call.args[0]=="/api/chat" for call in model.call_args_list),1)
@@ -195,7 +195,7 @@ class GameMaster(unittest.TestCase):
                     return self.local(path)
                 return dict(message={"content":content}, done_reason="length",load_duration=523000000,
                             eval_count=50,prompt_eval_count=510,eval_duration=2500000000)
-            with patch.object(app,"local_ollama",side_effect=capped):
+            with patch.object(game_master, "local_ollama",side_effect=capped):
                 result=self.post()
             self.assertEqual(result["world"],{})
             self.assertEqual(result["dialogue"],[])
@@ -223,7 +223,7 @@ class GameMaster(unittest.TestCase):
                     '{"narration":"Do you","check":null}', '{"narration":"Rain falls.","check":null,"narration":"x'):
             def partial(path, body=None, **kw):
                 return self.local(path) if not body else dict(message={"content":raw},done_reason="length")
-            with patch.object(app,"local_ollama",side_effect=partial):
+            with patch.object(game_master, "local_ollama",side_effect=partial):
                 failure=self.post(502)
                 self.assertEqual([x["outcome"] for x in failure["gmStats"]],["limit","limit"])
 
@@ -233,7 +233,7 @@ class GameMaster(unittest.TestCase):
             if not body:
                 return self.local(path)
             raise app.AppError(504,"gm_timeout","Ollama timed out.")
-        with patch.object(app,"local_ollama",side_effect=timeout):
+        with patch.object(game_master, "local_ollama",side_effect=timeout):
             result=self.post(504)
             self.assertEqual(len(result["gmStats"]),1)
             self.assertEqual(result["gmStats"][0]["outcome"],"error")
@@ -262,10 +262,10 @@ class GameMaster(unittest.TestCase):
         self.start_api()
         ctx = dict(action="take cover", resolution=dict(action="take cover", effects=["Cover +2"], outcomes=[], success=True))
         self.post(context=ctx)
-        self.assertIn("Cover +2", str(app.local_ollama.call_args))
+        self.assertIn("Cover +2", str(game_master.local_ollama.call_args))
         name = "models/gemini-3.5-flash-lite"
         self.server.state.fetch_models.return_value = [dict(id=name, name=name)]
-        with patch.object(app, "gm_cloud_reply", return_value=self.local("/api/chat")) as cloud:
+        with patch.object(game_master, "gm_cloud_reply", return_value=self.local("/api/chat")) as cloud:
             self.post(context=ctx, provider="gemini", model=name)
             self.assertIn("Cover +2", str(cloud.call_args))
             self.assertIn("Recorded effects", str(cloud.call_args))
@@ -274,10 +274,10 @@ class GameMaster(unittest.TestCase):
         self.start_api()
         ctx=dict(continuing=True,action="Continue the current scene. No player action.", previous=[["Wait","The door shakes."]])
         self.post(context=ctx)
-        self.assertIn("Continue from the last line", str(app.local_ollama.call_args))
+        self.assertIn("Continue from the last line", str(game_master.local_ollama.call_args))
         name="models/gemini-3.5-flash-lite"
         self.server.state.fetch_models.return_value=[dict(id=name,name=name)]
-        with patch.object(app,"gm_cloud_reply",return_value=self.local("/api/chat")) as cloud:
+        with patch.object(game_master, "gm_cloud_reply",return_value=self.local("/api/chat")) as cloud:
             self.post(context=ctx,provider="gemini",model=name)
             self.assertIn("Continue from the last line",str(cloud.call_args))
 
@@ -285,7 +285,7 @@ class GameMaster(unittest.TestCase):
         self.start_api()
         name = "models/gemini-3.5-flash-lite"
         self.server.state.fetch_models.return_value = [dict(id=name, name=name)]
-        with patch.object(app, "gm_cloud_reply", return_value=self.local("/api/chat")):
+        with patch.object(game_master, "gm_cloud_reply", return_value=self.local("/api/chat")):
             result = self.post(provider="gemini", model=name)
         self.assertEqual(result["narration"], self.result["narration"])
         self.assertEqual(result["choices"],self.result["choices"])
@@ -301,7 +301,7 @@ class GameMaster(unittest.TestCase):
             content='{"check":'+json.dumps(check)+',"narration":'+raw
             def partial(path, body=None, **kw):
                 return self.local(path) if not body else dict(message={"content":content},done_reason="length")
-            with patch.object(app,"local_ollama",side_effect=partial):
+            with patch.object(game_master, "local_ollama",side_effect=partial):
                 result=self.post(context=ctx)
             self.assertEqual(result["narration"],"The lock resists.")
             self.assertEqual(result["check"],check)
@@ -314,7 +314,7 @@ class GameMaster(unittest.TestCase):
                     '{"narration":"The door opens. Someone',
                     '{"check":null,"narration":"They spoke to Dr. Jones'):
             with self.assertRaises(ValueError):
-                app.gm_local.decode(dict(message={"content":raw},done_reason="length"),{})
+                gm_local.decode(dict(message={"content":raw},done_reason="length"),{})
 
     def test_delta_and_resolved_action(self):
         self.start_api()
@@ -330,9 +330,9 @@ class GameMaster(unittest.TestCase):
         self.assertEqual(result["world"],dict(keys=["Chip","Pass"],factions=["Guild"],
                          location="Quay",npcs=[dict(name="Jaxx",attitude="wary")]))
         self.assertEqual(len(result["gmStats"]),1)
-        self.assertEqual(app.gm_local.world_delta({"key":"Chip"},ctx),{})
+        self.assertEqual(gm_local.world_delta({"key":"Chip"},ctx),{})
         raw='{"check":null,"narration":"The door opens.","updates":{"location":"Dock","key":"Ha'
-        recovered=app.gm_local.decode(dict(message={"content":raw},done_reason="length"),ctx)
+        recovered=gm_local.decode(dict(message={"content":raw},done_reason="length"),ctx)
         self.assertNotIn("world",recovered)
 
     def test_ollama_error_privacy(self):
@@ -348,7 +348,7 @@ class GameMaster(unittest.TestCase):
                 if not payload:
                     return self.local(path)
                 return original(path,payload,**kw)
-            with patch.object(app,"local_ollama",side_effect=send),patch.object(app,"build_opener") as opener:
+            with patch.object(game_master, "local_ollama",side_effect=send),patch.object(common, "build_opener") as opener:
                 opener.return_value.open.side_effect=HTTPError("local",500,"failure",{},body)
                 result=self.post(502)
             self.assertTrue(body.closed)
@@ -430,7 +430,7 @@ class GameMaster(unittest.TestCase):
                                ("player_decision",dict(decisions=[dict(action="Secret",reason="Rain",choice=4)]))]:
                 self.result=content
                 reply=dict(self.local("/api/chat"),usage=dict(prompt_tokens=82,completion_tokens=42))
-                with patch.object(app,"gm_cloud_reply",return_value=reply):
+                with patch.object(game_master, "gm_cloud_reply",return_value=reply):
                     r=self.post(op=op,context=dict(count=1,classes=[["pilot","Pilot"]],species=["Human"]),
                                 model=model,provider=provider,technical=True)
                 self.assertEqual(r["gmTrace"][0]["stage"],"catalog")
@@ -444,7 +444,7 @@ class GameMaster(unittest.TestCase):
         self.start_api()
         name="models/gemini-3.5-flash-lite"
         self.server.state.fetch_models.return_value=[dict(name=name,id=name)]
-        with patch.object(app,"gm_cloud_reply",side_effect=app.AppError(502,"gm_cloud","Upstream failure.")):
+        with patch.object(game_master, "gm_cloud_reply",side_effect=app.AppError(502,"gm_cloud","Upstream failure.")):
             result=self.post(502,provider="gemini",model=name,technical=True)
         self.assertEqual(result["gmTrace"][-1]["status"],"error")
         self.assertEqual(result["gmTrace"][-1]["stage"],"generation")
