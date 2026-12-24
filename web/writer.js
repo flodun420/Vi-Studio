@@ -1636,7 +1636,7 @@ function setupNotes(){
  })
  };
  const openDestination=id=>run(()=>go(id?'folder':'notes',id));
- noteGuard={root,search,save,openNote:id=>run(()=>go('edit',id)),openFolder:id=>spoken(()=>go('folder',id)),openSection:id=>spoken(()=>go(id)),receive(r){if(active?.note.id===r.note.id&&!pending&&!saveJob&&q('b')){active.note=r.note;active.versions=r.versions;q('t').value=r.note.title;q('b').value=r.note.body;versions();counts();reindex(r);q('s').textContent='Saved · v'+r.note.rev}else if(!active)this.sync().catch(e=>toast(e.message))},openDestination,edit:ai,context:()=>active?.note.id||here||screen,destination:()=>here,
+ noteGuard={root,search,save,openNote:id=>spoken(()=>go('edit',id)),openFolder:id=>spoken(()=>go('folder',id)),openSection:id=>spoken(()=>go(id)),receive(r){if(active?.note.id===r.note.id&&!pending&&!saveJob&&q('b')){active.note=r.note;active.versions=r.versions;q('t').value=r.note.title;q('b').value=r.note.body;versions();counts();reindex(r);q('s').textContent='Saved · v'+r.note.rev}else if(!active)this.sync().catch(e=>toast(e.message))},openDestination,edit:ai,context:()=>active?.note.id||here||screen,destination:()=>here,
  noteDestination:async()=>{const p=project(here);if(isNoteFolder(p))return p.id;return p&&!isUniverse(p)?projectFolder(p.id,'Notes & Documents'):''},
  async sync(){if(!busy&&!active&&root.isConnected&&!dialog.open){await refresh();if(root.isConnected&&!active){if(screen==='hub')hub();else rows()}}},
  pending:()=>pending||saveJob||busy};

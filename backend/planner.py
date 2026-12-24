@@ -218,6 +218,18 @@ def read(state, params):
             first=datetime.combine(current.date()-timedelta(days=7),datetime.min.time())
             rows=[e for e in calendar_rows(db,first,current) if moment(e['occurrence_end'])<current]
             return dict(events=rows[-100:])
+        if mode=='item':
+            row=db.execute('SELECT * FROM planner_items WHERE id=? AND deleted=0',(params.get('id',''),)).fetchone()
+            if not row:
+                fail('Item no longer exists.')
+            item=dict(row)
+            if item['kind']=='event':
+                # A series opens on its next date; one that has ended, on no date in particular.
+                first=datetime.combine(today,datetime.min.time()) if item['repeat']!='none' else moment(item['start'])
+                skipped={r[0] for r in db.execute('SELECT occurrence FROM planner_exceptions WHERE item=?',(item['id'],))}
+                upcoming=(e for e in occurrence(item,first,first+timedelta(days=1100)) if e['occurrence_start'] not in skipped)
+                item=next(upcoming,item)
+            return dict(item=item)
         if mode=='tasks_summary':
             return task_counts(db,today)
         if mode=='calendar':

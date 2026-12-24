@@ -59,4 +59,4 @@ For every reported issue or implementation change, follow this sequence:
 
 Never declare frontend functionality operational based exclusively on Python tests or mocked DOM tests. Use the `scripts/` development commands and the separate `.dev-data/` database for browser checks. Do not copy production credentials or conversations into the test profile/database.
 
-Writer, Game Master, and Library remain development areas unless implementation and tests show otherwise. Keep their future document and RPG state local and deterministic as documented in their skills.
+Writer and Game Master are implemented; the Builder page (`library` route) is still a placeholder. Keep document and RPG state local and deterministic as documented in their skills.
