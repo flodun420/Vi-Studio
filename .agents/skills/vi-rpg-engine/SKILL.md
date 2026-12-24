@@ -7,7 +7,7 @@ description: "Use when implementing the Vi Studio Game Master, campaign state, o
 
 ## Current state
 
-Game Master is implemented in web/app.js with campaigns, character creation, dice checks, journals and player/GM modes.
+Game Master is implemented in web/game-master.js with campaigns, character creation, dice checks, journals and player/GM modes.
 
 ## Guidance
 
@@ -20,4 +20,4 @@ Game Master is implemented in web/app.js with campaigns, character creation, dic
 
 Campaigns persist through web/gm-store.js (browser working copy) and backend/gm_store.py (SQLite, revisions). Keep save() synchronous. Run tests-frontend/gmstore20.spec.js after any change to either.
 
-Use web/gm-rules.js as the live rules module and web/app.js for campaign handlers. Run tests/test_gm_live.py with Node available. See GM-14.md.
+Use web/gm-rules.js as the live rules module and web/game-master.js for campaign handlers. Run tests/test_gm_live.py with Node available. See GM-14.md.
