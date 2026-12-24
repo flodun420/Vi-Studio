@@ -16,7 +16,7 @@
   const next=r.next?' · '+(r.next.all_day?'All day':r.next.occurrence_start.slice(11))+' '+r.next.title:'';
   return r.events+' today'+next+(r.reminders.length?' · '+r.reminders.length+' reminder'+(r.reminders.length===1?'':'s'):'');
  }
- function open(api,initial,onClose){
+ function open(api,initial,onClose,itemId){
   if(document.querySelector('.pl-dialog'))return;
   const dialog=document.createElement('dialog');dialog.className='pl-dialog';dialog.setAttribute('aria-labelledby','pl-title');
   dialog.innerHTML='<header class="pl-header"><div><h2 id="pl-title">Planner &amp; Tasks</h2><p>Your local calendar and to-do list</p></div><div class="pl-actions"><a class="button secondary" href="/api/planner/export.ics" download>Export ICS</a><button type="button" class="button secondary" data-pl="import">Import ICS</button><input type="file" accept=".ics,text/calendar" class="pl-file" aria-label="Import calendar file" hidden><button type="button" class="button secondary" data-pl="close" aria-label="Close Planner">×</button></div></header><nav class="pl-nav" aria-label="Planner views"></nav><div class="pl-feedback" role="status" aria-live="polite"></div><div class="pl-body"></div>';
@@ -89,7 +89,7 @@
     (event?'<label class="pl-check"><input name="all_day" type="checkbox" '+(all?'checked':'')+'> All day</label><div class="pl-fields">'+field('start','Start','<input name="start" type="datetime-local" value="'+esc(start)+'" '+(all?'disabled':'required')+' '+(all?'hidden':'')+'><input name="start_day" type="date" value="'+esc(dateValue)+'" '+(all?'required':'hidden disabled')+'>')+field('end','End','<input name="end" type="datetime-local" value="'+esc(end)+'" '+(all?'disabled hidden':'required')+'><input name="end_day" type="date" value="'+esc(endDate)+'" '+(all?'required':'hidden disabled')+'>')+'</div><div class="pl-fields">'+field('repeat','Repeat','<select name="repeat" aria-label="Repeat">'+['none','daily','weekly','monthly'].map(v=>opt(v,v[0].toUpperCase()+v.slice(1),e.repeat||'none')).join('')+'</select>')+field('repeat_interval','Repeat every','<input name="repeat_interval" type="number" min="1" max="365" value="'+esc(e.repeat_interval||1)+'">')+field('until_day','Repeat until (optional)','<input name="until_day" type="date" value="'+esc(e.until_day)+'">')+'</div>'+field('reminder','Reminder','<select name="reminder" aria-label="Reminder">'+[[-1,'None'],[0,'At start'],[5,'5 minutes before'],[15,'15 minutes before'],[30,'30 minutes before'],[60,'1 hour before'],[1440,'1 day before']].map(([v,n])=>opt(v,n,e.reminder??15)).join('')+'</select>'):
     '<div class="pl-fields">'+field('due','Due date','<input name="due" type="date" value="'+esc(e.due)+'">')+field('priority','Priority','<select name="priority" aria-label="Priority">'+['low','normal','high'].map(v=>opt(v,v[0].toUpperCase()+v.slice(1),e.priority||'normal')).join('')+'</select>')+'</div>')+
     '<div class="pl-fields">'+field('category','Category','<input name="category" maxlength="80" placeholder="Personal, work…" value="'+esc(e.category)+'">')+field('project','Project','<select name="project" aria-label="Project">'+opt('','No project',e.project||'')+proj+lost+'</select>')+'</div>'+field('notes','Notes','<textarea name="notes" rows="3" maxlength="4000">'+esc(e.notes)+'</textarea>')+
-    '<div class="pl-actions">'+(e.id&&event&&e.repeat!=='none'?btn('Skip this occurrence','skip:'+e.id):'')+(e.id&&event?btn('Archive event','archive:'+e.id):'')+(e.id?btn('Delete '+(event?'event':'task'),'delete:'+e.id):'')+'<button type="submit" class="button primary">Save '+(event?'event':'task')+'</button></div><p class="pl-hint">'+(event&&e.repeat&&e.repeat!=='none'?'Changes apply to the entire series.':'')+'</p></form>';
+    '<div class="pl-actions">'+(e.id&&event&&e.repeat!=='none'&&e.occurrence_start?btn('Skip this occurrence','skip:'+e.id):'')+(e.id&&event?btn('Archive event','archive:'+e.id):'')+(e.id?btn('Delete '+(event?'event':'task'),'delete:'+e.id):'')+'<button type="submit" class="button primary">Save '+(event?'event':'task')+'</button></div><p class="pl-hint">'+(event&&e.repeat&&e.repeat!=='none'?'Changes apply to the entire series.':'')+'</p></form>';
   }
   function draw(){
    paintNav();
@@ -174,7 +174,17 @@
    write(payload);
   });
   file.addEventListener('change',async()=>{const f=file.files[0];file.value='';if(!f||busy)return;if(f.size>1000000)return msg('Choose an ICS file under 1 MB.',true);try{const ics=await f.text();await write({op:'import',ics},r=>r.added+' events imported · '+r.skipped+' duplicates skipped.')}catch(e){msg(e.message,true)}});
-  host.innerHTML='<p class="pl-empty" role="status">Loading…</p>';load();
+  async function reveal(){
+   try{
+    const {item}=await api('/api/planner?'+new URLSearchParams({mode:'item',id:itemId,day:today()}));
+    if(!dialog.open)return;
+    tab=item.kind==='task'?'tasks':'calendar';
+    if(item.kind==='task')status=item.done?'done':'open';
+    else{view='day';selected=(item.occurrence_start||item.start).slice(0,10)}
+    await load();if(dialog.open&&data)openEdit(item);
+   }catch(e){if(dialog.open){await load();msg(e.message,true)}}
+  }
+  host.innerHTML='<p class="pl-empty" role="status">Loading…</p>';if(itemId)reveal();else load();
  }
  window.viPlanner=Object.freeze({open,summary});
 })();

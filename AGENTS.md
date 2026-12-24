@@ -4,9 +4,12 @@ Speak with Flo in French. All product UI text, accessibility labels, errors, and
 
 ## Architecture
 
-- `backend/app.py`: loopback HTTP routes, SQLite state, chat streaming, and vault-backed credentials.
+- `backend/app.py`: loopback HTTP routes, SQLite state and chat streaming.
+- `backend/common.py`: service addresses, `AppError` and the local Ollama call, shared by the modules below. Tests patch a name in the module that uses it.
+- `backend/writer.py`, `backend/game_master.py`, `backend/credentials.py`, `backend/web_search.py`: Writer, Game Master narration, encrypted vault and keyring, web search.
 - `backend/integrations.py`: fixed-route adapters for Vi Bridge, Open WebUI audio, Kokoro, and local service health. Keep arbitrary process execution out of this module.
 - `web/index.html`, `web/app.css`, `web/app.js`: application shell, visual system, and interaction logic.
+- `web/writer.js`, `web/notes-widget.js` (loaded before `app.js`) and `web/game-master.js` (after it): Writer, the Quick Note and Vi widget, Game Master. They share the page's global scope; a new script must be added to `index.html`, to the served files in `backend/app.py`, and to `eslint.config.js`.
 - `tests/test_app.py`: isolated Python regression tests; use temporary directories and dummy credentials.
 - `.agents/skills/`: project-specific Codex skills. Read the relevant skill before work in that domain.
 - `reference/Vi-Studio.html`: visual and interaction baseline; it is a static mock, not a live implementation.
@@ -56,4 +59,4 @@ For every reported issue or implementation change, follow this sequence:
 
 Never declare frontend functionality operational based exclusively on Python tests or mocked DOM tests. Use the `scripts/` development commands and the separate `.dev-data/` database for browser checks. Do not copy production credentials or conversations into the test profile/database.
 
-Writer, Game Master, and Library remain development areas unless implementation and tests show otherwise. Keep their future document and RPG state local and deterministic as documented in their skills.
+Writer and Game Master are implemented; the Builder page (`library` route) is still a placeholder. Keep document and RPG state local and deterministic as documented in their skills.

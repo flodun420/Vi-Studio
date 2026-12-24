@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import Mock, patch
-from backend import app, gm_local
+from backend import app, game_master, gm_local
 
 
 class Generation(unittest.TestCase):
@@ -20,7 +20,7 @@ class Generation(unittest.TestCase):
         with patch.object(app.time,"monotonic",return_value=10**12):
             catalog()
         self.assertEqual(state.fetch_models.call_count,4)
-        with patch.object(app,"gm_cloud_reply",return_value={"message":{"content":'{"narration":"The door opens.","choices":["Wait","Look","Enter","Leave"]}'}}) as cloud:
+        with patch.object(game_master,"gm_cloud_reply",return_value={"message":{"content":'{"narration":"The door opens.","choices":["Wait","Look","Enter","Leave"]}'}}) as cloud:
             for profile in ("Fast","Balanced","Immersive"):
                 app.game_master_call(dict(data,op="turn",context={},model="acme::chat",profile=profile),state)
             self.assertEqual(len(set(c.args[2][0]["content"] for c in cloud.call_args_list)),3)

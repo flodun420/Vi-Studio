@@ -10,6 +10,10 @@ def read(name):
     return (WEB / name).read_text(encoding="utf-8")
 
 
+def page_code():
+    return "\n".join(read(name) for name in ("app.js", "writer.js", "notes-widget.js", "game-master.js"))
+
+
 class UiPassTests(unittest.TestCase):
     def test_assistant_side_gap_is_compact(self):
         css = read("app.css")
@@ -17,16 +21,16 @@ class UiPassTests(unittest.TestCase):
         self.assertRegex(css, r"#main-content:has\(#assistant-layout\)\s*\{[^}]*padding:\s*var\(--top-gap\) var\(--side-gap\)")
 
     def test_icon_only_buttons_use_svg(self):
-        self.assertIsNone(re.search(r">[\u21bb\u2304]</button>", read("app.js")))
+        self.assertIsNone(re.search(r">[\u21bb\u2304]</button>", page_code()))
 
     def test_favicon_is_inline(self):
         self.assertRegex(read("index.html"), r'<link rel="icon"[^>]+href="data:image/svg\+xml')
 
     def test_dashboard_has_no_fake_numbering(self):
-        self.assertIsNone(re.search(r'card-kicker">0\d \u00b7 ', read("app.js")))
+        self.assertIsNone(re.search(r'card-kicker">0\d \u00b7 ', page_code()))
 
     def test_settings_is_grouped_and_keeps_its_controls(self):
-        js = read("app.js")
+        js = page_code()
         self.assertEqual(js.count('class="settings-group"'), 3)
         self.assertIn("Watcher panel", js)
         for ident in ("ops-card", "wt-mode"):

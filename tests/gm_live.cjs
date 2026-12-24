@@ -8,7 +8,7 @@ const storage=new Map();
 let approve=true,blocked=false;
 function boot(dir=root){
  const read=name=>fs.readFileSync(path.join(dir,name),'utf8');
- const src=read('app.js'),start=src.indexOf('if(window.__viGm)'),end=src.indexOf('/* mount:',start);
+ const src=read(fs.existsSync(path.join(dir,'game-master.js'))?'game-master.js':'app.js'),start=src.indexOf('if(window.__viGm)'),end=src.indexOf('/* mount:',start);
  assert(start>=0&&end>start);
  const faces=[],events=[];
  let rulesOffline=false;

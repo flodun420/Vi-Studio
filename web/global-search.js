@@ -39,12 +39,12 @@
   try{
    if(r.kind==='Conversation'){state.route='assistant';render();await openChat(r.id);return}
    if(r.kind==='Document'||r.kind==='Quick Note'){
-    document.querySelector('.nav-item[data-route=writer]')?.click();
+    if(!noteGuard?.root.isConnected)document.querySelector('.nav-item[data-route=writer]')?.click();
     for(let i=0;i<60;i++){if(noteGuard?.root.isConnected){await noteGuard.openNote(r.id);return}await new Promise(ok=>setTimeout(ok,50))}
     throw Error('Writer unavailable.');
    }
    if(r.kind==='Project'){state.route='assistant';render();await selectProject(r.id);return}
-   if(r.kind==='Task'||r.kind==='Event'){window.viPlanner.open(api,r.kind==='Task'?'tasks':'calendar');return}
+   if(r.kind==='Task'||r.kind==='Event'){window.viPlanner.open(api,r.kind==='Task'?'tasks':'calendar',undefined,r.id);return}
    if(r.kind==='Music'){
     document.querySelector('[aria-label="Open music library"]')?.click();
     const field=document.querySelector('#mp-search');if(field){field.value=r.title;field.dispatchEvent(new Event('input',{bubbles:true}))}return;

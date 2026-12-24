@@ -1,3 +1,5 @@
+const shared = names => Object.fromEntries(names.split(" ").map(name => [name, "readonly"]));
+
 export default [
   {
     files: ["web/**/*.js", "scripts/**/*.mjs", "tests-frontend/**/*.js"],
@@ -23,5 +25,30 @@ export default [
       }
     },
     rules: { "no-undef": "error", "no-unreachable": "error", "no-duplicate-imports": "error" }
+  },
+  // What each file split out of app.js uses from the other page scripts.
+  {
+    files: ["web/app.js"],
+    languageOptions: { globals: { ...shared("writer setupNotes bindNotes"), noteGuard: "writable", quickFolder: "writable" } }
+  },
+  {
+    files: ["web/writer.js"],
+    languageOptions: { globals: shared("$ api toast iconSvg line27 confirmAction iconButtonLabel") }
+  },
+  {
+    files: ["web/notes-widget.js"],
+    languageOptions: {
+      globals: {
+        ...shared("$ api toast state viFx iconSvg iconButton iconButtonLabel widgetActionIcon viBadge confirmAction copyMessage"),
+        ...shared("serviceUI workspacePanelStack createChat refreshModels renderMessages loadChats activeProject historyTab"),
+        ...shared("talkMode endTalk stopAssistantAudio voiceRequests voiceDecision watchSpeechEnd"),
+        ...shared("viTypedCommand studioShortcut viShortcut reviewStudioCommand"),
+        noteGuard: "readonly", quickFolder: "writable"
+      }
+    }
+  },
+  {
+    files: ["web/game-master.js"],
+    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio") }
   }
 ];
