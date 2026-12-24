@@ -43,6 +43,10 @@ Open WebUI must be available at `127.0.0.1:3000`. Add its API key under Settings
 
 The Logs panel includes an optional interactive shell. It starts only after the user selects **Start Shell** and confirms the prompt; commands run as the Vi Studio user and can change that user's files. Model output cannot start or send commands to this shell. Close it when finished.
 
+## Daily backup
+
+While the server runs, Vi Studio copies the database and the encrypted vault once a day to `~/.local/share/vi-studio/backups/daily/<date>/` and keeps the last seven. To restore, quit Vi Studio, keep a copy of the current `vi-studio.sqlite3`, then copy the dated files back into `~/.local/share/vi-studio/`. The copies are on the same disk, and leave out Game Master map images, settings held by the browser and music files.
+
 ## Legacy chat history
 
 See [LEGACY-IMPORT.md](LEGACY-IMPORT.md) for a manual browser-console export from the original widget. The export contains chat records only. Do not copy the widget's `vi-cfg` setting or browser profile. Importing creates a SQLite backup and skips duplicate source IDs.

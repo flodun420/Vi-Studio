@@ -160,6 +160,15 @@ def session_start(value, previous=None):
     return result
 
 
+def reminder_settings(value, previous=None):
+    """The reminder switches. Only supplied keys change."""
+    result = {"enabled": True, "speak": False, **(previous or {})}
+    if not isinstance(value, dict) or any(k not in result or not isinstance(v, bool) for k, v in value.items()):
+        raise Invalid("Choose valid reminder options.")
+    result.update(value)
+    return result
+
+
 def stored(text, clean, default):
     try:
         return clean(json.loads(text)) if text else default

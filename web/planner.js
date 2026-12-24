@@ -30,14 +30,14 @@
    const start=weekStart(selected.slice(0,7)+'-01');return {start,end:shift(start,42)};
   }
   function msg(text='',error=false){feedback.textContent=text;feedback.classList.toggle('pl-error',error)}
-  function paintNav(){nav.innerHTML=['calendar','tasks','missed','history'].map(t=>btn(t[0].toUpperCase()+t.slice(1),'tab:'+t,'aria-pressed="'+(tab===t)+'"')).join('')+'<button type="button" class="button secondary" data-pl="notifications">Enable notifications</button><span class="pl-local">Local storage</span>'}
+  function paintNav(){nav.innerHTML=['calendar','tasks','missed','history'].map(t=>btn(t[0].toUpperCase()+t.slice(1),'tab:'+t,'aria-pressed="'+(tab===t)+'"')).join('')+'<span class="pl-local">Local storage</span>'}
   function eventCard(e,day,compact){
    const time=e.all_day?'All day':e.occurrence_start.slice(0,10)<day?'Continues':e.occurrence_start.slice(11);
    const name=esc(e.title),full=esc(time+' '+e.title+(e.category?' · '+e.category:''));
    return '<button class="pl-event '+(compact?'pl-compact':'')+'" type="button" data-pl="event:'+esc(e.id)+'" data-occurrence="'+esc(e.occurrence_start)+'" title="'+full+'" aria-label="'+full+'"><span>'+esc(time)+'</span><strong>'+name+'</strong>'+(compact?'':'<small>'+esc(e.category||'Event')+(e.repeat!=='none'?' · Repeats '+esc(e.repeat):'')+'</small>')+'</button>';
   }
   function reminderText(rows){return '<strong>Reminders</strong> '+rows.map(e=>esc(e.start.slice(11)+' '+e.title)).join(' · ')}
-  let reminderTimer=null,reminderRequest=null;const notified=new Set();
+  let reminderTimer=null,reminderRequest=null;
   async function checkReminders(){
    if(document.hidden||!dialog.open||tab!=='calendar'||busy||!host.querySelector('.pl-reminders'))return;
    reminderRequest?.abort();const job=reminderRequest=new AbortController();
@@ -45,10 +45,6 @@
     if(job.signal.aborted||tab!=='calendar'||!dialog.open)return;
     const node=host.querySelector('.pl-reminders');if(!node)return;
     node.innerHTML=reminderText(r.reminders);node.hidden=!r.reminders.length;
-    if(window.Notification?.permission==='granted')for(const entry of r.reminders){
-     const key=entry.id+'|'+entry.start;
-     if(!notified.has(key)){notified.add(key);new window.Notification('Vi Studio reminder',{body:entry.title+' · '+entry.start.replace('T',' '),tag:key})}
-    }
     if(data?.summary)data.summary.reminders=r.reminders;
    }catch{/* Existing calendar remains usable; its own load reports errors. */}
   }
@@ -70,7 +66,7 @@
   function taskCard(t){
    const archived=!!t.deleted,project=data.projects.find(p=>p.id===t.project);
    const steps=t.steps||[],completed=steps.filter(s=>s.done).length;
-   return '<article class="pl-task" data-pl-item="'+esc(t.id)+'"><div class="pl-taskhead">'+(archived||t.kind==='event'?'':'<input type="checkbox" data-pl-check="complete:'+esc(t.id)+'" aria-label="Complete '+esc(t.title)+'" '+(t.done?'checked':'')+'>')+'<div class="pl-tasktext"><strong class="'+(t.done?'pl-done':'')+'">'+esc(t.title)+'</strong><small><span class="pl-priority pl-'+esc(t.priority)+'">'+esc(t.priority)+'</span>'+(t.due?' · <span class="'+(!t.done&&t.due<today()?'pl-overdue':'')+'">Due '+esc(t.due)+'</span>':'')+(t.category?' · '+esc(t.category):'')+(t.project?' · '+esc(project?project.source+' / '+project.name:'Unavailable project'):'')+(steps.length?' · '+completed+'/'+steps.length+' subtasks':'')+(t.kind==='event'?' · Calendar event':'')+'</small>'+(t.notes?'<p>'+esc(t.notes)+'</p>':'')+'</div><div class="pl-actions">'+(archived?btn('Restore','restore:'+t.id):btn('Edit','task:'+t.id)+btn('Archive','archive:'+t.id))+'</div></div>'+
+   return '<article class="pl-task" data-pl-item="'+esc(t.id)+'"><div class="pl-taskhead">'+(archived||t.kind==='event'?'':'<input type="checkbox" data-pl-check="complete:'+esc(t.id)+'" aria-label="Complete '+esc(t.title)+'" '+(t.done?'checked':'')+'>')+'<div class="pl-tasktext"><strong class="'+(t.done?'pl-done':'')+'">'+esc(t.title)+'</strong><small><span class="pl-priority pl-'+esc(t.priority)+'">'+esc(t.priority)+'</span>'+(t.due?' · <span class="'+(!t.done&&t.due<today()?'pl-overdue':'')+'">Due '+esc(t.due)+'</span>':'')+(t.category?' · '+esc(t.category):'')+(t.project?' · '+esc(project?project.source+' / '+project.name:'Unavailable project'):'')+(steps.length?' · '+completed+'/'+steps.length+' subtasks':'')+(t.kind==='event'?' · Calendar event':'')+'</small>'+(t.notes?'<p>'+esc(t.notes)+'</p>':'')+'</div><div class="pl-actions">'+(archived?btn('Restore','restore:'+t.id):btn('Edit','task:'+t.id)+btn('Archive','archive:'+t.id))+btn('Delete','delete:'+t.id)+'</div></div>'+
     (!archived&&t.kind==='task'?'<details class="pl-subtasks"><summary>Subtasks'+(steps.length?' · '+completed+'/'+steps.length:'')+'</summary>'+steps.map(s=>'<div class="pl-step"><input type="checkbox" data-pl-check="step:'+esc(t.id)+':'+esc(s.id)+'" aria-label="Complete subtask '+esc(s.title)+'" '+(s.done?'checked':'')+'><span class="'+(s.done?'pl-done':'')+'">'+esc(s.title)+'</span>'+btn('Edit','stepedit:'+t.id+':'+s.id)+btn('Remove','stepdelete:'+t.id+':'+s.id)+'</div>').join('')+'<form class="pl-stepform" data-parent="'+esc(t.id)+'"><input name="title" placeholder="Add a subtask" aria-label="New subtask" maxlength="200" required><button class="button secondary" type="submit">Add</button></form></details>':'')+'</article>';
   }
   function pages(){return '<div class="pl-pages">'+btn('Previous','pageprev',page===0?'disabled':'')+'<span>Page '+(page+1)+'</span>'+btn('Next','pagenext',data.more?'':'disabled')+'</div>'}
@@ -93,7 +89,7 @@
     (event?'<label class="pl-check"><input name="all_day" type="checkbox" '+(all?'checked':'')+'> All day</label><div class="pl-fields">'+field('start','Start','<input name="start" type="datetime-local" value="'+esc(start)+'" '+(all?'disabled':'required')+' '+(all?'hidden':'')+'><input name="start_day" type="date" value="'+esc(dateValue)+'" '+(all?'required':'hidden disabled')+'>')+field('end','End','<input name="end" type="datetime-local" value="'+esc(end)+'" '+(all?'disabled hidden':'required')+'><input name="end_day" type="date" value="'+esc(endDate)+'" '+(all?'required':'hidden disabled')+'>')+'</div><div class="pl-fields">'+field('repeat','Repeat','<select name="repeat" aria-label="Repeat">'+['none','daily','weekly','monthly'].map(v=>opt(v,v[0].toUpperCase()+v.slice(1),e.repeat||'none')).join('')+'</select>')+field('repeat_interval','Repeat every','<input name="repeat_interval" type="number" min="1" max="365" value="'+esc(e.repeat_interval||1)+'">')+field('until_day','Repeat until (optional)','<input name="until_day" type="date" value="'+esc(e.until_day)+'">')+'</div>'+field('reminder','Reminder','<select name="reminder" aria-label="Reminder">'+[[-1,'None'],[0,'At start'],[5,'5 minutes before'],[15,'15 minutes before'],[30,'30 minutes before'],[60,'1 hour before'],[1440,'1 day before']].map(([v,n])=>opt(v,n,e.reminder??15)).join('')+'</select>'):
     '<div class="pl-fields">'+field('due','Due date','<input name="due" type="date" value="'+esc(e.due)+'">')+field('priority','Priority','<select name="priority" aria-label="Priority">'+['low','normal','high'].map(v=>opt(v,v[0].toUpperCase()+v.slice(1),e.priority||'normal')).join('')+'</select>')+'</div>')+
     '<div class="pl-fields">'+field('category','Category','<input name="category" maxlength="80" placeholder="Personal, work…" value="'+esc(e.category)+'">')+field('project','Project','<select name="project" aria-label="Project">'+opt('','No project',e.project||'')+proj+lost+'</select>')+'</div>'+field('notes','Notes','<textarea name="notes" rows="3" maxlength="4000">'+esc(e.notes)+'</textarea>')+
-    '<div class="pl-actions">'+(e.id&&event&&e.repeat!=='none'?btn('Skip this occurrence','skip:'+e.id):'')+(e.id&&event?btn('Archive event','archive:'+e.id):'')+'<button type="submit" class="button primary">Save '+(event?'event':'task')+'</button></div><p class="pl-hint">'+(event&&e.repeat&&e.repeat!=='none'?'Changes apply to the entire series.':'')+'</p></form>';
+    '<div class="pl-actions">'+(e.id&&event&&e.repeat!=='none'?btn('Skip this occurrence','skip:'+e.id):'')+(e.id&&event?btn('Archive event','archive:'+e.id):'')+(e.id?btn('Delete '+(event?'event':'task'),'delete:'+e.id):'')+'<button type="submit" class="button primary">Save '+(event?'event':'task')+'</button></div><p class="pl-hint">'+(event&&e.repeat&&e.repeat!=='none'?'Changes apply to the entire series.':'')+'</p></form>';
   }
   function draw(){
    paintNav();
@@ -122,13 +118,6 @@
    const [action,arg,step]=b.dataset.pl.split(':');
    if(action==='close'){dialog.close();return}
    if(action==='import'){file.click();return}
-   if(action==='notifications'){
-    if(!window.Notification)return msg('Desktop notifications are unavailable in this browser.',true);
-    const permission=await window.Notification.requestPermission();
-    msg(permission==='granted'?'Notifications enabled while Planner is visible.':'Notifications are not enabled.',permission!=='granted');
-    if(permission==='granted')checkReminders();
-    return;
-   }
    if(action==='tab'){tab=arg;page=0;edit=null;category='';msg();return load()}
    if(action==='retry')return load();
    if(!data)return;
@@ -147,6 +136,11 @@
    if(action==='archive'){if(window.confirm('Move this item to the archive? Recurring events are archived as a series.'))return write({op:'archive',id:arg},'Moved to archive.')}
    if(action==='skip'&&edit?.occurrence_start){if(window.confirm('Skip only this occurrence?'))return write({op:'skip_occurrence',id:arg,occurrence:edit.occurrence_start},'Occurrence skipped.')};
    if(action==='restore')return write({op:'restore',id:arg},'Restored.');
+   if(action==='delete'){
+    const title=b.closest('.pl-task')?.querySelector('strong')?.textContent||edit?.title||'this item';
+    if(window.confirm('Delete “'+title+'” permanently? This cannot be undone.'+(edit?.repeat&&edit.repeat!=='none'?' The whole series is deleted.':'')))return write({op:'delete',id:arg},'Deleted.');
+    return;
+   }
    if(action==='stepdelete'){if(window.confirm('Remove this subtask?'))return write({op:'step_delete',id:arg,step},'Subtask removed.',false)}
    if(action==='stepedit'){const item=data.items.find(r=>r.id===arg)?.steps.find(r=>r.id===step);if(item){const title=window.prompt('Edit subtask',item.title);if(title?.trim())return write({op:'step_edit',id:arg,step,title},'Subtask updated.',false)}}
   });

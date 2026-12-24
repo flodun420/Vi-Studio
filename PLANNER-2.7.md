@@ -15,9 +15,10 @@ absent from a month are skipped. Editing or archiving a recurring event
 affects the whole series. All-day end dates in the editor are inclusive.
 Time is local wall-clock time.
 
-Reminders appear in the visible Planner widget/Calendar, updated once per
-minute. No reminder daemon, desktop notifications, or background polling is
-introduced. Events with a reminder stay in the reminder list until their
+Reminders appear in the Planner widget/Calendar, and the Vi Studio server
+sends them as desktop notifications (also for due tasks at 09:00 and LouLou
+vet visits one hour before) while it runs. Switches: Settings, Workplace and
+data, Reminders. Nothing starts at login. Events with a reminder stay in the reminder list until their
 occurrence ends. Tasks due today or earlier count as due until completed.
 
 ## Tasks
@@ -26,7 +27,9 @@ Create tasks with priority, optional due date, category, project and notes.
 Expand a task to create, edit, complete or remove subtasks. Completion of a
 parent task is independent of its subtasks. Open, Completed, All tasks and
 Archive views support pagination; tasks may be filtered by category.
-Archive preserves both events and tasks for restoration. History shows
+Archive preserves both events and tasks for restoration. Delete removes an
+item for good, with its subtasks and history, after a confirmation; a
+recurring event goes as a whole series. History shows
 dated creation, editing, archival, restoration and completion actions.
 Links reference the actual local Assistant or Writer project ID; if a
 project is later removed, its task remains and displays an unavailable
