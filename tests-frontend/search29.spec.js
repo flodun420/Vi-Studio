@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+/* global api */
 test('Global search opens and preserves text cutting',async({page})=>{
  await page.goto('/');
  await page.getByRole('button',{name:'Search',exact:true}).click();
