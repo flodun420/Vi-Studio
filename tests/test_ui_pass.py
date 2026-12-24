@@ -11,7 +11,7 @@ def read(name):
 
 
 def page_code():
-    return "\n".join(read(name) for name in ("app.js", "game-master.js"))
+    return "\n".join(read(name) for name in ("app.js", "writer.js", "game-master.js"))
 
 
 class UiPassTests(unittest.TestCase):

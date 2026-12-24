@@ -12,6 +12,7 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 # File -> top-level names it owns.
 SCRIPTS = {
     "game-master.js": ["window.__viGm=true"],
+    "writer.js": ["function imageViewer(", "function writer(", "let noteGuard=", "function setupNotes("],
 }
 
 
@@ -55,6 +56,8 @@ class PageScriptTests(unittest.TestCase):
         order = page_scripts()
         self.assertEqual(len(order), len(set(order)))
         self.assertGreater(order.index("game-master.js"), order.index("app.js"))
+        # init() uses these as soon as app.js runs.
+        self.assertLess(order.index("writer.js"), order.index("app.js"))
 
 
 if __name__ == "__main__":

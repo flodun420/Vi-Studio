@@ -28,6 +28,14 @@ export default [
   },
   // What each file split out of app.js uses from the other page scripts.
   {
+    files: ["web/app.js"],
+    languageOptions: { globals: { ...shared("writer setupNotes"), noteGuard: "writable", quickFolder: "writable" } }
+  },
+  {
+    files: ["web/writer.js"],
+    languageOptions: { globals: shared("$ api toast iconSvg line27 confirmAction iconButtonLabel") }
+  },
+  {
     files: ["web/game-master.js"],
     languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio") }
   }
