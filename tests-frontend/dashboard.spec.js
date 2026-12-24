@@ -29,7 +29,7 @@ function clean(value) {
 
 test("Dashboard renders, navigation works, and Watcher and Settings respond", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Welcome back, Flo" })).toBeVisible();
+  await expect(page.locator(".daily-greeting h1")).toBeVisible();
   await page.screenshot({ path: "artifacts/dashboard.png", fullPage: true });
   await page.getByRole("button", { name: /Open Assistant/ }).click();
   await expect(page.locator('#primary-nav [data-route="assistant"]')).toHaveClass(/active/);

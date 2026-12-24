@@ -46,6 +46,15 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(self.read('history')['history'][0]['action'],'Reopened')
         self.assertEqual(self.read('summary')['due'],1)
 
+    def test_calendar_lists_dated_tasks_of_the_period(self):
+        def task(title,due):
+            return self.change(op='save',kind='task',title=title,due=due)['id']
+        task('Inside','2026-12-23');task('Before','2026-12-21');task('After','2026-12-25');task('Undated','')
+        gone=task('Archived','2026-12-23')
+        self.change(op='archive',id=gone)
+        data=self.read('calendar',start='2026-12-22',end='2026-12-25')
+        self.assertEqual([t['title'] for t in data['tasks']],['Inside'])
+
     def test_repeat_and_overlap(self):
         self.event(start='2026-12-21T23:00',end='2026-12-22T01:00',repeat='weekly',until_day='2026-12-28')
         self.event(start='2026-01-31T00:00',end='2026-02-01T00:00',repeat='monthly',all_day=True)

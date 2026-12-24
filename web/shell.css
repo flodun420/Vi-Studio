@@ -725,8 +725,7 @@
 
 /* Personal dashboard */
 .daily-dashboard{min-height:calc(100dvh - 130px);display:flex;flex-direction:column;gap:20px;max-width:1450px;margin:auto}
-.daily-head{display:flex;align-items:flex-start;justify-content:space-between;position:relative}
-.daily-head h1{font-size:23px;margin:0;font-weight:600}.daily-head p{margin:4px 0;color:var(--muted)}
+.daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;min-height:64px}
 .dashboard-options{position:absolute;right:0;top:44px;z-index:10;background:#111d2a;border:1px solid #294052;border-radius:8px;padding:12px;box-shadow:0 12px 30px #0008}
 .dashboard-options:not([hidden]){display:grid;gap:8px}.dashboard-options label{display:flex;align-items:center;gap:8px}
 .daily-grid{flex:1;display:grid;grid-template-columns:minmax(160px,220px) minmax(200px,1fr) minmax(160px,220px);gap:22px;align-items:start}
@@ -747,9 +746,33 @@
 @media(max-width:760px){.daily-hologram{height:240px}.daily-center{margin-top:0}}
 
 /* Larger central hologram, raised on the dashboard */
-.daily-center{margin-top:-189px}
-.daily-hologram{width:min(810px,100%);height:clamp(450px,75vh,675px)}
-@media(max-width:760px){.daily-center{margin-top:0}.daily-hologram{height:360px}}
+/* The box follows the drawing, so the greeting sits right under it; the margin keeps the logo where it was. */
+.daily-center{margin-top:clamp(-183px,37.5vh - 408px,-71px)}
+.daily-hologram{width:min(810px,100%);height:auto;aspect-ratio:480/260}
+@media(max-width:760px){.daily-center{margin-top:0}}
+.daily-greeting{text-align:center;padding:0 8px 20px}
+.daily-greeting h1,.greeting-preview{font-size:calc(clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--greeting-scale,1))}
+.daily-greeting h1{margin:0;color:#eaf3f9;font-weight:500;letter-spacing:-.02em;line-height:1.15;-webkit-box-reflect:below -.32em linear-gradient(transparent 35%,rgba(255,255,255,.45))}
+.daily-greeting h1:not(:empty){animation:greeting-in .7s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes greeting-in{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
+@media(prefers-reduced-motion:reduce){.daily-greeting h1:not(:empty){animation:none}}
+.message-settings label{color:#b8c5d6;font-size:12px}
+.message-settings textarea{display:block;width:100%;margin:6px 0 12px;resize:vertical}
+.message-settings label[for=greeting-size]{display:block;margin-top:18px}
+.message-settings input[type=range]{width:min(360px,100%);accent-color:#70c7c4}
+.greeting-preview{margin:10px 0 0;color:#eaf3f9;font-weight:500;line-height:1.15;overflow-wrap:anywhere}
+.settings-tabs .greeting-preview{color:#eaf3f9}
+
+/* Settings: every card collapses, in two columns that stay put when one opens. */
+.settings-tabs .settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.settings-column{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;min-width:0}
+#view .settings-tabs .settings-fold{margin:0;padding:14px 18px;background:var(--vi-surface);border:1px solid var(--vi-border);border-radius:8px;box-shadow:none}
+.settings-fold>summary{cursor:pointer;font-size:15px;font-weight:600}
+.settings-fold>summary>h2{display:inline;margin:0;font-size:inherit}
+.settings-fold[open]>summary{margin-bottom:12px}
+#view .settings-tabs .fold-body{margin:0;padding:0;background:none;border:0;box-shadow:none}
+.fold-body>h2,.fold-body>.eyebrow{display:none}
+@media(max-width:900px){.settings-tabs .settings-grid{grid-template-columns:minmax(0,1fr)}}
 
 /* Consistent dashboard composer controls */
 .dashboard-compose{gap:8px;align-items:center}

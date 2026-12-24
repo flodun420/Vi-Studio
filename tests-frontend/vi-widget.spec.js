@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {unfold} from './unfold.js';
 
 test('The Vi Watcher panel opens at the far left',async({page})=>{
  await page.goto('/');
@@ -115,7 +116,7 @@ test('No grey button is left, in the dock or in the Vi widget',async({page})=>{
 test('Settings → Vi Core switches listening and explains the dot',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const ear=await scriptedEar(page);
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();
+ await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
  const card=page.locator('.listening-settings'),listening=card.getByRole('switch',{name:'Listening'});
  await expect(listening).toBeEnabled();
  await expect(listening).not.toBeChecked();
@@ -139,7 +140,7 @@ test('Settings → Vi Core switches listening and explains the dot',async({page}
  await expect(page.locator('.session-start')).toContainText('Read the Daily Briefing aloud');
  await expect(card).toContainText('Click the Vi logo at the top left of the window or of the Vi widget to start or stop listening.');
  // Listening sits right under "When Vi Studio opens".
- await expect(page.locator('.session-start + .listening-settings')).toHaveCount(1);
+ await expect(page.locator('.settings-fold:has(>.session-start) + .settings-fold:has(>.listening-settings)')).toHaveCount(1);
  await expect(page.locator('.listening-settings')).toContainText('Wake words');
  await expect(page.locator('.ear-settings')).toHaveCount(1);
  await expect(page.locator('.ear-settings').getByLabel('Wake words')).toHaveCount(0);

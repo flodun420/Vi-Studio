@@ -32,6 +32,9 @@ Open WebUI must be available at `127.0.0.1:3000`. Add its API key under Settings
 
 ## Features and local data
 
+- **Unlock screen** text is set in Settings → Vi Core → Unlock screen messages; its local service list is folded.
+- **Settings** cards are collapsed by default; click a title to open one.
+- **Greeting** shows one message at random under the Vi logo when the app opens; after you visit another tab it stays off the Dashboard until the next opening. The message changes when Vi Studio restarts. Edit or add messages, and set the text size (50% to 250%), in Settings → Assistant → Greeting messages.
 - **Dashboard and Assistant** provide local chat history, streaming, model permissions, and optional Watcher integration. Desktop actions use the live Vi Bridge catalog and its allowlist.
 - **Writer and Game Master** keep documents and campaign state local. Writer documents are stored in the Studio database. Game Master campaigns are saved there too, with the browser's local storage as the immediate working copy; map images stay in the browser that added them. Use the Game Master export controls to make a portable copy that includes the maps. See [GM 14](GM-14.md).
 - **Music** indexes MP3, FLAC and MP4 audio files only inside folders the user adds. It stores track metadata, favorites, and playlists in the Vi Studio SQLite database; audio files stay in their original folders. See [Music 2.5](MUSIC-2.5.md).
@@ -77,7 +80,7 @@ Say "Vi", then a command such as "open Spotify". Install once on the host:
 bash scripts/setup-ear.sh
 ```
 
-Listening is off every time Vi Studio opens or restarts: nothing turns it on but you, with a Vi logo, the Listening switch or the Vosk row under Settings → Local services. **Start missing** leaves it off. The Vi icon in the status bar shows a dot: green (`#62fbba`) at the top right while Vi listens for commands, violet (`#c562fb`) at the bottom left while it waits for the wake word, and no dot when stopped. The Vi logo at the top left of the window, and the animated one of the Vi widget, show the same dot; click either to start or stop listening, or use the Listening switch in Settings → Vi Core. Dragging the widget logo still resizes the widget. Wake words, stop words and custom phrases are in Settings → Vi Core → Voice commands. Spoken replies use Kokoro and transcription uses Open WebUI Whisper, so the vault must be unlocked. Commands use the same per-model permission as typed ones, and closing an application asks for a spoken yes.
+Listening is off every time Vi Studio opens or restarts: nothing turns it on but you, with a Vi logo, the Listening switch or the Vosk row under Settings → Local services. **Start missing** leaves it off. The Vi icon in the status bar shows a dot: green (`#62fbba`) at the top right while Vi listens for commands, violet (`#c562fb`) at the bottom left while it waits for the wake word, and no dot when stopped. The Vi logo at the top left of the window, and the animated one of the Vi widget, show the same dot; click either to start or stop listening, or use the Listening switch in Settings → Vi Core. While the Vi Studio window has the keyboard, Ctrl+Q makes Vi listen for a command at once, without the wake word (green dot), and pressing it again while Vi listens stops listening; change or turn off this Listening shortcut in the same card. Dragging the widget logo still resizes the widget. Wake words, stop words and custom phrases are in Settings → Vi Core → Voice commands. Spoken replies use Kokoro and transcription uses Open WebUI Whisper, so the vault must be unlocked. Commands use the same per-model permission as typed ones, and closing an application asks for a spoken yes.
 
 ### Voice commands and conversation
 

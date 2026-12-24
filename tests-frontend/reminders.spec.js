@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {unfold} from './unfold.js';
 const post=(page,body)=>page.evaluate(async body=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Settings save failed: '+r.status)},body);
 const saved=page=>page.evaluate(async()=>(await (await fetch('/api/settings')).json()).desktop_reminders);
 const defaults={desktop_reminders:{enabled:true,speak:false}};
@@ -8,7 +9,7 @@ test.afterEach(async({page})=>{await post(page,defaults)});
 
 test('Reminder switches are saved from Settings',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Workplace and data'}).click();
+ await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Workplace and data'}).click();await unfold(page);
  const card=page.locator('.reminders-card');
  await expect(card.getByLabel('Desktop reminders')).toBeChecked();
  await expect(card.getByLabel('Speak reminders')).not.toBeChecked();

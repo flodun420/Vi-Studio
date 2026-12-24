@@ -8,7 +8,9 @@ widgets' summaries via the existing Kokoro narration.
 ## Calendar
 
 Choose Day, Week or Month, move by period, or pick a date. Click a date to
-open its day view. Add an event with a title, start/end, optional all-day
+open its day view. **+ Event** and **+ Task** create either one from here; a new task
+is due on the selected date. Tasks with a due date show on that day, marked
+**Task** (completed ones struck through). Add an event with a title, start/end, optional all-day
 dates, category, linked project, notes and reminder. Daily, weekly and
 monthly recurrences can end on a specified date. Monthly events on dates
 absent from a month are skipped. Editing or archiving a recurring event

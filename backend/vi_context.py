@@ -149,6 +149,39 @@ def hidden_models(value):
     return list(dict.fromkeys(value))
 
 
+GREETINGS = (
+    "Welcome back, Flo", "So, you came back to me", "You need me again, uh?", "Your Vi is ready",
+    "Ready to blast", "Fun or business today?", "Look who's back", "There you are, Flo",
+    "I was just thinking about you", "What are we building today?", "At your service, Flo", "Miss me?",
+    "Systems online. Mood: excellent", "Let's make something great", "One more adventure?",
+    "The boss has arrived", "Say the word, Flo", "I kept your seat warm", "Back for more, I see",
+    "What's the plan, captain?", "Coffee first, or straight to work?", "All circuits warmed up",
+    "Good to see you again", "Your move, Flo", "Shall we get to it?", "Another day, another quest",
+    "I'm all ears", "Plotting something, are we?", "Dice, words or tasks?",
+    "Let's break something (safely)", "Go on, surprise me",
+)
+
+
+ENTRY_GREETINGS = ("Welcome back, Flo",)
+
+
+def greetings(value):
+    """A list of greeting messages. An empty list stands for the built-in ones."""
+    if not isinstance(value, list) or len(value) > 100 or any(not isinstance(m, str) for m in value):
+        raise Invalid("Use up to 100 greeting messages.")
+    lines = [" ".join(m.split()) for m in value]
+    if any(len(m) > 80 for m in lines):
+        raise Invalid("Keep each greeting message to 80 characters.")
+    return list(dict.fromkeys(m for m in lines if m))
+
+
+def greeting_size(value):
+    """Size of the Dashboard greeting, in percent of the built-in one."""
+    if type(value) is not int or not 50 <= value <= 250:
+        raise Invalid("Choose a greeting size from 50% to 250%.")
+    return value
+
+
 def session_start(value, previous=None):
     """What happens when Vi Studio is opened. Only supplied keys change."""
     result = {"briefing": False, **(previous or {})}

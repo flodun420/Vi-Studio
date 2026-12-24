@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import os, sys
 STUDIO_INSTANCE=os.urandom(12).hex()
 import re
@@ -383,6 +384,7 @@ class StudioState:
         self.opener = opener or build_opener(ProxyHandler({}))
         self.services = LocalServices(self.opener, VI_BRIDGE, OPEN_WEBUI, KOKORO, OLLAMA)
         self._available_apps: list[dict[str, Any]] = []
+        self._greetings, self._greeting_lock = {}, RLock()
         self.initialize()
         self.music = music.Library(self)
         self.ear = ear.Ear(self, bridge_intent, local_answer, ServiceFailure)
@@ -546,6 +548,26 @@ class StudioState:
         finally:
             os.umask(old_mask)
 
+    def greeting(self, messages: list[str], key: str = "greeting_last") -> str:
+        """One message per run of the server: a restart brings another one."""
+        with self._greeting_lock:
+            if self._greetings.get(key) not in messages:
+                with self.db_session() as db:
+                    last = db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+                    self._greetings[key] = random.choice([m for m in messages if not last or m != last[0]] or messages)
+                    db.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, self._greetings[key]))
+            return self._greetings[key]
+
+    @staticmethod
+    def entry_messages(stored: str | None) -> list[str]:
+        return vi_context.stored(stored, vi_context.greetings, []) or list(vi_context.ENTRY_GREETINGS)
+
+    def entry_greeting(self) -> str:
+        """The unlock screen's message: display text only, readable while the vault is locked."""
+        with self.db_session() as db:
+            row = db.execute("SELECT value FROM settings WHERE key='entry_greetings'").fetchone()
+        return self.greeting(self.entry_messages(row[0] if row else None), "entry_greeting_last")
+
     def settings(self) -> dict[str, Any]:
         with self.db_session() as db:
             rows = {r["key"]: r["value"] for r in db.execute("SELECT key,value FROM settings")}
@@ -563,6 +585,7 @@ class StudioState:
             voice_preferences = json.loads(rows.get("voice_preferences", "{}"))
         except (json.JSONDecodeError, TypeError):
             voice_preferences = {}
+        greetings = vi_context.stored(rows.get("greetings"), vi_context.greetings, []) or list(vi_context.GREETINGS)
         return {
             "selected_model": rows.get("selected_model", ""),
             "desktop_action_model": rows.get("desktop_action_model", ""),
@@ -584,6 +607,10 @@ class StudioState:
             "hidden_models": vi_context.stored(rows.get("hidden_models"), vi_context.hidden_models, []),
             "session_start": vi_context.stored(rows.get("session_start"), vi_context.session_start, {"briefing": False}),
             "dashboard_preferences": vi_context.stored(rows.get("dashboard_preferences"), vi_context.preferences, {}),
+            "greetings": greetings,
+            "entry_greetings": self.entry_messages(rows.get("entry_greetings")),
+            "greeting": self.greeting(greetings),
+            "greeting_size": vi_context.stored(rows.get("greeting_size"), vi_context.greeting_size, 100),
             "desktop_reminders": vi_context.stored(rows.get("desktop_reminders"), vi_context.reminder_settings, {"enabled": True, "speak": False}),
             "reminders_available": reminders.available(),
             "last_backup": backup.latest(self),
@@ -656,7 +683,7 @@ class StudioState:
                 except ValueError as exc:
                     raise AppError(400, "invalid_quiet_close", str(exc)) from None
                 db.execute("INSERT INTO settings(key,value) VALUES('quiet_close',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(chosen),))
-            for name in ("vi_core", "dashboard_preferences", "vi_voice", "hidden_models", "session_start", "desktop_reminders"):
+            for name in ("vi_core", "dashboard_preferences", "vi_voice", "hidden_models", "session_start", "desktop_reminders", "greetings", "greeting_size", "entry_greetings"):
                 if name not in data:
                     continue
                 try:
@@ -666,6 +693,10 @@ class StudioState:
                         clean = vi_context.core_settings(data[name])
                     elif name == "hidden_models":
                         clean = vi_context.hidden_models(data[name])
+                    elif name in ("greetings", "entry_greetings"):
+                        clean = vi_context.greetings(data[name])
+                    elif name == "greeting_size":
+                        clean = vi_context.greeting_size(data[name])
                     else:       # partial updates keep the keys that were not sent
                         merge = {"session_start": vi_context.session_start, "desktop_reminders": vi_context.reminder_settings}.get(name, vi_context.preferences)
                         row = db.execute("SELECT value FROM settings WHERE key=?", (name,)).fetchone()
@@ -1572,7 +1603,7 @@ class Handler(BaseHTTPRequestHandler):
             store=self.state.credentials
             vault=getattr(store,"vault",None)
             locked=getattr(store,"mode",None)=="encrypted_vault" and vault and vault.exists and not vault.unlocked
-            return self.json_response(200,{"locked":bool(locked),"ready":False if locked else bool(store.get("open-webui"))})
+            return self.json_response(200,{"locked":bool(locked),"ready":False if locked else bool(store.get("open-webui")),"entry_greeting":self.state.entry_greeting()})
         if self.path == "/api/build":
             return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.2.15","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
         if self.path in ("/", "/index.html"):
@@ -1753,12 +1784,14 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "chat":
                     self.state.ear.chat(data.get("active") is True)
                     return self.json_response(200, self.state.ear.snapshot())
-                if action not in ("start", "stop"):
-                    raise AppError(400, "invalid_ear_action", "Choose start or stop.")
+                if action not in ("start", "stop", "listen"):
+                    raise AppError(400, "invalid_ear_action", "Choose start, stop or listen.")
                 if action == "stop":
                     self.state.ear.stop()
                 elif not ops:
                     raise AppError(409, "ear_unavailable", "Vi Ear runs only in the launched Vi Studio app.")
+                elif action == "listen":
+                    self.state.ear.listen()
                 else:
                     self.state.ear.start()
                 return self.json_response(200, self.state.ear.snapshot())

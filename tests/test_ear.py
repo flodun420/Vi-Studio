@@ -90,6 +90,14 @@ class ListenerTests(unittest.TestCase):
 
 
 class SettingsTests(unittest.TestCase):
+    def test_listening_hotkey(self):
+        self.assertEqual(ear.voice_settings({})["hotkey"], "Ctrl+Q")
+        for good in ("", "Alt+V", "Ctrl+Shift+Space", "Meta+F4"):
+            self.assertEqual(ear.voice_settings({"hotkey": good})["hotkey"], good)
+        for bad in (None, 3, "Q", "Shift+Q", "Ctrl", "Ctrl+Escape", "Q+Ctrl", "Ctrl+Ctrl+Q"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                ear.voice_settings({"hotkey": bad})
+
     def test_defaults_and_custom_values(self):
         self.assertIn("vi", ear.voice_settings({})["wake"])
         clean = ear.voice_settings({"wake": ["  Computer "], "stop": ["Stop"], "follow_up": 3,
@@ -148,6 +156,23 @@ class ConversationTests(unittest.TestCase):
 
     def opened(self):
         return [c.args[1:] for c in self.state.services.bridge_application_action.call_args_list]
+
+    def test_listen_now_skips_the_wake_word(self):
+        self.ear.running, self.ear.mode = lambda: True, "standby"
+        self.ear.listen()
+        self.assertEqual(self.sent[-1], {"cmd": "listen", "chime": "wake"})
+
+    def test_listen_now_starts_a_stopped_ear_then_listens_once_ready(self):
+        self.ear.running = lambda: False
+        started = []
+        self.ear.start = lambda: started.append(True)
+        self.ear.listen()
+        self.assertEqual((started, self.sent), ([True], []))
+        self.ear.event({"event": "ready"})
+        self.assertEqual(self.sent[-1], {"cmd": "listen", "chime": "wake"})
+        self.sent.clear()
+        self.ear.event({"event": "ready"})       # asked once only
+        self.assertNotIn("listen", [data["cmd"] for data in self.sent])
 
     def test_open_then_anything_else_for_two_seconds(self):
         reply = self.say("Open Spotify.")
