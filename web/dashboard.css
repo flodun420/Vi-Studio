@@ -1,0 +1,214 @@
+/* Personal dashboard: dashboard.js places the tiles and Vi in the stage. Violet night colors. */
+.daily-dashboard,.widget-dialog{--dw-text:#f2f1fb;--dw-soft:#c3c2de;--dw-tile:#1c1d38e6;--dw-line:#8f86d033;--dw-violet:#b7aaff;--dw-action:#4a3f8f;--dw-warn:#ffc58c}
+.daily-dashboard{display:flex;flex-direction:column;gap:10px;max-width:1450px;margin:auto}
+#app #main-content:has(.daily-dashboard){padding-block:12px;scrollbar-gutter:stable;background:radial-gradient(ellipse at 94% 38%,#6b4bd23d,transparent 52%),#090b18}
+.daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;height:34px;z-index:3;pointer-events:none}
+.daily-head button{pointer-events:auto}
+.dashboard-link{padding:0;border:0;background:none;color:#b7aaff;font-size:12px}.dashboard-link:hover{text-decoration:underline}
+.daily-stage{position:relative}
+.dw-moving .daily-stage{outline:1px dashed var(--dw-violet);border-radius:24px}
+
+/* Vi takes the room left between the tiles; its greeting follows its size. */
+.daily-center{position:absolute;left:0;top:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
+.daily-center.vi-placed{transition:left .35s ease,top .35s ease,width .35s ease}
+@media(prefers-reduced-motion:reduce){.daily-center.vi-placed{transition:none}}
+.daily-hologram{width:100%;height:auto;aspect-ratio:480/260}
+.daily-greeting{box-sizing:border-box;max-width:none;text-align:center;padding:0 8px 20px}
+.daily-greeting[hidden]{display:block;visibility:hidden}
+.daily-greeting h1,.greeting-preview{font-size:calc(max(16px,clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--vi-fit,1)) * var(--greeting-scale,1))}
+.daily-greeting h1{margin:0;color:#eaf3f9;font-weight:500;letter-spacing:-.02em;line-height:1.15;-webkit-box-reflect:below -.32em linear-gradient(transparent 35%,rgba(255,255,255,.45))}
+.daily-greeting h1:not(:empty){animation:greeting-in .7s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes greeting-in{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
+@media(prefers-reduced-motion:reduce){.daily-greeting h1:not(:empty){animation:none}}
+
+/* Tiles: Small is a bar, Medium and Large are cards. */
+.daily-widget{position:absolute;cursor:pointer}
+.dw-tile{box-sizing:border-box;overflow:hidden;display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:16px;border:1px solid var(--dw-line);border-radius:24px;background:var(--dw-tile);color:var(--dw-text);font-size:15px}
+.daily-widget[hidden]{display:none}
+.daily-widget:hover,.daily-widget:focus-within{border-color:var(--dw-violet)}
+.dw-tile button:focus-visible,.widget-dialog :focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
+.dw-tile .dw-icon{grid-area:1/1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ffffff14;color:var(--dw-violet);cursor:grab}
+.dw-tile :is(h3,.dw-head){grid-area:1/2;align-self:center;min-width:0;margin:0;font-size:13px}
+.dw-tile .dw-title{display:block;max-width:100%;padding:0;border:0;background:none;color:var(--dw-text);font-weight:600;text-align:left;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dw-tile .dw-body{grid-area:2/1/auto/-1;min-width:0;min-height:0;overflow:hidden;color:var(--dw-soft);line-height:1.4;overflow-wrap:anywhere}
+.dw-tile .dw-actions{grid-area:3/1/auto/-1;display:flex;flex-wrap:wrap;gap:8px}
+.dw-tile .dw-actions:not(:has(button:not([hidden]))){display:none}
+.dw-tile:not([data-size=small]):not(:has(.dw-actions button:not([hidden]))) .dw-body{grid-row:2/span 2}
+.dw-tile :is(.dw-actions,.dw-buttons) button,.widget-dialog button{min-height:30px;padding:4px 12px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px;text-decoration:none}
+.dw-tile :is(.dw-actions,.dw-buttons) button:hover,.widget-dialog button:hover{filter:brightness(1.2)}
+.dw-tile[data-size=large]{font-size:17px;padding:22px}
+.dw-tile[data-size=small]{grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;gap:1px 8px;padding:8px 12px;border-radius:20px;font-size:12px}
+.dw-tile[data-size=small] .dw-icon{grid-area:1/1/span 2;align-self:center}
+.dw-tile[data-size=small] .dw-body{grid-area:2/2;white-space:nowrap}
+.dw-tile[data-size=small] .dw-body p{overflow:hidden;text-overflow:ellipsis}
+.dw-tile[data-size=small] :is(h3,.dw-head),.dw-tile[data-size=small]:not(:has(.dw-actions button:not([hidden]))) .dw-body{grid-column-end:-1}
+.dw-tile[data-size=small] .dw-actions{grid-area:2/3;margin-left:-4px}
+.dw-tile[data-size=small] :is(.dw-actions,.dw-body){align-self:center}
+.dw-tile[data-size=small] .dw-rows{font-size:12px}
+.dw-tile[data-size=small] .dw-rows li{align-items:baseline;gap:2px}
+.dw-tile[data-size=small] .dw-name{flex:0 1 auto}
+.dw-tile[data-size=small] :is(.dw-actions,.dw-buttons) button{min-height:22px;padding:1px 8px;font-size:11px}
+.dw-tile[data-state=error] .dw-body{color:var(--dw-warn)}
+.dw-tile[data-kind=weather],.dw-tile[data-kind=game]{--dw-soft:#e3eafb;--dw-action:#0000004d;--dw-violet:#fff;--dw-warn:#ffe3c4}
+.dw-tile[data-kind=weather]{background:linear-gradient(155deg,#1f4a86,#2b609c)}
+.dw-tile[data-kind=weather][data-sky=cloudy]{background:linear-gradient(155deg,#343f58,#4b5872)}
+.dw-tile[data-kind=weather][data-sky=rain]{background:linear-gradient(155deg,#1d3147,#31485f)}
+.dw-tile[data-kind=weather][data-sky=snow]{background:linear-gradient(155deg,#35506e,#47617f)}
+.dw-tile[data-kind=game]{background:linear-gradient(155deg,#3a2262,#64305f)}
+.dw-tile[data-color=orange] .dw-icon{color:#ffb86b}
+.dw-tile[data-color=green] .dw-icon{color:#7fe0a8}
+.dw-tile[data-color=blue] .dw-icon{color:#8fc0ff}
+.dw-tile[data-color=pink] .dw-icon{color:#ff9fcf}
+
+/* The blocks of widget-blocks.js, inside a tile. */
+.dw-blocks{display:flex;flex-direction:column;gap:6px;min-width:0;height:100%}
+.dw-blocks p,.dw-blocks dl,.dw-blocks dd,.dw-blocks ul{margin:0;padding:0}
+.dw-rows{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-size:13px}
+.dw-rows li,.dw-rows label{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+.dw-rows label{flex:1;cursor:pointer}
+.dw-rows input{flex:none;width:15px;height:15px;margin:0;accent-color:var(--dw-violet)}
+.dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--dw-text)}
+.dw-lead,.dw-detail{flex:none;font-size:11px}
+.dw-done .dw-name{text-decoration:line-through;color:var(--dw-soft)}
+.dw-tile[data-size=large] .dw-rows{gap:6px;font-size:14px}
+.dw-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.dw-tile .dw-buttons:not(:last-child){margin-top:0}
+.dw-tabs{display:flex;flex-wrap:wrap;gap:4px}
+.dw-tabs button{padding:3px 12px;border:1px solid var(--dw-line);border-radius:999px;background:none;color:var(--dw-soft);font-size:12px}
+.dw-tabs button[aria-pressed=true]{border-color:transparent;background:var(--dw-action);color:var(--dw-text)}
+.dw-monthhead{display:flex;align-items:center;justify-content:space-between;color:var(--dw-text);font-size:13px}
+.dw-monthhead button{width:26px;height:22px;padding:0;border:0;border-radius:999px;background:#ffffff14;color:var(--dw-text);line-height:1}
+.dw-days{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center;row-gap:1px;font-size:12px}
+.dw-weekday{font-size:11px}
+.dw-day{position:relative;width:34px;height:21px;padding:0;border:0;border-radius:999px;background:none;color:var(--dw-text);font-size:12px;line-height:1}
+.dw-day[data-other]{color:#9d9cc0}
+.dw-day:hover{background:#ffffff14}
+.dw-day[aria-current=date]{box-shadow:inset 0 0 0 1px var(--dw-violet)}
+.dw-day[aria-pressed=true]{background:var(--dw-action)}
+.dw-day[data-marked]::after{content:"";position:absolute;left:50%;bottom:1px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--dw-violet)}
+.dw-value strong{display:block;color:var(--dw-text);font-size:34px;font-weight:300;line-height:1.1}
+.dw-ring{position:relative;display:grid;place-items:center;width:64px;height:64px;color:var(--dw-text);font-size:13px}
+.dw-ring svg{position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke:#ffffff1f;stroke-width:3}
+.dw-ring circle+circle{stroke:var(--dw-violet);stroke-linecap:round}
+.dw-progress{width:100%;height:8px;accent-color:var(--dw-violet)}
+.dw-stats{display:flex;gap:14px}
+.dw-stats div{display:flex;flex-direction:column-reverse}
+.dw-stats dd{color:var(--dw-text);font-size:22px;font-weight:300;white-space:nowrap}
+.dw-tile[data-size=medium] .dw-stats{gap:10px}
+.dw-tile[data-size=medium] .dw-stats dd{font-size:18px}
+.dw-bars{display:flex;flex:none;align-items:flex-end;gap:6px;height:90px;list-style:none;text-align:center;font-size:11px}
+.dw-bars li{display:grid;flex:1;grid-template-rows:minmax(0,1fr) auto auto;align-items:end;justify-items:center;height:100%}
+.dw-bars i{width:100%;min-height:2px;border-radius:4px;background:var(--dw-violet)}
+.dw-forecast{display:flex;justify-content:space-between;gap:8px;list-style:none;text-align:center;font-size:12px}
+.dw-forecast li{display:grid;gap:2px}
+.dw-field{display:grid;gap:4px;font-size:12px}
+.dw-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--dw-line);border-radius:10px;background:#0000004d;color:var(--dw-text);font:inherit;resize:none}
+
+/* Weather and Daily Briefing. */
+.dw-forecast li{flex:1;min-width:0}
+.dw-forecast strong{color:var(--dw-text);font-weight:600}
+.dw-forecast small{font-size:11px;line-height:1.25}
+.dw-tile[data-kind=weather][data-size=large] .dw-blocks{gap:10px}
+.dw-tile[data-kind=weather][data-size=medium] .dw-value span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dw-tile[data-kind=briefing] .dw-lead,.widget-dialog[aria-labelledby] .dw-lead{color:var(--dw-violet)}
+.dw-tile[data-kind=briefing][data-size=large] .dw-rows li,.widget-dialog .dw-rows li{align-items:baseline;white-space:normal}
+
+/* The full view of Weather and Daily Briefing. */
+.widget-dialog{box-sizing:border-box;width:min(1140px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:20px 24px;border:1px solid #3a3866;border-radius:24px;background:#12132a;color:var(--dw-soft);font-size:15px;box-shadow:0 12px 50px #0008}
+.widget-dialog::backdrop{background:#050611c2}
+.widget-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.widget-dialog h2{margin:0;color:var(--dw-text);font-size:20px}
+.widget-dialog .dw-blocks{height:auto;gap:16px}
+.widget-dialog .dw-rows{gap:8px;font-size:15px}
+.widget-dialog .dw-name{overflow:visible}
+.widget-dialog .dw-lead,.widget-dialog .dw-detail{font-size:13px}
+.widget-dialog .dw-forecast{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.widget-dialog .dw-forecast li{align-content:start;padding:10px 6px;border-radius:14px;background:#1c1d38}
+.widget-dialog .dw-buttons{margin-top:0}
+.wd-place{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:20px}
+.wd-place label{display:grid;gap:4px;font-size:13px}
+.wd-place input{padding:8px;border:1px solid #3a3866;border-radius:10px;background:#0b0c1c;color:var(--dw-text);font:inherit}
+.wd-place p{flex-basis:100%;margin:0;font-size:13px}
+.wd-place .wd-error{color:var(--dw-warn)}
+.widget-dialog input[type=checkbox]{accent-color:var(--dw-violet)}
+.widget-dialog .briefing-choices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;border:1px solid #3a3866;border-radius:14px}
+
+/* Writer, Game Master, LouLou and Quick Note. */
+.dw-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+/* A line is shown whole or not at all, never squeezed. */
+.dw-blocks>:is(.dw-text,.dw-value,.dw-stats){flex:none}
+.dw-tile:is([data-kind=game],[data-kind=loulou])[data-size=medium] .dw-blocks{gap:4px;font-size:13px}
+.dw-tile:is([data-kind=game],[data-kind=loulou])[data-size=medium] p{line-height:1.35}
+.dw-rows .dw-open{padding:0;border:0;border-radius:0;background:none;color:var(--dw-text);font:inherit;text-align:left;cursor:pointer}
+.dw-open:hover{text-decoration:underline}
+.dw-tile[data-kind=game] .dw-rows .dw-name{color:var(--dw-text)}
+.dw-tile:is([data-kind=writer],[data-kind=game]):not([data-size=small],[data-state=error]) .dw-blocks>.dw-text:first-child{color:var(--dw-text);font-size:15px;font-weight:600}
+.dw-tile[data-kind=writer] .dw-blocks>ul{margin-top:2px}
+.dw-tile[data-kind=loulou][data-size=medium] .dw-value strong{font-size:30px}
+.dw-tile[data-kind=loulou][data-size=medium] .dw-value span{display:block}
+.dw-tile[data-kind=note] .dw-field{font-size:0;line-height:0}
+.dw-tile .dw-field textarea{height:80px;font-size:13px;line-height:1.35}
+.dw-tile[data-size=large] .dw-field textarea{height:110px;font-size:14px}
+.widget-dialog .dw-field textarea{height:140px;font-size:15px}
+
+/* The `…` button of a tile, out of sight until the pointer or the focus is on the tile. */
+.daily-widget h3{padding-right:30px}
+.daily-widget .dw-more{position:absolute;top:12px;right:10px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#ffffff14;color:var(--dw-text);opacity:0}
+.daily-widget:hover .dw-more,.daily-widget:focus-within .dw-more,.dw-more[aria-expanded=true]{opacity:1}
+@media(hover:none){.daily-widget .dw-more{opacity:1}}
+.daily-widget[data-size=small]{padding-right:40px}
+.daily-widget[data-size=small] h3{padding-right:0}
+.dw-tile[data-size=small] .dw-more{top:50%;transform:translateY(-50%)}
+.dw-menu{position:fixed;inset:auto;box-sizing:border-box;margin:0;width:200px;max-height:calc(100dvh - 12px);overflow:auto;padding:6px;border:1px solid #3a3866;border-radius:14px;background:#161831;color:#f2f1fb;box-shadow:0 12px 30px #0008}
+.dw-menu p{margin:6px 8px 2px;color:#c3c2de;font-size:11px}
+.dw-menu .dw-item{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border:0;border-radius:8px;background:none;color:inherit;font-size:13px;text-align:left;text-decoration:none}
+.dw-menu .dw-item span{width:12px;color:#b7aaff}
+.dw-menu .dw-item:hover,.dw-menu .dw-item:focus-visible{background:#4a3f8f;outline:0}
+.dw-menu .dw-item:disabled{opacity:.4;background:none;cursor:default}
+
+/* Where a dragged tile arrives, and the message after Hide. */
+.dw-drop{position:absolute;box-sizing:border-box;z-index:2;pointer-events:none;border:2px dashed var(--dw-violet);border-radius:24px;background:#b7aaff1f}
+.dw-drop[data-fits=false]{border-color:var(--dw-warn);background:#ffc58c1f}
+.dw-drop[hidden],.dw-notice[hidden]{display:none}
+.dw-notice{position:fixed;left:50%;bottom:110px;z-index:20;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:10px 18px;border:1px solid #3a3866;border-radius:999px;background:#161831;color:var(--dw-text);font-size:13px;box-shadow:0 12px 30px #0008}
+
+/* The message bar, and the recorder that takes its place. */
+.daily-bar{position:relative}
+.dashboard-compose{width:min(760px,100%);margin:0 auto 12px;display:flex;gap:8px;padding:8px;border:1px solid #2c4657;background:#101d2b;border-radius:12px}
+.dashboard-compose textarea{resize:none;flex:1;min-width:0;border:0;background:transparent;max-height:140px}.dashboard-compose textarea:focus-visible{outline-offset:-2px}
+.dashboard-compose{width:min(1200px,100%);align-items:center;gap:6px;flex-wrap:wrap}
+.dashboard-compose textarea{flex:1 1 160px}
+.dashboard-compose .button{padding:8px;white-space:nowrap}
+.dashboard-compose{gap:8px;align-items:center}
+.dashboard-compose .button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;border-radius:8px;line-height:1;flex:0 0 auto}
+.dashboard-compose :is(.composer-start,.composer-actions){display:contents}
+.dashboard-compose .button:not(#vi-web,[type=submit]){width:40px;padding:0;margin:0}
+.dashboard-compose .button svg{width:18px;height:18px;flex:none}
+.dashboard-compose textarea{height:40px;min-height:40px;box-sizing:border-box;padding:9px 10px;border:1px solid #2c4657;border-radius:8px;line-height:20px}
+.dashboard-compose.voice-recording{display:none}
+/* It lies over the foot of the stage, between the two sides, so that nothing moves while recording. */
+.daily-bar>#voice-panel{position:absolute;z-index:4;bottom:12px;left:var(--zone-left,0);right:var(--zone-right,0);box-sizing:border-box;max-height:60dvh;margin:0}
+
+/* The Customize icon and the gallery it opens, between the two sides so that the tiles stay in sight. */
+.dw-customize{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:#ffffff14;color:var(--dw-text)}
+.dw-customize:hover,.dw-customize[aria-expanded=true]{background:var(--dw-action)}
+.dashboard-gallery{position:absolute;top:0;z-index:3;box-sizing:border-box;min-height:300px;overflow:auto;padding:0 16px 16px;border:1px solid #3a3866;border-radius:24px;background:#12132a;color:var(--dw-soft);font-size:13px;box-shadow:0 12px 30px #0008}
+.dashboard-gallery>header{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 0 10px;background:#12132a}
+.dashboard-gallery h2{flex:1;margin:0;color:var(--dw-text);font-size:18px}
+.dashboard-gallery>header button,.dw-about button{min-height:30px;padding:4px 14px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px}
+.dashboard-gallery>header button:hover,.dw-about button:hover{filter:brightness(1.2)}
+.dashboard-gallery button:focus-visible,.dw-add:focus-visible,.dw-customize:focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
+.dw-choice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding:14px 0;border-top:1px solid var(--dw-line)}
+.dw-about{flex:1 1 150px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.dw-about h3{margin:0;color:var(--dw-text);font-size:15px}
+.dw-about p{margin:0}
+.dw-previews{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}
+.dw-previews figure{margin:0}
+.dw-previews figcaption{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:11px}
+.dw-example{color:var(--dw-warn)}
+.dw-preview{position:relative;zoom:.7}
+.dw-preview[data-size=small]{width:220px;height:60px}
+.dw-preview[data-size=medium]{width:220px;height:204px}
+.dw-preview[data-size=large]{width:452px;height:420px}
+.dw-add{position:absolute;box-sizing:border-box;padding:0;border:2px dashed var(--dw-violet);border-radius:20px;background:#b7aaff14;color:var(--dw-violet);font-size:14px;cursor:pointer}
+.dw-add:hover{background:#b7aaff2b}

@@ -23,7 +23,7 @@ test('Reminder switches are saved from Settings',async({page})=>{
 });
 
 test('The Planner leaves notifications to the server',async({page})=>{
- await page.getByRole('button',{name:'Open planner'}).click();
+ await page.getByRole('button',{name:'Open planner',exact:true}).click();
  await expect(page.getByRole('button',{name:'Calendar',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Enable notifications'})).toHaveCount(0);
 });

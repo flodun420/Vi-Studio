@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {fromGallery} from './dashboard-settings.js';
 import {Buffer} from 'node:buffer';
 test('Planner calendar, recurrence, tasks, subtasks, archive and local persistence',async({page})=>{
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
@@ -8,7 +9,7 @@ test('Planner calendar, recurrence, tasks, subtasks, archive and local persisten
  await expect(planner).toHaveAttribute('data-state','ready');
  await expect(tasks).toHaveAttribute('data-state','ready');
  const suffix=Date.now().toString().slice(-7),event='Planning '+suffix,task='Review <b>'+suffix+'</b>';
- await planner.getByRole('button',{name:'Open planner'}).click();
+ await planner.getByRole('button',{name:'Open planner',exact:true}).click();
  const d=page.getByRole('dialog',{name:'Planner & Tasks'});
  await d.getByRole('button',{name:'Day',exact:true}).click();
  await d.getByRole('button',{name:'+ Event',exact:true}).click();
@@ -46,7 +47,7 @@ test('Planner calendar, recurrence, tasks, subtasks, archive and local persisten
  await page.screenshot({path:'artifacts/planner-tasks.png'});
  await d.getByRole('button',{name:'Close Planner'}).click();
  await page.reload();
- await tasks.getByRole('button',{name:'Open tasks'}).click();
+ await tasks.getByRole('button',{name:'Open tasks',exact:true}).click();
  await expect(row).toContainText('1/1 subtasks');
  await row.getByRole('checkbox',{name:'Complete '+task,exact:true}).check();
  await expect(row).toHaveCount(0);
@@ -75,7 +76,7 @@ test('Planner import, authenticated routes and compact layout',async({page,reque
  expect((await page.request.post('/api/planner',{headers:{Origin:'https://example.invalid'},data:{op:'save',kind:'task',title:'Blocked'}})).status()).toBe(403);
  expect((await page.request.post('/api/planner',{headers:{Origin:host},data:{op:'save',kind:'task',title:''}})).status()).toBe(400);
  await page.screenshot({path:'artifacts/planner-dashboard.png'});
- await dashboard.getByRole('button',{name:'Open planner'}).click();
+ await dashboard.getByRole('button',{name:'Open planner',exact:true}).click();
  const d=page.getByRole('dialog',{name:'Planner & Tasks'});
  const id='import-'+Date.now();
  const source=['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:'+id,'DTSTART;VALUE=DATE:20261221','DTEND;VALUE=DATE:20261222','SUMMARY:Imported calendar event','END:VEVENT','END:VCALENDAR',''].join('\r\n');
@@ -88,6 +89,6 @@ test('Planner import, authenticated routes and compact layout',async({page,reque
  await d.getByRole('button',{name:'Month',exact:true}).click();
  await expect(d.locator('.pl-daycell')).toHaveCount(42);
  await d.getByRole('button',{name:'Close Planner'}).click();
- await dashboard.locator('summary').click();
+ await fromGallery(page,'Remove','Planner');
  await expect.poll(()=>page.evaluate(()=>window.viCore.snapshot().widgets['dashboard.planner'])).toBe('closed');
 });

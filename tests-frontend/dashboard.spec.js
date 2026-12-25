@@ -31,7 +31,8 @@ test("Dashboard renders, navigation works, and Watcher and Settings respond", as
   await page.goto("/");
   await expect(page.locator(".daily-greeting h1")).toBeVisible();
   await page.screenshot({ path: "artifacts/dashboard.png", fullPage: true });
-  await page.getByRole("button", { name: /Open Assistant/ }).click();
+  await page.getByRole("button", { name: "Open Daily Briefing" }).click();
+  await page.getByRole("dialog", { name: "Daily Briefing" }).getByRole("button", { name: "Open Assistant" }).click();
   await expect(page.locator('#primary-nav [data-route="assistant"]')).toHaveClass(/active/);
   await expect(page.locator("#chat-title")).toHaveText("New chat");
   await expect(page.locator("#composer")).toBeVisible();

@@ -27,10 +27,14 @@ function shownModels(){return state.models.filter(m=>!(state.hiddenModels||[]).i
 function updateModelSelects(){if(state.models.length&&(state.hiddenModels||[]).includes(state.model))state.model=shownModels()[0]?.id||'';const select=$("#assistant-model");if(select){const old=state.model;const shown=shownModels();select.innerHTML=shown.length?shown.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`).join(""):'<option value="">No models available</option>';select.value=old;select.disabled=!shown.length}modelVisibilityList();$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 async function persistModel(){const select=$("#assistant-model");state.model=select.value;await api("/api/settings",{method:"POST",body:JSON.stringify({selected_model:state.model})});$("#status-model").textContent=`Assistant · ${state.models.find(m=>m.id===state.model)?.name||state.model||"No model selected"}`}
 function pageHead(kicker,title,description,action=""){return `<div class="page-heading"><div><span class="eyebrow">${kicker}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`}
-let disposeDashboard;
 /* LouLou: local journal, opened from the dashboard widget. */
 const louKinds={walk:'Walk',meal:'Meal',mood:'Mood',weight:'Weight',vet:'Vet reminder'};
 const louMoods=['Very low','Low','Okay','Good','Great'];
+// A scene without the dice and choice lines the narrator sometimes adds after it.
+function readableScene(text){
+  return String(text || '').split(/(?:^|<start_of_image>)\s*(?:turns played\s*:|dice roll\s*:|\d+\s+credits awarded|1[.)]\s+)/im)[0]
+    .replace(/<(?:start|end)_of_image>/gi,' ').trim().replace(/\}+$/,'');
+}
 function louNow(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function louShift(day,offset){const d=new Date(day+'T12:00');d.setDate(d.getDate()+offset);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 function louDuration(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+'m '+String(n%60).padStart(2,'0')+'s'}
@@ -38,7 +42,7 @@ function louRead(day=louNow().slice(0,10),signal){return api('/api/loulou?day='+
 function louWrite(data){return api('/api/loulou',{method:'POST',body:JSON.stringify(data)})}
 function louSummary(data){const due=data.reminders.filter(e=>e.moment<=louNow()).length;return (data.active?'Walk in progress · ':'')+data.walks+(data.walks===1?' walk · ':' walks · ')+Math.round((data.totals.walk||0)/60)+' min · '+(data.totals.meal||0)+' g'+(due?' · '+due+' due':data.reminders.length?' · Next vet '+data.reminders[0].moment.slice(5,10):'')}
 function louEntryValue(e){return e.kind==='walk'?louDuration(e.value):e.kind==='meal'?e.value+' g':e.kind==='weight'?e.value+' kg':e.kind==='mood'?louMoods[e.value-1]:e.done?'Done':'Reminder'}
-function louOpen(onClose){
+function louOpen(onClose,add){
  const dialog=document.createElement('dialog');dialog.className='lou-dialog';dialog.setAttribute('aria-labelledby','lou-title');
  dialog.innerHTML='<header class="lou-header"><div><span class="eyebrow">PERSONAL DASHBOARD</span><h2 id="lou-title">LouLou Tracker</h2></div><div class="lou-actions"><a class="button secondary" href="/api/loulou/export.csv" download>Export CSV</a><button type="button" class="button secondary" data-lou-close aria-label="Close LouLou Tracker">×</button></div></header><div class="lou-content"><p role="status">Loading…</p></div>';
  document.body.append(dialog);dialog.showModal();
@@ -83,9 +87,10 @@ function louOpen(onClose){
  }
  async function load(){
   request?.abort();const job=request=new AbortController();
-  try{const result=await louRead(selected,job.signal);if(!job.signal.aborted&&dialog.open){data=result;draw()}}
+  try{const result=await louRead(selected,job.signal);if(!job.signal.aborted&&dialog.open){data=result;if(add){edit=newEntry(add);add=null}draw()}}
   catch(e){if(!job.signal.aborted&&dialog.open){host.innerHTML='<p role="alert">'+esc(e.message)+'</p>'+btn('Retry','retry')}}
  }
+ const newEntry=kind=>kind==='mood'?data.entries.find(x=>x.kind==='mood'&&x.moment.startsWith(selected))||{kind,value:3}:{kind};
  function error(e){const node=host.querySelector('.lou-error');if(node)node.textContent=e.message;else toast(e.message)}
  async function mutate(payload){if(busy)return;busy=true;try{await louWrite(payload);edit=null;await load()}catch(e){error(e)}finally{busy=false}}
  host.addEventListener('change',e=>{if(e.target.type==='date'){if(!busy&&e.target.value){selected=e.target.value;edit=null;load()}}});
@@ -99,7 +104,7 @@ function louOpen(onClose){
   if(action==='portion'){host.querySelector('[name=value]').value=arg;return}
   if(action==='start'||action==='end')return mutate({op:action,moment:louNow()});
   if(action==='quickwalk')return mutate({op:'save',kind:'walk',moment:selected+louNow().slice(10),value:900});
-  if(action==='add'){edit=arg==='mood'?data.entries.find(x=>x.kind==='mood'&&x.moment.startsWith(selected))||{kind:arg,value:3}:{kind:arg};return draw()}
+  if(action==='add'){edit=newEntry(arg);return draw()}
   if(action==='edit'){edit=[...data.entries,...data.reminders,...data.weights].find(x=>x.id===arg);return draw()}
   if(action==='done')return mutate({op:'done',id:arg});
   if(action==='delete'&&window.confirm('Delete this LouLou entry?'))return mutate({op:'delete',id:arg});
@@ -107,220 +112,6 @@ function louOpen(onClose){
  load();
 }
 
-const dashboardModules=[
- {id:'weather',title:'Weather',side:0,source:'weather',actions:['configure-weather'],label:'Set location',permissions:['weather'],interval:1800},
- {id:'briefing',title:'Daily Briefing',side:0,source:'clock',actions:['/go assistant'],label:'Open Assistant',permissions:['clock','navigate'],interval:60},
- {id:'writer',title:'Writer',side:0,source:'documents',actions:['/go writer'],label:'Open Writer',permissions:['documents','navigate'],interval:0},
- {id:'game',title:'Game Master',side:1,source:'campaigns',actions:['/go game-master'],label:'Open Game Master',permissions:['campaigns','navigate'],interval:0},
- {id:'loulou',title:'LouLou Tracker',side:0,source:'loulou',actions:['open-loulou'],label:'Open tracker',permissions:['loulou'],interval:60},
- {id:'planner',title:'Planner',side:1,source:'planner',actions:['open-planner'],label:'Open planner',permissions:['planner'],interval:60},
- {id:'tasks',title:'Tasks',side:1,source:'tasks',actions:['open-tasks'],label:'Open tasks',permissions:['tasks'],interval:60},
- {id:'note',title:'Quick Note',side:1,source:'capture',actions:['/note'],label:'Open Quick Note',permissions:['capture','note'],interval:0}
-];
-const briefingSources=[['planner','Agenda'],['tasks','Tasks'],['writer','Writer'],['game','Game Master'],['loulou','LouLou Tracker'],['weather','Weather']];
-const briefingKey='vi.briefing.sources.v1';
-function getBriefingSources(){
- try{const saved=JSON.parse(localStorage.getItem(briefingKey));if(Array.isArray(saved))return saved.filter(id=>briefingSources.some(([k])=>k===id))}catch{}
- return ['planner','tasks','writer','game'];
-}
-function briefingChoices(host){
- const group=document.createElement('fieldset'),legend=document.createElement('legend');
- group.className='briefing-choices';legend.textContent='Briefing sources';group.append(legend);
- for(const [id,title] of briefingSources){
-  const label=document.createElement('label'),box=document.createElement('input');
-  box.type='checkbox';box.checked=getBriefingSources().includes(id);box.value=id;
-  box.onchange=()=>{
-   const selected=[...group.querySelectorAll('input:checked')].map(b=>b.value);
-   try{localStorage.setItem(briefingKey,JSON.stringify(selected));window.viContext.share(api,'briefing_sources').catch(e=>toast(e.message))}catch{box.checked=!box.checked;toast('Could not save briefing settings.')}
-  };
-  label.append(box,document.createTextNode(' '+title));group.append(label);
- }
- host.append(group);
-}
-function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
- const columns=[...root.querySelectorAll('.daily-column')],key='vi.dashboard.layout.v1';
- const sources={
-  weather:async signal=>{const loc=JSON.parse(localStorage.getItem('vi.weather.location')||'null');if(!loc)return 'Set your location to see the forecast.';const d=await api('/api/weather?lat='+encodeURIComponent(loc.lat)+'&lon='+encodeURIComponent(loc.lon),{signal});const c=d.current,days=d.daily;if(!c||!days)throw Error('Weather unavailable');return loc.name+' · '+Math.round(c.temperature_2m)+' °C · Today '+Math.round(days.temperature_2m_min[0])+'–'+Math.round(days.temperature_2m_max[0])+' °C · Rain '+days.precipitation_probability_max[0]+'%';},
-  clock:()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · '+(viBackendOnline===false?'Open WebUI offline':viBackendOnline?'Open WebUI online':'Checking services…'),
-  documents:async signal=>{
-   const data=await api('/api/writer',{method:'POST',body:JSON.stringify({op:'catalog'}),signal});
-   const docs=data.docs.filter(d=>!d.deleted&&!d.attachment);
-   return docs.length?docs.length+' saved '+(docs.length===1?'document':'documents'):'No documents yet';
-  },
-  campaigns:()=>{
-   const runs=JSON.parse(localStorage.getItem('vi-studio-gm-v1')||'{}').campaigns||[];
-   const n=runs.filter(c=>!c.archivedAt).length;
-   return n?n+' saved '+(n===1?'campaign':'campaigns'):'No campaigns yet';
-  },
-  loulou:signal=>louRead(undefined,signal),
-  planner:signal=>api('/api/planner?mode=summary&day='+louNow().slice(0,10),{signal}),
-  tasks:signal=>api('/api/planner?mode=tasks_summary&day='+louNow().slice(0,10),{signal}),
-  capture:()=>'Capture an idea.'
- };
- let saved=[],legacy=[],drag=null,dead=false;
- try{const data=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(data))saved=data;else legacy=JSON.parse(localStorage.getItem('vi.dashboard.hidden')||'[]')}catch{}
- const rows=modules.map((m,i)=>{
-  const v=saved.find(r=>r?.id===m.id)||{};
-  return {m,id:m.id,side:[0,1].includes(v.side)?v.side:m.side,hidden:v.hidden??(Array.isArray(legacy)&&legacy.includes(m.id)),fold:v.fold===true,
-   size:v.size==='roomy'?'roomy':'compact',interval:[0,60,300].includes(v.interval)?v.interval:m.interval,
-   rank:saved.includes(v)?saved.indexOf(v):saved.length+i};
- }).sort((a,b)=>a.rank-b.rank);
- const save=()=>{try{localStorage.setItem(key,JSON.stringify(rows.map(({id,side,hidden,fold,size,interval})=>({id,side,hidden,fold,size,interval}))))}catch{toast('Could not save dashboard settings.')}};
- function stop(r){clearTimeout(r.timer);r.request?.abort();r.request=null}
- async function refresh(r){
-  stop(r);
-  if(dead||document.hidden||r.hidden||r.fold||!root.isConnected)return;
-  const job=r.request=new AbortController();
-  r.card.dataset.state='loading';
-  try{
-   if(!r.m.permissions.includes(r.m.source)||!Object.hasOwn(sources,r.m.source))throw Error();
-   const text=await sources[r.m.source](job.signal);
-   if(job.signal.aborted)return;
-   r.body.textContent=r.id==='loulou'?louSummary(text):['planner','tasks'].includes(r.id)?window.viPlanner.summary(r.id,text):text;
-   if(r.id==='loulou'){r.quick.hidden=false;r.quick.textContent=text.active?'End walk':'Start walk';r.quick.dataset.running=String(!!text.active)}
-   r.card.dataset.state='ready';r.retry.hidden=true;
-  }catch{
-   if(job.signal.aborted)return;
-   if(r.quick)r.quick.hidden=true;
-   r.body.textContent='Data unavailable.';r.card.dataset.state='error';r.retry.hidden=false;
-  }
-  if(r.interval&&!job.signal.aborted)r.timer=setTimeout(()=>refresh(r),r.interval*1000);
- }
- function sync(r){
-  r.card.hidden=!!r.hidden;r.card.open=!r.fold;r.card.dataset.size=r.size;
-  r.life.setOpen(!r.hidden&&!r.fold);
- }
- function move(r,side,before){
-  if(before===r)return;
-  rows.splice(rows.indexOf(r),1);r.side=side;
-  rows.splice(before?rows.indexOf(before):rows.length,0,r);
-  columns[side].insertBefore(r.card,before?.card||null);save();controls();
- }
- function button(parent,name,fn){
-  const b=document.createElement('button');b.type='button';b.textContent=name;b.className='dashboard-link';b.onclick=fn;parent.append(b);return b;
- }
- function controls(){
-  options.replaceChildren();
-  for(const r of rows){
-   const line=document.createElement('div');line.className='dw-line';line.dataset.widgetConfig=r.id;options.append(line);
-   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!r.hidden;
-   check.onchange=()=>{r.hidden=!check.checked;sync(r);save()};
-   label.append(check,document.createTextNode(r.m.title));line.append(label);
-   const group=rows.filter(x=>x.side===r.side),i=group.indexOf(r);
-   function shift(name,fn,disabled){
-    const b=button(line,name,()=>{fn();options.querySelector('[data-focus="'+r.id+'"]')?.focus()});
-    b.disabled=disabled;b.setAttribute('aria-label',name+' · '+r.m.title);return b;
-   }
-   shift(r.side?'Move left':'Move right',()=>move(r,1-r.side)).dataset.focus=r.id;
-   shift('Up',()=>move(r,r.side,group[i-1]),!i);
-   shift('Down',()=>move(r,r.side,group[i+2]),i===group.length-1);
-   const config=document.createElement('details');config.innerHTML='<summary>Settings</summary>';line.append(config);
-   function select(title,values,value,change){
-    const l=document.createElement('label'),s=document.createElement('select');
-    s.setAttribute('aria-label',title);for(const [v,t] of values)s.add(new Option(t,v));s.value=String(value);s.onchange=()=>{change(s.value);save()};
-    l.append(document.createTextNode(title),s);config.append(l);
-   }
-   if(r.id==='briefing')briefingChoices(config);
-   select('Size',[['compact','Compact'],['roomy','Roomy']],r.size,v=>{r.size=v;sync(r)});
-   select('Refresh',[['0','On open'],['60','Every minute'],['300','Every 5 minutes']],r.interval,v=>{r.interval=Number(v);refresh(r)});
-   button(config,r.fold?'Expand':'Collapse',()=>{r.fold=!r.fold;sync(r);save();controls()});
-   button(config,'Refresh now',()=>refresh(r));
-  }
-  button(options,'Restore defaults',()=>{
-   rows.sort((a,b)=>modules.indexOf(a.m)-modules.indexOf(b.m));
-   for(const r of rows){Object.assign(r,{hidden:false,fold:false,side:r.m.side,size:'compact',interval:r.m.interval});columns[r.side].append(r.card);stop(r);r.life.setOpen(false);sync(r)}
-   save();controls();toggle.focus();
-  });
- }
- for(const r of rows){
-  const card=r.card=document.createElement('details');card.className='daily-widget';card.dataset.widget=r.id;
-  const title=document.createElement('summary');title.textContent=r.m.title;title.draggable=true;title.title='Drag to move or use Customize';
-  title.ondragstart=e=>{drag=r;e.dataTransfer.setData('text/plain',r.id);root.classList.add('dw-moving')};
-  title.ondragend=()=>{drag=null;root.classList.remove('dw-moving')};
-  r.body=document.createElement('p');r.body.textContent='Loading…';card.append(title,r.body);
-  r.retry=button(card,'Retry',()=>refresh(r));r.retry.hidden=true;
-  const action=button(card,r.m.label,async()=>{
-   try{
-    if(r.id==='weather'){
-     const name=window.prompt('Location name (coordinates are sent to Open-Meteo)');if(!name)return;
-     const lat=window.prompt('Latitude (for example 43.88)');if(lat===null)return;
-     const lon=window.prompt('Longitude (for example 4.85)');if(lon===null)return;
-     if(!lat.trim()||!lon.trim()||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180){toast('Invalid coordinates.');return}
-     localStorage.setItem('vi.weather.location',JSON.stringify({name:name.slice(0,80),lat:Number(lat),lon:Number(lon)}));window.viContext.share(api,'weather_location').catch(e=>toast(e.message));await refresh(r);return;
-    }
-    if(r.id==='loulou'){louOpen(()=>refresh(r));return}
-    if(['planner','tasks'].includes(r.id)){window.viPlanner.open(api,r.id,()=>rows.filter(x=>['planner','tasks'].includes(x.id)).forEach(refresh));return}
-    const cmd=r.m.actions[0];
-    if(!r.m.permissions.includes(cmd==='/note'?'note':'navigate')||!['/go writer','/go assistant','/go game-master','/note'].includes(cmd))throw Error();
-    await window.viCore.run(cmd,'widget');
-   }catch{toast('Widget action unavailable.')}
-  });
-  if(r.id==='loulou'){
-   r.quick=button(card,'Start walk',async()=>{
-    r.quick.disabled=true;
-    try{await louWrite({op:r.quick.dataset.running==='true'?'end':'start',moment:louNow()});await refresh(r)}catch(e){toast(e.message)}finally{r.quick.disabled=false}
-   });r.quick.hidden=true;
-  }
-  if(r.id==='briefing'){
-   const read=button(card,'Read briefing',async()=>{
-    if(read.dataset.epoch===String(playbackEpoch)){stopAssistantAudio();return}
-    const date=new Intl.DateTimeFormat('en',{weekday:'long',month:'long',day:'numeric'}).format(new Date());
-    const time=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-    const selected=getBriefingSources();
-    read.disabled=true;read.textContent='Preparing briefing…';
-    const mapping={planner:'planner',tasks:'tasks',writer:'documents',game:'campaigns',loulou:'loulou',weather:'weather'};
-    const summary=await Promise.all(selected.map(async id=>{
-     const title=briefingSources.find(([k])=>k===id)?.[1];
-     try{
-      const data=await sources[mapping[id]](window.AbortSignal.timeout(10000));
-      const text=id==='loulou'?louSummary(data):['planner','tasks'].includes(id)?window.viPlanner.summary(id,data):data;
-      return title+'. '+text;
-     }catch{return title+' is unavailable.'}
-    }));
-    read.disabled=false;read.textContent='Read briefing';
-    if(dead||document.hidden||window.viAudio.capturing())return;
-    const task=playAssistantAudio(['Hello Flo. Today is '+date+'. It is '+time+'.',...summary].join(' '),state.model,null,null,null,'briefing');
-    if(!window.viAudio.capturing()){
-     read.dataset.epoch=String(playbackEpoch);read.textContent='Stop briefing';
-     const reset=()=>{delete read.dataset.epoch;read.textContent='Read briefing'};
-     briefingReset=reset;
-    }
-    await task;
-   });
-  }
-  if(r.id==='note')action.id='dashboard-note';
-  columns[r.side].append(card);
-  r.life=window.viCore.register('dashboard.'+r.id,{open:()=>refresh(r),close:()=>stop(r),suspend:()=>stop(r),resume:()=>refresh(r),dispose:()=>stop(r)});
-  card.ontoggle=()=>{if(dead||card.open===!r.fold)return;r.fold=!card.open;sync(r);save();if(!options.hidden)controls()};
-  sync(r);
- }
- columns.forEach((col,side)=>{
-  col.ondragover=e=>{if(drag)e.preventDefault()};
-  col.ondrop=e=>{
-   if(!drag)return;e.preventDefault();
-   const before=rows.find(x=>x!==drag&&x.side===side&&!x.hidden&&e.clientY<x.card.getBoundingClientRect().top+x.card.offsetHeight/2);
-   move(drag,side,before);drag=null;root.classList.remove('dw-moving');
-  };
- });
- controls();
- function close(){options.hidden=true;toggle.setAttribute('aria-expanded','false')}
- function outside(e){if(!options.contains(e.target)&&!toggle.contains(e.target))close()}
- function escape(e){if(e.key==='Escape'&&!options.hidden){close();toggle.focus()}}
- document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
- return ()=>{dead=true;document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
-}
-// The server picks one message per run; a redraw of the Dashboard carries its entrance on.
-// It welcomes the opening only: once another tab has been shown, greetingDone stays set.
-let greetingSince=0,greetingDone=false;
-function showGreeting(){
- const title=$('.daily-greeting h1');
- if(!title)return;
- title.parentElement.hidden=greetingDone;
- if(greetingDone||!state.greeting)return;
- greetingSince||=performance.now();
- title.textContent=state.greeting;title.style.animationDelay=(greetingSince-performance.now())+'ms';
-}
-function sizeGreeting(percent){document.documentElement.style.setProperty('--greeting-scale',percent/100)}
 // The Dashboard and the Assistant show one message bar each, never together: same controls, same ids, same code.
 const composerInput=()=>$('#message-input,#dashboard-message');
 const composerParts={
@@ -328,42 +119,6 @@ const composerParts={
  get actions(){return `<div class="composer-actions"><button type="button" class="button secondary" id="vi-web" aria-label="Web search" aria-pressed="false" title="Search the web for the next message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><span>Web</span></button><button type="button" class="button secondary" id="vi-engine-menu" aria-label="Choose search engine" title="Choose search engine">${iconSvg("down")}</button><button class="button secondary" id="voice-record" type="button" aria-label="Record a voice message" title="Hold to record or click for hands-free recording">${line27("mic")}</button><button id="vi-talk" type="button" class="button" title="Voice chat · review each turn" aria-label="Voice chat" aria-pressed="false">${line27("talk")}</button><button class="button primary" id="send-button" aria-label="Send" title="Send · Enter" type="submit">Send</button></div>`},
  panels:`<div id="emoji-picker" popover="auto" role="dialog" aria-label="Choose an emoji"><nav aria-label="Emoji categories"></nav><div class="emoji-grid"></div></div><section id="voice-panel" class="voice-panel" hidden aria-live="polite"><div class="voice-meter"><canvas id="voice-waveform" width="600" height="72" aria-label="Live audio waveform"></canvas><span id="voice-duration">00:00</span><span id="voice-state">Ready</span></div><audio id="voice-preview" controls hidden></audio><div class="inline-actions"><button class="button secondary" id="voice-stop" type="button">Stop recording</button><button class="button secondary" id="voice-cancel" type="button">Cancel</button><button class="button secondary" id="voice-transcribe" type="button" hidden>Transcribe</button><button class="button primary" id="voice-send" type="button" hidden>Transcribe & Send</button></div><label class="field" id="voice-transcript-wrap" hidden><span>Transcription · edit before sending</span><textarea id="voice-transcript" rows="3"></textarea></label></section>`
 };
-function dashboard(){
- const portrait=viFx.portrait.slice(viFx.portrait.indexOf("<svg"),viFx.portrait.indexOf("</svg>")+6).replaceAll("vxGradient","dashboardGradient");
- return `<div class="daily-dashboard"><header class="daily-head"><button class="button secondary" id="dashboard-customize" aria-expanded="false" aria-controls="dashboard-options">Customize</button><div id="dashboard-options" class="dashboard-options" hidden></div></header>
- <div class="daily-grid"><aside class="daily-column"></aside>
- <section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div><div class="daily-greeting"><h1></h1></div></section>
- <aside class="daily-column"></aside></div>
- <form id="dashboard-compose" class="dashboard-compose">${composerParts.start}<label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea>${composerParts.actions}</form>${composerParts.panels}</div>`
-}
-// Reads the widgets again without touching the message bar, where a draft or a recording may be under way.
-function refreshDashboardWidgets(){
- disposeDashboard?.();
- for(const column of $$('.daily-column'))column.replaceChildren();
- disposeDashboard=mountDashboardWidgets($('.daily-dashboard'),$('#dashboard-options'),$('#dashboard-customize'));
-}
-function bindDashboard(){
- const form=$('#dashboard-compose'),input=$('#dashboard-message'),options=$('#dashboard-options'),toggle=$('#dashboard-customize');
- refreshDashboardWidgets();
- showGreeting();
- bindVoiceRecorder();bindComposerKeys();bindAttachments();$('#vi-talk').onclick=beginTalk;
- toggle.onclick=()=>{options.hidden=!options.hidden;toggle.setAttribute('aria-expanded',String(!options.hidden))};
-
- form.onsubmit=async e=>{
-  e.preventDefault();const text=input.value.trim();if(!text)return;
-  if(state.sending||state.replaying){toast('Finish the current request first.');return}
-  // A command needs no new conversation.
-  const custom=await viTypedCommand(text);
-  if(custom===true){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));return}
-  state.route='assistant';render();const draft=$('#message-input');draft.value=text;draft.dispatchEvent(new Event('input',{bubbles:true}));
-  const previous=state.chat;state.chat=null;
-  await createChat();
-  if(!state.chat){state.chat=previous;renderMessages();toast('Could not create a conversation. Your message is kept in the composer.');return}
-  if($("#vi-access")&&!$("#vi-access").hidden){toast("Unlock the vault before sending. Your message is ready in Assistant.");return}
-  await sendMessage(null);
- };
-}
-
 function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label>${composerParts.start}<textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea>${composerParts.actions}</form>${composerParts.panels}</section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-rename>Rename…</button><button data-move>Move to project…</button><button data-export title="Export conversation" aria-label="Export conversation">${iconSvg("export")}</button><button data-remove title="Delete conversation" aria-label="Delete conversation">${iconSvg("clear")}</button></div><div id="history-list" class="history-list"></div></aside></div>`}
 function modelVisibilityList(){
  const host=$('#model-visibility-list');if(!host)return;
@@ -614,30 +369,6 @@ function organizeSettingsTabs(){
 }
 function settings(){return `${pageHead("PREFERENCES","Settings","Configure local connections and privacy controls.")}<div class="callout" id="vault-notice" hidden><strong>Vault locked</strong> · Your saved keys cannot be checked yet. <button class="button secondary" type="button">Go to unlock</button></div><section class="settings-group" aria-labelledby="sg-connections"><div class="settings-group-head"><h2 id="sg-connections">Connections</h2><p>Services Vi Studio uses on this computer.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">OPEN WEBUI</span><h2>Model connection</h2><p>Connect to Open WebUI running locally at 127.0.0.1:3000.</p><div class="field"><label for="owui-key">API key</label><input id="owui-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("openwebui")}" aria-describedby="owui-note"></div><div id="owui-note" class="callout">Choose where credentials are stored below. Keys are never saved in browser storage or chat history.</div><div class="field"><label for="credential-storage">Credential storage</label><select id="credential-storage" class="text-input"><option value="encrypted_vault">Encrypted local vault (recommended)</option><option value="system_keyring">System keyring (KDE Wallet / Secret Service)</option></select><small class="muted">The selected storage is used exclusively. Vi Studio will not copy credentials between storage options.</small></div><section class="vault-box" aria-labelledby="vault-heading"><span class="eyebrow">ENCRYPTED LOCAL VAULT</span><h3 id="vault-heading">Credential vault</h3><p class="muted">The master password is never saved. Use at least 12 characters. Unlock once after each Vi Studio server restart; it stays unlocked for that server session.</p><div class="field"><label for="vault-password">Vault master password</label><input id="vault-password" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div id="vault-confirm-wrap" class="field"><label for="vault-password-confirm">Confirm master password</label><input id="vault-password-confirm" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div class="inline-actions"><button id="vault-create" class="button secondary" type="button">Create encrypted vault</button><button id="vault-unlock" class="button secondary" type="button">Unlock vault</button><button id="vault-lock" class="button secondary" type="button">Lock vault</button></div><label class="check-row"><input id="vault-remember" type="checkbox"> Unlock automatically at startup</label><small>Uses your system keyring. Vi Studio asks for the vault password again if the keyring is unavailable.</small><div id="vault-status" class="callout" role="status" aria-live="polite" style="margin-top:12px"></div></section><div class="inline-actions"><button id="save-owui" class="button primary" type="button">Save API key</button><button id="clear-owui" class="button secondary" type="button">Remove saved key</button><button id="settings-refresh-models" class="button secondary" type="button">Refresh models</button></div><div id="model-summary" class="muted" style="margin-top:14px"></div></section>${serviceUI.card}<section class="card"><span class="eyebrow">READ-ONLY TELEMETRY</span><h2>Vi Watcher</h2><p>Read local system metrics through Vi Bridge. No screen capture, app control or external transmission.</p><label class="check-row"><input id="watcher-enabled" type="checkbox"> Enable Watcher polling</label><div class="field"><label for="bridge-key">Vi Bridge API key</label><input id="bridge-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("bridge")}"></div><div class="inline-actions"><button id="save-bridge" class="button primary" type="button">Save API key</button><button id="clear-bridge" class="button secondary" type="button">Remove saved key</button></div><div class="callout" style="margin-top:14px">Polling runs every 60 seconds only while enabled. Requests are limited to read-only report, system, GPU and temperature endpoints.</div></section></div></section><section class="settings-group" aria-labelledby="sg-assistant"><div class="settings-group-head"><h2 id="sg-assistant">Assistant</h2><p>How replies are found, spoken and allowed to act.</p></div><div class="grid settings-grid"><section class="card model-visibility"><span class="eyebrow">ASSISTANT</span><h2>Models shown</h2><p>Unchecked models do not appear in the Assistant, the Vi widget or the Game Master.</p><div id="model-visibility-list" role="group" aria-label="Models shown"></div></section><section class="card vi-search-settings"><span class="eyebrow">ASSISTANT</span><h2>Web search</h2><label class="field">Search engine<select id="search-engine"><option value="news">Google News · dated headlines</option><option value="duckduckgo">DuckDuckGo</option><option value="google">Google via Serper</option><option value="openwebui">Open WebUI</option></select></label><p id="search-note"></p><div id="serper-fields" hidden><label class="field">Serper API key<input id="serper-key" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="serper-save">Save key</button> <button class="button secondary" id="serper-remove">Remove key</button></div><p>When Follow-up is visible, the search uses terms from the last web exchange and your reply. Choose New topic to start fresh. Web search contacts the selected provider and public source sites. General US news requests also check US publisher feeds. Paste a public HTTPS article URL alone to read it directly. The selected model receives extracted passages. Switch off Web search before sending private information or desktop commands.</p></section><section class="card"><span class="eyebrow">VOICE</span><h2>Kokoro playback</h2><label class="check-row"><input id="voice-auto-play" type="checkbox"> Automatically play assistant responses</label><div class="field"><label for="voice-assistant">Assistant voice profile</label><select id="voice-assistant" class="text-input"></select></div><div class="field"><label for="voice-select">Kokoro voice</label><select id="voice-select" class="text-input"><option>Loading voices…</option></select></div><div class="field"><label for="voice-speed">Playback speed</label><select id="voice-speed" class="text-input"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div class="inline-actions"><button id="voice-preview-button" class="button secondary" type="button">Preview voice</button></div><div id="voice-settings-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Voice services are checked when settings are opened.</div></section><section class="card"><span class="eyebrow">TOOLS & PERMISSIONS</span><h2>Vi tools</h2><p>Read-only monitoring and desktop actions have separate per-model permissions. New models start with both disabled. Desktop actions use only the allowlisted Vi Bridge application API.</p><div class="inline-actions"><button id="tools-refresh" class="button secondary" type="button">Refresh available tools</button><button id="tools-test" class="button secondary" type="button">Test connections</button></div><div id="diagnostic-list" class="diagnostic-list" aria-live="polite"><div class="empty-state">Connection status has not been tested.</div></div><div id="tools-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Use Refresh available tools to inspect Open WebUI and Vi Bridge.</div><div id="tool-model-permissions" class="tool-permissions"></div><div class="field"><label for="tool-model">Model for desktop actions</label><select id="tool-model" class="text-input"></select></div><div class="field"><label for="tool-application">Available application</label><select id="tool-application" class="text-input"><option value="">Refresh tools to load applications</option></select></div><div class="inline-actions"><button id="app-open" class="button secondary" type="button">Open application</button><button id="app-close" class="button secondary" type="button">Close application</button></div><div id="app-action-status" class="muted" aria-live="polite"></div></section></div></section><section class="settings-group" aria-labelledby="sg-workspace"><div class="settings-group-head"><h2 id="sg-workspace">Workplace and data</h2><p>Interface, history and local storage.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">ANTHROPIC</span><h2>Claude API</h2><p>Optional. Lets the Game Master use Claude directly. Scenes are sent to Anthropic and billed to your account, only in campaigns where you choose it.</p><label class="field">Anthropic API key<input id="anthropic-key" class="text-input" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="anthropic-save">Save key</button> <button class="button secondary" id="anthropic-remove">Remove key</button></section><section class="card" aria-labelledby="sg-gm"><h2 id="sg-gm">Game Master</h2><label>Generation profile<select id="gm-profile"><option>Fast</option><option selected>Balanced</option><option>Immersive</option></select></label><label>Auto routing<select id="gm-auto-order"><option value="cloud">Cloud first</option><option value="local">Local first</option><option value="local-only">Local only</option></select></label><p>Auto uses the available preferred models. Cloud fallback may send campaign context to Open WebUI.</p><p>Fast for short turns · Balanced for everyday play · Immersive for more detail. Applies to all campaigns on this device.</p></section><section class="card vi-search-settings"><span class="eyebrow">Appearance</span><h2>Watcher panel</h2><label class="field">Display mode<select id="wt-mode"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="expanded">Expanded</option></select></label></section><section class="card"><span class="eyebrow">PORTABILITY</span><h2>Conversation history</h2><p>Import a JSON export created from your original Vi widget. Imported conversations are deduplicated and a database backup is created first.</p><div class="inline-actions"><button id="import-legacy" class="button secondary" type="button">Import Vi history export</button><button id="export-legacy-help" class="button secondary" type="button">How to export</button></div></section><section class="card"><span class="eyebrow">LOCAL STORAGE</span><h2>Project context</h2><p>Chats belong to the Personal workspace. Each conversation keeps its exact model identifier and project context in SQLite.</p><div class="stat-line"><span>Database</span><strong>~/.local/share/vi-studio</strong></div><div class="stat-line"><span>Application ID</span><strong>org.vi.studio</strong></div><div class="callout">This is a manual-start development preview. It does not configure boot autostart.</div></section></div></section>`}
 function featurePage(route){if(route==='game-master')return '';if(route==='library')return `<div class="builder-page"><header class="builder-head"><div><h1>Builder</h1><p>Create tools for Vi Studio.</p></div><span class="builder-status">Coming soon</span></header><section class="card"><h2>Your tools</h2><p>Custom tool creation will be available in a future update.</p></section></div>`;const names={writer:["WRITER","A considered place for your words.","Document editing and model-assisted suggestions will be developed in this workspace."],library:["BUILDER","Build and test ideas.","Prototype features here before integrating them into Vi Studio."]};const [name,headline,description]=names[route];return `${pageHead(name,headline,description)}<section class="card feature-placeholder"><div><strong>PLANNED MILESTONE</strong><p>This area is a preview placeholder. No sample content is presented as saved work.</p></div></section>`}
-function bindWidgetLibrary(){
-  for(const host of document.querySelectorAll('[data-config-widget]')){
-   const id=host.dataset.configWidget,key='vi.dashboard.layout.v1',m=dashboardModules.find(x=>x.id===id);
-   let rows=[];try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
-   if(!rows.length)rows=dashboardModules.map(x=>({id:x.id,side:x.side,hidden:false,fold:false,size:'compact',interval:x.interval}));
-   let row=rows.find(x=>x.id===id);if(!row){row={id,side:m.side,size:'compact',interval:m.interval};rows.push(row)}
-   const save=()=>{try{localStorage.setItem(key,JSON.stringify(rows))}catch{toast('Could not save widget settings.')}};
-   const field=(label,values,value,change)=>{
-    const l=document.createElement('label'),select=document.createElement('select');
-    l.append(document.createTextNode(label+' '),select);
-    for(const [v,t] of values)select.add(new Option(t,v));select.value=String(value);
-    select.onchange=()=>{change(select.value);save()};host.append(l);
-   };
-   const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!row.hidden;
-   check.onchange=()=>{row.hidden=!check.checked;save()};l.append(check,document.createTextNode(' Show on Dashboard'));host.append(l);
-   if(id==='briefing')briefingChoices(host);
-   field('Size',[['compact','Compact'],['roomy','Roomy']],row.size,v=>row.size=v);
-   field('Position',[['0','Left'],['1','Right']],row.side,v=>row.side=Number(v));
-   field('Refresh',[['0','On open'],['60','Every minute'],['300','Every 5 minutes']],row.interval,v=>row.interval=Number(v));
-   const fold=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=!!row.fold;
-   box.onchange=()=>{row.fold=box.checked;save()};fold.append(box,document.createTextNode(' Start collapsed'));host.append(fold);
-  }
-
-}
 function render(){if(state.voiceMode!=="idle"&&$("#voice-panel"))cancelVoiceRecording();if(state.route!=='dashboard')greetingDone=true;if(briefingReset)stopAssistantAudio();disposeDashboard?.();disposeDashboard=null;endTalk();panels.before();viFx.route();const routes={dashboard,assistant,settings,writer};$("#view").innerHTML=routes[state.route]?routes[state.route]():featurePage(state.route);panels.update();$$(".nav-item").forEach(b=>{b.classList.toggle("active",b.dataset.route===state.route);if(b.dataset.route===state.route)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});if(state.route==="assistant"){$('#resume-vi-widget').onclick=()=>window.viResume?.();viFx.mount();drawWave();updateModelSelects();renderMessages();bindProjectUI();loadChats();$("#assistant-model").addEventListener("change",()=>persistModel().catch(e=>toast(e.message)));$("#model-refresh").addEventListener("click",()=>requestModels(true));$("#new-chat").addEventListener("click",async e=>{if(state.sending||state.replaying)return;const b=e.currentTarget;b.disabled=true;try{await createChat()}finally{b.disabled=false}});$("#history-search").addEventListener("input",e=>{state.search=e.target.value;loadChats()});$("#composer").addEventListener("submit",sendMessage);bindVoiceRecorder();bindComposerKeys();bindStudio27();globalThis.bindStoryCheck?.()}if(state.route==="dashboard")bindDashboard();if(state.route==="settings"){organizeSettingsTabs();bindWidgetLibrary();bindSettings()}if(state.route==="writer")setupNotes()}
 function iconButtonLabel(button,icon,label){
  button.innerHTML=iconSvg(icon);button.title=label;button.setAttribute('aria-label',label);button.classList.add('action-icon');
@@ -1924,8 +1655,8 @@ async function playAssistantAudio(text,modelId,button=null,progress=null,speed=n
 function readBriefingOnClick(){
  toast('Click anywhere to hear the Daily Briefing.');
  document.addEventListener('click',e=>{
-  const read=[...document.querySelectorAll('button')].find(b=>b.textContent==='Read briefing');
-  if(read&&!read.contains(e.target))read.click();
+  // A click on the button itself already reads it.
+  if(e.target.closest?.('button')?.textContent!=='Read briefing')window.viReadBriefing?.();
  },{once:true,capture:true});
 }
 function attachHistoricalAudio(){document.querySelectorAll(".message.assistant").forEach(node=>{const text=node.querySelector(".message-content")?.textContent;if(text&&!node.querySelector(".message-audio"))attachAudioControls(node,text,node.querySelector(".role")?.textContent)})}
@@ -2839,7 +2570,7 @@ async function viCapture(text,model){
   }
   else if(ui==='search')$('.shell-dock-right button[title^="Global search"]')?.click();
   else if(ui==='settings'){route('settings');(await until(()=>$('#settings-tab-'+arg))).click()}
-  else if(ui==='briefing'){route('dashboard');(await until(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Read briefing'))).click()}
+  else if(ui==='briefing'){route('dashboard');(await until(()=>window.viReadBriefing))()}
   else if(ui==='folder'){route('writer');await (await until(()=>noteGuard?.root.isConnected&&noteGuard)).openFolder(arg)}
   else if(ui==='result')await window.viOpenResult(arg);
   else if(ui==='writer'){route('writer');await (await until(()=>noteGuard?.root.isConnected&&noteGuard)).openSection(arg)}

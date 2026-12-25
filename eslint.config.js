@@ -29,7 +29,21 @@ export default [
   // What each file split out of app.js uses from the other page scripts.
   {
     files: ["web/app.js"],
-    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer focusKey keyPress"), noteGuard: "writable", quickFolder: "writable" } }
+    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer focusKey keyPress"), ...shared("dashboard bindDashboard refreshDashboardWidgets bindWidgetLibrary dashboardModules showGreeting sizeGreeting"), noteGuard: "writable", quickFolder: "writable", disposeDashboard: "writable", greetingDone: "writable" } }
+  },
+  {
+    files: ["web/dashboard.js"],
+    languageOptions: {
+      globals: { briefingReset: "writable", ...shared([
+        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts",
+        "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
+        "viTypedCommand createChat renderMessages sendMessage placeDrawer confirmAction"
+      ].join(" ")) }
+    }
+  },
+  {
+    files: ["web/dashboard-layout.js", "web/widget-blocks.js", "web/dashboard-widgets.js"],
+    languageOptions: { sourceType: "script" }
   },
   {
     files: ["web/rich-text.js"],
@@ -53,6 +67,6 @@ export default [
   },
   {
     files: ["web/game-master.js"],
-    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio") }
+    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
   }
 ];

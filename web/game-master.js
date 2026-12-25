@@ -1545,10 +1545,6 @@ async function loadGMModels(refresh=false){
   }
 }
 
-function readableScene(text){
-  return String(text || '').split(/(?:^|<start_of_image>)\s*(?:turns played\s*:|dice roll\s*:|\d+\s+credits awarded|1[.)]\s+)/im)[0]
-    .replace(/<(?:start|end)_of_image>/gi,' ').trim().replace(/\}+$/,'');
-}
 const journalFilters=[['all','All'],['scene','Narration'],['decision','Decisions'],['roll','Dice'],['damage','Damage'],['event','World'],['note','Notes'],['direction','Director']];
 function journalEvents(c){
  const turns=[...(c.scene||[]),...(c.resolved?.started?[c.resolved]:[])];
@@ -3063,6 +3059,10 @@ function render(){
   if(!root)return;
   const offsets=Object.fromEntries([...root.querySelectorAll('.gm-arranged')].map(col=>[col.dataset.side,col.scrollTop]));
   const v=ui.view==='play'&&!cur()?'home':ui.view,changed=root.dataset.gmView!==v;if(v!=='play')stopGMSpeech();
+  // The toggle event comes late: a menu opened just before this drawing would close.
+  gameSettingsExpanded=root.querySelector('[data-game-settings]')?.open??gameSettingsExpanded;
+  campaignsExpanded=root.querySelector('[data-campaigns]')?.open??campaignsExpanded;
+  settingsExpanded=root.querySelector('[data-settings-fold]')?.open??settingsExpanded;
   root.classList.toggle('gm-home-page',v==='home');root.dataset.gmView=v;root.dataset.gmVersion='15.1.2';
   root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
   hydrateMapThumbs();

@@ -1,0 +1,346 @@
+// The record of each of the eight widgets, and register(), which checks any record before it is added.
+(()=>{
+ 'use strict';
+ const icons={
+  weather:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  writer:'<path d="m4 16-.8 4.8L8 20l11-11-4-4zM13 7l4 4"/>',
+  loulou:'<path d="M12 12c-3 0-6 3-6 5.5S8 21 12 20s6 2 6-2.5-3-5.5-6-5.5z"/><circle cx="6" cy="10" r="1.6"/><circle cx="9.5" cy="6" r="1.6"/><circle cx="14.5" cy="6" r="1.6"/><circle cx="18" cy="10" r="1.6"/>',
+  briefing:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+  planner:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/>',
+  tasks:'<path d="m3 6 2 2 3-3M3 17l2 2 3-3M12 7h9M12 18h9"/>',
+  game:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  note:'<path d="M5 3h14v12l-6 6H5zM19 15h-6v6M8 8h8M8 12h5"/>'
+ };
+ const colors=['sky','violet','green','orange','blue','plum','pink'];
+ const sizes=['small','medium','large'],sides=['left','right','below'];
+ const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture'];
+ // The closed list of actions, each with the permission it needs.
+ const actions={
+  'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
+  'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou',
+  'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
+  'save-note':'capture','open-note':'capture','open-notes':'capture',
+  'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
+  'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
+  '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
+ };
+ const permissions=new Set([...sources,...Object.values(actions)]);
+ const fields=['id','title','description','icon','color','sizes','defaultSize','defaultSide','source','interval','content','full','actions','permissions'];
+ const list=[];
+ const words=(value,most)=>typeof value==='string'&&value.trim()!==''&&value.length<=most;
+ const some=(value,from)=>Array.isArray(value)&&new Set(value).size===value.length&&value.every(v=>from(v));
+ // Content is made of functions of what was read, or of the blocks themselves: a record of data only.
+ const written=content=>Object.values(content).some(Array.isArray);
+ function contentFault(d){
+  const missing='Content is missing for a size.';
+  if(!d.content||typeof d.content!=='object')return missing;
+  if(!written(d.content))return d.sizes.some(size=>typeof d.content[size]!=='function')?missing:'';
+  if(d.sizes.some(size=>!Array.isArray(d.content[size])))return missing;
+  for(const [view,blocks] of Object.entries(d.content)){
+   if(view!=='full'&&!sizes.includes(view))return 'Unknown content.';
+   try{window.viBlocks.check(blocks,d.actions)}catch(e){return e.message}
+  }
+  return '';
+ }
+ // Why a record is refused, or ''.
+ function fault(d){
+  if(!d||typeof d!=='object'||Array.isArray(d))return 'Not a widget record.';
+  if(Object.keys(d).some(k=>!fields.includes(k)))return 'Unknown field.';
+  if(typeof d.id!=='string'||!/^[a-z][a-z0-9-]{0,39}$/.test(d.id))return 'Invalid id.';
+  if(list.some(other=>other.id===d.id))return 'This id is already taken.';
+  if(!words(d.title,60)||!words(d.description,200))return 'Invalid title or description.';
+  if(!Object.hasOwn(icons,d.icon)||!colors.includes(d.color))return 'Unknown icon or color.';
+  if(!some(d.sizes,v=>sizes.includes(v))||!d.sizes.includes(d.defaultSize)||!sides.includes(d.defaultSide))return 'Invalid size or side.';
+  if(!some(d.permissions,v=>permissions.has(v)))return 'Unknown permission.';
+  if(!sources.includes(d.source)||!d.permissions.includes(d.source))return 'Unknown or forbidden source.';
+  if(!Number.isInteger(d.interval)||d.interval<0||d.interval>86400)return 'Invalid refresh interval.';
+  if(!some(d.actions,v=>Object.hasOwn(actions,v)&&d.permissions.includes(actions[v])))return 'Unknown or forbidden action.';
+  if(!d.actions.includes(d.full))return 'The full view must be one of the actions.';
+  return contentFault(d);
+ }
+ // A refused record changes nothing for the others.
+ function register(definition){
+  const error=fault(definition);
+  if(error)return {ok:false,error};
+  // Blocks are copied, so that they cannot be changed once checked.
+  const content=written(definition.content)?JSON.parse(JSON.stringify(definition.content)):definition.content;
+  list.push(Object.freeze({...definition,content}));return {ok:true};
+ }
+
+ const at=day=>new Date(day+'T12:00');
+ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+ const shift=(day,days)=>{const d=at(day);d.setDate(d.getDate()+days);return iso(d)};
+ const short=day=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(at(day));
+ const text=value=>[{type:'text',text:value}];
+ const buttons=(...items)=>({type:'buttons',items});
+ // The one line of a narrow tile: a long title is shortened, never the figure after it.
+ const line=(label,title,figure)=>[{type:'list',label,items:[{title,detail:'· '+figure}]}];
+
+ const onDay=(e,day)=>e.occurrence_start.slice(0,10)<=day&&e.occurrence_end>day+'T00:00';
+ const upcoming=data=>data.events.filter(e=>e.occurrence_end>data.now);
+ function when(e,today){
+  const day=e.occurrence_start.slice(0,10);
+  const name=day<=today?'Today':day===shift(today,1)?'Tomorrow':short(day);
+  return day<today||e.all_day?name:name+' '+e.occurrence_start.slice(11);
+ }
+ const newEvent=day=>({label:'+ Event',action:'new-event',value:day,primary:true});
+ // The Monday the month's grid starts on.
+ const gridStart=month=>shift(month+'-01',-((at(month+'-01').getDay()+6)%7));
+ const event=(title,day,from,to)=>({title,occurrence_start:day+'T'+from,occurrence_end:to?day+'T'+to:shift(day,1)+'T00:00',all_day:!to});
+ const planner={
+  // A browsed month has no next events, and only the Large tile reads the days before today.
+  ready:(data,size)=>size==='large'?data.grid:data.month===data.today.slice(0,7),
+  example(now){
+   const today=now.slice(0,10),month=today.slice(0,7),start=gridStart(month);
+   const events=[event('Team day',today,'00:00'),event('Dentist',shift(today,1),'14:00','15:00'),event('Lunch with Sam',shift(today,3),'12:30','13:30')];
+   return {events,now,today,start,end:shift(start,42),month,day:today,grid:true};
+  },
+  small(data){
+   const next=upcoming(data)[0];
+   // The tile is narrow: for an event of today, its time says enough.
+   return text(next?when(next,data.today).replace(/^Today (?=\d)/,'')+' · '+next.title:'No upcoming events');
+  },
+  medium(data){
+   const next=upcoming(data).slice(0,3),open={label:'Open planner',action:'open-planner'};
+   if(!next.length)return [...text('No upcoming events.'),buttons(newEvent(data.today),open)];
+   return [{type:'list',label:'Next events',items:next.map(e=>({lead:when(e,data.today),title:e.title}))},buttons(open)];
+  },
+  large(data){
+   const marks=[];
+   for(let day=data.start;day<data.end;day=shift(day,1))if(data.events.some(e=>onDay(e,day)))marks.push(day);
+   const chosen=data.events.filter(e=>onDay(e,data.day));
+   const items=chosen.slice(0,3).map(e=>({lead:e.all_day?'All day':e.occurrence_start.slice(0,10)<data.day?'Continues':e.occurrence_start.slice(11),title:e.title}));
+   return [
+    {type:'month',month:data.month,selected:data.day,today:data.today,marks,previous:'previous-month',next:'next-month',pick:'pick-day'},
+    ...(chosen.length?[{type:'list',label:'Events on '+short(data.day),items}]:text('Nothing scheduled.')),
+    ...(chosen.length>3?text('+'+(chosen.length-3)+' more'):[]),
+    buttons(newEvent(data.day))
+   ];
+  }
+ };
+
+ const dueText=(t,today)=>!t.due?'':!t.done&&t.due<today?'Overdue':!t.done&&t.due===today?'Due today':'Due '+short(t.due);
+ const taskRow=today=>t=>({title:t.title,detail:dueText(t,today),done:!!t.done,check:'complete-task',value:t.id});
+ const byDue=(a,b)=>a.due<b.due?-1:a.due>b.due?1:0;
+ const filters=[['today','Today'],['upcoming','Upcoming'],['all','All'],['done','Done']];
+ const nothing={today:'Nothing due today.',upcoming:'No upcoming tasks.',all:'No tasks yet.',done:'No completed tasks.'};
+ function filtered(data){
+  const {items,filter,today}=data;
+  if(filter==='today')return items.filter(t=>!t.done&&t.due&&t.due<=today).sort(byDue);
+  if(filter==='upcoming')return items.filter(t=>!t.done&&t.due>today).sort(byDue);
+  // Open tasks first, so that the ticked ones do not take their place.
+  return filter==='all'?[...items].sort((a,b)=>a.done-b.done):items;
+ }
+ const newTask={label:'+ Task',action:'new-task',primary:true};
+ const openTasks={label:'Open tasks',action:'open-tasks'};
+ const tasks={
+  ready(data,size){
+   if(size==='small')return !!data.summary;
+   if(!data.items)return false;
+   if(size==='medium')return !data.items.slice(0,3).some(t=>t.done);
+   // `All` also lists the completed tasks, unless the open ones already fill the tile.
+   return data.filter!=='all'||data.status==='all'||data.items.length>=5;
+  },
+  example(now){
+   const today=now.slice(0,10);
+   const items=['Water the plants','Reply to Sam','Book the train','Renew the library card'].map((title,i)=>({id:'example'+i,title,due:shift(today,i*2),done:false}));
+   return {summary:{open:4,due:1},items,more:false,today,filter:'all',status:'all'};
+  },
+  small:data=>text(data.summary.open?data.summary.open+' open · '+data.summary.due+' due':'No open tasks'),
+  medium(data){
+   const next=data.items.slice(0,3);
+   if(!next.length)return [...text('No open tasks.'),buttons(newTask,openTasks)];
+   return [{type:'list',label:'Open tasks',items:next.map(taskRow(data.today))},buttons(openTasks)];
+  },
+  large(data){
+   const rows=filtered(data).slice(0,5),partial=data.more&&(data.filter==='today'||data.filter==='upcoming');
+   return [
+    {type:'tabs',label:'Show',selected:data.filter,action:'filter-tasks',items:filters.map(([value,label])=>({value,label}))},
+    ...(rows.length?[{type:'list',label:'Tasks',items:rows.map(taskRow(data.today))}]:text(nothing[data.filter])),
+    ...(partial?text('Only the first 100 tasks are sorted here.'):[]),
+    buttons(newTask,...(partial?[openTasks]:[]))
+   ];
+  }
+ };
+
+ // The names and limits of CONDITIONS in backend/vi_context.py, with the colour each gives the tile.
+ const skies=[[0,'Clear','clear'],[3,'Partly cloudy or overcast','cloudy'],[48,'Fog','cloudy'],[57,'Drizzle','rain'],[67,'Rain','rain'],[77,'Snow','snow'],[82,'Rain showers','rain'],[86,'Snow showers','snow'],[99,'Thunderstorm','rain']];
+ const sky=code=>(Number.isFinite(code)&&skies.find(([limit])=>code<=limit))||[0,'—',''];
+ // A value the forecast did not give shows as —, never as a made-up one.
+ const degrees=(v,unit=' °C')=>Number.isFinite(v)?Math.round(v)+unit:'—';
+ const chance=v=>Number.isFinite(v)?v+'%':'—';
+ const weekday=day=>new Intl.DateTimeFormat('en-GB',{weekday:'short'}).format(at(day));
+ const todays=({daily})=>({high:degrees(daily.temperature_2m_max?.[0]),low:degrees(daily.temperature_2m_min?.[0]),rain:chance(daily.precipitation_probability_max?.[0])});
+ const nowValue=d=>({type:'value',value:degrees(d.current.temperature_2m),label:sky(d.current.weather_code)[1]+' · '+d.place.name});
+ const todayStats=d=>{const t=todays(d);return {type:'stats',items:[{value:t.high,label:'High'},{value:t.low,label:'Low'},{value:t.rain,label:'Rain'}]}};
+ // The columns of a tile are narrower than this word: it may be hyphenated there.
+ const skyName=code=>sky(code)[1].replace('Thunderstorm','Thunder\u00adstorm');
+ const forecast=(label,items)=>items.length?{type:'forecast',label,items}:{type:'text',text:label+': —'};
+ // The hours after the forecast's own time, which is that of the place.
+ function hours(d,count){
+  const h=d.hourly,from=d.current.time||d.now;
+  const next=(h?.time||[]).map((time,i)=>({time,i})).filter(x=>x.time>from).slice(0,count);
+  return forecast('Next '+count+' hours',next.map(({time,i})=>({label:time.slice(11),value:degrees(h.temperature_2m?.[i],'°'),detail:skyName(h.weather_code?.[i])})));
+ }
+ function days(d,count,rain){
+  const day=d.daily,length=Math.min(count,day.temperature_2m_max?.length||0);
+  return forecast('Next '+count+' days',Array.from({length},(_,i)=>({
+   label:i===0?'Today':day.time?.[i]?weekday(day.time[i]):'—',
+   value:degrees(day.temperature_2m_max[i],'°')+' / '+degrees(day.temperature_2m_min?.[i],'°'),
+   detail:skyName(day.weather_code?.[i])+(rain?' · Rain '+chance(day.precipitation_probability_max?.[i]):'')
+  })));
+ }
+ const noPlace='Set your location to see the forecast.';
+ const setPlace=buttons({label:'Set location',action:'open-weather',primary:true});
+ const later=(now,count)=>{const d=new Date(now);d.setHours(d.getHours()+count,0);return iso(d)+'T'+String(d.getHours()).padStart(2,'0')+':00'};
+ const weather={
+  example(now){
+   const next=Array.from({length:7},(_,i)=>shift(now.slice(0,10),i)),ahead=Array.from({length:24},(_,i)=>later(now,i+1));
+   return {place:{name:'Example town'},now,current:{time:now,temperature_2m:12,weather_code:1},
+    daily:{time:next,temperature_2m_max:[14,13,11,12,15,16,14],temperature_2m_min:[7,6,5,5,8,9,7],precipitation_probability_max:[10,40,70,20,0,0,30],weather_code:[1,3,61,3,0,0,51]},
+    hourly:{time:ahead,temperature_2m:ahead.map((_,i)=>12-i%6),weather_code:ahead.map(()=>1),precipitation_probability:ahead.map(()=>10)}};
+  },
+  small:d=>text(d.place?degrees(d.current.temperature_2m)+' · '+sky(d.current.weather_code)[1]:'Set your location'),
+  medium:d=>d.place?[nowValue(d),todayStats(d)]:[...text(noPlace),setPlace],
+  large(d){
+   if(!d.place)return [...text(noPlace),setPlace];
+   const t=todays(d);
+   return [nowValue(d),...text('High '+t.high+' · Low '+t.low+' · Rain '+t.rain),hours(d,6),days(d,5)];
+  },
+  full:d=>d.place?[nowValue(d),todayStats(d),hours(d,24),days(d,7,true)]:text(noPlace),
+  // What Daily Briefing shows and reads for the weather.
+  sentence(d){
+   if(!d.place)return noPlace;
+   const t=todays(d);
+   return d.place.name+' · '+degrees(d.current.temperature_2m)+' · Today '+t.low.replace(' °C','')+'–'+t.high+' · Rain '+t.rain;
+  },
+  tone:d=>d.place?sky(d.current.weather_code)[2]:''
+ };
+
+ const reading={idle:'Read briefing',preparing:'Preparing briefing…',reading:'Stop briefing'};
+ const readButton=d=>({label:reading[d.reading],action:'read-briefing',primary:true});
+ const openAssistant={label:'Open Assistant',action:'/go assistant'};
+ const briefingRows=lines=>({type:'list',label:'Briefing',items:lines.map(l=>({lead:l.title,title:l.text??'—'}))});
+ function sourced(d,count,extra){
+  if(!d.chosen)return [...text('No sources chosen.'),buttons({label:'Choose sources',action:'open-briefing',primary:true})];
+  return [briefingRows((d.lines||[]).slice(0,count)),buttons(readButton(d),...extra)];
+ }
+ const briefing={
+  // The narrow tile reads the next event, the others one line per source.
+  ready:(data,size)=>size==='small'?!!data.agenda:!data.chosen||(!!data.lines&&data.lines.length>=Math.min(data.chosen,size==='large'?6:3)),
+  example(now){
+   const lines=[['Agenda','1 today · 14:00 Dentist'],['Tasks','4 open · 1 due'],['Writer','3 saved documents'],['Game Master','1 saved campaign']].map(([title,text])=>({title,text}));
+   return {chosen:lines.length,lines,agenda:planner.example(now),reading:'idle'};
+  },
+  // While it reads, the narrow tile gives its one line to the button that stops it.
+  small:d=>d.reading!=='idle'?[buttons(readButton(d))]:d.agenda?planner.small(d.agenda):text('—'),
+  medium:d=>sourced(d,3,[]),
+  large:d=>sourced(d,6,[openAssistant]),
+  full:d=>!d.chosen?text('No sources chosen.'):!d.lines?text('Loading…'):[briefingRows(d.lines),buttons(readButton(d),openAssistant)]
+ };
+
+ const counted=(n,one)=>n.toLocaleString('en-GB')+' '+one+(n===1?'':'s');
+
+ const newDocument={label:'New document',action:'new-document'};
+ const noDocuments=()=>[...text('No documents yet.'),buttons({...newDocument,primary:true})];
+ const resume=(action,value)=>({label:'Resume',action,value,primary:true});
+ function goal(doc){
+  if(!(doc.goal>0))return text(counted(doc.words,'word'));
+  return [...text(doc.words.toLocaleString('en-GB')+' of '+counted(doc.goal,'word')),{type:'progress',value:doc.words,max:doc.goal,label:'Word goal'}];
+ }
+ const writer={
+  example:()=>({docs:[{id:'example0',title:'The lighthouse, chapter 2',words:1240,goal:2000},{id:'example1',title:'Letter to Sam',words:310,goal:0},{id:'example2',title:'Recipe notes',words:95,goal:0}]}),
+  small:d=>d.docs.length?line('Last document',d.docs[0].title,counted(d.docs[0].words,'word')):text('No documents yet'),
+  medium(d){
+   const last=d.docs[0];
+   if(!last)return noDocuments();
+   return [{type:'text',text:last.title,clamp:2},...goal(last),buttons(resume('open-document',last.id))];
+  },
+  large(d){
+   if(!d.docs.length)return noDocuments();
+   return [{type:'list',label:'Recent documents',items:d.docs.slice(0,4).map(x=>({title:x.title,detail:counted(x.words,'word'),open:'open-document',value:x.id}))},
+    ...(d.docs[0].goal>0?goal(d.docs[0]):[]),buttons(newDocument)];
+  }
+ };
+
+ const noCampaigns=()=>[...text('No campaigns yet.'),buttons({label:'Open Game Master',action:'/go game-master',primary:true})];
+ const turn=c=>'Turn '+c.turns;
+ const scene=(c,lines)=>c.scene?[{type:'text',text:c.scene,clamp:lines}]:[];
+ const game={
+  example:()=>({campaigns:[{id:'example0',name:'The Sunken Keep',character:'Wren',hp:14,hpMax:20,location:'Flooded hall',turns:12,scene:'The water is still. Somewhere below, a bell rings once.'},
+   {id:'example1',name:'Desert Road',character:'Ilo',hp:9,hpMax:9,location:'Caravan camp',turns:3,scene:''}]}),
+  small:d=>d.campaigns.length?line('Last campaign',d.campaigns[0].name,turn(d.campaigns[0])):text('No campaigns yet'),
+  medium(d){
+   const c=d.campaigns[0];
+   if(!c)return noCampaigns();
+   return [{type:'text',text:c.name,clamp:1},{type:'text',text:(c.location||'—')+' · '+turn(c),clamp:1},...scene(c,2),buttons(resume('resume-campaign',c.id))];
+  },
+  large(d){
+   const [c,...others]=d.campaigns;
+   if(!c)return noCampaigns();
+   return [{type:'text',text:c.name,clamp:1},...scene(c,5),
+    {type:'text',text:c.character+' · '+c.hp+'/'+c.hpMax+' HP',clamp:1},{type:'text',text:(c.location||'—')+' · '+turn(c),clamp:1},
+    ...(others.length?[{type:'list',label:'Other campaigns',items:others.slice(0,3).map(x=>({title:x.name,detail:turn(x),open:'resume-campaign',value:x.id}))}]:[]),
+    buttons(resume('resume-campaign',c.id))];
+  }
+ };
+
+ const minutes=seconds=>Math.round((seconds||0)/60)+' min';
+ const walks=d=>counted(d.walks,'walk')+' · '+minutes(d.totals.walk);
+ function vet(d){
+  const next=d.reminders[0];
+  if(!next)return 'No vet reminders.';
+  const when=next.moment<=d.now?'Vet due':'Next vet '+short(next.moment.slice(0,10));
+  return when+' · '+(next.note||'Reminder');
+ }
+ const walkButton=d=>({label:d.active?'End walk':'Start walk',action:'toggle-walk',value:d.active?'end':'start',primary:true});
+ // The walked minutes of the seven days ending today.
+ function week(d){
+  const days=Array.from({length:7},(_,i)=>shift(d.today,i-6));
+  return {type:'bars',label:'Walk minutes this week',items:days.map(day=>({label:weekday(day),value:Math.round(d.entries.filter(e=>e.kind==='walk'&&!e.started&&e.moment.startsWith(day)).reduce((sum,e)=>sum+e.value,0)/60)}))};
+ }
+ const loulou={
+  example(now){
+   const today=now.slice(0,10);
+   const entries=[20,35,25,40,30,45,25].map((walked,i)=>({kind:'walk',moment:shift(today,i-6)+'T08:00',value:walked*60,started:null}));
+   return {walks:2,totals:{walk:2700,meal:180},entries,reminders:[{moment:shift(today,12)+'T10:00',note:'Vaccine booster'}],active:null,now,today};
+  },
+  small:d=>text((d.active?'Walking · ':'')+walks(d)),
+  medium:d=>[{type:'value',value:minutes(d.totals.walk),label:d.active?'Walk in progress':'Walked today'},{type:'text',text:vet(d),clamp:2},buttons(walkButton(d))],
+  large:d=>[
+   {type:'stats',items:[{value:String(d.walks),label:'Walks'},{value:minutes(d.totals.walk),label:'Walked'},{value:(d.totals.meal||0)+' g',label:'Food'}]},
+   week(d),{type:'text',text:vet(d),clamp:2},
+   buttons(walkButton(d),{label:'Add meal',action:'add-meal'},{label:'Add mood',action:'add-mood'})
+  ]
+ };
+
+ const draft={type:'field',name:'note',label:'Note',placeholder:'Capture an idea',multiline:true,maxlength:100000};
+ const save={label:'Save note',action:'save-note',primary:true};
+ function notes(data,count){
+  if(!data.notes)return text('Loading…');
+  if(!data.notes.length)return text('No notes yet.');
+  return [{type:'list',label:'Latest notes',items:data.notes.slice(0,count).map(n=>({title:n.title,open:'open-note',value:n.id}))}];
+ }
+ const note={
+  ready:(data,size)=>size!=='large'||!!data.notes,
+  example:()=>({notes:['Gift ideas','A name for the boat','Call the garage'].map((title,i)=>({id:'example'+i,title}))}),
+  small:()=>text('Capture an idea'),
+  medium:()=>[draft,buttons(save)],
+  large:d=>[draft,buttons(save),...notes(d,3)],
+  full:d=>[draft,buttons(save,{label:'Quick Note window',action:'/note'}),...notes(d,20)]
+ };
+
+ // In the display order of the default layout.
+ for(const definition of [
+  {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
+  {id:'writer',title:'Writer',description:'Your documents and where you left them.',icon:'writer',color:'violet',defaultSize:'medium',defaultSide:'left',source:'documents',interval:0,content:writer,full:'/go writer',actions:['open-document','new-document','/go writer'],permissions:['documents','navigate']},
+  {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','add-meal','add-mood'],permissions:['loulou']},
+  {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:briefing,full:'open-briefing',actions:['open-briefing','read-briefing','/go assistant'],permissions:['clock','navigate']},
+  {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
+  {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
+  {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
+  {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']}
+ ])register({sizes:[...sizes],...definition});
+
+ window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});
+})();

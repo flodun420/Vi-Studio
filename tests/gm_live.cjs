@@ -33,6 +33,11 @@ print(json.dumps(r))`],{cwd:require('node:path').join(__dirname,'..'),input:JSON
  const ctx=vm.createContext({gmAutoOrder:()=>'cloud',state:{hiddenModels:[]},api,fetch:(...args)=>live(...args),Response,TextEncoder,TextDecoder,Uint8Array,btoa,atob,AbortController,setTimeout,clearTimeout,window:{},document:{},confirm:()=>approve,toast:()=>{},viFx:{log:(...row)=>events.push(row)},localStorage:{
   getItem:k=>storage.get(k),setItem:(k,v)=>{if(blocked)throw Error('quota');storage.set(k,v)}
  },crypto:{getRandomValues(a){assert(faces.length,'unexpected die');a[0]=faces.shift()-1;return a}}});
+ // The scene cleaner is shared with the Dashboard, so it lives in app.js.
+ if(!src.includes('function readableScene(')){
+  const app=read('app.js'),from=app.indexOf('function readableScene(');
+  vm.runInContext(app.slice(from,app.indexOf('function louNow(')),ctx);
+ }
  const modern=fs.existsSync(path.join(dir,'gm-rules.js'));
  if(modern)vm.runInContext(read('gm-rules.js'),ctx);
  if(fs.existsSync(path.join(dir,'gm-store.js')))vm.runInContext(read('gm-store.js'),ctx);

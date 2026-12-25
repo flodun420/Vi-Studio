@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 # File -> top-level names it owns.
 SCRIPTS = {
+    "dashboard.js": ["const dashboardModules=", "function mountDashboardWidgets(", "function dashboard(",
+                     "function bindDashboard(", "function bindWidgetLibrary(", "function showGreeting("],
     "game-master.js": ["window.__viGm=true"],
     "writer.js": ["function imageViewer(", "function writer(", "let noteGuard=", "function setupNotes("],
     "notes-widget.js": ["function mountViPresets(", "function bindNotes("],
@@ -77,6 +79,34 @@ class PageScriptTests(unittest.TestCase):
         # init() uses these as soon as app.js runs.
         self.assertLess(order.index("writer.js"), order.index("app.js"))
         self.assertLess(order.index("notes-widget.js"), order.index("app.js"))
+        self.assertLess(order.index("dashboard.js"), order.index("app.js"))
+        # The records of the widgets are read as soon as dashboard.js runs.
+        self.assertLess(order.index("dashboard-widgets.js"), order.index("dashboard.js"))
+
+    def test_the_dashboard_style_loads_right_after_the_shell(self):
+        page = (WEB / "index.html").read_text(encoding="utf-8")
+        sheets = re.findall(r'<link rel="stylesheet" href="/([\w-]+\.css)"', page)
+        self.assertEqual(sheets[sheets.index("shell.css") + 1], "dashboard.css")
+        shell = (WEB / "shell.css").read_text(encoding="utf-8")
+        for mark in (".daily-", ".dw-", ".dashboard-", "#dashboard-options"):
+            with self.subTest(mark):
+                self.assertNotIn(mark, shell)
+        with tempfile.TemporaryDirectory() as folder:
+            server = StudioServer(("127.0.0.1", 0), Handler, StudioState(Path(folder)))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                connection.request("GET", "/dashboard.css")
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn("text/css", response.getheader("Content-Type"))
+                self.assertIn(".daily-dashboard", response.read().decode())
+                connection.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
 
 
 def missing_globals(module):

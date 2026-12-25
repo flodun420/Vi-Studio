@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 /* global Buffer, state */
 
 // The Dashboard message bar finishes each action where it started. Only Send and Voice chat open the Assistant.
@@ -21,7 +22,7 @@ test.beforeEach(async({page})=>{
   const out=context.createMediaStreamDestination(),tone=context.createOscillator();
   tone.connect(out);tone.start();globalThis.testMic.push(...out.stream.getTracks());return out.stream;
  }});
- await page.goto('/');await expect(form(page)).toBeVisible();
+ await openHome(page);await expect(form(page)).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>state.models.length&&state.model)).toBe('local-test');
 });
 test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'})});
@@ -45,6 +46,10 @@ test('Emoji are picked on the Dashboard, then sent',async({page})=>{
 });
 
 test('A voice message is recorded on the Dashboard, then sent',async({page})=>{
+ const places=()=>page.evaluate(()=>[...document.querySelectorAll('.daily-widget,.daily-center')].map(n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height].map(Math.round)}));
+ await expect(page.locator('[data-widget=loulou]')).toHaveAttribute('data-state','ready');
+ await page.waitForTimeout(500);
+ const before=await places();
  await tool(page,'Record a voice message').click();
  await expect(page.locator('#voice-stop')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>state.voiceMode)).toBe('recording');
@@ -56,6 +61,12 @@ test('A voice message is recorded on the Dashboard, then sent',async({page})=>{
  await expect(page.locator('#voice-transcript')).toBeHidden();
  const [panel,dock]=await Promise.all(['#voice-panel','#vi-dock'].map(s=>page.locator(s).boundingBox()));
  expect(panel.y+panel.height).toBeLessThanOrEqual(dock.y);
+ // Nothing moves, and the recorder covers no tile of either side.
+ expect(await places()).toEqual(before);
+ for(const tile of await page.locator('.daily-widget:visible').all()){
+  const box=await tile.boundingBox();
+  expect(box.x+box.width<=panel.x||box.x>=panel.x+panel.width||box.y+box.height<=panel.y).toBe(true);
+ }
  await page.locator('#voice-stop').click();
  await expect(page.locator('#voice-preview')).toBeVisible();
  expect(await micTracks(page)).toEqual(['ended']);

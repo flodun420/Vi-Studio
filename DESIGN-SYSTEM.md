@@ -14,4 +14,14 @@ The persistent header and footer are defined in web/index.html and web/shell.css
 
 The lower bar shows actual monitor readings and dashes for unavailable readings. Its mode control supports keyboard navigation. The music slot reserves the center for the future player. Quick Note, Vi, Activity Logs, the clock and memory release can be reordered using drag and drop or Alt+Left/Right while focused. Their saved order retains the existing browser storage key. Reload and Quit remain accessible at the far right. Narrow windows wrap the footer and header.
 
-The Dashboard composition, Assistant portrait, Writer tools, campaign data and Builder placeholder follow their existing implementations until their respective redesign phases. The stylesheet and SVG icons require no new runtime packages.
+The Assistant portrait, Writer tools, campaign data and Builder placeholder follow their existing implementations until their respective redesign phases. The stylesheet and SVG icons require no new runtime packages.
+
+## Dashboard widgets
+
+The Dashboard and the full views it opens use the Violet night style, defined by the `--dw-*` variables in web/dashboard.css. Other pages keep their own appearance.
+
+- A tile is a multiple of a 220 by 60 px cell with a 12 px gap: Small 220 by 60, Medium 220 by 204, Large 452 by 420. Corners are 24 px, 20 px in Small.
+- Violet marks actions and selections. Cyan is reserved for Vi. Weather and Game Master have a colored tile; the other widgets only color their icon.
+- Text keeps a contrast of at least 4.5 to 1. There is no background blur and no continuous decorative animation. Vi changes size in 350 ms, or at once with reduced motion.
+- Content is built from the blocks of web/widget-blocks.js. Add a block type there rather than drawing inside a widget.
+- A ring or a progress bar needs a real goal. A missing value shows as a dash, never as a made-up one.

@@ -1675,7 +1675,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.2.15","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
         if self.path in ("/", "/index.html"):
             return self.static("index.html", "text/html; charset=utf-8")
-        if self.path in ("/app.css", "/design-system.css", "/shell.css", "/music.css", "/planner.css", "/global-search.js"):
+        if self.path in ("/app.css", "/design-system.css", "/shell.css", "/dashboard.css", "/music.css", "/planner.css", "/global-search.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8" if self.path.endswith(".js") else "text/css; charset=utf-8")
         if self.path in ("/music.js", "/planner.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
@@ -1685,7 +1685,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
-        if self.path in ("/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/game-master.js"):
+        if self.path in ("/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard-layout.js", "/widget-blocks.js", "/dashboard-widgets.js", "/dashboard.js", "/game-master.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")

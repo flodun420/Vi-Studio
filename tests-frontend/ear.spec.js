@@ -302,3 +302,13 @@ test('A keyboard shortcut switches listening, Ctrl+Q by default and changeable',
  await expect(field).toHaveValue('');
  expect(actions).toEqual(['listen','stop','listen']);
 });
+
+test('Game settings stay open when the page is drawn again at the same moment',async({page})=>{
+ await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();
+ await perform(page,'game',{op:'campaigns'});
+ const settings=page.locator('#gm-root [data-game-settings]');
+ await settings.evaluate(box=>{box.open=true;box.querySelector('[data-quick="world"]').dispatchEvent(new Event('change',{bubbles:true}))});
+ await expect(settings).toHaveAttribute('open','');
+ await settings.evaluate(box=>{box.open=false;box.querySelector('[data-quick="world"]').dispatchEvent(new Event('change',{bubbles:true}))});
+ await expect(settings).not.toHaveAttribute('open','');
+});

@@ -14,18 +14,23 @@ test('Dashboard greeting sits centred under the Vi logo and animates in',async({
  await expect(greeting).toHaveText('Welcome back, Flo');
  await expect.poll(()=>title.evaluate(n=>n.getAnimations().length)).toBe(0);
  expect(await title.evaluate(n=>getComputedStyle(n).animationName)).toBe('greeting-in');
- const sizes=[];
- for(const [width,height] of [[1440,1000],[1366,700],[390,844]]){
+ // The message follows the size of Vi, which shrinks in a smaller window.
+ for(const [width,height,size] of [[1440,1000,25.1],[1366,700,16],[390,844,16]]){
   await page.setViewportSize({width,height});
-  const [h,l,composer]=[await box(title),await box(logo),await box(page.locator('#dashboard-compose'))];
-  expect(h.y).toBeGreaterThanOrEqual(l.y+l.height-1);
-  expect(Math.abs(h.x+h.width/2-(l.x+l.width/2))).toBeLessThan(3);
-  expect(h.y+h.height).toBeLessThanOrEqual(composer.y);
-  sizes.push(await title.evaluate(n=>parseFloat(getComputedStyle(n).fontSize)));
+  await expect.poll(()=>title.evaluate(n=>parseFloat(getComputedStyle(n).fontSize))).toBeCloseTo(size,0);
+  // Vi moves there in a short transition.
+  await expect.poll(async()=>{
+   const [h,l]=[await box(title),await box(logo)];
+   return h.y>=l.y+l.height-1&&Math.abs(h.x+h.width/2-(l.x+l.width/2))<3;
+  }).toBe(true);
+  await expect.poll(async()=>{
+   const [h,composer]=[await box(title),await box(page.locator('#dashboard-compose'))];
+   return composer.y-h.y-h.height;
+  }).toBeGreaterThanOrEqual(0);
  }
- [25.1,20.3,17.9].forEach((size,i)=>expect(sizes[i]).toBeCloseTo(size,0));
  // A fading mirror image is drawn under the message.
  await page.setViewportSize({width:1440,height:1000});
+ await page.waitForTimeout(500);
  const line=await box(title),under={x:line.x,y:line.y+line.height,width:line.width,height:12};
  const mirrored=await page.screenshot({clip:under});
  await title.evaluate(n=>{n.style.webkitBoxReflect='unset'});
@@ -40,7 +45,7 @@ test('Planner calendar offers events and tasks, and shows dated tasks',async({pa
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
- await page.locator('[data-widget=planner]').getByRole('button',{name:'Open planner'}).click();
+ await page.locator('[data-widget=planner]').getByRole('button',{name:'Open planner',exact:true}).click();
  const d=page.getByRole('dialog',{name:'Planner & Tasks'});
  await expect(d.getByRole('button',{name:'+ Event',exact:true})).toBeVisible();
  await expect(d.getByRole('button',{name:'+ Task',exact:true})).toBeVisible();
