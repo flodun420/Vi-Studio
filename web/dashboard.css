@@ -13,7 +13,6 @@
 .daily-center.vi-placed{transition:left .35s ease,top .35s ease,width .35s ease}
 @media(prefers-reduced-motion:reduce){.daily-center.vi-placed{transition:none}}
 .daily-hologram{width:100%;height:auto;aspect-ratio:480/260}
-.daily-status{color:#9edfdc;font-size:13px}
 .daily-greeting{box-sizing:border-box;max-width:none;text-align:center;padding:0 8px 20px}
 .daily-greeting[hidden]{display:block;visibility:hidden}
 .daily-greeting h1,.greeting-preview{font-size:calc(max(16px,clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--vi-fit,1)) * var(--greeting-scale,1))}
@@ -42,11 +41,15 @@
 .dw-tile[data-size=small] .dw-icon{grid-area:1/1/span 2;align-self:center}
 .dw-tile[data-size=small] .dw-body{grid-area:2/2;white-space:nowrap}
 .dw-tile[data-size=small] .dw-body p{overflow:hidden;text-overflow:ellipsis}
-.dw-tile[data-size=small] .dw-actions{grid-area:1/3/span 2;align-self:center}
-.dw-tile[data-size=small] .dw-actions button:not([data-retry]){display:none}
-.dw-tile[data-size=small] .dw-buttons button{min-height:22px;padding:1px 12px}
+.dw-tile[data-size=small] :is(h3,.dw-head),.dw-tile[data-size=small]:not(:has(.dw-actions button:not([hidden]))) .dw-body{grid-column-end:-1}
+.dw-tile[data-size=small] .dw-actions{grid-area:2/3;margin-left:-4px}
+.dw-tile[data-size=small] :is(.dw-actions,.dw-body){align-self:center}
+.dw-tile[data-size=small] .dw-rows{font-size:12px}
+.dw-tile[data-size=small] .dw-rows li{align-items:baseline}
+.dw-tile[data-size=small] .dw-name{flex:0 1 auto}
+.dw-tile[data-size=small] :is(.dw-actions,.dw-buttons) button{min-height:22px;padding:1px 8px;font-size:11px}
 .dw-tile[data-state=error] .dw-body{color:var(--dw-warn)}
-.dw-tile[data-kind=weather],.dw-tile[data-kind=game]{--dw-soft:#e3eafb;--dw-action:#0000004d;--dw-violet:#fff}
+.dw-tile[data-kind=weather],.dw-tile[data-kind=game]{--dw-soft:#e3eafb;--dw-action:#0000004d;--dw-violet:#fff;--dw-warn:#ffe3c4}
 .dw-tile[data-kind=weather]{background:linear-gradient(155deg,#1f4a86,#2b609c)}
 .dw-tile[data-kind=weather][data-sky=cloudy]{background:linear-gradient(155deg,#343f58,#4b5872)}
 .dw-tile[data-kind=weather][data-sky=rain]{background:linear-gradient(155deg,#1d3147,#31485f)}
@@ -69,6 +72,7 @@
 .dw-done .dw-name{text-decoration:line-through;color:var(--dw-soft)}
 .dw-tile[data-size=large] .dw-rows{gap:6px;font-size:14px}
 .dw-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.dw-tile .dw-buttons:not(:last-child){margin-top:0}
 .dw-tabs{display:flex;flex-wrap:wrap;gap:4px}
 .dw-tabs button{padding:3px 12px;border:1px solid var(--dw-line);border-radius:999px;background:none;color:var(--dw-soft);font-size:12px}
 .dw-tabs button[aria-pressed=true]{border-color:transparent;background:var(--dw-action);color:var(--dw-text)}
@@ -89,7 +93,9 @@
 .dw-progress{width:100%;height:8px;accent-color:var(--dw-violet)}
 .dw-stats{display:flex;gap:14px}
 .dw-stats div{display:flex;flex-direction:column-reverse}
-.dw-stats dd{color:var(--dw-text);font-size:22px;font-weight:300}
+.dw-stats dd{color:var(--dw-text);font-size:22px;font-weight:300;white-space:nowrap}
+.dw-tile[data-size=medium] .dw-stats{gap:10px}
+.dw-tile[data-size=medium] .dw-stats dd{font-size:18px}
 .dw-bars{display:flex;flex:none;align-items:flex-end;gap:6px;height:90px;list-style:none;text-align:center;font-size:11px}
 .dw-bars li{display:grid;flex:1;grid-template-rows:minmax(0,1fr) auto auto;align-items:end;justify-items:center;height:100%}
 .dw-bars i{width:100%;min-height:2px;border-radius:4px;background:var(--dw-violet)}
@@ -124,6 +130,7 @@
 .wd-place input{padding:8px;border:1px solid #3a3866;border-radius:10px;background:#0b0c1c;color:var(--dw-text);font:inherit}
 .wd-place p{flex-basis:100%;margin:0;font-size:13px}
 .wd-place .wd-error{color:var(--dw-warn)}
+.widget-dialog input[type=checkbox]{accent-color:var(--dw-violet)}
 .widget-dialog .briefing-choices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;border:1px solid #3a3866;border-radius:14px}
 
 /* Writer, Game Master, LouLou and Quick Note. */
@@ -135,7 +142,7 @@
 .dw-rows .dw-open{padding:0;border:0;border-radius:0;background:none;color:var(--dw-text);font:inherit;text-align:left;cursor:pointer}
 .dw-open:hover{text-decoration:underline}
 .dw-tile[data-kind=game] .dw-rows .dw-name{color:var(--dw-text)}
-.dw-tile:is([data-kind=writer],[data-kind=game]) .dw-blocks>.dw-text:first-child{color:var(--dw-text);font-size:15px;font-weight:600}
+.dw-tile:is([data-kind=writer],[data-kind=game]):not([data-size=small],[data-state=error]) .dw-blocks>.dw-text:first-child{color:var(--dw-text);font-size:15px;font-weight:600}
 .dw-tile[data-kind=writer] .dw-blocks>ul{margin-top:2px}
 .dw-tile[data-kind=loulou][data-size=medium] .dw-value strong{font-size:30px}
 .dw-tile[data-kind=loulou][data-size=medium] .dw-value span{display:block}

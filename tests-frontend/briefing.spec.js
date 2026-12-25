@@ -167,11 +167,11 @@ test('A tile with nothing to show can still stop the voice',async({page})=>{
  await tile(page).hover();
  await tile(page).getByRole('button',{name:'More actions for Daily Briefing'}).click();
  await page.getByRole('menuitem',{name:'Refresh now'}).click();
- await expect(tile(page)).toContainText('Data unavailable.');
+ await expect(tile(page)).toContainText('Unavailable');
  await page.evaluate(()=>window.viPerform('briefing'));
  await expect.poll(()=>state.speech.length).toBe(1);
  await tile(page).getByRole('button',{name:'Stop briefing'}).click();
- await expect(tile(page).locator('.dw-body')).toHaveText('Data unavailable.');
+ await expect(tile(page).locator('.dw-body')).toHaveText('Unavailable');
 });
 
 test('Daily Briefing source choices persist and can all be disabled',async({page})=>{

@@ -73,6 +73,8 @@
  const short=day=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(at(day));
  const text=value=>[{type:'text',text:value}];
  const buttons=(...items)=>({type:'buttons',items});
+ // The one line of a narrow tile: a long title is shortened, never the figure after it.
+ const line=(label,title,figure)=>[{type:'list',label,items:[{title,detail:'· '+figure}]}];
 
  const onDay=(e,day)=>e.occurrence_start.slice(0,10)<=day&&e.occurrence_end>day+'T00:00';
  const upcoming=data=>data.events.filter(e=>e.occurrence_end>data.now);
@@ -171,19 +173,21 @@
  const todays=({daily})=>({high:degrees(daily.temperature_2m_max?.[0]),low:degrees(daily.temperature_2m_min?.[0]),rain:chance(daily.precipitation_probability_max?.[0])});
  const nowValue=d=>({type:'value',value:degrees(d.current.temperature_2m),label:sky(d.current.weather_code)[1]+' · '+d.place.name});
  const todayStats=d=>{const t=todays(d);return {type:'stats',items:[{value:t.high,label:'High'},{value:t.low,label:'Low'},{value:t.rain,label:'Rain'}]}};
+ // The columns of a tile are narrower than this word: it may be hyphenated there.
+ const skyName=code=>sky(code)[1].replace('Thunderstorm','Thunder\u00adstorm');
  const forecast=(label,items)=>items.length?{type:'forecast',label,items}:{type:'text',text:label+': —'};
  // The hours after the forecast's own time, which is that of the place.
  function hours(d,count){
   const h=d.hourly,from=d.current.time||d.now;
   const next=(h?.time||[]).map((time,i)=>({time,i})).filter(x=>x.time>from).slice(0,count);
-  return forecast('Next '+count+' hours',next.map(({time,i})=>({label:time.slice(11),value:degrees(h.temperature_2m?.[i],'°'),detail:sky(h.weather_code?.[i])[1]})));
+  return forecast('Next '+count+' hours',next.map(({time,i})=>({label:time.slice(11),value:degrees(h.temperature_2m?.[i],'°'),detail:skyName(h.weather_code?.[i])})));
  }
  function days(d,count,rain){
   const day=d.daily,length=Math.min(count,day.temperature_2m_max?.length||0);
   return forecast('Next '+count+' days',Array.from({length},(_,i)=>({
    label:i===0?'Today':day.time?.[i]?weekday(day.time[i]):'—',
    value:degrees(day.temperature_2m_max[i],'°')+' / '+degrees(day.temperature_2m_min?.[i],'°'),
-   detail:sky(day.weather_code?.[i])[1]+(rain?' · Rain '+chance(day.precipitation_probability_max?.[i]):'')
+   detail:skyName(day.weather_code?.[i])+(rain?' · Rain '+chance(day.precipitation_probability_max?.[i]):'')
   })));
  }
  const noPlace='Set your location to see the forecast.';
@@ -246,7 +250,7 @@
  }
  const writer={
   example:()=>({docs:[{id:'example0',title:'The lighthouse, chapter 2',words:1240,goal:2000},{id:'example1',title:'Letter to Sam',words:310,goal:0},{id:'example2',title:'Recipe notes',words:95,goal:0}]}),
-  small:d=>text(d.docs.length?d.docs[0].title+' · '+counted(d.docs[0].words,'word'):'No documents yet'),
+  small:d=>d.docs.length?line('Last document',d.docs[0].title,counted(d.docs[0].words,'word')):text('No documents yet'),
   medium(d){
    const last=d.docs[0];
    if(!last)return noDocuments();
@@ -265,7 +269,7 @@
  const game={
   example:()=>({campaigns:[{id:'example0',name:'The Sunken Keep',character:'Wren',hp:14,hpMax:20,location:'Flooded hall',turns:12,scene:'The water is still. Somewhere below, a bell rings once.'},
    {id:'example1',name:'Desert Road',character:'Ilo',hp:9,hpMax:9,location:'Caravan camp',turns:3,scene:''}]}),
-  small:d=>text(d.campaigns.length?d.campaigns[0].name+' · '+turn(d.campaigns[0]):'No campaigns yet'),
+  small:d=>d.campaigns.length?line('Last campaign',d.campaigns[0].name,turn(d.campaigns[0])):text('No campaigns yet'),
   medium(d){
    const c=d.campaigns[0];
    if(!c)return noCampaigns();
@@ -274,7 +278,7 @@
   large(d){
    const [c,...others]=d.campaigns;
    if(!c)return noCampaigns();
-   return [{type:'text',text:c.name,clamp:1},...scene(c,6),
+   return [{type:'text',text:c.name,clamp:1},...scene(c,5),
     {type:'text',text:c.character+' · '+c.hp+'/'+c.hpMax+' HP',clamp:1},{type:'text',text:(c.location||'—')+' · '+turn(c),clamp:1},
     ...(others.length?[{type:'list',label:'Other campaigns',items:others.slice(0,3).map(x=>({title:x.name,detail:turn(x),open:'resume-campaign',value:x.id}))}]:[]),
     buttons(resume('resume-campaign',c.id))];

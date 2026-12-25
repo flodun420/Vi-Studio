@@ -4,6 +4,7 @@ let disposeDashboard;
 const dashboardModules=window.viDashboard.list;
 const dashboardSizes=[['small','Small'],['medium','Medium'],['large','Large']];
 const dashboardIntervals=[['0','On open'],['60','Every minute'],['300','Every 5 minutes']];
+const intervalsOf=m=>dashboardIntervals.some(([v])=>v===String(m.interval))?dashboardIntervals:[...dashboardIntervals,[String(m.interval),m.interval%60?'Every '+m.interval+' seconds':'Every '+m.interval/60+' minutes']];
 // The month, day and filter browsed in each tile; they outlast a redraw, not a return to the Dashboard.
 let tileViews={};
 // What is being typed in a tile's field. It outlasts a return to the Dashboard and is cleared only once saved.
@@ -278,12 +279,12 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    rows.filter(x=>['capture','documents'].includes(x.m.source)).forEach(refresh);
   }catch(e){toast(e.message)}finally{saving=false;for(const field of fields(r))field.readOnly=false}
  }
- const failed=[{type:'text',text:'Data unavailable.'}];
+ const failed=size=>[{type:'text',text:size==='small'?'Unavailable':'Data unavailable.'}];
  function draw(r){
   if(!r.data){
    // A voice that is running can always be stopped, even from a tile with nothing to show.
    if(r.id==='briefing'&&briefingReading!=='idle')paint(r.body,blocksOf(r.m,'small',{reading:briefingReading}),r,r.title);
-   else if(r.card.dataset.state==='error')paint(r.body,failed,r,r.title);
+   else if(r.card.dataset.state==='error')paint(r.body,failed(r.size),r,r.title);
    return;
   }
   const data=r.id==='briefing'?{...r.data,reading:briefingReading}:r.data;
@@ -309,7 +310,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   }catch{
    if(job.signal.aborted)return;
    r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
-   if(r.window){paint(r.window.content,failed,r,r.window.shut);r.window.retry.hidden=false}
+   if(r.window){paint(r.window.content,failed(),r,r.window.shut);r.window.retry.hidden=false}
   }
   if(job.signal.aborted)return;
   drawChoice(r);
@@ -426,7 +427,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    item(to,'Later',()=>{if(move(r,r.side,line[i+2]||null))more.focus()}).disabled=i===line.length-1;
    const often=group('Refresh');
    item(often,'Refresh now',()=>refresh(r));
-   for(const [v,t] of dashboardIntervals)item(often,t,()=>{r.interval=Number(v);save();refresh(r)},String(r.interval)===v);
+   for(const [v,t] of intervalsOf(r.m))item(often,t,()=>{r.interval=Number(v);save();refresh(r)},String(r.interval)===v);
    item(menu,'Hide',()=>hide(r));
   }
   menu.addEventListener('beforetoggle',e=>{if(e.newState==='open')fill()});
@@ -746,6 +747,6 @@ function bindWidgetLibrary(){
   if(id==='briefing')briefingChoices(host);
   field('Size',offeredSizes(m),row.size,'size');
   field('Position',[['left','Left'],['right','Right'],['below','Under Vi']],row.side,'side');
-  field('Refresh',dashboardIntervals,row.interval,'interval',Number);
+  field('Refresh',intervalsOf(m),row.interval,'interval',Number);
  }
 }

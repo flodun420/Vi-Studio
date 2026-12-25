@@ -36,6 +36,7 @@ Open WebUI must be available at `127.0.0.1:3000`. Add its API key under Settings
 - **Settings** cards are collapsed by default; click a title to open one.
 - **Greeting** shows one message at random under the Vi logo when the app opens; after you visit another tab it stays off the Dashboard until the next opening. The message changes when Vi Studio restarts. Edit or add messages, and set the text size (50% to 250%), in Settings → Assistant → Greeting messages.
 - **Dashboard and Assistant** provide local chat history, streaming, model permissions, and optional Watcher integration. Desktop actions use the live Vi Bridge catalog and its allowlist. The Dashboard message bar picks emoji, attaches files, sets web search and records a voice message in place; only Send and Voice chat open the Assistant.
+- **Dashboard widgets** sit around Vi in three sizes: `Small` (one key fact), `Medium` (the main facts and an action) and `Large` (everything, usable in place). Vi takes the room they leave. Click a widget's title or an empty part of it for its full view. Its `…` button sets the size, place and refresh, or hides it; you can also drag it. The icon at the top right opens the gallery to add or remove widgets, preview them and restore the defaults. The layout is kept in this browser.
 - **Writer and Game Master** keep documents and campaign state local. Writer documents are stored in the Studio database. Game Master campaigns are saved there too, with the browser's local storage as the immediate working copy; map images stay in the browser that added them. Use the Game Master export controls to make a portable copy that includes the maps. See [GM 14](GM-14.md).
 - **Conversations** are renamed, pinned, moved, colored and deleted from their options drawer (⋯). Code in a reply shows in its own block with a copy button.
 - **Quick Note windows**: the dock icon hides every open note window, then brings them back. Hold Shift while resizing one, or while dragging its title bar, to resize or move them all. Click a note in My notes to open or delete it.
@@ -49,7 +50,7 @@ Open WebUI must be available at `127.0.0.1:3000`. Add its API key under Settings
 - **Planner** stores events, tasks, reminders, and history in SQLite. Calendar import and export use ICS files. See [Planner 2.7](PLANNER-2.7.md).
 - **Global Search** searches local Studio records and locally stored Game Master campaign names. Search results stay in the local app.
 - **LouLou** stores a local pet-care journal and supports CSV export.
-- **Weather** requests a short forecast from Open-Meteo and needs network access.
+- **Weather** requests a seven-day forecast from Open-Meteo and needs network access. Set the place in the widget's full view; its coordinates are sent to Open-Meteo.
 - **Vi Core** defines the stable interface shortcuts and per-model monitoring/application permissions. See [Vi Core 1.8](VI-CORE-1.8.md).
 
 The Logs panel includes an optional interactive shell. It starts only after the user selects **Start Shell** and confirms the prompt; commands run as the Vi Studio user and can change that user's files. Model output cannot start or send commands to this shell. Close it when finished.

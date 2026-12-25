@@ -1,6 +1,6 @@
 # Widgets du Dashboard
 
-Statut : design écrit le 25 décembre 2026, pas encore codé. Étapes de réalisation : `docs/superpowers/plans/2026-12-25-dashboard-widgets.md`.
+Statut : design écrit et réalisé le 25 décembre 2026, essais dans la vraie application à faire par Flo. Étapes de réalisation : `docs/superpowers/plans/2026-12-25-dashboard-widgets.md`.
 
 ## Intention
 
