@@ -186,7 +186,7 @@ Une conversation par étape, dans l'ordre, une seule à la fois : les étapes mo
 - [x] Étape 1 : Séparer le code du Dashboard
 - [x] Étape 2 : Calcul des places
 - [x] Étape 3 : Nouvelles tuiles et Vi adaptative
-- [ ] Étape 4 : Menu, déplacement et clavier
+- [x] Étape 4 : Menu, déplacement et clavier
 - [ ] Étape 5 : Blocs, Planner et Tasks
 - [ ] Étape 6 : Weather et Daily Briefing
 - [ ] Étape 7 : Writer, Game Master, LouLou et Quick Note
@@ -203,3 +203,6 @@ Après l'étape 2 : `viLayout.load(definitions, area)` lit `defaultSize`, `defau
 
 Après l'étape 3 : les tuiles sont des `article.daily-widget` placées par `place()` dans `mountDashboardWidgets`, qui relance le calcul quand la fenêtre, la barre de message ou le message d'accueil changent ; `open(r)` sert au titre, à la zone vide et au bouton (Weather ouvre encore la saisie du lieu, Briefing l'Assistant, jusqu'à l'étape 6). Une tuile Small ne montre que `Retry` et `Stop briefing`.
 Pour l'étape 4 : `move()` et le choix de taille ne refusent rien quand `fits` est faux, le glisser et `Move` ne vont qu'à gauche ou à droite, et Settings → Widget library lit et écrit déjà `v2` (avec `Under Vi`).
+
+Après l'étape 4 : toute modification d'une tuile passe par `change(r, patch, before)` dans `mountDashboardWidgets`, et le refus par `refused` / `fitsDashboard` (`dashboardRoom` sert aussi à Settings → Widget library) : la galerie de l'étape 8 doit les réutiliser. Le menu `…` (`tileMenu`) vit dans `document.body` et est retiré au démontage ; son « Refresh » ne coche rien pour Weather, dont la fréquence par défaut (1800 s) n'est pas proposée.
+`greeting-calendar.spec.js` mesurait le message pendant l'animation de Vi (échec 9 fois sur 10 dès l'étape 3) : il attend maintenant la fin.

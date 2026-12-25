@@ -23,8 +23,10 @@ test('Dashboard greeting sits centred under the Vi logo and animates in',async({
    const [h,l]=[await box(title),await box(logo)];
    return h.y>=l.y+l.height-1&&Math.abs(h.x+h.width/2-(l.x+l.width/2))<3;
   }).toBe(true);
-  const [h,composer]=[await box(title),await box(page.locator('#dashboard-compose'))];
-  expect(h.y+h.height).toBeLessThanOrEqual(composer.y);
+  await expect.poll(async()=>{
+   const [h,composer]=[await box(title),await box(page.locator('#dashboard-compose'))];
+   return composer.y-h.y-h.height;
+  }).toBeGreaterThanOrEqual(0);
  }
  // A fading mirror image is drawn under the message.
  await page.setViewportSize({width:1440,height:1000});

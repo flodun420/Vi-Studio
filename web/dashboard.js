@@ -25,6 +25,27 @@ const dashboardSizes=[['small','Small'],['medium','Medium'],['large','Large']];
 const dashboardIntervals=[['0','On open'],['60','Every minute'],['300','Every 5 minutes']];
 // Read by showGreeting once the message arrives.
 let placeDashboard;
+// The room the Dashboard last had, so that Settings can refuse what would not fit there.
+let dashboardRoom;
+const noRoom='Not enough room. Make another widget smaller or hide it.';
+function fitsDashboard(rows){
+ return !dashboardRoom||window.viLayout.pack({...dashboardRoom,tiles:rows.filter(r=>!r.hidden)}).fits;
+}
+// The rows after a change to one of them; `before` moves it in front of another, null to the end.
+function changedRows(rows,row,patch,before){
+ const next=rows.map(r=>r===row?{...r,...patch}:r),moved=next[rows.indexOf(row)];
+ if(before===undefined||before===row)return next;
+ next.splice(next.indexOf(moved),1);
+ next.splice(before?next.findIndex(r=>r.id===before.id):next.length,0,moved);
+ return next;
+}
+// Enlarging, adding and moving must leave Vi its room; making smaller or hiding is always allowed.
+function refused(rows,row,patch,before){
+ const rank=size=>dashboardSizes.findIndex(([v])=>v===size),next=changedRows(rows,row,patch,before);
+ const grows=(patch.size&&rank(patch.size)>rank(row.size))||(patch.hidden===false&&row.hidden)||(patch.side&&patch.side!==row.side)||next.some((r,i)=>r.id!==rows[i].id);
+ if(!grows||patch.hidden===true||fitsDashboard(next))return false;
+ toast(noRoom);return true;
+}
 function loadDashboardRows(area){
  return window.viLayout.load(dashboardModules,area);
 }
@@ -72,7 +93,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   tasks:signal=>api('/api/planner?mode=tasks_summary&day='+louNow().slice(0,10),{signal}),
   capture:()=>'Capture an idea.'
  };
- let rows=[],drag=null,dead=false,barRoom=0,frame=0,placedFor='';
+ let rows=[],drag=null,dropAt=null,noticeTimer=0,dead=false,barRoom=0,frame=0,placedFor='';
  // The room left for the tiles and Vi: it never depends on what is placed there.
  function area(){
   const box=getComputedStyle(main),gap=parseFloat(getComputedStyle(root).rowGap)||0;
@@ -96,8 +117,9 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   };
   // The greeting keeps its room even once it has left, and takes more when it wraps.
   const room=Math.round(20+32*scale);
-  let result=apply(Math.max(room,greeting.offsetHeight));
-  if(greeting.offsetHeight>room)result=apply(greeting.offsetHeight);
+  let taken=Math.max(room,greeting.offsetHeight),result=apply(taken);
+  if(greeting.offsetHeight>room)result=apply(taken=greeting.offsetHeight);
+  dashboardRoom={...space,greeting:taken};
   stage.style.height=Math.max(space.width<700?0:space.height,result.contentHeight)+'px';
   // Under the tiles of neither side, the recorder covers none of them.
   const boxes=side=>result.tiles.filter(t=>rows.find(r=>r.id===t.id).side===side);
@@ -142,13 +164,108 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   r.card.hidden=r.hidden;r.card.dataset.size=r.size;r.card.dataset.side=r.side;
   r.life.setOpen(!r.hidden);
  }
- function move(r,side,before){
-  if(before===r)return;
-  rows.splice(rows.indexOf(r),1);r.side=side;
-  rows.splice(before?rows.indexOf(before):rows.length,0,r);
-  for(const x of rows)stage.append(x.card);
-  sync(r);place();save();controls();
+ // The one way a tile is resized, moved or hidden. False when there is no room for it.
+ function change(r,patch,before){
+  if(refused(rows,r,patch,before))return false;
+  const order=changedRows(rows,r,patch,before).map(x=>x.id);
+  Object.assign(r,patch);rows.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+  // Only a new order moves the cards: moving one takes the focus from what it holds.
+  if([...stage.querySelectorAll('.daily-widget')].some((card,i)=>card!==rows[i].card))for(const x of rows)stage.append(x.card);
+  sync(r);place();save();return true;
  }
+ function move(r,side,before){
+  if(before===r)return false;
+  const done=change(r,{side},before);
+  if(done)controls();
+  return done;
+ }
+ const neighbours=r=>rows.filter(x=>x.side===r.side&&!x.hidden);
+ // The message after Hide. It stays while the pointer or the focus is on it.
+ const notice=document.createElement('div');notice.className='dw-notice';notice.hidden=true;root.append(notice);
+ function expire(){
+  clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(()=>{if(notice.matches(':hover,:focus-within'))expire();else notice.hidden=true},8000);
+ }
+ function hide(r){
+  change(r,{hidden:true});controls();
+  const text=document.createElement('span');text.setAttribute('role','status');notice.replaceChildren(text);
+  const undo=button(notice,'Undo',()=>{
+   // It goes back where it was, even if the window has shrunk since.
+   notice.hidden=true;r.hidden=false;sync(r);place();save();controls();r.more.focus();
+  });
+  notice.hidden=false;text.textContent=r.m.title+' hidden.';undo.focus();expire();
+ }
+ // The `…` menu of a tile, filled with the current settings each time it opens.
+ function tileMenu(r){
+  const menu=document.createElement('div');menu.className='dw-menu';menu.popover='auto';menu.setAttribute('role','menu');menu.setAttribute('aria-label',r.m.title+' settings');
+  const more=r.more=document.createElement('button');more.type='button';more.className='dw-more';
+  more.setAttribute('aria-label','More actions for '+r.m.title);more.title='More actions';more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');
+  more.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+  more.popoverTargetElement=menu;
+  // An entry closes the menu first, so that the focus can go back to the tile.
+  function item(parent,name,fn,checked){
+   const b=button(parent,'',()=>{menu.hidePopover();more.focus();fn()});b.className='dw-item';b.tabIndex=-1;
+   b.setAttribute('role',checked===undefined?'menuitem':'menuitemradio');
+   if(checked!==undefined)b.setAttribute('aria-checked',String(checked));
+   const mark=document.createElement('span');mark.setAttribute('aria-hidden','true');mark.textContent=checked?'✓':'';
+   b.append(mark,document.createTextNode(name));return b;
+  }
+  function group(name){
+   const g=document.createElement('div');g.setAttribute('role','group');g.setAttribute('aria-label',name);
+   const title=document.createElement('p');title.setAttribute('aria-hidden','true');title.textContent=name;
+   g.append(title);menu.append(g);return g;
+  }
+  function fill(){
+   menu.replaceChildren();
+   const size=group('Size');
+   for(const [v,t] of dashboardSizes)item(size,t,()=>{if(change(r,{size:v}))controls()},r.size===v);
+   const to=group('Move'),line=neighbours(r),i=line.indexOf(r);
+   for(const [side,t] of [['left','Left side'],['right','Right side'],['below','Under Vi']])item(to,t,()=>{if(r.side!==side&&move(r,side,null))more.focus()},r.side===side);
+   item(to,'Earlier',()=>{if(move(r,r.side,line[i-1]))more.focus()}).disabled=i<1;
+   item(to,'Later',()=>{if(move(r,r.side,line[i+2]||null))more.focus()}).disabled=i===line.length-1;
+   const often=group('Refresh');
+   item(often,'Refresh now',()=>refresh(r));
+   for(const [v,t] of dashboardIntervals)item(often,t,()=>{r.interval=Number(v);save();controls();refresh(r)},String(r.interval)===v);
+   item(menu,'Hide',()=>hide(r));
+  }
+  menu.addEventListener('beforetoggle',e=>{if(e.newState==='open')fill()});
+  menu.addEventListener('toggle',e=>{
+   const open=e.newState==='open';more.setAttribute('aria-expanded',String(open));
+   if(open){placeDrawer(menu,more);menu.querySelector('button:not(:disabled)').focus()}
+  });
+  menu.addEventListener('keydown',e=>{
+   if(e.key==='Tab'){menu.hidePopover();return}
+   const items=[...menu.querySelectorAll('button:not(:disabled)')],i=items.indexOf(document.activeElement);
+   const next={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:items.length-1}[e.key];
+   if(next===undefined)return;
+   e.preventDefault();items[(next+items.length)%items.length].focus();
+  });
+  document.body.append(menu);r.menu=menu;return more;
+ }
+ // Where a dragged tile would go: a side or under Vi, and in front of which tile.
+ function target(e){
+  const vi=center.getBoundingClientRect(),others=rows.filter(x=>x!==drag&&!x.hidden),box=x=>x.card.getBoundingClientRect();
+  const left=Math.max(stage.getBoundingClientRect().left,...others.filter(x=>x.side==='left').map(x=>box(x).right));
+  const right=Math.min(stage.getBoundingClientRect().right,...others.filter(x=>x.side==='right').map(x=>box(x).left));
+  const side=e.clientY>vi.bottom&&e.clientX>left&&e.clientX<right?'below':e.clientX<vi.x+vi.width/2?'left':'right';
+  // Under Vi the tiles read along rows, on the sides down columns.
+  const before=others.find(x=>{
+   if(x.side!==side)return false;
+   const b=box(x),x2=b.x+b.width/2,y2=b.y+b.height/2;
+   return side==='below'?e.clientY<b.top||(e.clientY<b.bottom&&e.clientX<x2):e.clientX<b.left||(e.clientX<b.right&&e.clientY<y2);
+  })||null;
+  return {side,before};
+ }
+ const marker=document.createElement('div');marker.className='dw-drop';marker.hidden=true;marker.setAttribute('aria-hidden','true');stage.append(marker);
+ function mark(at){
+  dropAt=at;
+  const next=changedRows(rows,drag,{side:at.side},at.before);
+  const result=window.viLayout.pack({...dashboardRoom,tiles:next.filter(r=>!r.hidden)});
+  const spot=result.tiles.find(t=>t.id===drag.id);
+  Object.assign(marker.style,{left:spot.x+'px',top:spot.y+'px',width:spot.width+'px',height:spot.height+'px'});
+  marker.dataset.fits=String(result.fits);marker.hidden=false;
+ }
+ function endDrag(){drag=null;dropAt=null;marker.hidden=true;root.classList.remove('dw-moving')}
  function button(parent,name,fn){
   const b=document.createElement('button');b.type='button';b.textContent=name;b.className='dashboard-link';b.onclick=fn;parent.append(b);return b;
  }
@@ -174,7 +291,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   for(const r of rows){
    const line=document.createElement('div');line.className='dw-line';line.dataset.widgetConfig=r.id;options.append(line);
    const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!r.hidden;
-   check.onchange=()=>{r.hidden=!check.checked;sync(r);place();save()};
+   check.onchange=()=>{if(!change(r,{hidden:!check.checked}))check.checked=!r.hidden};
    label.append(check,document.createTextNode(r.m.title));line.append(label);
    const group=rows.filter(x=>x.side===r.side),i=group.indexOf(r);
    function shift(name,fn,disabled){
@@ -185,14 +302,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    shift('Up',()=>move(r,r.side,group[i-1]),!i);
    shift('Down',()=>move(r,r.side,group[i+2]),i===group.length-1);
    const config=document.createElement('details');config.innerHTML='<summary>Settings</summary>';line.append(config);
-   function select(title,values,value,change){
+   function select(title,values,value,apply){
     const l=document.createElement('label'),s=document.createElement('select');
-    s.setAttribute('aria-label',title);for(const [v,t] of values)s.add(new Option(t,v));s.value=String(value);s.onchange=()=>{change(s.value);save()};
+    s.setAttribute('aria-label',title);for(const [v,t] of values)s.add(new Option(t,v));s.value=String(value);s.onchange=()=>apply(s.value,s);
     l.append(document.createTextNode(title),s);config.append(l);
    }
    if(r.id==='briefing')briefingChoices(config);
-   select('Size',dashboardSizes,r.size,v=>{r.size=v;sync(r);place()});
-   select('Refresh',dashboardIntervals,r.interval,v=>{r.interval=Number(v);refresh(r)});
+   select('Size',dashboardSizes,r.size,(v,s)=>{if(!change(r,{size:v}))s.value=r.size});
+   select('Refresh',dashboardIntervals,r.interval,v=>{r.interval=Number(v);save();refresh(r)});
    button(config,'Refresh now',()=>refresh(r));
   }
   button(options,'Restore defaults',()=>{
@@ -209,11 +326,11 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   title.className='dw-title';title.setAttribute('aria-label','Open '+r.m.title);title.title='Open '+r.m.title;
   r.body=document.createElement('p');r.body.textContent='Loading…';
   const actions=document.createElement('div');actions.className='dw-actions';
-  card.append(icon,head,r.body,actions);
+  card.append(icon,head,tileMenu(r),r.body,actions);
   card.onclick=e=>{if(!e.target.closest('button,a,input,select,textarea,label')&&!String(window.getSelection()))open(r)};
   card.draggable=true;
   card.ondragstart=e=>{drag=r;e.dataTransfer.setData('text/plain',r.id);root.classList.add('dw-moving')};
-  card.ondragend=()=>{drag=null;root.classList.remove('dw-moving')};
+  card.ondragend=endDrag;
   r.retry=button(actions,'Retry',()=>refresh(r));r.retry.hidden=true;r.retry.dataset.retry='';
   const action=button(actions,r.m.label,()=>open(r));
   if(r.id==='loulou'){
@@ -254,12 +371,13 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   r.life=window.viCore.register('dashboard.'+r.id,{open:()=>refresh(r),close:()=>stop(r),suspend:()=>stop(r),resume:()=>refresh(r),dispose:()=>stop(r)});
   sync(r);
  }
- stage.ondragover=e=>{if(drag)e.preventDefault()};
+ // Escape ends the drag without a drop.
+ stage.ondragover=e=>{if(!drag)return;e.preventDefault();mark(target(e))};
+ stage.ondragleave=e=>{if(!stage.contains(e.relatedTarget)){marker.hidden=true;dropAt=null}};
  stage.ondrop=e=>{
   if(!drag)return;e.preventDefault();
-  const vi=center.getBoundingClientRect(),side=e.clientX<vi.x+vi.width/2?'left':'right';
-  const before=rows.find(x=>x!==drag&&x.side===side&&!x.hidden&&e.clientY<x.card.getBoundingClientRect().top+x.card.offsetHeight/2);
-  move(drag,side,before);drag=null;root.classList.remove('dw-moving');
+  const r=drag,at=dropAt||target(e);endDrag();
+  move(r,at.side,at.before);
  };
  controls();
  watch();
@@ -269,7 +387,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  function outside(e){if(!options.contains(e.target)&&!toggle.contains(e.target))close()}
  function escape(e){if(e.key==='Escape'&&!options.hidden){close();toggle.focus()}}
  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
- return ()=>{dead=true;placeDashboard=null;observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
+ return ()=>{dead=true;placeDashboard=null;clearTimeout(noticeTimer);notice.remove();marker.remove();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
 }
 // The server picks one message per run; a redraw of the Dashboard carries its entrance on.
 // It welcomes the opening only: once another tab has been shown, greetingDone stays set.
@@ -323,16 +441,22 @@ function bindWidgetLibrary(){
  for(const host of document.querySelectorAll('[data-config-widget]')){
   const id=host.dataset.configWidget;
   // Each change starts from what is saved, so that one widget's settings never undo another's.
-  const update=change=>{const rows=loadDashboardRows();change(rows.find(r=>r.id===id));saveDashboardRows(rows)};
+  // False when the Dashboard has no room for the change.
+  const update=patch=>{
+   const rows=loadDashboardRows(),row=rows.find(r=>r.id===id);
+   if(refused(rows,row,patch))return false;
+   Object.assign(row,patch);saveDashboardRows(rows);return true;
+  };
   const row=loadDashboardRows().find(r=>r.id===id);
   const field=(label,values,value,key,read=String)=>{
    const l=document.createElement('label'),select=document.createElement('select');
    l.append(document.createTextNode(label+' '),select);
    for(const [v,t] of values)select.add(new Option(t,v));select.value=String(value);
-   select.onchange=()=>update(r=>r[key]=read(select.value));host.append(l);
+   let kept=select.value;
+   select.onchange=()=>{if(update({[key]:read(select.value)}))kept=select.value;else select.value=kept};host.append(l);
   };
   const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!row.hidden;
-  check.onchange=()=>update(r=>r.hidden=!check.checked);l.append(check,document.createTextNode(' Show on Dashboard'));host.append(l);
+  check.onchange=()=>{if(!update({hidden:!check.checked}))check.checked=false};l.append(check,document.createTextNode(' Show on Dashboard'));host.append(l);
   if(id==='briefing')briefingChoices(host);
   field('Size',dashboardSizes,row.size,'size');
   field('Position',[['left','Left'],['right','Right'],['below','Under Vi']],row.side,'side');
