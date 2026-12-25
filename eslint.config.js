@@ -40,7 +40,7 @@ export default [
     languageOptions: {
       globals: {
         ...shared("$ api toast state viFx iconSvg iconButton iconButtonLabel widgetActionIcon viBadge confirmAction copyMessage"),
-        ...shared("serviceUI workspacePanelStack createChat refreshModels renderMessages loadChats activeProject historyTab"),
+        ...shared("serviceUI workspacePanelStack createChat refreshModels shownModels renderMessages loadChats activeProject historyTab"),
         ...shared("talkMode endTalk stopAssistantAudio voiceRequests voiceDecision watchSpeechEnd"),
         ...shared("paintColor viTypedCommand studioShortcut viShortcut reviewStudioCommand"),
         noteGuard: "readonly", quickFolder: "writable"

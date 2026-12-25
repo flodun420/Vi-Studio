@@ -228,8 +228,15 @@ function campaignDate(c){
 }
 const latest=()=>activeCampaigns().slice().sort((a,b)=>campaignDate(b)-campaignDate(a))[0];
 function campaignDateLabel(c){const t=campaignDate(c);return t?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(t):'Date not recorded'}
-const gmPrefs={provider:['auto','ollama','gemini'],language:['English','Français'],speech:['manual','off']};
+const gmPrefs={provider:['auto','ollama','gemini','claude'],language:['English','Français'],speech:['manual','off']};
 function gmPreference(key){try{const v=localStorage.getItem('vi.gm.default.'+key);if(gmPrefs[key].includes(v))return v}catch{}return gmPrefs[key][0]}
+const narratorList=[['auto','Auto · Cloud → Local'],['ollama','Local · Ollama'],['gemini','Cloud · Open WebUI'],['claude','Cloud · Claude API']];
+// Every cloud narrator is agreed to by name. Auto may use Claude Haiku, never a dearer Claude model.
+function cloudConsent(provider,what='your campaign context'){
+ if(provider==='claude')return gmConfirm('Claude API','Send '+what+' to Anthropic? Each scene is billed to your Anthropic account. If a safety check declines a scene, Anthropic may retry it on another Claude model.');
+ if(provider==='auto'&&gmAutoOrder()!=='local-only')return gmConfirm('Cloud access','Allow '+what+' to be sent to Claude Haiku, billed to your Anthropic account when a key is saved, and to cloud providers via Open WebUI? Provider charges may apply.');
+ return provider!=='gemini'||gmConfirm('Cloud access','Allow '+what+' to be sent to configured cloud providers via Open WebUI? Provider charges may apply.');
+}
 const newGMAnswers=()=>({language:gmPreference('language'),provider:gmPreference('provider')});
 function gmIcon(name){
  const paths={export:'M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5',import:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',settings:'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6',add:'M12 4v16M4 12h16',folder:'M3 7h7l2 3h9v10H3z',file:'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6',book:'M12 6Q7 3 3 5v15q4-2 9 1 5-3 9-1V5q-4-2-9 1v15',right:'m10 5 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',listen:'M3 10v4h4l5 4V6l-5 4H3zm13-1a5 5 0 0 1 0 6m2-8a8 8 0 0 1 0 10',stop:'M6 6h12v12H6z'};
@@ -269,11 +276,12 @@ function launchBar(){
  '<label>Setting<select data-quick="world">'+opt(choices,quick.world)+'</select></label>'+
  '<div class="gm-row gm-launch-pair"><label>Tone<select data-quick="tone">'+opt(tones,quick.tone)+'</select></label>'+
  '<label>Length<select data-quick="duration">'+opt(durations,quick.duration)+'</select></label></div>'+
- '<label>Default narrator<select data-gm-default="provider">'+opt([['auto','Auto'],['ollama','Local · Ollama'],['gemini','Cloud · Open WebUI']],gmPreference('provider'))+'</select></label>'+
+ '<label>Default narrator<select data-gm-default="provider">'+opt(narratorList,gmPreference('provider'))+'</select></label>'+
  '<label>Default language<select data-gm-default="language">'+opt(gmPrefs.language.map(v=>[v,v]),gmPreference('language'))+'</select></label>'+
  gmProfilePicker(false)+'<label>Auto routing<select data-gm-routing>'+opt([['cloud','Cloud first'],['local','Local first'],['local-only','Local only']],gmAutoOrder())+'</select></label>'+
  '<label>Narration audio<select data-gm-default="speech">'+opt([['manual','Read aloud on demand'],['off','Disabled']],gmPreference('speech'))+'</select></label>'+
  '<small class="gm-muted">Narrator and language defaults apply to new games. Profile, routing and audio are global. Choose the model and rules in your campaign.</small>'+
+ '<h4>Star Wars · Old Republic</h4><div class="gm-row"><button class="gm-btn" data-act="contexts-open">Starting situations</button><button class="gm-btn" data-act="exam-open">Test narrators</button></div>'+
  '</section>';
 }
 const eras=[
@@ -282,16 +290,24 @@ const eras=[
  ['Galactic Empire','Star Destroyers loom over occupied worlds. A forged pass, a quiet act of defiance or a single betrayal can decide the fate of a rebel cell.'],
  ['New Republic','The Empire has fallen, but its warlords still control distant systems. On the frontier, fragile alliances hold a new government together.']
 ];
+// Species told by the three Old Republic dossiers. Each period adds one of its own.
+const oldSpecies=['Human',"Twi'lek",'Cathar','Zabrak','Rodian','Duros','Ithorian','Arkanian','Snivvian','Wookiee','Droid'];
 const periods=[
- {name:'Mandalorian Wars',dates:'3976–3960 BBY',context:"The Mandalorian Neo-Crusaders, led by Mandalore the Ultimate, sweep across the Outer Rim. The Republic is overwhelmed, yet the Jedi Council refuses to intervene, fearing the Dark Side's influence.",
+ {name:'Mandalorian Wars',dates:'3976–3960 BBY',dossier:'starwars-mandalorian-wars',species:[...oldSpecies,'Taung'],
+ agent:{name:'Information Broker',summary:'Buy, verify and sell what others hide.'},
+ context:"The Mandalorian Neo-Crusaders, led by Mandalore the Ultimate, sweep across the Outer Rim. The Republic is overwhelmed, and the Jedi Council holds back, fearing the Dark Side's influence.",
  atmosphere:"Total, brutal, and desperate warfare. A deep moral rift divides the Jedi loyal to the Council (urging caution) from the Revanchists, led by Revan and Malak, who shatter dogma to save the galaxy."},
- {name:"Revan's Empire",dates:'3959–3956 BBY',context:"One year after the Mandalorian defeat, Revan and Malak return from the Unknown Regions… as Sith Lords. Using the Star Forge, an ancient super-factory, they raise a massive fleet and turn a large portion of Republic veterans against their own government.",
+ {name:"Revan's Empire",dates:'3959–3956 BBY',dossier:'starwars-revans-empire',species:[...oldSpecies,'Taung'],
+ agent:{name:'Double Agent',summary:'Live under a name both sides trust, and choose who hears the truth.'},
+ context:"One year after the Mandalorian defeat, Revan and Malak return from the Unknown Regions… as Sith Lords. They bring a massive fleet and turn a large portion of Republic veterans against their own government.",
  atmosphere:"An exhausted galaxy, barely recovered from one war, plunged straight back into chaos. The enemy is no longer a foreign invader, but former allies, friends, and Jedi protectors. It is an era of paranoia, betrayal, and colossal naval battles."},
- {name:'Galactic Cold War',dates:'3653–3642 BBY',context:"Three hundred years after Revan, the true Sith Empire—hidden for centuries under Emperor Vitiate—strikes the Republic and sacks Coruscant. A fragile truce (the Treaty of Coruscant) freezes the frontlines, splitting the galaxy between two superpowers.",
+ {name:'Galactic Cold War',dates:'3653–3642 BBY',dossier:'starwars-galactic-cold-war',species:[...oldSpecies,'Chiss'],
+ context:"Three hundred years after Revan, a Sith Empire hidden for centuries strikes the Republic and sacks Coruscant. A fragile truce (the Treaty of Coruscant) freezes the frontlines, splitting the galaxy between two superpowers.",
  atmosphere:"More politicized, peace is a facade: spies, smugglers, bounty hunters, and rogue factions thrive in the gray zones, while the Jedi and Sith Academies rebuild full armies."}
 ];
 periods.push(...[{"era": 1, "name": "The High Republic", "dates": "c. 382–228 BBY", "classes": ["nihil_marauder", "jedi", "hunter", "republic_pathfinder", "bounty_hunter", "smuggler"], "context": "Republic Pathfinders chart hyperspace lanes alongside the Jedi. In the later frontier years, the Nihil turn those routes into weapons. For the main Nihil conflict, start around 232–228 BBY.", "atmosphere": "A beacon comes online and a hundred worlds feel closer. Then the first distress call reaches it."}, {"era": 1, "name": "The Galactic Crisis", "dates": "24–22 BBY", "classes": ["dark_jedi", "jedi", "separatist_agent", "republic_agent", "thief", "mechanic", "bounty_hunter", "smuggler"], "context": "Count Dooku rallies systems to leave the Republic. As the Senate debates an army, the Jedi shuttle between failing negotiations, unaware of the Sith design behind the crisis.", "atmosphere": "In the Senate corridors, a missing witness can cost a sector its peace. Every delegation has a price and someone is keeping receipts."}, {"era": 1, "name": "The Clone Wars", "dates": "22–19 BBY", "classes": ["dark_jedi", "jedi", "separatist_agent", "clone_trooper", "thief", "mechanic", "bounty_hunter", "smuggler"], "context": "After Geonosis, Jedi generals lead clone troops against Separatist droid armies. Neutral systems face pressure from both sides as emergency powers reshape the Republic.", "atmosphere": "Gunships skim the rooftops. The clones know each other by name, and every order to hold the line costs someone a friend."}, {"era": 2, "name": "The Imperial Consolidation", "dates": "19–5 BBY", "classes": ["inquisitor", "jedi_survivor", "isb_agent", "partisan_fighter", "thief", "mechanic", "bounty_hunter", "smuggler"], "context": "Order 66 has scattered the surviving Jedi. The Empire phases out clone units, hunts Separatist holdouts and brings independent worlds under military rule.", "atmosphere": "Old uniforms disappear overnight. A chain code, an overheard name or a familiar lightsaber hilt can bring the authorities to your door."}, {"era": 2, "name": "The Age of Rebellion", "dates": "5–0 BBY", "classes": ["inquisitor", "force_sensitive", "isb_agent", "rebel_spy", "thief", "mechanic", "bounty_hunter", "smuggler"], "context": "Isolated resistance cells begin to coordinate. As the Rebel Alliance takes shape, evidence of a secret Imperial weapons project surfaces piece by piece.", "atmosphere": "A stolen manifest changes hands in a crowded market. Somewhere above, a fleet is waiting for one coded signal."}, {"era": 2, "name": "The Galactic Civil War", "dates": "0–5 ABY", "classes": ["inquisitor", "force_sensitive", "isb_agent", "rebel_fighter", "thief", "mechanic", "bounty_hunter", "smuggler"], "context": "Yavin proves the Empire can bleed. The Alliance fights to keep its bases hidden until Endor fractures Imperial command in 4 ABY. The war reaches Jakku a year later. Treat an Inquisitor as a rare surviving operative.", "atmosphere": "Hope travels faster than the fleet. Every liberated port risks retaliation, and every evacuation is a race against the next blockade."}, {"era": 3, "name": "The Imperial Remnant", "dates": "5–9 ABY", "classes": ["dark_cultist", "jedi_apprentice", "death_trooper", "ranger", "thief", "mandalorian", "bounty_hunter", "smuggler"], "context": "After Jakku and the Galactic Concordance, Imperial commanders carve out hidden strongholds. The New Republic pursues fugitives while local governors quietly bargain with them.", "atmosphere": "A peace treaty hangs in the customs office. Outside, the same soldiers collect the toll beneath a different flag."}, {"era": 3, "name": "The Outer Rim Frontier", "dates": "9–12 ABY", "classes": ["dark_cultist", "jedi_apprentice", "death_trooper", "ranger", "thief", "mandalorian", "bounty_hunter", "smuggler"], "context": "New Republic patrols cover vast distances with too few ships. Syndicates, Mandalorian clans and independent settlements negotiate their own uneasy borders.", "atmosphere": "A lonely landing pad, a cantina full of witnesses and a bounty nobody wants to claim. Your reputation usually arrives first."}, {"era": 3, "name": "The First Order", "dates": "c. 28–34 ABY", "classes": ["trooper", "jedi", "spy", "ranger", "thief", "mechanic", "bounty_hunter", "smuggler"], "context": "As the Senate divides, the First Order emerges from the Unknown Regions. Leia builds the Resistance to investigate its growing military reach. A Jedi after the destruction of Luke’s temple must be an isolated survivor or independent student.", "atmosphere": "Cargo records vanish and border posts fall silent. In the capital, diplomats still insist the peace will hold."}]);
-const availablePeriods=f=>periods.filter(p=>eras[p.era||0]===f.era);
+// Compare names: a hosted game keeps a copy of the era, not the same object.
+const availablePeriods=f=>f.setting||f.system?[]:periods.filter(p=>eras[p.era||0][0]===f.era?.[0]);
 const pathsByWorld={
  middle:[
  ['The Fall of Arthedain','T.A. 1974–1975','The Witch-king has taken Fornost. Refugees flee across the ice while Lindon waits for sails from Gondor. A winter journey through a kingdom losing its roads, its records and its king.','west'],
@@ -481,26 +497,32 @@ function editorView(){
  <section class="gm-card gm-form"><h3>Rules & pacing</h3>
  <div class="gm-row">${select('system','Dice',Object.entries(narrativeModes).map(([id,v])=>[id,v[0]]))}${select('level','Default difficulty',Object.entries(systems[x.system].dc).map(([k,v])=>[k,dcLabel(k)+' · '+v]))}${select('cost','HP lost on failure',[0,1,2,3].map(n=>[n,String(n)]))}</div>
  <small>${systems[x.system].rules} The HP cost applies to player story checks only.</small>
- <div class="gm-row">${select('tone','Tone',tones)}${select('duration','Length',durations)}</div>${field('rules')}${atlasField(x)}</section>
+ <div class="gm-row">${select('tone','Tone',tones)}${select('duration','Length',durations)}</div>${field('rules')}<label>Starting situations · one per line<textarea data-template="contexts" maxlength="12000" rows="4" placeholder="One is drawn for each new game. Optional.">${esc(x.contexts||'')}</textarea></label>${atlasField(x)}</section>
  <section class="gm-card gm-form"><h3>Playable classes</h3>${x.roles.map(role).join('')}<button class="gm-btn" data-act="add-job"${disabled(x.roles.length>=20)}>+ Add class</button></section></div>
  <div class="gm-setting-actions">${msg()}<div class="gm-row"><button class="gm-btn" data-act="try-setting">Play once</button><button class="gm-btn primary" data-act="save-setting">${x.id?'Save changes':'Save setting'}</button><small>Saved settings appear on this device. Existing sessions keep their own rules.</small></div></div>`;
 }
 function validSetting(x){
  const r=systems.free20;
  return x&&Object.hasOwn(narrativeModes,x.system)&&Object.hasOwn(PACK.dc,x.level)&&['0','1','2','3'].includes(x.cost)&&tones.some(a=>a[0]===x.tone)&&durations.some(a=>a[0]===x.duration)&&
- Object.entries(templateFields).every(([k,[,max]])=>typeof x[k]==='string'&&x[k].length<=max)&&x.name.trim()&&x.description.trim()&&Array.isArray(x.roles)&&x.roles.length>0&&x.roles.length<=20&&
+ Object.entries(templateFields).every(([k,[,max]])=>typeof x[k]==='string'&&x[k].length<=max)&&(x.contexts===undefined||typeof x.contexts==='string'&&x.contexts.length<=12000)&&x.name.trim()&&x.description.trim()&&Array.isArray(x.roles)&&x.roles.length>0&&x.roles.length<=20&&
  x.roles.every(a=>a&&typeof a.name==='string'&&a.name.trim()&&a.name.length<=45&&typeof a.description==='string'&&a.description.length<=320&&typeof a.gear==='string'&&a.gear.length<=240&&r.names.includes(a.focus)&&r.skills.some(s=>s.id===a.skill))&&new Set(x.roles.map(a=>a.name.trim().toLowerCase())).size===x.roles.length;
 }
+let lastSituation='';
 const entries=t=>t.split(',').map(x=>x.trim()).filter(Boolean);
 function startSetting(x){
- const setting=cloneData(x);
+ const setting=cloneData(x),lines=(setting.contexts||'').split('\n').map(t=>t.trim()).filter(Boolean);
+ // One starting situation per game, never the same twice in a row.
+ if(lines.length){
+  const fresh=lines.filter(t=>t!==lastSituation),pick=(fresh.length?fresh:lines)[Math.floor(Math.random()*(fresh.length||lines.length))];
+  lastSituation=pick;setting.opening=[setting.opening,pick].filter(Boolean).join(' ');
+ }
  ui.hero={world:'custom',setting,system:x.system,name:'',arch:'job0',era:[x.name,x.period||'Custom adventure',x.description],species:entries(x.origins)[0]||'Human',answers:{...newGMAnswers(),period:x.period||'Custom adventure',tone:setting.tone||quick.tone,duration:setting.duration||quick.duration}};
  ui.view='new';ui.express=false;render();
 }
 function jobList(f){
  return f.setting.roles.map((job,i)=>({id:'job'+i,name:job.name,summary:job.description||'Training · '+job.skill,primary:systems.free20.names.indexOf(job.focus),gear:entries(job.gear).map(x=>'custom:'+x),skill_ranks:{[job.skill]:2}}));
 }
-const selectedRole=f=>f.setting&&f.arch!=='custom'?jobList(f).find(a=>a.id===f.arch):arch(f.arch);
+const selectedRole=f=>f.setting&&f.arch!=='custom'?jobList(f).find(a=>a.id===f.arch):periodClass(f,arch(f.arch));
 function settingAction(a,id){
  const found=settingsList().find(x=>x.id===id);
  if(a==='use-setting'&&found)return startSetting(found);
@@ -533,8 +555,9 @@ function origins(f){
  return ({west:['Dúnadan of Arthedain','Elf of Lindon','Dwarf of the Blue Mountains','Hobbit of the Shire','Man of Gondor'],
  wild:['Barding','Beorning','Woodman','Dwarf of Erebor','Elf of Mirkwood','Hobbit of the Shire'],
  ring:['Dúnadan of the North','Man of Gondor','Rider of Rohan','Elf of Lórien','Hobbit of the Shire','Dwarf of Erebor'],
- br:['Human','Nexus-9 Replicant','Nexus-8 Replicant (fugitive)'],nc:['Nomad','Streetkid','Corpo']})[f.era?.[3]]||speciesList;
+ br:['Human','Nexus-9 Replicant','Nexus-8 Replicant (fugitive)'],nc:['Nomad','Streetkid','Corpo']})[f.era?.[3]]||periodFor(f)?.species||speciesList;
 }
+function fitSpecies(f){if(!origins(f).includes(f.species))f.species='Human'}
 function realmStats(sh,editing,left){
  const r=systems[sh.system];
  return (isDn(sh.system)?'<p>Level 1 · AC '+effectiveAC(sh)+(sh.thac0?' · THAC0 20':sh.system==='dd35'?' · BAB '+fmt(sh.bab):' · Proficiency +2')+'</p>':'')+'<div class="sw-stats">'+r.names.map(id=>{
@@ -596,19 +619,24 @@ function adventureBrief(f){
    '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn primary" data-act="role-player">Play as player</button></article>'+
    '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn primary" data-act="role-gm">Run the game</button></article></div>';
  const host=f.answers.role==='gm';
- const selectors=prompts.map(([id,label,options])=>{
+ const select=(label,id,values,current)=>'<label>'+label+'<select data-brief="'+id+'">'+opt(values,current)+'</select></label>';
+ const ask=(...ids)=>ids.map(wanted=>{
+   const [id,label,options]=prompts.find(row=>row[0]===wanted);
    const values=id==='language'?options:[host?'Let player decide':'Let GM decide',...options];
-   const current=values.includes(f.answers[id])?f.answers[id]:values[0];
-   return '<label>'+label+'<select data-brief="'+id+'">'+opt(values.map(v=>[v,v]),current)+'</select></label>';
+   return select(label,id,values.map(v=>[v,v]),values.includes(f.answers[id])?f.answers[id]:values[0]);
  }).join('');
+ const area=(label,id,max,rows,placeholder)=>'<label class="sw-wide">'+label+'<textarea data-brief="'+id+'" maxlength="'+max+'" rows="'+rows+'" placeholder="'+placeholder+'">'+esc(f.answers[id]||'')+'</textarea></label>';
+ const block=(title,fields)=>'<div class="sw-block" role="group" aria-label="'+title+'"><h4>'+title+'</h4><div class="sw-fields">'+fields+'</div></div>';
+ // A drawn start decides where and how a dossier game opens.
+ const drawn=!host&&!f.system&&periodFor(f)?.dossier;
  return top+'<section class="gm-card sw-brief"><div class="gm-top"><h3>'+(host?'Game Master setup':'Player setup')+'</h3><button class="gm-btn" data-act="role-back">Change role</button></div>'+
- (host?'<label>Number of AI players<select data-brief="partySize">'+opt([1,2,3,4].map(n=>[String(n),String(n)]),f.answers.partySize||'1')+'</select></label>'+
- '<label>Player characters<textarea data-brief="partyDescription" maxlength="1600" rows="4" placeholder="Describe the party, or leave blank for the players to decide.">'+esc(f.answers.partyDescription||'')+'</textarea></label>':'')+
- (f.system?'<div class="gm-period"><b>'+esc(f.era[1])+'</b><p>'+esc(f.era[2])+'</p><p>'+systems[f.system].rules+'</p></div>':periodPicker(f))+
- '<div class="gm-row"><label>Story tone<select data-brief="tone">'+opt(tones,f.answers.tone||quick.tone)+'</select></label><label>Campaign length<select data-brief="duration">'+opt(durations,f.answers.duration||quick.duration)+'</select></label></div>'+selectors+
- '<label>'+(host?'Adventure premise':'What do you want, and why?')+'<textarea rows="3" maxlength="400" data-brief="motivation" placeholder="Optional">'+esc(f.answers.motivation||'')+'</textarea></label>'+
- '<label>'+(host?'World notes for the players':'Anything else the GM should know?')+'<textarea rows="3" maxlength="400" data-brief="background" placeholder="Optional">'+esc(f.answers.background||'')+'</textarea></label>'+
- '<label>'+(host?'AI players':'Game Master')+'<select data-brief="provider">'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Open WebUI'],['ollama','Local · Ollama']],f.answers.provider)+'</select></label>'+
+ block('The story',(f.system?'<div class="gm-period"><b>'+esc(f.era[1])+'</b><p>'+esc(f.era[2])+'</p><p>'+systems[f.system].rules+'</p></div>':periodPicker(f))+
+  select('Story tone','tone',tones,f.answers.tone||quick.tone)+select('Campaign length','duration',durations,f.answers.duration||quick.duration)+
+  ask('focus',...(drawn?[]:['setting','pace']))+(host?area('Adventure premise','motivation',400,3,'Optional'):''))+
+ block('Your place in it',(host?select('Number of AI players','partySize',[1,2,3,4].map(n=>[String(n),String(n)]),f.answers.partySize||'1')+
+  area('Player characters','partyDescription',1600,4,'Describe the party, or leave blank for the players to decide.'):'')+
+  ask('ties','company')+area(host?'World notes for the players':'Anything the GM should know?','background',400,3,'Optional'))+
+ block('Game Master',select(host?'AI players':'Narrator','provider',narratorList,f.answers.provider)+ask('language'))+
  '<button class="gm-btn primary" data-act="'+(host?'host-start':'hero')+'">'+(host?'Open GM session':'Create character →')+'</button></section>';
 }
 async function startOpening(c){
@@ -702,7 +730,7 @@ function draftView(){
  const content=q?
  '<p class="gm-muted">Everything is optional. Leave a field blank for the narrator to decide.</p>'+
  inputFor('context','Context',1600,true,'Where and when does the story begin?')+inputFor('atmosphere','Atmosphere',500,true,'Quiet suspense, absurd comedy, slow-burn horror…')+inputFor('party','Character or group',1200,true,'Who are you playing? What do they want?')+
- '<div class="gm-row">'+pickFor('language','Language',[['English','English'],['Français','Français']])+pickFor('provider','Narrator',[['auto','Auto · Cloud → Local'],['ollama','Local · Ollama'],['gemini','Cloud · Open WebUI']])+'</div><small>One shared sheet · d20 · no setting saved</small>':
+ '<div class="gm-row">'+pickFor('language','Language',[['English','English'],['Français','Français']])+pickFor('provider','Narrator',narratorList)+'</div><small>One shared sheet · d20 · no setting saved</small>':
  inputFor('name',stockMode?'Setting name':'Campaign title',100)+
  (stockMode?inputFor('description','World & atmosphere',1600,true)+inputFor('opening','Opening instructions',600,true):
  inputFor('character','Character or group name',60)+inputFor('bio','Biography',1200,true)+(ui.view==='runEdit'?pickFor('gender','Gender',genders)+
@@ -713,7 +741,7 @@ function draftView(){
  return `<div class="gm-top">${libraryButton(q?'full-form':'home','',q?'← Add setting':'← Campaigns')}<h2>${q?'Quick setting':stockMode?'Edit setting':'Edit campaign'}</h2></div><section class="gm-form gm-card gm-draft">${content}${msg()}<div class="gm-row"><button class="gm-btn primary" data-act="commit-draft">${q?'Start adventure':'Save changes'}</button>${q?libraryButton('expand-quick','','Continue in full editor'):''}</div></section>`
 }
 function quickGame(x){
- if(['gemini','auto'].includes(x.provider)&&!gmConfirm('Cloud access','Allow campaign context to be sent to configured cloud providers? Provider charges may apply.'))return;
+ if(!cloudConsent(x.provider))return;
  const t=ui.template;
  const profile={language:x.language,provider:x.provider,instant:true,party:x.party.trim(),atmosphere:x.atmosphere.trim(),context:x.context.trim()};
  const title=x.context.trim().split('\n')[0].slice(0,64)||'Quick adventure '+(S.campaigns.length+1);
@@ -774,17 +802,19 @@ const oldClasses=['bounty_hunter','smuggler','agent','mechanic','thief','republi
 const speciesList=['Aqualish','Bith','Chiss','Droid','Ewok','Geonosian','Gungan','Human','Hutt','Jawa','Kaminoan','Mon Calamari','Rodian',"Twi'lek",'Wookiee','Zabrak'];
 const genders=['Female','Male','Non-binary','Agender','Unspecified'];
 const prices=[0,1,2,3,4,5,6,8,10,13,16];
+// The same class can carry another name in another period.
+const periodClass=(f,a)=>a.id==='agent'?{...a,...periodFor(f)?.agent}:a;
 function classesFor(f){
  if(f.setting)return [...jobList(f),arch('custom')];
  if(isDn(f.system))return systems[f.system].classes.map(arch).filter(a=>f.system!=='ad2'||classicClasses[f.species].split(' ').includes(a.name));
  if(f.system)return [...systems[f.system].classes,'custom'].map(arch);
  const chosen=periodFor(f);if(chosen?.classes)return [...chosen.classes,'custom'].map(arch);
  const war=chosen===periods[0];
- return [...oldClasses.map(id=>war && id==='sith'?'mandalorian':id),'custom'].map(arch);
+ return [...oldClasses.map(id=>war && id==='sith'?'mandalorian':id),'custom'].map(id=>periodClass(f,arch(id)));
 }
 function classOf(sh){if(sh.job)return {name:sh.job.name,trait:{name:'Specialty',text:sh.job.text}};
  const ar=arch(sh.arch);
- if(sh.arch!=='custom'||!sh.customClass)return ar;
+ if(sh.arch!=='custom'||!sh.customClass)return sh.className?{...ar,name:sh.className}:ar;
  return {...ar,name:sh.customClass.name,trait:{...ar.trait,text:sh.customClass.description}};
 }
 function customFields(f){
@@ -828,6 +858,7 @@ function heroSheet(f){if(isDn(f.system))return diceSheet(f);if(f.system)return r
  const scores={...allocation(f)};
  const mods=Object.fromEntries(A.map(({id})=>[id,Math.floor(((scores[id]??10)-10)/2)]));
  return {...newSheet(f.name.trim(),f.arch,mods),species:f.species,gender:f.gender,scores,
+   ...(f.arch==='agent'&&periodFor(f)?.agent?{className:periodFor(f).agent.name}:{}),
    ...(f.arch==='custom'?{customClass:{name:(f.customName||'').trim(),description:(f.customDescription||'').trim()}}:{})};
 }
 function identityFields(f){
@@ -862,6 +893,7 @@ function creation(){
  <label>Name<input maxlength="60" data-hero value="${esc(f.name)}"></label>
  ${identityFields(f)}
  <label>Biography (optional)<textarea data-bio maxlength="1200" rows="5" placeholder="What brought you here? The GM will use this in your opening scene.">${esc(f.bio)}</textarea></label>
+ ${f.answers.role==='gm'?'':`<label>What do you want, and why?<textarea data-brief="motivation" maxlength="400" rows="3" placeholder="Optional">${esc(f.answers.motivation||'')}</textarea></label>`}
  </section><section class="gm-card"><h3>Class</h3>
  <div class="gm-classes" role="group" aria-label="Class">${classesFor(f).map(a=>
    `<button type="button" class="gm-btn" data-role="${a.id}" data-act="class" data-id="${a.id}" aria-pressed="${f.arch===a.id}">${a.id==='bounty_hunter'?'Bounty Hunter':esc(a.name)}</button>`).join('')}</div>
@@ -871,7 +903,7 @@ function creation(){
  <section class="gm-card"><h3>${esc(periodFor(f)?.dates || f.era[1])}</h3><p>${esc(periodFor(f)?.context || f.era[2] || f.era[1])}</p><h3>Training</h3>${f.system?'<p class="gm-muted">Vitality '+sh.hpMax+' · '+systems[f.system].pressure+' 0 · '+sh.credits+' '+esc(f.setting?.money||systems[f.system].money)+'</p>':''}
  ${(systems[f.system]?.skills||SK).filter(s=>sh.skills[s.id]).map(s=>'<p>'+esc(s.name)+' '+fmt(mod(sh,s.id))+'</p>').join('')}
  <h3>Equipment</h3><p>${sh.inv.map(i=>esc(item(i.id).name)).join(' · ')}</p>
- <button class="gm-btn primary" data-act="begin" ${f.loading?'disabled':''}>Start game</button></section></div>`;
+ <div class="gm-row"><button class="gm-btn primary" data-act="begin" ${f.loading?'disabled':''}>${periodFor(f)?.dossier?'Your start →':'Start game'}</button>${periodFor(f)?.dossier?`<button class="gm-btn" data-act="begin-blind" ${f.loading?'disabled':''}>Start without looking</button>`:''}</div></section></div>`;
 }
 async function readPortrait(file, target=ui.hero){
  const f=target;
@@ -906,8 +938,185 @@ const openingChoices={
   mystery:['Read the ticket','Follow the witness','Check where the ticket was issued','Ask who is watching'],
   horror:['Knock back','Check the attic access','Compare the original plans','Step outside and look up']
 };
+const dossierOf=setup=>setup.world==='starwars'&&setup.era?.[0]===eras[0][0]?periods.find(p=>p.name===setup.profile?.period)?.dossier:'';
+// "Your start": the server draws from the period, the player decides line by line.
+const startLines=[['mood','How it begins'],['world','Starting world'],['class','Your story'],['species','In the background'],['memory','A memory'],['story','Story type']];
+const startHero=(setup,sheet)=>({species:sheet.species,class:classOf(sheet).name,bio:sheet.bio||'',
+ ...Object.fromEntries(['focus','ties','company'].map(k=>[k,setup.profile?.[k]]).filter(([,v])=>v&&!v.startsWith('Let '))),
+ instructions:[setup.guide?.rules,setup.guide?.opening,setup.profile?.background,setup.profile?.motivation].filter(Boolean).join('\n').slice(0,3000)});
+const askStart=(d,extra={})=>api('/api/game-master',{method:'POST',body:JSON.stringify({op:'start',dossier:d.dossier,hero:startHero(d.setup,d.sheet),
+ log:S.startLog||[],contexts:S.contexts?.[d.dossier],...extra})}).then(r=>extra.list?r.options:r.start);
+async function drawStart(d,lines){
+ if(d.loading)return;
+ d.loading=true;ui.msg=null;render();
+ try{
+  if(!lines)d.start=await askStart(d);
+  else for(const line of lines)d.start=await askStart(d,{start:d.start,change:line});
+ }catch(e){gmLog('Your start · Draw failed');ui.msg={bad:1,t:e.message+' You can still start the game.'}}
+ finally{d.loading=false;render()}
+}
+// Read every choice of one line, then take one. What the player picks is kept.
+async function listStart(d,line,pick){
+ if(d.list?.line===line&&!pick){d.list=null;return render()}
+ d.loading=true;ui.msg=null;render();
+ try{
+  if(pick){d.start=await askStart(d,{start:d.start,change:line,pick});d.list=null;d.kept=[...new Set([...d.kept,line])]}
+  else d.list={line,rows:await askStart(d,{list:line})};
+ }catch(e){gmLog('Your start · Choices failed');ui.msg={bad:1,t:e.message}}
+ finally{d.loading=false;render()}
+}
+function openStart(setup,sheet,blind,extra={}){
+ const d=ui.start={dossier:dossierOf(setup),setup,sheet,kept:[],removed:[],...extra};
+ if(!blind){ui.view='start';return drawStart(d)}
+ return drawStart(d).then(()=>launchStart(d));
+}
+function launchStart(d){
+ if(d.loading||ui.start!==d)return;
+ let setup=d.setup;
+ if(d.start){
+  const start=Object.fromEntries(Object.entries(d.start).filter(([k,v])=>v&&!d.removed.includes(k)));
+  const row={dossier:d.dossier,...Object.fromEntries(startLines.map(([id])=>[id,d.start[id]?.[id==='world'?'name':'id']])),motifs:d.start.motifs||[],names:(d.start.names||[]).map(n=>n.name)};
+  setup={...setup,start};S.startLog=[...(S.startLog||[]),row].slice(-12);
+ }
+ ui.start=null;
+ const camp=launchCampaign(setup,d.sheet);
+ render();return startOpening(camp);
+}
+function startView(){
+ const d=ui.start,busy=disabled(d.loading);
+ const text=(id,v)=>id==='world'?'<p><b>'+esc(v.name)+'</b> · '+esc(v.opening)+'</p>'+(v.from==='you'?'<small>Chosen from what you wrote.</small>':''):
+  id==='mood'?'<p><b>'+esc(v.name)+'</b> · '+esc(v.text)+'</p>':
+  id==='story'?'<p>Hidden, so it can surprise you.</p><details><summary>Show it</summary><p>'+esc(v.name)+'</p></details>':'<p>'+esc(v.text)+'</p>';
+ const rows=d.start?startLines.filter(([id])=>d.start[id]).map(([id,label])=>{
+  const v=d.start[id],gone=d.removed.includes(id),kept=d.kept.includes(id);
+  const open=d.list?.line===id&&!gone;
+  const choices=open?'<div class="gm-start-choices">'+(d.list.rows.length?d.list.rows.map(r=>'<button class="gm-btn" data-act="start-pick" data-id="'+id+'" data-pick="'+esc(r.id)+'"'+busy+'>'+(r.name?'<b>'+esc(r.name)+'</b>'+(r.text?' · ':''):'')+esc(r.text)+'</button>').join(''):'<p class="gm-muted">No other choice for this hero.</p>')+'</div>':'';
+  const button=(act,name,extra='')=>'<button class="gm-btn" data-act="'+act+'" data-id="'+id+'"'+extra+busy+'>'+name+'</button>';
+  return '<article class="gm-card gm-start-line'+(gone?' is-removed':'')+'" data-start-line="'+id+'"><div><h3>'+esc(id==='memory'?v.title:label)+'</h3>'+(gone?'<p class="gm-muted">Removed. The narrator decides.</p>':text(id,v))+'</div><div class="gm-row">'+
+   (gone?button('start-remove','Put back'):button('start-keep','Keep',' aria-pressed="'+kept+'"')+button('start-change','Change')+button('start-list',open?'Hide choices':'See all choices',' aria-expanded="'+open+'"')+button('start-remove','Remove'))+'</div>'+choices+'</article>';
+ }).join(''):d.loading?'<p class="gm-muted" role="status">Drawing your start…</p>':'';
+ return '<div class="gm-top"><button class="gm-btn" data-act="start-back"'+busy+'>← '+(d.back?'Campaign':'Character')+'</button><h2>Your start · '+esc(d.sheet.name)+'</h2></div>'+msg()+
+  '<p class="gm-muted">Your notes and your biography always come first. Keep what you like, change or remove the rest.</p>'+rows+
+  '<div class="gm-row">'+(d.start?'<button class="gm-btn" data-act="start-reroll"'+busy+'>Change everything not kept</button>':'')+'<button class="gm-btn primary" data-act="start-play"'+busy+'>Start game</button></div>';
+}
+function startAction(a,id,pick){
+ const d=ui.start;if(!d||d.loading)return;
+ const toggle=list=>list.includes(id)?list.filter(x=>x!==id):[...list,id];
+ if(a==='start-play')return launchStart(d);
+ if(a==='start-back'){ui.view=d.back||'new';ui.start=null}
+ if(a==='start-keep')d.kept=toggle(d.kept);
+ if(a==='start-remove')d.removed=toggle(d.removed);
+ if(a==='start-list'||a==='start-pick')return listStart(d,id,pick);
+ if(a==='start-change')return drawStart(d,[id]);
+ if(a==='start-reroll')return drawStart(d,startLines.map(([k])=>k).filter(k=>d.start[k]&&!d.kept.includes(k)&&!d.removed.includes(k)));
+ render();
+}
+const nextPeriod={'starwars-mandalorian-wars':"Revan's Empire"};
+const canCarry=c=>dossierGame(c)&&nextPeriod[c.setup.dossier]&&gameState(c).time?.done?.some(e=>e.id==='malachor');
+// The war is over. The same hero, one year later, in a campaign of their own.
+function carryHero(c){
+ if(!canCarry(c)||ui.playing||ui.busy)return;
+ const sheet=cloneData(c.sheet),{start,dossier,...setup}=cloneData(c.setup);
+ const past=(c.chapters||[]).map(x=>x.text).join(' ').slice(-900)||memoryOf(c).facts.slice(-6).map(f=>f.text).join(' · ').slice(0,600);
+ sheet.bio=[sheet.bio,past&&'One year ago, in the Mandalorian Wars: '+past].filter(Boolean).join('\n\n').slice(0,2400);
+ sheet.hp=sheet.hpMax;
+ gmLog('Hero · Continues after '+dossier+' · '+(start?.world?.name||''),false);
+ return openStart({...setup,profile:{...setup.profile,period:nextPeriod[dossier]}},sheet,false,{back:'play'});
+}
+
+const verdicts=[['right','Right'],['partial','Partly right'],['wrong','Wrong']];
+const periodName=dossier=>periods.find(p=>p.dossier===dossier)?.name||dossier;
+async function examModels(x){
+ x.models=null;x.model='';render();
+ try{x.models=gmRankModels(gmShown((await sceneRequest({op:'models',provider:x.provider})).models),x.provider);x.model=x.models[0]||''}
+ catch(e){x.models=[];ui.msg={bad:1,t:e.message}}
+ if(ui.exam===x)render();
+}
+async function runExam(){
+ const x=ui.exam;if(!x?.model||x.running)return;
+ if(!cloudConsent(x.provider,'40 short exam requests'))return;
+ x.running=true;x.stop=false;x.rows=[];ui.msg=null;render();
+ try{
+  for(let n=1;n&&!x.stop;){
+   const row=await sceneRequest({op:'exam',provider:x.provider,model:x.model,dossier:x.dossier,withPeriod:x.withPeriod,n});
+   x.rows.push(row);n=row.next;if(ui.exam===x)render();
+   if(!n){
+    const count=v=>x.rows.filter(r=>r.verdict===v).length;
+    commitLibrary({exams:[...(S.exams||[]),{t:Date.now(),dossier:x.dossier,provider:x.provider,model:x.model,withPeriod:x.withPeriod,total:row.total,cost:x.rows.reduce((sum,r)=>sum+(r.cost||0),0),...Object.fromEntries(verdicts.map(([v])=>[v,count(v)]))}].slice(-24)});
+   }
+  }
+ }catch(e){ui.msg={bad:1,t:e.message}}
+ x.running=false;if(ui.exam===x)render();
+}
+function examView(){
+ const x=ui.exam,off=disabled(x.running),old=periods.filter(p=>p.dossier);
+ return '<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>Test narrators</h2></div>'+msg()+
+ '<section class="gm-card gm-form"><p class="gm-muted">Twenty questions about a period. The narrator answers, then grades each answer against the expected one. A word from another era always counts as wrong.</p>'+
+ '<div class="gm-row"><label>Period<select data-exam="dossier"'+off+'>'+opt(old.map(p=>[p.dossier,p.name]),x.dossier)+'</select></label>'+
+ '<label>Narrator<select data-exam="provider"'+off+'>'+opt(narratorList.filter(([id])=>id!=='auto'),x.provider)+'</select></label>'+
+ '<label>Model<select data-exam="model"'+off+'>'+opt(x.models?.length?x.models.map(m=>[m,m]):[['',x.models?'No model found':'Loading…']],x.model)+'</select></label></div>'+
+ '<label class="gm-inline"><input type="checkbox" data-exam="withPeriod"'+(x.withPeriod?' checked':'')+off+'> Give it the period file, as in play</label>'+
+ '<div class="gm-row"><button class="gm-btn primary" data-act="exam-run"'+disabled(!x.model||x.running)+'>Start exam</button>'+(x.running?'<button class="gm-btn" data-act="exam-stop">Stop</button><span role="status">Question '+(x.rows.length+1)+' of 20</span>':'')+'</div></section>'+
+ (x.rows.length?'<section class="gm-card"><h3>'+verdicts.map(([v,name])=>name+' '+x.rows.filter(r=>r.verdict===v).length).join(' · ')+'</h3>'+x.rows.map(r=>'<article class="gm-exam-row" data-verdict="'+esc(r.verdict)+'"><b>'+esc(verdicts.find(([v])=>v===r.verdict)?.[1]||r.verdict)+'</b><div><p>'+esc(r.question)+'</p><p>'+esc(r.answer||'No answer')+'</p><details><summary>Expected answer (spoilers)</summary><p>'+esc(r.expected)+'</p><p>'+esc(r.reason)+'</p></details></div></article>').join('')+'</section>':'')+
+ ((S.exams||[]).length?'<section class="gm-card"><h3>Past exams</h3><table class="gm-exam-table"><thead><tr><th>Date</th><th>Period</th><th>Narrator</th><th>Period file</th><th>Right</th><th>Partly</th><th>Wrong</th></tr></thead><tbody>'+S.exams.slice().reverse().map(e=>'<tr><td>'+esc(new Date(e.t).toLocaleDateString('en-GB'))+'</td><td>'+esc(periodName(e.dossier))+'</td><td>'+esc(e.model)+'</td><td>'+(e.withPeriod?'Yes':'No')+'</td><td>'+e.right+'</td><td>'+e.partial+'</td><td>'+e.wrong+'</td></tr>').join('')+'</tbody></table></section>':'');
+}
+// The player's own version of a period's starting situations. The original file never changes.
+async function openContexts(dossier){
+ const x=ui.contexts={dossier,rows:null,edits:cloneData(S.contexts?.[dossier]||{})};
+ ui.view='contexts';render();
+ try{x.rows=(await api('/api/game-master',{method:'POST',body:JSON.stringify({op:'contexts',dossier})})).contexts}
+ catch(e){x.rows=[];ui.msg={bad:1,t:e.message}}
+ if(ui.contexts===x)render();
+}
+function contextRows(x){
+ const off=new Set(x.edits.off||[]);
+ return [...(x.rows||[]).map(r=>({...r,text:x.edits.text?.[r.id]??r.text,changed:x.edits.text?.[r.id]!==undefined,on:!off.has(r.id)})),...(x.edits.added||[]).map(r=>({...r,own:true,on:true}))];
+}
+function contextsView(){
+ const x=ui.contexts,rows=contextRows(x),groups=[...new Set(rows.map(r=>r.category+'|'+r.for))].sort((a,b)=>b.startsWith('class')-a.startsWith('class'));
+ const title=g=>{const [kind,name]=g.split('|');return kind==='memory'?'Memories of the last war':name+(kind==='species'?' · species':' · class')};
+ return '<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>Starting situations</h2></div>'+msg()+
+ '<section class="gm-card gm-form"><p class="gm-muted">One situation per class leads each new game, one per species stays in the background. Uncheck what you never want to draw, or rewrite it. Games already started do not change.</p>'+
+ '<div class="gm-row"><label>Period<select data-contexts-period>'+opt(periods.filter(p=>p.dossier).map(p=>[p.dossier,p.name]),x.dossier)+'</select></label><button class="gm-btn primary" data-act="contexts-save">Save changes</button><button class="gm-btn" data-act="contexts-reset">Restore the originals</button><button class="gm-btn" data-act="contexts-template">Use as a template</button></div></section>'+
+ (x.rows?groups.map(g=>'<details class="gm-card gm-contexts"><summary>'+esc(title(g))+' <span>'+rows.filter(r=>r.category+'|'+r.for===g&&r.on).length+'</span></summary>'+
+  rows.filter(r=>r.category+'|'+r.for===g).map(r=>'<div class="gm-context-row"><input type="checkbox" data-context-on="'+esc(r.id)+'" aria-label="Use this situation"'+(r.on?' checked':'')+'><textarea rows="2" maxlength="400" data-context-text="'+esc(r.id)+'" aria-label="Situation">'+esc(r.text)+'</textarea>'+(r.own?'<button class="gm-btn" data-act="context-drop" data-id="'+esc(r.id)+'">Remove</button>':'')+'</div>').join('')+
+  (g.startsWith('memory')?'':'<button class="gm-btn" data-act="context-add" data-id="'+esc(g)+'">+ Add a situation</button>')+'</details>').join(''):'<p class="gm-muted" role="status">Loading…</p>');
+}
+function contextInput(t){
+ const e=ui.contexts.edits;
+ if(t.dataset.contextOn){const id=t.dataset.contextOn;e.off=(e.off||[]).filter(x=>x!==id);if(!t.checked)e.off.push(id)}
+ else{
+  const id=t.dataset.contextText,own=(e.added||[]).find(r=>r.id===id),row=ui.contexts.rows.find(r=>r.id===id);
+  if(own)own.text=t.value;
+  else{e.text={...e.text};if(t.value.trim()&&t.value!==row.text)e.text[id]=t.value;else delete e.text[id]}
+ }
+}
+function contextsAction(a,id){
+ const x=ui.contexts;
+ if(a==='context-add'){const [category,name]=id.split('|');x.edits.added=[...(x.edits.added||[]),{id:'own_'+uid(),category,for:name,text:''}]}
+ if(a==='context-drop')x.edits.added=x.edits.added.filter(r=>r.id!==id);
+ if(a==='contexts-reset'&&gmConfirm('Restore the originals','Remove your changes to this period’s starting situations?')){x.edits={};commitLibrary({contexts:{...S.contexts,[x.dossier]:undefined}})}
+ if(a==='contexts-save'){
+  x.edits.added=(x.edits.added||[]).filter(r=>r.text.trim());
+  if(commitLibrary({contexts:{...S.contexts,[x.dossier]:cloneData(x.edits)}}))ui.msg={t:'Starting situations saved.'};
+ }
+ if(a==='contexts-template'){
+  const p=periods.find(v=>v.dossier===x.dossier);
+  // Lines about one class or species would not fit new ones: keep their text, the player adapts it.
+  ui.template={...newSetting(),name:(p.name+' variant').slice(0,60),period:p.name.slice(0,templateFields.period[1]),description:p.context.slice(0,templateFields.description[1]),origins:p.species.join(', ').slice(0,templateFields.origins[1]),
+   contexts:contextRows(x).filter(r=>r.on&&r.category==='class').map(r=>r.text.replace(/\s+/g,' ')).join('\n').slice(0,12000)};
+  ui.view='setting';
+ }
+ render();
+}
 function launchCampaign(setup,sheet){
   const w=worlds[setup.world], t=Date.now();
+  const dossier=dossierOf(setup);
+  if(dossier){
+    setup={...setup,dossier};
+    // The start is drawn there: a player's older answers about it stay out.
+    if(setup.profile&&setup.profile.role!=='gm'){const {setting,pace,...profile}=setup.profile;setup={...setup,profile}}
+  }
   const camp={id:uid(),name:setup.era?sheet.name+" · "+setup.era[0]:w[1],created:t,sheet,setup,provider:setup.profile?.provider || "ollama",journal:[],scene:setup.era?[]:[{t,action:'',narration:w[2],
     choices:openingChoices[setup.world]}],
     worldState:{location:'',objective:setup.era?'':'Respond to the immediate danger.',keys:[],npcs:[],factions:[],clock:0}};
@@ -924,7 +1133,7 @@ function episode(c){
   return [
     'Last scene · '+(readableScene(turn?.narration).replace(/\s+/g,' ').slice(0,220) || 'The adventure is about to begin.'),
     'Situation · '+[st.location,st.objective].filter(Boolean).join(' — '),
-    'Next · '+(c.pendingCheck?'Resolve the pending check.':(c.provider==='gemini'&&turn?.choices?.[0]) || 'Write your next action.')
+    'Next · '+(c.pendingCheck?'Resolve the pending check.':(['gemini','claude'].includes(c.provider)&&turn?.choices?.[0]) || 'Write your next action.')
   ].join('\n');
 }
 function encodeCampaign(c,mapFiles=[]){
@@ -958,16 +1167,151 @@ async function exportEpisode(c){
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+// Game time of a period. The server owns it, the page only keeps and shows it.
+const dossierGame=c=>!hosted(c)&&Boolean(c.setup?.dossier);
+const momentText=at=>'Day '+(Math.floor(at/1440)+1)+' · '+String(Math.floor(at%1440/60)).padStart(2,'0')+':'+String(at%60).padStart(2,'0');
+function clockView(c){
+ const label=gameState(c).time?.label;
+ return label?'<p class="gm-time"><span aria-hidden="true">◷</span> '+esc(label)+'</p>':'';
+}
+function deadlineView(c){
+ const list=gameState(c).time?.deadlines||[];
+ return list.length?'<h4>Deadlines</h4>'+list.map(d=>'<p>'+esc(d.text)+' · '+esc(momentText(d.at))+'</p>').join(''):'';
+}
+// About one scene in ten brings back an old detail, or someone the player has not seen for a while.
+function callbackFor(c){
+ const st=gameState(c),turns=c.scene?.length||0;
+ if(turns<10||turns-(st.calledBack||0)<10)return '';
+ const seed=(st.seeds||[]).find(s=>turns-s.turn>=6);if(seed)return seed.text;
+ const recent=(c.scene||[]).slice(-6).map(t=>readableScene(t.narration)+' '+(t.dialogue||[]).map(d=>d.npc).join(' ')).join(' ').toLowerCase();
+ return st.npcs.find(n=>n.lastInteraction&&!recent.includes(n.name.toLowerCase()))?.name||'';
+}
+const secretRules=[
+ ['lie',/\b(lying|lies to me|telling (?:me )?the truth|being honest|sincere|hiding something|can i trust|do i (?:trust|believe)|read (?:his|her|their) (?:face|intentions)|ment|mens|mentent|la verite|sinceres?|cache quelque chose|lui faire confiance)\b/],
+ ['trap',/\b(?:look|check|search|watch|scan|inspect|examine|is|cherche|verifie|fouille|inspecte|examine|repere|est)\b.*\b(?:traps?|tripwires?|ambush|booby|pieges?|embuscade)\b/]
+];
+const secretAbout=(c,action)=>dossierGame(c)?secretRules.find(([,rule])=>rule.test(plain(action)))?.[0]:undefined;
+// The player learns only what the character notices. Kept until the scene is accepted, so a failed narration cannot reroll it.
+async function secretCheck(c,action){
+ const about=secretAbout(c,action);
+ if(!about||c.resolved)return null;
+ if(c.secret?.about!==about)c.secret={about,noticed:!['fail','complication'].includes((await systemCheck(c.sheet,'perception','moderate')).degree)};
+ return c.secret;
+}
+async function turnFields(c,action,continuing){
+ if(!dossierGame(c))return {};
+ const st=gameState(c);
+ return {dossier:c.setup.dossier,start:c.setup.start,time:st.time,threatFull:st.clock>=6,plot:c.plot,downfall:c.downfall,calm:st.calm,
+  callback:continuing?undefined:callbackFor(c)||undefined,secret:continuing?undefined:await secretCheck(c,action)||undefined};
+}
+// Written once, before the first scene. The game is complete without it.
+async function hiddenStory(c,provider,model){
+ if(!dossierGame(c)||!c.setup.start||c.scene?.length||c.plot||c.plotTried)return;
+ c.plotTried=true;
+ try{
+  const reply=await sceneRequest({op:'plot',provider,model,dossier:c.setup.dossier,start:c.setup.start,hero:startHero(c.setup,c.sheet)});
+  c.plot=reply.plot;addSpend(c,reply);
+ }catch{gmLog('Hidden story · The game starts without one')}
+}
+function plotDrawer(c){
+ let plot;try{plot=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(c.plot||''),x=>x.charCodeAt(0))))}catch{return ''}
+ return '<details class="gm-npc-goals"><summary>Hidden story (spoilers)</summary><p>'+esc(plot.truth)+'</p><p><b>'+esc(plot.antagonist.name)+'</b> · '+esc(plot.antagonist.wants)+'</p><ul>'+plot.clues.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p>False lead · '+esc(plot.falseLead)+'</p></details>';
+}
+// Closed chapters go out as summaries. The current one goes out whole, as far as the narrator can read.
+function withStory(context,c,provider){
+ if(!dossierGame(c)||!c.scene?.length)return context;
+ const chapters=(c.chapters||[]).map(x=>x.text);
+ if(provider==='ollama')return chapters.length?{...context,chapters:[chapters.at(-1).slice(0,300)]}:context;
+ let room=(provider==='claude'?150000:20000)-JSON.stringify(context).length;
+ const newest=rows=>{const kept=[];for(const row of rows.slice().reverse()){room-=JSON.stringify(row).length+2;if(room<0)break;kept.unshift(row)}return kept};
+ const story=newest(c.scene.slice(c.chapters?.at(-1)?.to||0).map(t=>[String(t.action||''),sceneText(t)])),past=newest(chapters);
+ return {...context,...(past.length?{chapters:past}:{}),...(story.length?{story}:{})};
+}
+const sceneText=t=>[readableScene(t.narration),...(t.dialogue||[]).map(d=>d.npc+': '+d.line)].join(' ');
+function trimChapters(c){if(c.chapters)c.chapters=c.chapters.filter(x=>x.to<=c.scene.length)}
+async function closeChapter(c,event,provider,model){
+ if(!dossierGame(c))return;
+ const from=c.chapters?.at(-1)?.to||0,to=c.scene.length,last=c.scene.at(-1);
+ if(to-from<20&&!(event&&to-from>=5))return;
+ const scenes=c.scene.slice(from,to),since=scenes[0].t;
+ let text=[...new Set(c.journal.filter(e=>e.kind==='event'&&e.t>=since&&e.text!=='Secret check').reverse().map(e=>e.text)),readableScene(last.narration).slice(0,240)].join(' · ').slice(-900);
+ if(provider!=='ollama')try{
+  const reply=await sceneRequest({op:'chapter',provider,model,dossier:c.setup.dossier,language:c.setup.profile?.language,scenes:scenes.map(t=>[String(t.action||'').slice(0,300),sceneText(t).slice(0,1500)])});
+  text=reply.summary;addSpend(c,reply);
+ }catch{gmLog('Chapter summary · Short version kept')}
+ if(!S.campaigns.includes(c)||c.scene[to-1]!==last||(c.chapters?.at(-1)?.to||0)!==from)return;
+ c.chapters=[...(c.chapters||[]),{from,to,text}];save('Chapter closed');
+}
+function keepTurnFields(c,reply,sent,t){
+ if(!reply.time)return;
+ const st=c.worldState,turns=c.scene.length;
+ st.time=reply.time;
+ if(reply.threatSpent)st.clock=0;
+ if(Number.isInteger(reply.calm))st.calm=reply.calm;
+ if(sent.callback){st.calledBack=turns;st.seeds=(st.seeds||[]).filter(s=>s.text!==sent.callback)}
+ if(reply.seed)st.seeds=[...(st.seeds||[]),{text:reply.seed,turn:turns}].slice(-12);
+ if(reply.event)c.journal.unshift({kind:'event',t,text:'Major event · '+reply.event.name+(reply.event.result==='happened'?'':' · '+reply.event.result)});
+ if(sent.secret)c.journal.unshift({kind:'event',t,text:'Secret check'});
+ delete c.secret;delete c.downfall;
+}
+// At 0 vitality the story goes on somewhere worse.
+const falls=[
+ ['Captured. The character wakes up locked in, their equipment out of reach nearby.',()=>{}],
+ ['Robbed and left for dead. Half of the money is gone.',sh=>{sh.credits=Math.floor(sh.credits/2)}],
+ ['Saved by a stranger who paid for the treatment and expects 150 in return.',(sh,c)=>{const m=memoryOf(c);c.memory={...m,facts:[...m.facts,{kind:'debt',text:'Owes 150 to the stranger who saved them',t:Date.now()}].slice(-80)}}]
+];
+async function downfall(c){
+ if(!dossierGame(c)||ui.busy||ui.playing)return;
+ if(!c.downfall){
+  if(c.sheet.hp>0)return;
+  let roll;ui.busy=true;
+  try{roll=await api('/api/game-master/roll',{method:'POST',body:JSON.stringify({kind:'pool',formula:'1d6'})})}
+  catch{ui.busy=false;ui.msg={bad:1,t:'Rules service unavailable. Try again.'};render();return}
+  ui.busy=false;
+  const previous=rollSnapshot(c),point=beforeAction(c,'action'),[text,apply]=falls[Math.ceil(roll.total/2)-1];
+  point.resources=resources(c);
+  apply(c.sheet,c);c.sheet.hp=Math.max(1,Math.ceil(c.sheet.hpMax/4));
+  c.enemies=undefined;c.pendingCheck=null;c.intent=undefined;c.downfall=text;
+  c.journal.unshift({kind:'event',t:Date.now(),text});
+  rememberAction(c,point);if(!saveRoll(c,previous,'After the fall')){render();return}
+ }
+ return playTurn(c,'');
+}
+// A short reminder after a real break. Written by code, so it costs nothing and invents nothing.
+function previously(c){
+ const story=c.scene||[],last=story.at(-1);
+ if(!dossierGame(c)||story.length<3||Date.now()-last.t<3*3600e3)return '';
+ const first=text=>readableScene(text).replace(/\s+/g,' ').match(/^.*?[.!?…](?=\s|$)/)?.[0].slice(0,200)||readableScene(text).slice(0,160);
+ const st=gameState(c);
+ return ['Previously',...story.slice(-3).map(t=>'· '+first(t.narration)),[st.time?.label,st.objective].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+}
+// Between two scenes the player decides how long life goes on quietly.
+const pauses=[['A few hours','Let three hours pass.'],['Until morning','Let time pass until morning.'],['A day','Let one day pass.'],['A week','Let one week pass.']];
+function pauseView(c,canPlay){
+ if(!dossierGame(c)||!c.scene?.length||c.enemies?.some(e=>e.hp>0))return '';
+ return '<details class="gm-pass"><summary class="gm-btn">Let time pass</summary><div class="gm-row">'+pauses.map(([name],i)=>'<button type="button" class="gm-btn" data-act="pass-time" data-n="'+i+'"'+disabled(!canPlay)+'>'+name+'</button>').join('')+'</div></details>';
+}
+async function skipTime(c,days){
+ if(!dossierGame(c)||ui.playing||c.intent||c.resolved)return;
+ try{
+  const {time}=await api('/api/game-master',{method:'POST',body:JSON.stringify({op:'time',dossier:c.setup.dossier,time:gameState(c).time,world:c.setup.start?.world?.name,days})});
+  const previous=rollSnapshot(c),point=beforeAction(c,'action');
+  c.worldState={...gameState(c),time};
+  c.journal.unshift({kind:'event',t:Date.now(),text:'Cheat · '+time.label});
+  rememberAction(c,point);saveRoll(c,previous,'Move time');
+ }catch(e){ui.msg={bad:1,t:e.message}}
+ render();
+}
 function worldPanel(c){
   const st=gameState(c);
   const label=({dnd:'Siege',middle:'Peril',starwars:'Alert',cyberpunk:'Exposure',scifi:'Storm',mystery:'Pressure',horror:'Dread'})[c.setup?.world || 'starwars'];
-  return '<section class="gm-card gm-world"><h3>Campaign state</h3>'+
+  return '<section class="gm-card gm-world"><h3>Campaign state</h3>'+clockView(c)+(canCarry(c)?'<button class="gm-btn primary gm-wide" data-act="carry-hero"'+disabled(ui.playing)+'>Continue one year later, in Revan’s Empire</button>':'')+
     '<p>'+esc(st.location || 'Location to discover')+'</p>'+
     '<h4>Active objective</h4><p>'+esc(st.objective || 'Play to discover an objective.')+'</p>'+
     '<h4>'+label+' · '+st.clock+'/6</h4><meter aria-label="'+label+'" min="0" max="6" value="'+st.clock+'"></meter>'+
-    '<h4>Key objects</h4><p>'+esc(st.keys.join(', ') || 'None recorded')+'</p>'+
+    deadlineView(c)+'<h4>Key objects</h4><p>'+esc(st.keys.join(', ') || 'None recorded')+'</p>'+
     '<h4>Factions</h4><p>'+esc(st.factions.join(', ') || 'None encountered')+'</p>'+
-    '<h4>NPCs</h4>'+(st.npcs.map(n=>'<p><b>'+esc(n.name)+'</b> · '+esc(n.attitude||'Unknown')+'<br>'+esc(n.goal||'')+'</p>').join('') || '<p>None encountered</p>')+'<button class="gm-btn" data-act="npc-roster">NPC relationships</button>'+
+    '<h4>NPCs</h4>'+(st.npcs.map(n=>'<p><b>'+esc(n.name)+'</b> · '+esc(n.attitude||'Unknown')+(hosted(c)&&n.goal?'<br>'+esc(n.goal):'')+'</p>').join('') || '<p>None encountered</p>')+'<button class="gm-btn" data-act="npc-roster">NPC relationships</button>'+
     '</section>';
 }
 let gameSettingsExpanded=false;
@@ -1027,10 +1371,11 @@ function gmModelName(model){
 function logGMTrace(trace,tag){
  if(!Array.isArray(trace))return;
  for(const row of trace){
-  const stage=({catalog:'Model list',generation:'Generation',scene:'Scene check'})[row.stage];
-  if(!stage||!['ok','limit','error','obstacle','combat','cleaned','conflict'].includes(row.status))continue;
+  const stage=({catalog:'Model list',generation:'Generation',scene:'Scene check',lore:'Period cards'})[row.stage];
+  if(!stage||!['ok','limit','error','obstacle','combat','cleaned','conflict','period','noted','unfinished','incomplete'].includes(row.status))continue;
   const parts=[tag,stage,row.status];
   if(['hit','miss','refresh'].includes(row.cache))parts.push('cache '+row.cache);
+  if(Array.isArray(row.cards))parts.push(row.cards.join(', ')||'none');
   if(Number.isFinite(row.ms))parts.push(row.ms+' ms');
   if(Number.isFinite(row.input))parts.push('in '+row.input);
   if(Number.isFinite(row.output))parts.push('out '+row.output);
@@ -1054,7 +1399,7 @@ function logLocalTurns(stats,model,tag){
 }
 
 function gmRankModels(models,provider){
- const preferred=m=>provider==='ollama'?/^gemma3:4b(?:$|-)/i.test(m):/gemini35flashlite/i.test(m.replace(/[^a-z0-9]/gi,''));
+ const preferred=m=>provider==='claude'?/haiku/i.test(m):provider==='ollama'?/^gemma3:4b(?:$|-)/i.test(m):/gemini35flashlite/i.test(m.replace(/[^a-z0-9]/gi,''));
  return [...new Set(models)].filter(m=>typeof m==='string'&&!/:batch$/i.test(m)).sort((a,b)=>Number(preferred(b))-Number(preferred(a)));
 }
 function gmProfile(){
@@ -1064,18 +1409,42 @@ function gmProfile(){
 function gmProfilePicker(waiting){
  return '<label>Generation profile<select data-gm-profile'+disabled(waiting)+'>'+opt(['Fast','Balanced','Immersive'].map(v=>[v,v]),gmProfile())+'</select></label>'
 }
+// Claude writes the scene live. The draft is only shown: the checked result arrives last.
+async function liveScene(data){
+ const response=await fetch('/api/game-master/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,technical:true})});
+ if(!response.ok){
+  const body=await response.json().catch(()=>({}));
+  throw Object.assign(Error(body.error?.message||'Request failed ('+response.status+').'),{status:response.status,code:body.error?.code});
+ }
+ const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
+ for(;;){
+  const {done,value}=await reader.read();
+  buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+  const packets=buffer.split('\n\n');buffer=packets.pop();
+  for(const packet of packets){
+   const row=JSON.parse(packet.replace(/^data: ?/,''));
+   if(row.type==='draft'){ui.draft=row.text;const box=root?.querySelector('[data-live-scene]');if(box){box.textContent=readableScene(row.text);const story=box.closest('.gm-story');if(story)story.scrollTop=story.scrollHeight}}
+   else if(row.type==='result')return row.result;
+   else if(row.type==='error')throw Object.assign(Error(row.error.message),{status:row.status,code:row.error.code,gmTrace:row.gmTrace});
+  }
+  if(done)throw Error('The scene was cut short. Try again.');
+ }
+}
+const money=n=>'$'+(n<.1?n.toFixed(3):n.toFixed(2));
+const spendText=c=>c.spend?' Last scene '+money(c.spend.last)+' · Campaign '+money(c.spend.total)+'.':'';
+function addSpend(c,reply){if(reply?.cost>0)c.spend={last:reply.cost,total:(c.spend?.total||0)+reply.cost}}
 async function sceneRequest(data,fallback=false){
   data={...data,profile:gmProfile()};
   if(data.context?.campaignMemory)gmLog('Memory · '+data.provider+' · '+data.op+' · '+data.context.campaignMemory.recent.length+' records',false);
-  const operation=({models:'Load models',turn:data.context?.continuing?'Continue narration':'Narration',players:'Generate players',player_decision:'Player decision'})[data.op];
-  const provider=({gemini:/gemini/i.test(data.model||'')?'Gemini / Open WebUI':'Open WebUI'})[data.provider]||'Ollama';
+  const operation=({models:'Load models',turn:data.context?.continuing?'Continue narration':'Narration',plot:'Hidden story',chapter:'Chapter summary',exam:'Narrator exam',players:'Generate players',player_decision:'Player decision'})[data.op];
+  const provider=({gemini:/gemini/i.test(data.model||'')?'Gemini / Open WebUI':'Open WebUI',claude:'Claude API'})[data.provider]||'Ollama';
   const started=Date.now();
   const id='#'+started.toString(36).slice(-5)+'-'+(++gmSequence);
   const title=[id,operation,provider,gmModelName(data.model),data.profile].filter(Boolean).join(' · ');
   const label=()=>title+' · '+(Date.now()-started)+' ms';
   gmLog(title+(fallback?' · Fallback':'')+' · Started',false);
   try{
-    const reply=await api('/api/game-master',{method:'POST',body:JSON.stringify({...data,technical:true})});
+    const reply=data.provider==='claude'&&data.op==='turn'?await liveScene(data):await api('/api/game-master',{method:'POST',body:JSON.stringify({...data,technical:true})});
     logGMTrace(reply?.gmTrace,id);
     logLocalTurns(reply?.gmStats,data.model,id);
     if(reply){delete reply.gmStats;delete reply.gmTrace}
@@ -1089,6 +1458,8 @@ async function sceneRequest(data,fallback=false){
     }else if(data.op==='players'||data.op==='player_decision'){
       const rows=data.op==='players'?reply?.players:reply?.decisions;
       if(!Array.isArray(rows)||rows.length!==data.context.count)throw new SyntaxError();
+    }else if(['plot','chapter','exam'].includes(data.op)){
+      if(!reply?.[{plot:'plot',chapter:'summary',exam:'question'}[data.op]])throw new SyntaxError();
     }else if(!reply?.narration || !Array.isArray(reply.choices)) throw new SyntaxError();
     gmLog(label()+' · HTTP 200 · OK',false);
     return reply;
@@ -1102,6 +1473,7 @@ async function sceneRequest(data,fallback=false){
       gm_invalid:'Unreadable Ollama reply',openwebui_auth:'Open WebUI access denied',
       openwebui_unavailable:'Open WebUI unreachable',credential_missing:'Missing Open WebUI key'
     };
+    if(data.provider==='claude')Object.assign(reasons,{gm_key:'Missing Anthropic key',gm_cloud:'Claude API request failed',gm_refusal:'Declined by a safety check',credential_missing:'Missing Anthropic key'});
     const status=error.status?' · HTTP '+error.status:'';
     const reason=Object.hasOwn(reasons,error.code)?reasons[error.code]:
       error.name==='SyntaxError'?'Invalid response format':error.status?'Request rejected':'Connection failed';
@@ -1123,7 +1495,7 @@ function campaignDraft(c){
 }
 
 function gmProvider(){
-  return cur()?.provider==='groq'?'auto':['gemini','auto'].includes(cur()?.provider)?cur().provider:'ollama';
+  return cur()?.provider==='groq'?'auto':['gemini','auto','claude'].includes(cur()?.provider)?cur().provider:'ollama';
 }
 const gmShown=models=>models.filter(m=>!(state.hiddenModels||[]).includes(m));
 // The list is filtered when loaded, so a new choice means loading it again.
@@ -1141,20 +1513,20 @@ async function loadGMModels(refresh=false){
   try{
     let result;
     if(provider==='auto'){
-      const order=gmAutoOrder();const providers=order==='local-only'?['ollama']:order==='local'?['ollama','gemini']:['gemini','ollama'];
+      const order=gmAutoOrder();const providers=order==='local-only'?['ollama']:order==='local'?['ollama','claude','gemini']:['claude','gemini','ollama'];
       let supported=false;
       const results=await Promise.all(providers.map(async p=>{
         try{
           const r=await sceneRequest({op:'models',provider:p,refresh});
           if(r.playersVersion===2)supported=true;
-          const models=gmRankModels(gmShown(r.models),p).slice(0,1);
+          const models=gmRankModels(gmShown(r.models),p).filter(m=>p!=='claude'||/haiku/i.test(m)).slice(0,1);
           return models.map(m=>p+'::'+m);
         }catch{return []}
       }));
       result={playersVersion:supported?2:0,models:results.flat()};gmLog('Auto routing · '+order+' · '+result.models.map(gmModelName).join(' → '),false);
     }else{
       result=await sceneRequest({op:'models',provider,refresh});
-      result={...result,models:gmShown(result.models)};
+      result={...result,models:gmRankModels(gmShown(result.models),provider)};
     }
     if(ui.modelRequest===request){
       ui.models=result.models;
@@ -1184,12 +1556,19 @@ function journalEvents(c){
  const order=e=>e.kind==='decision'?-1:e.kind==='scene'?1:0;
  return events.sort((a,b)=>a.t-b.t || order(a)-order(b));
 }
+const journalRows=c=>{
+ const filter=ui.journalFilter||'all',names={decision:'Decision',damage:'Damage',event:'World',scene:'Narration',direction:'Director'};
+ return journalEvents(c).filter(e=>filter==='all'||e.kind===filter).map(e=>({...e,time:new Date(e.t).toTimeString().slice(0,5),who:e.kind==='roll'?e.actor||c.sheet.name:names[e.kind]||'Note'}));
+};
+// Copies what the filter shows.
+async function copyJournal(c){
+ try{await navigator.clipboard.writeText(journalRows(c).map(e=>e.time+' '+e.who+' · '+e.text).join('\n'));toast('Copied')}
+ catch{toast('Clipboard unavailable')}
+}
 function logView(c){
-  const events=journalEvents(c);
-  const filter=ui.journalFilter||'all';
-  const visible=events.filter(e=>filter==='all'||e.kind===filter);
-  const rows=visible.map(e=>`<li class="gm-kind-${esc(e.kind)} deg-${esc(e.degree||'')}"><time>${new Date(e.t).toTimeString().slice(0,5)}</time><span><b>${esc(e.kind==='roll'?(e.actor||c.sheet.name):e.kind==='decision'?'Decision':e.kind==='damage'?'Damage':e.kind==='event'?'World':e.kind==='scene'?'Narration':e.kind==='direction'?'Director':'Note')}</b> · ${esc(e.text)}</span></li>`).join('');
-  return `<section class="gm-card gm-ledger"><h3>Journal</h3><label>Filter <select data-journal-filter aria-label="Filter journal">${opt(journalFilters,filter)}</select></label><ol class="gm-log" role="log" tabindex="0">${rows||'<li>No entries in this view.</li>'}</ol>
+  const filter=ui.journalFilter||'all',events=journalRows(c);
+  const rows=events.map(e=>`<li class="gm-kind-${esc(e.kind)} deg-${esc(e.degree||'')}"><time>${e.time}</time><span><b>${esc(e.who)}</b> · ${esc(e.text)}</span></li>`).join('');
+  return `<section class="gm-card gm-ledger"><h3>Journal</h3><div class="gm-row gm-ledger-tools"><button class="gm-btn" data-act="copy-journal" title="Copy the entries shown"${disabled(!events.length)}>Copy</button><label>Filter <select data-journal-filter aria-label="Filter journal">${opt(journalFilters,filter)}</select></label></div><ol class="gm-log" role="log" tabindex="0">${rows||'<li>No entries in this view.</li>'}</ol>
     <div class="gm-row gm-note"><textarea data-j data-gm-draft="note" rows="1" aria-label="Journal note" placeholder="Add a note…">${esc(campaignDraft(c).note||'')}</textarea><button class="gm-btn" data-act="note">Add</button></div>
     <div class="gm-row gm-note gm-direct"><textarea data-gm-draft="director" rows="2" maxlength="1600" aria-label="Director instructions" placeholder="Instructions">${esc(campaignDraft(c).director||'')}</textarea><button class="gm-btn" data-act="direct">Queue</button></div>
     ${c.directorQueue?.length?'<div class="gm-direct-queue">'+c.directorQueue.map((v,i)=>'<p>'+esc(v)+' <button class="gm-btn" data-act="unqueue" data-index="'+i+'">Remove</button></p>').join('')+'</div>':''}</section>`;
@@ -1259,7 +1638,7 @@ function medpacIntent(c,raw,host=false){
  const parts=plain(raw).split(/\s*(?:[,;]\s*(?:(?:and|then|puis|et)\s+)?|\s+(?:and then|et puis|and|then|puis|et|ensuite)\s+)\s*/).map(s=>s.replace(/^(?:i |je |j )/,'').replace(/^m (injecte|equipe)/,'$1'));
  const cover=/^(?:take cover|duck behind|hide behind|me mets a couvert|me cache derriere|me mets derriere|prends couverture)\b/;
  const kind=s=>/^(?:eat|mange|manger)\b/.test(s)?'food':cover.test(s)?'cover':/^(?:buy|purchase|sell|give|pay|repay|rembourse|send|transfer|trade|exchange|donne|achete|vends|paie|paye|transfere|echange|equip|unequip|wear|equipe|desequipe|enfile|drink|bois|consume|consomme|inject|injecte|heal|soigne|me soigne|leave cover|quitte la couverture)\b/.test(s)||/^(?:use|utilise|apply|applique|take|prends|administer) .*?(?:med[ -]?pac|stimpa|trousse|bandage|potion|medkit|maxdoc|herbs|herbes|first aid kit)/.test(s);
- const skill=s=>shSystem?realmSkill(c.sheet,s):actionRules.find(([,re])=>re.test(s))?.[0];
+ const skill=s=>shSystem?realmSkill(c.sheet,s):starSkill(s);
  const shSystem=!!c.sheet.system;
  if(!parts.some(kind)&&!(parts.length>1&&parts.some(skill)))return false;
  const refuse=t=>{ui.msg={bad:1,t};gmLog('Action · Refused · '+t,false);render();return true};
@@ -1431,20 +1810,55 @@ function medpacIntent(c,raw,host=false){
  })().catch(e=>{ui.msg={bad:1,t:'Rules service unavailable. No action was applied.'};gmLog('Rules · Action failed');render();return true});
 }
 
+const things=/\b(?:controls?|sequence|thrusters?|throttles?|keypad|buttons?|panels?|consoles?|levers?|switch|doors?|gates?|hatch|locks?|walls?|windows?|glass|codes?|coordinates|engines?|hyperdrive|terminals?|cables?|pipes?|conduits?|crates?|lights?|lamps?|cameras?|seals?|barrels?|tanks?|flares?|ceiling|table|portes?|murs?|fenetres?|panneaux?|boutons?|leviers?|serrures?|verrous?|plafond|caisses?|commandes|moteurs?|lumieres?)\b/;
+const roles=/\b(enforcer|guard|trooper|soldier|thug|bandit|pirate|hunter|mercenary|assassin|officer|inspector|warrior|raider|gangster|beast|creature|garde|soldat|chasseur|mercenaire|guerrier|creature|bete)s?\b/;
+const shotRule=/\b(?:fire|firing) (?:an?|another|two|three|some|several|my|the|at|on|back|blindly|over|past|into)\b/;
+const warningShot=/\b(?:warning shots?|(?:over|past|above) (?:his|her|their|the \w+ s) heads?|into the air|fire blindly|covering fire|suppressing fire|tir de sommation|en l air)\b/;
+// "Punch the thruster sequence" hits a machine, not a person. Only what follows the verb counts.
+function atThing(action,rule){
+ const text=plain(action),hit=rule.exec(text);if(!hit)return false;
+ const object=text.slice(hit.index).split(/[,;.]| (?:near|by|behind|beside|from|before|while|and|to|with|pres|derriere|et|avec|pour) /)[0];
+ return /^punch it\b/.test(object)||(things.test(object)&&!roles.test(object));
+}
+const starSkill=text=>actionRules.find(([id,rule])=>rule.test(text)&&!(['blasters','melee'].includes(id)&&atThing(text,rule)))?.[0];
+const nameParts=name=>plain(name).split(' ').filter(x=>x.length>3&&!/^\d+$/.test(x));
+const speaksOf=(text,name)=>{const said=' '+plain(text).replace(/[^\p{L}\p{N}]+/gu,' ')+' ',parts=nameParts(name);return parts.length?parts.some(x=>said.includes(' '+x+' ')||said.includes(' '+x+'s ')):said.includes(' '+plain(name)+' ')};
+const sameFoe=(a,b)=>plain(a).replace(/ \d+$/,'')===plain(b);
+const namedNpc=(c,action)=>gameState(c).npcs.find(n=>speaksOf(action,n.name));
+// Who the hero faces: the person named, then a hostile one on the scene, then the kind of person described.
+function foeName(c,action,attack){
+ const recent=(c.scene||[]).slice(-2).map(sceneText).join(' ');
+ const found=(attack&&namedNpc(c,action))||gameState(c).npcs.find(n=>n.attitude==='hostile'&&speaksOf(recent,n.name));
+ if(found)return found.name;
+ const role=attack&&roles.exec(plain(action))?.[1];
+ return role?role[0].toUpperCase()+role.slice(1):'';
+}
+// A fight ends when nobody stands, when the story moves on without the enemy, or after two scenes without a sign of them.
+function settleEnemies(c,reply,moved,action){
+ if(!c.enemies)return;
+ const text=sceneText(reply),fought=!moved&&['blasters','melee'].includes(starSkill(action)),general=/\b(?:opponents?|enem(?:y|ies)|attackers?|adversaires?|ennemis?)\b/i.test(text);
+ const left=c.enemies.filter(e=>{
+  if(e.hp<=0||speaksOf(text,e.name)||fought||(!moved&&general)){delete e.away;return true}
+  e.away=(e.away||0)+1;return !moved&&e.away<2;
+ });
+ if(left.some(e=>e.hp>0))c.enemies=left;else delete c.enemies;
+}
 function planAction(c,action){
  if(action?.includes('?')||speculativeAction(action))return false;
  if(action&&c.sheet.system&&!c.pendingCheck&&!c.resolved)return realmPlan(c,action);
  if(!action || (c.setup && c.setup.world!=='starwars') || c.resolved || c.pendingCheck) return false;
  const active=c.enemies?.some(e=>e.hp>0);
- const match=actionRules.find(([,pattern])=>pattern.test(action));
- if(!match) return false;
- const skill=match[0];
- const attack=['blasters','melee'].includes(skill);
- const combat=active || attack || skill==='save_reflex';
+ const skill=starSkill(action)||(shotRule.test(plain(action))&&!atThing(action,shotRule)?'blasters':'');
+ if(!skill) return false;
+ // A warning shot is a check, not a wound.
+ const attack=['blasters','melee'].includes(skill)&&!warningShot.test(plain(action));
+ const known=foeName(c,action,attack);
+ const combat=active || attack || (skill==='save_reflex' && known);
  const recent=(c.scene||[]).slice(-3).map(t=>t.narration).join(' ');
  const count=/\b(two|2|deux) (sith |imperial )?(troopers|guards|soldats|gardes)/i.test(recent)?2:1;
- const name=/sith trooper/i.test(recent)?'Sith Trooper':'Opponent';
- const enemies=active?c.enemies:combat?Array.from({length:count},(_,i)=>({name:name+' '+(i+1),hp:8,defense:13})):[];
+ const name=known||(/sith trooper/i.test(recent)?'Sith Trooper':'Opponent');
+ const target=active&&attack&&known&&!c.enemies.some(e=>e.hp>0&&sameFoe(e.name,known))&&namedNpc(c,action);
+ const enemies=target?[...c.enemies,{name:known,hp:8,defense:13}]:active?c.enemies:combat?Array.from({length:known?1:count},(_,i)=>({name:known||name+' '+(i+1),hp:8,defense:13})):[];
  const named=enemies.filter(e=>e.hp>0&&(' '+plain(action)+' ').includes(' '+plain(e.name)+' '));
  c.intent={action,skill,attack,enemies,target:named.length===1?enemies.indexOf(named[0]):enemies.findIndex(e=>e.hp>0),
    dc:attack?(enemies.find(e=>e.hp>0)?.defense||12):12,
@@ -1543,7 +1957,7 @@ function memoryPanel(dialog,c){
  const row=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;box.append(e);return e};
  row('h3','Campaign summary');row('p',v.summary||'No recorded events yet.');
  row('h3','Contacts & reputation');
- for(const n of v.npcs)row('p',[n.name,n.role,n.attitude,n.relationship,n.goal,n.lastInteraction,n.visits.length?'Mentioned on turns '+n.visits.join(', '):''].filter(Boolean).join(' · '));
+ for(const n of v.npcs)row('p',[n.name,n.role,n.attitude,n.relationship,hosted(c)&&n.goal,n.lastInteraction,n.visits.length?'Mentioned on turns '+n.visits.join(', '):''].filter(Boolean).join(' · '));
  row('h3','Commitments & reminders');
  row('p','Detected promises and debts are suggestions. Mark resolved or dismiss inaccurate entries. Reminders inform the narrator without changing stats.');
  const closed=new Set(c.closedTasks||[]);
@@ -1584,6 +1998,13 @@ function recordMemory(c,action,previous,patch){
  c.memory={...m,facts:facts.slice(-80)};
  gmLog('Memory · Recorded · '+facts.length+' facts',false)
 }
+// Goals are recorded for the narrator. A player only reads that the meeting happened.
+function visibleFacts(c,facts){
+ if(hosted(c))return facts;
+ const met=new Set();
+ return facts.map(f=>f.kind==='npc'?{...f,text:f.text.replace(/ · Goal: [^]*$/,' · Encountered')}:f)
+  .filter(f=>f.kind!=='npc'||!met.has(f.text)&&met.add(f.text));
+}
 function npcRoster(c){
  const dialog=document.createElement('dialog');dialog.className='gm-memory gm-galaxy';
  dialog.innerHTML='<article><header><strong>NPC relationships</strong><button class="gm-btn">×</button></header><section></section></article>';
@@ -1591,7 +2012,7 @@ function npcRoster(c){
  for(const npc of gameState(c).npcs||[]){
   const card=document.createElement('div'),title=document.createElement('h3');
   title.textContent=npc.name;card.append(title);
-  for(const [label,key] of [['Attitude','attitude'],['Goal','goal'],['Relationship','relationship'],['Last interaction','lastInteraction']]){
+  for(const [label,key] of [['Attitude','attitude'],...(hosted(c)?[['Goal','goal']]:[]),['Relationship','relationship'],['Last interaction','lastInteraction']]){
    const line=document.createElement('p');line.textContent=label+' · '+(npc[key]||'Unknown');card.append(line)
   }
   list.append(card)
@@ -1611,7 +2032,7 @@ function editMemory(c){
  const m=memoryOf(c),input=dialog.querySelector('textarea'),list=dialog.querySelector('section');
  const applyMemory=memoryPanel(dialog,c);
  input.value=m.notes.join('\n');
- for(const f of [...m.facts].reverse()){
+ for(const f of [...visibleFacts(c,m.facts)].reverse()){
   const row=document.createElement('p'),pin=document.createElement('button');
   row.textContent=f.kind+' · '+f.text+' ';pin.textContent='Pin';pin.className='gm-btn';
   pin.onclick=()=>{const lines=input.value.split('\n').filter(Boolean);if(lines.length<12&&!lines.includes(f.text))input.value=[...lines,f.text].join('\n')};
@@ -1657,6 +2078,7 @@ function undoAction(c){
  if(added<0 || point.sceneCount>(c.scene?.length || 0))return;
  const prev={...c,sheet:cloneData(c.sheet)},hp=c.sheet.hp;
  c.scene=(c.scene || []).slice(0,point.sceneCount);
+ trimChapters(c);
  c.journal=c.journal.filter((entry,i)=>i>=added || entry.kind==='note');
  c.sheet.hp=Math.min(c.sheet.hpMax, Math.max(0,hp+point.damage));
  if(point.resources){restoreResources(c,point.resources);if(isDn(c.sheet.system)&&!c.sheet.worn){delete c.sheet.baseProtection;restoreLoadout(c.sheet)}}
@@ -1671,7 +2093,7 @@ function undoAction(c){
  c.enemies=point.enemies;
  c.pendingCheck=point.check || null;
  c.intent=point.intent;
- c.resolved=undefined;
+ c.resolved=undefined;c.downfall=undefined;c.secret=undefined;
  c.recap='';
  c.undoSteps=c.undoSteps.slice(0,-1);
  if(saveRoll(c,prev,'Undo action')){
@@ -1981,7 +2403,7 @@ async function openGalaxy(c,initialId){
 function hosted(c){return c.setup?.profile?.role==='gm'}
 function startHostedGame(f){
   if(!f?.era || ui.playing)return;
-  if(['gemini','auto'].includes(f.answers.provider) && !gmConfirm('Cloud access','Allow campaign context to be sent to configured cloud providers via Open WebUI? Provider charges may apply.'))return;
+  if(!cloudConsent(f.answers.provider))return;
   const builder=cloneData(f);
   builder.arch=classesFor(builder).find(x=>x.id!=='custom').id;
   builder.name='AI party';builder.gender='Unspecified';
@@ -2024,7 +2446,7 @@ function hostView(c){
     (c.hostCheck?'<p>'+esc(c.hostCheck.reason)+' · '+esc(c.hostCheck.result)+'</p>':'')+'</details></details>';
   const stateField=(key,label,value)=>'<label>'+label+'<input data-host-state="'+key+'" maxlength="180" value="'+esc(value||'')+'"></label>';
   return '<section class="gm-card gm-scene gm-form"><div class="gm-scene-head"><h3>You are the Game Master</h3>'+
-    '<select data-provider aria-label="Player AI provider"'+disabled(waiting)+'>'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Open WebUI'],['ollama','Local · Ollama']],gmProvider())+'</select>'+
+    '<select data-provider aria-label="Player AI provider"'+disabled(waiting)+'>'+opt(narratorList,gmProvider())+'</select>'+
     '<select data-gm-model aria-label="Player AI model"'+disabled(gmProvider()==='auto'||waiting)+'>'+opt([['','Choose a model'],...(ui.models||[]).map(m=>[m,m])],model||'')+'</select>'+
     gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels||waiting)+'>Refresh models</button></div>'+
     '<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules">Rules</button><button class="gm-btn" data-act="host-rewind"'+disabled(waiting||!c.hostTurns?.length)+'>Rewind</button><button class="gm-btn" data-act="pause"'+disabled(waiting)+'>Pause</button><button class="gm-btn" data-act="episode">Export Markdown</button></div>'+
@@ -2284,18 +2706,18 @@ function sceneView(c){
   const storyActions='<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules" aria-expanded="'+Boolean(ui.rules)+'" aria-controls="gm-rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting || ui.busy)+'>Pause</button><button class="gm-btn" data-act="rewind" title="Rewind the last narration and keep dice rolls"'+disabled(!last?.previousState || waiting || ui.busy || c.intent || c.resolved)+'>Rewind</button><button class="gm-btn gm-export-action" data-act="episode">Export Markdown</button>'+speech+'</div>';
   const turns=story.slice(-6).map(turn=>'<div class="gm-turn">'+
     (turn.action?'<p class="gm-action">'+esc(turn.action)+'</p>':'')+
-    '<p class="gm-narration">'+esc(readableScene(turn.narration)).replace(/\*([^*]+)\*/g,'<em>$1</em>')+'</p>'+ (turn.dialogue || []).map(line=>'<blockquote><strong>'+esc(line.npc.replace(/^world\.npcs\./i,''))+'</strong><p>'+esc(readableScene(line.line))+'</p></blockquote>').join('')+'</div>').join('');
+    '<p class="gm-narration">'+esc(readableScene(turn.narration)).replace(/\*([^*]+)\*/g,'<em>$1</em>')+'</p>'+ (turn.dialogue || []).map(line=>'<blockquote><strong>'+esc(line.npc.replace(/^world\.npcs\./i,''))+'</strong><p>'+esc(readableScene(line.line))+'</p></blockquote>').join('')+'</div>').join('')+(waiting&&gmProvider()==='claude'?'<div class="gm-turn"><p class="gm-narration" data-live-scene aria-live="off">'+esc(readableScene(ui.draft||''))+'</p></div>':'');
   return '<section class="gm-card gm-scene"><div class="gm-scene-head"><h3>Scene</h3>'+
-    '<select data-provider aria-label="Game Master provider"'+disabled(waiting)+'>'+opt([['auto','Auto · Cloud → Local'],['gemini','Cloud · Open WebUI'],['ollama','Local · Ollama']],gmProvider())+'</select>'+
+    '<select data-provider aria-label="Game Master provider"'+disabled(waiting)+'>'+opt(narratorList,gmProvider())+'</select>'+
     '<select data-gm-model aria-label="Game Master model"'+disabled(gmProvider()==='auto')+'>'+opt([['','Choose a model'],...(ui.models || []).map(m=>[m,m])],model || '')+'</select>'+
-    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Campaign context goes to the selected Open WebUI model. Provider charges may apply.</p>':'')+storyActions+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'</p>':'')+recap+
+    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Campaign context goes to the selected Open WebUI model. Provider charges may apply.</p>':gmProvider()==='claude'?'<p class="gm-muted">Campaign context goes to Anthropic. Each scene is billed to your account.'+spendText(c)+'</p>':'')+storyActions+clockView(c)+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'.'+spendText(c)+'</p>':'')+recap+
     (ui.modelError?'<p class="gm-err" role="status">'+esc(ui.modelError)+'</p>':'')+
-    (!ui.loadingModels && !ui.modelError && ui.models?.length===0?(gmProvider()==='gemini'?'<p class="gm-muted">No chat model found in Open WebUI. Check Assistant and refresh.</p>':'<p class="gm-muted">Install a local Ollama model to play with the GM.</p>'):'')+
+    (!ui.loadingModels && !ui.modelError && ui.models?.length===0?(gmProvider()==='gemini'?'<p class="gm-muted">No chat model found in Open WebUI. Check Assistant and refresh.</p>':gmProvider()==='claude'?'<p class="gm-muted">No Claude model is available for this API key.</p>':'<p class="gm-muted">Install a local Ollama model to play with the GM.</p>'):'')+
     (ui.rules?'<section class="gm-rulebox" id="gm-rules"><h4>Game rules</h4><p>'+rulesText(c)+'</p></section>':'')+
     '<div class="gm-story" tabindex="0" aria-label="Scene narration">'+(turns || (opening?'<p class="gm-muted">'+(waiting?'The GM is writing your introduction…':'Choose a model and start your introduction.')+'</p>':'<p class="gm-muted">Start the scene or describe what your character does.</p>'))+'</div>'+
     (waiting?'<div class="gm-generation" role="progressbar" aria-label="Narrator generating"><span></span></div>':'')+
-    '<div class="gm-row"><button type="button" class="gm-btn" data-act="undo-action" title="Undo the last action and its consequences. Cancel any planned action first."'+disabled(waiting || ui.busy || c.intent || !c.undoSteps?.length)+'>↶ Undo action</button><button type="button" class="gm-btn" data-act="continue-story" title="Continue the scene without taking an action"'+disabled(!canPlay||!last)+'>Continue</button></div>'+
-    checkBanner+combatPanel(c)+(c.sheet.hp===0?'<p class="gm-err">Incapacitated · recover vitality in Cheats before acting.</p>':'')+
+    '<div class="gm-row"><button type="button" class="gm-btn" data-act="undo-action" title="Undo the last action and its consequences. Cancel any planned action first."'+disabled(waiting || ui.busy || c.intent || !c.undoSteps?.length)+'>↶ Undo action</button><button type="button" class="gm-btn" data-act="continue-story" title="Continue the scene without taking an action"'+disabled(!canPlay||!last)+'>Continue</button>'+pauseView(c,canPlay)+'</div>'+
+    checkBanner+combatPanel(c)+((c.sheet.hp===0||c.downfall)&&dossierGame(c)?'<div class="gm-check"><b>'+(c.downfall?esc(c.downfall):'Your character is down.')+'</b> <button class="gm-btn primary" data-act="downfall"'+disabled(!model||waiting||ui.busy)+'>What happens next</button></div>':c.sheet.hp===0?'<p class="gm-err">Incapacitated · recover vitality in Cheats before acting.</p>':'')+
     (last&&!localTurn&&last.choices?.length?'<div class="gm-choices" aria-label="Suggested actions">'+last.choices.map((choice,i)=>
       '<button class="gm-btn" data-act="choice" data-index="'+i+'"'+disabled(!canPlay)+'><span class="gm-choice-key" aria-hidden="true">'+(i+1)+'</span><span>'+esc(choice)+'</span></button>').join('')+'</div>':'')+
     '<div class="gm-row gm-note gm-action-bar"><textarea data-gm-draft="action" aria-label="Free action" title="Enter to play · Shift+Enter for a new line" rows="2" maxlength="1600" '+(opening?'hidden disabled':'')+' placeholder="What do you do?">'+esc(draft.action || '')+'</textarea>'+
@@ -2328,23 +2750,28 @@ async function playTurn(c, action,continuing=false){
   if(ui.playing || ui.busy || c.pendingCheck || !model || !ui.models?.includes(model)) return;
   const story=c.scene || [];
   const since=story.at(-1)?.t || 0;
-  ui.playing=c.id;
+  ui.playing=c.id;ui.draft='';
   render();
+  let closing;
   try{
-    const point=!c.resolved && (story.length || action) ? beforeAction(c,'action') : null;
+    const first=gmProvider()==='auto'?ui.models[0].split('::'):[gmProvider(),model];
+    await hiddenStory(c,first[0],first.slice(1).join('::'));
+    const extra=await turnFields(c,action,continuing);
+    const point=!c.resolved && !c.downfall && (story.length || action) ? beforeAction(c,'action') : null;
     const previousState=gameState(c);
     const queued=continuing?[]:(c.directorQueue||[]).slice();
     const context={
       setting:c.setup?.setting?'Custom setting':c.sheet.system==='br'?'Blade Runner':c.sheet.system==='nc'?'Night City':worldOf(c)[0], era:c.setup?.era?.[0] || ((!c.setup || c.setup.world==='starwars')?PACK.era_default:''),
       campaignInstructions:c.directives,worldGuide:c.setup?.guide,settingGuide:c.setup?.setting?Object.fromEntries(['name','period','description','stakes','opening','rules','money','level','cost'].map(k=>[k,c.setup.setting[k]])):undefined,
-      resolution:c.resolved,equipped:worn(c.sheet),cover:c.sheet.cover,enemies:c.enemies,defenses:defenses(c.sheet), attributes:c.sheet.attrs,
+      resolution:c.resolved,equipped:worn(c.sheet),cover:c.sheet.cover,enemies:c.enemies?.map(({away,...e})=>e),defenses:defenses(c.sheet), attributes:c.sheet.attrs,
       tone:c.setup?.tone, duration:c.setup?.duration, boundaries:{lines:c.setup?.lines,veils:c.setup?.veils},
       opening:!story.length && Boolean(c.setup?.era && c.setup.profile),
       period:c.setup?.profile?.period, classDescription:c.sheet.job?.text||c.sheet.customClass?.description,
       species:c.sheet.species,gender:c.sheet.gender,abilityScores:c.sheet.scores,biography:c.sheet.bio,archetypeProfile:c.setup?.profile,training:c.sheet.skills,trait:classOf(c.sheet).trait.name,
       campaignMemory:memoryContext(c,action),recentSpeakers:recentSpeakers(story),
       directorInstructions:queued,
-      worldState:{...previousState,npcs:previousState.npcs.slice(-6),factions:previousState.factions.slice(-6)}, 
+      ...extra,
+      worldState:{...previousState,time:undefined,seeds:undefined,calledBack:undefined,calm:undefined,npcs:previousState.npcs.slice(-6),factions:previousState.factions.slice(-6)},
       rules:{skills:checks(c).filter(sk=>canRoll(c.sheet,sk.id)).map(sk=>sk.id),difficulty:systems[c.sheet.system]?.dc||PACK.dc,system:systems[c.sheet.system]?.rules},lifepath:c.sheet.lifepath,
       turnsPlayed:story.length,
       premise:PACK.scenario_seeds.find(seed=>seed.id===c.seed)?.text || '',
@@ -2355,20 +2782,27 @@ async function playTurn(c, action,continuing=false){
       previous:story.slice(-2).map(t=>[String(t.action||'').slice(0,300),readableScene(t.narration).slice(-600)]),
       journal:c.journal.filter(e=>e.kind!=='scene' && (!['roll','damage'].includes(e.kind) || e.t>since))
         .slice(0,8).map(e=>[e.kind,(e.actor?e.actor+' · ':'')+e.text.slice(0,320)]),
-      continuing,action:continuing?'Continue the current scene. No player action.':action || (story.length?'Continue after the latest recorded roll.':'Open the first scene.'),
+      continuing,action:continuing?'Continue the current scene. No player action.':action || (c.downfall?'Wake up after the fall.':story.length?'Continue after the latest recorded roll.':'Open the first scene.'),
     };
-    let reply,activeModel=model;
+    let reply,activeModel=model,used=first;
     const automatic=gmProvider()==='auto';
     const candidates=automatic?ui.models:[model];
     // Try the preferred provider first on each turn. No state is committed until a reply validates.
+    const ask=(provider,actual,again)=>{used=[provider,actual];return sceneRequest({op:'turn',model:actual,provider,context:withStory(context,c,provider)},again)};
     for(const candidate of candidates){
       const split=automatic?candidate.indexOf('::'):-1;
       const provider=automatic?candidate.slice(0,split):gmProvider();
       const actual=automatic?candidate.slice(split+2):candidate;
       try{
-        reply=await sceneRequest({op:'turn',model:actual,provider,context},candidate!==candidates[0]);
+        reply=await ask(provider,actual,candidate!==candidates[0]);
         activeModel=candidate;break;
       }catch(error){
+        if(provider==='claude'&&!automatic&&(!error.status||error.status>=500)){
+          const local=gmRankModels(gmShown((await sceneRequest({op:'models',provider:'ollama'}).catch(()=>null))?.models||[]),'ollama')[0];
+          if(!local)throw error;
+          reply=await ask('ollama',local,true);
+          ui.msg={t:error.message+' Your local narrator wrote this scene.'};break;
+        }
         if(error.code==='gm_repeat'||!automatic || (error.status && error.status<500 && ![408,429].includes(error.status) && !['gm_model','gm_key','openwebui_auth','credential_missing'].includes(error.code)))throw error;
       }
     }
@@ -2377,7 +2811,7 @@ async function playTurn(c, action,continuing=false){
     if(continuing&&readableScene(reply.narration).trim()===readableScene(story.at(-1).narration).trim())throw Error('The narrator repeated the scene. Try Continue again.');
     if(automatic){c.lastNarrator=activeModel;gmLog('Narrator · '+gmModelName(activeModel),false)}
     const rollback=rollSnapshot(c);
-    const rewindMeta={undoCount:(c.undoSteps||[]).length,queue:cloneData(c.directorQueue||[]),check:c.pendingCheck||null};
+    const rewindMeta={undoCount:(c.undoSteps||[]).length,queue:cloneData(c.directorQueue||[]),check:c.pendingCheck||null,spent:reply.threatSpent||undefined,enemies:cloneData(c.enemies||null)};
     if(queued.length){
       c.directorQueue=(c.directorQueue||[]).filter(v=>!queued.includes(v));
       for(const instruction of queued)c.journal.unshift({kind:'direction',t:Date.now(),text:instruction});
@@ -2398,11 +2832,15 @@ async function playTurn(c, action,continuing=false){
       npcs.delete(key);npcs.set(key,next);
     }
     const factions=[...new Set([...previousState.factions,...(worldPatch.factions || [])])].slice(-12);
-    c.scene=[...story,{...reply,world:undefined,action,started:c.resolved?.started||t,t,previousState,previousMemory:memoryBefore,rewindMeta,record:{location:worldPatch.location,objective:worldPatch.objective,npcs:worldPatch.npcs||[]}}];
+    c.scene=[...story,{...reply,world:undefined,time:undefined,seed:undefined,cost:undefined,action,started:c.resolved?.started||t,t,previousState,previousMemory:memoryBefore,rewindMeta,record:{location:worldPatch.location,objective:worldPatch.objective,npcs:worldPatch.npcs||[]}}];
     c.worldState={...previousState,environment:worldPatch.location&&worldPatch.location!==previousState.location?'':previousState.environment,...worldPatch,npcs:[...npcs.values()].slice(-12),factions,clock:previousState.clock};
     const atlas=document.querySelector?.("dialog.gm-galaxy[open]");if(atlas&&atlas.dataset.location!==(c.worldState.location||""))atlas.close();
     c.pendingCheck=c.resolved || (!story.length && c.setup?.era && c.setup.profile)?null:reply.check || null;
     delete c.resolved;
+    // Another world leaves the whole fight behind.
+    if(reply.time&&previousState.time&&reply.time.world!==previousState.time.world)delete c.enemies;
+    settleEnemies(c,reply,Boolean(worldPatch.location)&&plain(worldPatch.location)!==plain(previousState.location),action);
+    keepTurnFields(c,reply,extra,t);addSpend(c,reply);
     if(c.pendingCheck?.npc && !c.worldState.npcs.some(n=>n.name===c.pendingCheck.npc)) c.pendingCheck=null;
     for(const key of ['location','objective']){
       if(c.worldState[key] && c.worldState[key]!==previousState[key])
@@ -2412,13 +2850,18 @@ async function playTurn(c, action,continuing=false){
     c.recap='';
     c.journal.unshift({kind:'scene',t,text:[reply.narration,...(reply.dialogue||[]).map(line=>line.npc+' · '+line.line)].join('\n')});
     if(point)rememberAction(c,point);
-    if(saveRoll(c,rollback,continuing?'Continue narration':'Narration saved')&&campaignDraft(c).action===action)delete campaignDraft(c).action;
+    if(saveRoll(c,rollback,continuing?'Continue narration':'Narration saved')){
+      if(campaignDraft(c).action===action)delete campaignDraft(c).action;
+      closing=()=>closeChapter(c,reply.event,...used);
+    }
   }catch(error){
     if(cur()===c) ui.msg={bad:1,t:error.message};
   }finally{
     ui.playing=null;
     render();
   }
+  // The player can already go on while an old chapter is being summed up.
+  return closing?.();
 }
 
 const widthKey='vi-studio-gm-panel-widths';
@@ -2514,7 +2957,9 @@ function vPlay(){
     adjust(c.setup?.setting?.money||r?.money||'Credits',sh.credits,'credits',[-50,-10,10,50])+
     (sh.force?adjust('Force pool',sh.force.pool,'force',[-1,1]):'')+
     (r?adjust(r.pressure,sh.meters.pressure,'pressure',[-1,1]):PACK.meters.map(m=>adjust(m.id==='attention'?'Faction attention':'Light and dark',fmt(sh.meters[m.id]),'m:'+m.id,[-1,1])).join(''))+
-    '<h4>Skills</h4>'+(r?.skills||SK).map(skill=>adjust(skill.name,fmt(mod(sh,skill.id)),'skill:'+skill.id,[-1,1])).join('')+'</section>';
+    (gameState(c).time?'<h4>Time</h4><p>'+esc(gameState(c).time.label)+'</p><div class="gm-row">'+[[1,'+1 day'],[7,'+1 week'],[400,'To the next major event']].map(([n,name])=>'<button class="gm-btn" data-act="time-skip" data-n="'+n+'"'+disabled(ui.playing||c.intent||c.resolved)+'>'+name+'</button>').join('')+'</div>':'')+
+    '<h4>Skills</h4>'+(r?.skills||SK).map(skill=>adjust(skill.name,fmt(mod(sh,skill.id)),'skill:'+skill.id,[-1,1])).join('')+
+    (hosted(c)?'':'<details class="gm-npc-goals"><summary>NPC goals (spoilers)</summary>'+(gameState(c).npcs.filter(n=>n.goal).map(n=>'<p><b>'+esc(n.name)+'</b> · '+esc(n.goal)+'</p>').join('')||'<p>No goals recorded yet.</p>')+'</details>'+plotDrawer(c))+'</section>';
   const inventory='<section class="gm-card"><h3>Inventory</h3>'+(party.length>1?'<div class="gm-row gm-character-tabs">'+party.map((p,i)=>'<button class="gm-btn" data-act="host-character" data-id="'+i+'" aria-pressed="'+(i===pi)+'">'+esc(p.name)+'</button>').join('')+'</div>':'')+loadout(sh)+'<ul class="gm-inv">'+sh.inv.map(i=>'<li><span>'+esc(item(i.id).name)+(gear(sh,i.id).kind==='story'?' · Story item':'')+(i.qty>1?' ×'+i.qty:'')+'</span><button class="gm-btn" data-act="idel" data-id="'+esc(i.id)+'" aria-label="Remove one '+esc(item(i.id).name)+'">Remove</button></li>').join('')+'</ul>'+
     '<div class="gm-row"><select data-add aria-label="Inventory item">'+opt(profile(sh).catalog.map(i=>[i.id,i.name+(i.cost?' · '+i.cost:'')]),'')+'</select><button class="gm-btn" data-act="iadd">Add</button></div>'+
     '<div class="gm-row"><input data-c aria-label="Custom inventory item" placeholder="Custom item (apple, key, map…)" maxlength="40"><button class="gm-btn" data-act="icustom">Add</button></div></section>';
@@ -2536,7 +2981,7 @@ function vPlay(){
   const npcs=[...(c.hostEnemies||[]),...gameState(c).npcs];
   const ni=Math.min(ui.hostNpcIndex||0,Math.max(0,npcs.length-1)), npc=npcs[ni];
   const npcPanel='<section class="gm-card"><h3>NPCs</h3><div class="gm-row gm-character-tabs">'+npcs.map((n,i)=>'<button class="gm-btn" data-act="host-npc" data-id="'+i+'" aria-pressed="'+(i===ni)+'">'+esc(n.name)+'</button>').join('')+'</div>'+
-    (npc?'<h4>'+esc(npc.name)+'</h4>'+(gameState(c).npcs.includes(npc)?'<button class="gm-btn" data-act="npc-vitals" data-id="'+gameState(c).npcs.indexOf(npc)+'"'+disabled(ui.playing||c.resolved||c.intent)+'>Set HP</button>':'')+Object.entries(npc).filter(([k,v])=>k!=='name'&&v!==''&&v!=null).map(([k,v])=>'<p><b>'+esc(k)+'</b> · '+esc(typeof v==='object'?JSON.stringify(v):v)+'</p>').join(''):'<p>No NPCs yet. Add one using Game Master tools.</p>')+'</section>';
+    (npc?'<h4>'+esc(npc.name)+'</h4>'+(gameState(c).npcs.includes(npc)?'<button class="gm-btn" data-act="npc-vitals" data-id="'+gameState(c).npcs.indexOf(npc)+'"'+disabled(ui.playing||c.resolved||c.intent)+'>Set HP</button>':'')+Object.entries(npc).filter(([k,v])=>k!=='name'&&(hosted(c)||!['goal','secret'].includes(k))&&v!==''&&v!=null).map(([k,v])=>'<p><b>'+esc(k)+'</b> · '+esc(typeof v==='object'?JSON.stringify(v):v)+'</p>').join(''):'<p>No NPCs yet. Add one using Game Master tools.</p>')+'</section>';
   const history='<section class="gm-card" data-panel-key="History"><h3>Session history</h3>'+(hosted(c)&&c.hostTurns?.length?'<button class="gm-btn" data-act="host-rewind">Rewind last decision</button>':'')+(
     hosted(c)?(c.hostTurns||[]).slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.narration||'')+'</p><p>'+esc(t.adjudication||'')+'</p>'+(t.decisions||[]).map((v,i)=>'<p>'+esc(c.hostPlayers?.[i]?.name||'Player')+' · '+esc(v.action)+'</p>').join('')+'</article>').join(''):
     (c.scene||[]).slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.action||'')+'</p><p>'+esc(readableScene(t.narration))+'</p></article>').join(''))+
@@ -2619,7 +3064,7 @@ function render(){
   const offsets=Object.fromEntries([...root.querySelectorAll('.gm-arranged')].map(col=>[col.dataset.side,col.scrollTop]));
   const v=ui.view==='play'&&!cur()?'home':ui.view,changed=root.dataset.gmView!==v;if(v!=='play')stopGMSpeech();
   root.classList.toggle('gm-home-page',v==='home');root.dataset.gmView=v;root.dataset.gmVersion='15.1.2';
-  root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='play'?vPlay():vHome();
+  root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
   hydrateMapThumbs();
   const campaigns=root.querySelector('[data-campaigns]');
   const gameSettings=root.querySelector('[data-game-settings]');if(gameSettings)gameSettings.ontoggle=()=>{if(gameSettings.isConnected)gameSettingsExpanded=gameSettings.open};
@@ -2674,6 +3119,8 @@ async function onClick(e){
    c.journal.unshift({kind:'event',text:npc.name+' · HP '+val,t:Date.now()});rememberAction(c,point);saveRoll(c,previous,'NPC health');render();return
   }
   if(a==='undo-action')return undoAction(c);
+  if(a==='downfall')return downfall(c);
+  if(a==='time-skip')return skipTime(c,Number(b.dataset.n));
   if(a==='resolve') return resolveAction(c);
   if(a==='continue-story')return continueStory(c);
   if(a==='resolve-again' && !ui.busy && c.resolved) return playTurn(c,c.resolved.action);
@@ -2731,6 +3178,7 @@ async function onClick(e){
       f.arch='smuggler';
       f.attrs=preset(f.arch);
     }
+    fitSpecies(f);
   }
   if(a==='eras'&&ui.hero.setting){ui.template=cloneData(ui.hero.setting);ui.view='setting';render();return}
   if(a==='eras') ui.hero.era=null;
@@ -2786,7 +3234,14 @@ async function onClick(e){
   if(a==='host-roll')return hostRoll(c);
   if(a==='host-players')return hostedRequest(c,'players');
   if(a==='host-decide')return hostedRequest(c,'player_decision');
-  if(a==='begin'){
+  if(a==='exam-open'){ui.view='exam';ui.exam??={dossier:periods[0].dossier,provider:'ollama',model:'',withPeriod:true,rows:[]};return examModels(ui.exam)}
+  if(a==='exam-run')return runExam();
+  if(a==='exam-stop'){ui.exam.stop=true;return}
+  if(a==='contexts-open')return openContexts(periods[0].dossier);
+  if(a.startsWith('context'))return contextsAction(a,b.dataset.id);
+  if(a==='carry-hero')return carryHero(c);
+  if(a.startsWith('start-'))return startAction(a,b.dataset.id,b.dataset.pick);
+  if(a==='begin'||a==='begin-blind'){
     const f=ui.hero;
     if(!f.name.trim()){ui.msg={bad:1,t:'Enter a character name.'};render();return}
     if(!(balance(f)>=0) || !classesFor(f).some(item=>item.id===f.arch))return;
@@ -2798,21 +3253,26 @@ async function onClick(e){
     sheet.photo=f.photo;
     sheet.bio=(f.bio || '').trim();
     if(ui.view!=='new' || ui.playing || f.loading)return;
-    if(['gemini','auto'].includes(f.answers.provider) && !gmConfirm('Cloud access','Allow your campaign context to be sent to configured cloud providers via Open WebUI? Provider charges may apply.'))return;
+    if(!cloudConsent(f.answers.provider))return;
     const prefs=f.setting?{world:'custom',setting:cloneData(f.setting),tone:f.setting.tone,duration:f.setting.duration,lines:f.setting.lines,veils:f.setting.veils}:{}; 
     const guide=changes(f.world);
-    const camp=launchCampaign({...quick,...prefs,tone:f.answers.tone||prefs.tone||quick.tone,duration:f.answers.duration||prefs.duration||quick.duration,guide:guide.name?{name:guide.name,description:guide.description,rules:guide.rules,opening:guide.opening}:undefined,era:[f.era[0]],profile:{...f.answers}},sheet);
+    const setup={...quick,...prefs,tone:f.answers.tone||prefs.tone||quick.tone,duration:f.answers.duration||prefs.duration||quick.duration,guide:guide.name?{name:guide.name,description:guide.description,rules:guide.rules,opening:guide.opening}:undefined,era:[f.era[0]],profile:{...f.answers}};
+    if(dossierOf(setup))return openStart(setup,sheet,a==='begin-blind');
+    const camp=launchCampaign(setup,sheet);
     render();
     return startOpening(camp);
   }
   if(a==='resume' || a==='open'){ui.panel=null;ui.rightPanel=null;ui.showLog=false}
   if(a==='resume' && latest()){
     S.current=latest().id;
+    cur().recap=previously(cur())||cur().recap;
     cur().lastPlayedAt=Date.now();
     ui.view='play';
     save();
   }
 
+  if(a==='pass-time'){if(c.resolved||c.intent||c.pendingCheck)return;return playTurn(c,pauses[Number(b.dataset.n)][1])}
+  if(a==='copy-journal')return copyJournal(c);
   if(a==='delay'){const wait='Wait and accept the delay.';if(!planAction(c,wait))return playTurn(c,wait);return}
   if(a==='play' && hosted(c)){render();return}
   if(a==='play' && !c.scene?.length && c.setup?.era && c.setup.profile)return startOpening(c);
@@ -2825,7 +3285,7 @@ async function onClick(e){
     }
     if(c.resolved||c.intent||c.pendingCheck||ui.playing)return;
     if(await medpacIntent(c,action)){if(c.resolved)return playTurn(c,action);return}
-    if(planAction(c,action)) return;
+    if(!secretAbout(c,action)&&planAction(c,action)) return;
     return playTurn(c,action);
   }
   if(a==='journal'||a==='state-toggle'){
@@ -2850,7 +3310,7 @@ async function onClick(e){
       const camp={id:uid(),name:f.camp.trim()||n+'’s story',created:Date.now(),seed:f.seed,sheet:newSheet(n,f.arch,Object.assign({},f.attrs)),journal:[]};
       if(seed)camp.journal.push({t:Date.now(),kind:'note',text:'Scenario: '+seed.title+'. '+seed.text});
       S.campaigns.unshift(camp);S.current=camp.id;ui.view='play';save('Create campaign')}}
-  else if(a==='open'){const target=S.campaigns.find(x=>x.id===b.dataset.id&&!x.archivedAt);if(!target)return;S.current=target.id;target.lastPlayedAt=Date.now();ui.hostCharacterIndex=0;ui.hostRollPlayer=0;ui.hostEffectTarget=undefined;ui.view='play';save('Open campaign')}
+  else if(a==='open'){const target=S.campaigns.find(x=>x.id===b.dataset.id&&!x.archivedAt);if(!target)return;S.current=target.id;target.recap=previously(target)||target.recap;target.lastPlayedAt=Date.now();ui.hostCharacterIndex=0;ui.hostRollPlayer=0;ui.hostEffectTarget=undefined;ui.view='play';save('Open campaign')}
   else if(a==='del'){if(gmConfirm('Delete campaign','Delete this campaign and its journal? This cannot be undone.')){commitLibrary({campaigns:S.campaigns.filter(x=>x.id!==b.dataset.id),current:S.current===b.dataset.id?null:S.current})}}
   else if(a==='adj'){const n=+b.dataset.n,k=b.dataset.k;
     if(k==='hp')sh.hp=Math.max(0,Math.min(sh.hpMax,sh.hp+n));
@@ -2926,9 +3386,17 @@ function onInput(e){
     }
     return
   }
+  if(t.dataset.contextOn||t.dataset.contextText){contextInput(t);return}
+  if(t.hasAttribute('data-contexts-period')){if(e.type==='change')return openContexts(t.value);return}
+  if(t.dataset.exam&&ui.exam){
+    if(e.type!=='change')return;
+    ui.exam[t.dataset.exam]=t.type==='checkbox'?t.checked:t.value;
+    if(t.dataset.exam==='provider')return examModels(ui.exam);
+    return;
+  }
   if(c && t.hasAttribute('data-provider')){
     if(e.type!=='change' || ui.playing) return;
-    if(['gemini','auto'].includes(t.value) && !gmConfirm('Cloud access','Send this campaign’s context, including recent notes and safety preferences, to the selected Open WebUI model? Your provider may charge for use.')){
+    if(!cloudConsent(t.value,'this campaign’s context, including recent notes and safety preferences,')){
       t.value=gmProvider();
       return;
     }
@@ -2959,6 +3427,7 @@ function onInput(e){
     const f=ui.hero;
     (f.byEra??={})[f.era[0]]=f.answers.period=t.value;
     if(!classesFor(f).some(x=>x.id===f.arch))f.arch=periodFor(f)?.classes?'smuggler':periodFor(f)===periods[0]?'mandalorian':'sith';
+    fitSpecies(f);
     render();
     root?.querySelector('[data-brief="period"]')?.focus({preventScroll:true});
     return;
@@ -3062,13 +3531,14 @@ function rewindScene(c){
  const last=c.scene?.at(-1);
  if(c.intent||c.resolved||ui.playing||ui.busy||!last?.previousState||!gmConfirm('Rewind','Rewind the last narrated turn? Recorded rolls and sheet edits are kept.'))return;
  const previous=rollSnapshot(c),count=c.scene.length-1;
- c.worldState={...last.previousState,clock:gameState(c).clock};
+ c.worldState={...last.previousState,clock:last.rewindMeta?.spent?6:gameState(c).clock};
  if(last.previousMemory)c.memory=last.previousMemory;else delete c.memory;
- c.scene=c.scene.slice(0,-1);
+ c.scene=c.scene.slice(0,-1);trimChapters(c);
  // Retain earlier mechanical undo points; discard only points invalidated by the removed scene.
  c.undoSteps=(c.undoSteps||[]).filter(p=>p.sceneCount<count||(p.sceneCount===count&&p.kind!=='action')); 
  c.journal=c.journal.filter(e=>!(['scene','event'].includes(e.kind)&&e.t===last.t));
  c.pendingCheck=last.rewindMeta?.check||null;c.recap='';
+ if(last.rewindMeta&&'enemies' in last.rewindMeta){if(last.rewindMeta.enemies)c.enemies=last.rewindMeta.enemies;else delete c.enemies}
  if(last.rewindMeta?.queue)c.directorQueue=[...new Set([...last.rewindMeta.queue,...(c.directorQueue||[])])].slice(0,12);
  if(saveRoll(c,previous,'Rewind turn'))campaignDraft(c).action=last.action;
  render();

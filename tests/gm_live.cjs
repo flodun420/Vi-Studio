@@ -29,7 +29,8 @@ print(json.dumps(r))`],{cwd:require('node:path').join(__dirname,'..'),input:JSON
   faces.splice(0,(result.dice?.length||0)+(result.confirmation?1:0)+(Array.isArray(result.damage)?result.damage.length:0));
   return result;
  };
- const ctx=vm.createContext({api,TextEncoder,TextDecoder,Uint8Array,btoa,atob,AbortController,setTimeout,clearTimeout,window:{},document:{},confirm:()=>approve,toast:()=>{},viFx:{log:(...row)=>events.push(row)},localStorage:{
+ let live=async()=>{throw Error('No stream')};
+ const ctx=vm.createContext({gmAutoOrder:()=>'cloud',state:{hiddenModels:[]},api,fetch:(...args)=>live(...args),Response,TextEncoder,TextDecoder,Uint8Array,btoa,atob,AbortController,setTimeout,clearTimeout,window:{},document:{},confirm:()=>approve,toast:()=>{},viFx:{log:(...row)=>events.push(row)},localStorage:{
   getItem:k=>storage.get(k),setItem:(k,v)=>{if(blocked)throw Error('quota');storage.set(k,v)}
  },crypto:{getRandomValues(a){assert(faces.length,'unexpected die');a[0]=faces.shift()-1;return a}}});
  const modern=fs.existsSync(path.join(dir,'gm-rules.js'));
@@ -37,8 +38,8 @@ print(json.dumps(r))`],{cwd:require('node:path').join(__dirname,'..'),input:JSON
  if(fs.existsSync(path.join(dir,'gm-store.js')))vm.runInContext(read('gm-store.js'),ctx);
  const legacy="(sh,id,dc,{npc,mode,pending}={})=>isDn(sh.system)?diceTest(sh,id,dc,npc,mode):sh.system?realmRoll(sh,id,dc,npc):check(sh,id,dc,pending?'':mode,npc?0:undefined)";
  vm.runInContext("(()=>{'use strict';"+src.slice(start,end)+
-  "globalThis.game={applyHostEffects,encodeCampaign,decodeCampaign,rewindHost,rewindScene,importData,validateBackup,backupMapKeys,continuity,memoryContext,systemCheck,effectiveAC,restoreLoadout,realmSheet,diceSheet,isDn,validateStar,combatLoss,continueStory,campaignDraft,gear,profile,tickCover,validateProfile,sceneRequest,PACK,systems,S,ui,sceneView,resolveAction,planAction,journalEvents,recentSpeakers,cur,save,launchCampaign,preset,newSheet,guard,canRoll,doRoll,undoAction,medpacIntent,hostedRequest,hostRequestRoll,rollCheck:"+(modern?'rollCheck':legacy)+"}})()",ctx);
- return {...ctx.game,faces,events,offline:()=>rulesOffline=true,provider:fn=>provider=fn,window:ctx.window};
+  "globalThis.game={applyHostEffects,encodeCampaign,decodeCampaign,rewindHost,rewindScene,importData,validateBackup,backupMapKeys,continuity,memoryContext,systemCheck,effectiveAC,restoreLoadout,realmSheet,diceSheet,isDn,validateStar,combatLoss,continueStory,campaignDraft,gear,profile,tickCover,validateProfile,sceneRequest,PACK,systems,S,ui,sceneView,resolveAction,planAction,journalEvents,recentSpeakers,cur,save,launchCampaign,preset,newSheet,guard,canRoll,doRoll,undoAction,medpacIntent,hostedRequest,hostRequestRoll,"+(src.includes("function visibleFacts(")?"eras,periods,origins,classesFor,classOf,heroSheet,vPlay,visibleFacts,startHostedGame,":"")+(src.includes("function downfall(")?"onClick,previously,startAction,runExam,carryHero,contextRows,trimChapters,startSetting,dossierOf,playTurn,loadGMModels,downfall,worldPanel,":"")+"rollCheck:"+(modern?'rollCheck':legacy)+"}})()",ctx);
+ return {...ctx.game,hide:ids=>ctx.state.hiddenModels=ids,faces,events,offline:()=>rulesOffline=true,provider:fn=>provider=fn,live:fn=>live=fn,window:ctx.window};
 }
 function example(g,key){
  if(!key)return g.newSheet('Scout','smuggler',g.preset('smuggler'));
@@ -62,6 +63,259 @@ function compare(oldDir){
    }
  }
  console.log(n,'comparisons matched');
+}
+// Old Republic periods: species and class names follow the dossiers. NPC goals stay in Cheats.
+// Clock, deadlines, seeds, hidden rolls and falls, through real turns with a scripted narrator.
+async function clockTest(){
+ const g=boot(),sheet=g.newSheet('Ona','smuggler',g.preset('smuggler'));
+ const c=g.launchCampaign({world:'starwars',era:[g.eras[0][0]],profile:{period:"Revan's Empire",provider:'ollama',role:'player'},start:{world:{name:'Taris'}}},sheet);
+ const time=(minute,extra={})=>({minute,shift:0,world:'Taris',done:[],deadlines:[],label:'Day 1 · '+minute,...extra});
+ const sent=[];let next={};
+ g.ui.models=['local'];g.ui.view='play';
+ g.provider(async(path,opt)=>{const b=JSON.parse(opt.body);if(b.op!=='turn')throw Error('No '+b.op);sent.push(b);return {narration:'Scene '+sent.length+'.',choices:[],dialogue:[],world:{},...next}});
+ const turn=async(action,reply)=>{next=reply;await g.playTurn(c,action);return sent.at(-1).context};
+ let x=await turn('',{time:time(1080),seed:'A cracked datapad'});
+ assert.equal(x.dossier,'starwars-revans-empire');assert.equal(x.start.world.name,'Taris');
+ assert.equal(c.worldState.time.minute,1080);assert(!('time' in c.scene[0])||c.scene[0].time===undefined);
+ assert.equal(c.worldState.seeds.length,1);assert.equal(c.scene[0].seed,undefined);
+ assert(g.sceneView(c).includes('Day 1 · 1080'));
+
+ c.worldState.clock=6;
+ x=await turn('I ask around.',{time:time(1090,{deadlines:[{text:'The shuttle leaves',at:1500}]}),threatSpent:true,event:{name:'A fleet defects',result:'happened'}});
+ assert.equal(x.time.minute,1080);assert.equal(x.threatFull,true);assert(!x.worldState.time&&!x.worldState.seeds);
+ assert.equal(c.worldState.clock,0);
+ assert(c.journal.some(e=>e.kind==='event'&&e.text.includes('A fleet defects')));
+ const panel=g.worldPanel(c);assert(panel.includes('The shuttle leaves')&&panel.includes('Day 2 · 01:00'));
+ assert.equal(boot().S.campaigns.find(v=>v.id===c.id).worldState.time.minute,1090);
+ assert.equal(g.decodeCampaign(g.encodeCampaign(c)).campaigns[0].worldState.time.minute,1090);
+ g.rewindScene(c);
+ assert.equal(c.worldState.time.minute,1080);assert.equal(c.worldState.clock,6);
+ assert(!c.journal.some(e=>e.text.includes('A fleet defects')));
+ await turn('I ask around.',{time:time(1090),threatSpent:true});g.undoAction(c);
+ assert.equal(c.worldState.time.minute,1080);assert.equal(c.worldState.clock,6);
+
+ // A hidden roll: the journal and the page never say how it went.
+ g.faces.push(1);x=await turn('Is he lying to me?',{time:time(1100)});
+ assert.deepEqual({...x.secret},{about:'lie',noticed:false});
+ const row=c.journal.find(e=>e.text.includes('Secret check'));assert(row&&!row.degree&&!/\d/.test(row.text));
+ assert(!c.secret);
+ g.faces.push(20);x=await turn('Je cherche des pièges autour de la porte.',{time:time(1110)});
+ assert.deepEqual({...x.secret},{about:'trap',noticed:true});
+
+ // Asking for a check of that kind never opens a visible roll. Setting an ambush does.
+ const act=async text=>{g.campaignDraft(c).action=text;await g.onClick({target:{closest:()=>({dataset:{act:'play'}})}})};
+ next={time:time(1115)};g.faces.push(20);await act('I search the corridor for traps.');assert(!c.intent);assert.equal(sent.at(-1).context.secret.about,'trap');
+ await act('I attack from an ambush.');assert(c.intent);delete c.intent;
+ for(let i=0;i<8;i++)x=await turn('I walk on '+i,{time:time(1200+i)});
+ const calls=sent.map(b=>b.context.callback).filter(Boolean);
+ assert.deepEqual(calls,['A cracked datapad']);assert.equal(c.worldState.seeds.length,0);
+
+ // Down to 0: a new situation instead of a dead end, and undo gives everything back.
+ c.sheet.hp=0;const credits=c.sheet.credits;assert(g.sceneView(c).includes('What happens next'));
+ g.faces.push(3);next={time:time(1700)};await g.downfall(c);
+ assert(c.sheet.hp>0);assert(sent.at(-1).context.downfall.length>10);assert(c.sheet.credits<credits);assert(!c.downfall);
+ g.undoAction(c);assert.equal(c.sheet.hp,0);assert.equal(c.sheet.credits,credits);
+
+ // Previously, only after a real break.
+ assert.equal(g.previously(c),'');
+ c.scene.at(-1).t-=4*3600e3;assert(g.previously(c).startsWith('Previously'));
+ // The time cheat.
+ g.provider(async(path,opt)=>{const b=JSON.parse(opt.body);assert.equal(b.op,'time');return {time:time(1207+1440*b.days)}});
+ const html=(g.ui.panel='cheats',g.vPlay());assert(html.includes('data-act="time-skip"'));
+ await g.onClick({target:{closest:()=>({dataset:{act:'time-skip',n:'7'}})}});
+ assert.equal(c.worldState.time.minute,1207+1440*7);g.undoAction(c);assert.equal(c.worldState.time.minute,1207);
+
+ // Letting time pass is a normal turn, offered between two scenes and never in a fight.
+ assert(g.sceneView(c).includes('Let time pass'));
+ c.enemies=[{name:'Guard',hp:8,defense:13}];assert(!g.sceneView(c).includes('Let time pass'));delete c.enemies;
+ g.provider(async(path,opt)=>{sent.push(JSON.parse(opt.body));return {narration:'Morning.',choices:[],dialogue:[],world:{},time:time(1300)}});
+ await g.onClick({target:{closest:()=>({dataset:{act:'pass-time',n:'1'}})}});
+ assert.equal(sent.at(-1).context.action,'Let time pass until morning.');
+ // The count of quiet turns goes with the save, apart from the world the narrator reads.
+ g.provider(async(path,opt)=>{sent.push(JSON.parse(opt.body));return {narration:'Quiet '+sent.length+'.',choices:[],dialogue:[],world:{},time:time(1310),calm:2}});
+ await g.playTurn(c,'I sit.');await g.playTurn(c,'I listen.');
+ assert.equal(sent.at(-1).context.calm,2);assert.equal(sent.at(-1).context.worldState.calm,undefined);
+
+ // Any other game sends none of this.
+ const other=g.launchCampaign({world:'starwars',profile:{role:'player'}},g.newSheet('Bo','smuggler',g.preset('smuggler')));
+ g.provider(async(path,opt)=>{sent.push(JSON.parse(opt.body));return {narration:'Rain.',choices:[],dialogue:[],world:{}}});
+ await g.playTurn(other,'Is he lying to me?');
+ for(const key of ['dossier','time','start','secret','callback'])assert.equal(sent.at(-1).context[key],undefined,key);
+}
+// Who is attacked, when a fight is over, and what a blow at a door is not.
+async function foeTest(){
+ const g=boot(),c=g.launchCampaign({world:'starwars',profile:{role:'player'}},g.newSheet('Minsc','smuggler',g.preset('smuggler')));
+ g.ui.models=['local'];g.ui.view='play';
+ let next={};const sent=[];
+ g.provider(async(path,opt)=>{sent.push(JSON.parse(opt.body).context);return {narration:'Rain.',choices:[],dialogue:[],world:{},...next}});
+ const plan=text=>{delete c.intent;const made=g.planAction(c,text),p=c.intent;delete c.intent;return made?p:null};
+ for(const text of ['Punch the thruster sequence to blast straight through the closing hangar doors.','Punch it!','I shoot the lock.','Je frappe la porte.','I fire the engines.'])assert.equal(plan(text),null,text);
+ assert.equal(plan('I shoot at the enemy.').enemies[0].name,'Opponent 1');
+ assert.equal(plan('I punch the guard near the door.').enemies[0].name,'Guard');
+ assert.deepEqual([...plan('I leap across the gap.').enemies],[]);
+ c.worldState={...(c.worldState||{}),npcs:[{name:'Quill',attitude:'wary'},{name:'Brask Edda',attitude:'hostile'}]};
+ next={narration:'Brask levels his slugthrower.'};await g.playTurn(c,'I look at him.');
+ let p=plan('Fire a second, lower shot to force the enforcer back out through the splintered door frame.');
+ assert.equal(p.skill,'blasters');assert(p.attack);assert.equal(p.enemies[0].name,'Brask Edda');
+ assert.equal(plan('I shoot Quill.').enemies[0].name,'Quill');
+ assert.equal(plan('I leap aside to dodge.').enemies[0].name,'Brask Edda');
+ p=plan('Draw your blaster pistol and fire a warning shot past the enforcer\'s head.');
+ assert.equal(p.skill,'blasters');assert.equal(p.attack,false);assert.equal(p.enemies.length,0);
+ // He stays while the story shows him, and goes when it leaves him behind.
+ const foe=()=>[{name:'Brask Edda',hp:8,defense:13}];
+ c.enemies=foe();next={narration:'Brask follows you.',world:{location:'Alley'}};await g.playTurn(c,'I run.');assert.equal(c.enemies.length,1);
+ next={narration:'The lift drops into the dark.',world:{location:'Lower levels'}};await g.playTurn(c,'I ride the lift.');assert.equal(c.enemies,undefined);
+ g.rewindScene(c);assert.equal(c.enemies[0].name,'Brask Edda');
+ next={narration:'Your blow misses.'};for(let i=0;i<3;i++)await g.playTurn(c,'I punch him.');assert.equal(c.enemies.length,1);
+ next={narration:'Silence.'};await g.playTurn(c,'I listen.');assert.equal(c.enemies.length,1);
+ await g.playTurn(c,'I listen again.');assert.equal(c.enemies,undefined);
+ assert(sent.every(x=>(x.enemies||[]).every(e=>!('away' in e))));
+ c.worldState.time={minute:1080,world:'Taris'};c.enemies=foe();next={narration:'Brask is far away.',time:{minute:1700,world:'Coruscant'}};
+ await g.playTurn(c,'I fly to Coruscant.');assert.equal(c.enemies,undefined);next={narration:'Silence.'};
+ c.enemies=[{name:'Guard',hp:0,defense:13}];await g.playTurn(c,'I breathe.');assert.equal(c.enemies,undefined);
+}
+// Hidden story, chapters, Claude with its price and its local rescue, the exam, and a hero who changes period.
+async function storyTest(){
+ const g=boot(),play=(period,provider)=>{
+  const c=g.launchCampaign({world:'starwars',era:[g.eras[0][0]],profile:{period,provider,role:'player'},start:{world:{name:'Taris'}}},g.newSheet('Ona','smuggler',g.preset('smuggler')));
+  g.ui.view='play';return c;
+ };
+ const plot=btoa(JSON.stringify({truth:'The quartermaster sells routes.',antagonist:{name:'Sel',wants:'Out'},clues:['A ledger'],falseLead:'The guard'}));
+ const clock={minute:1080,shift:0,world:'Taris',done:[],deadlines:[],label:'Day 1 · 18:00 · Taris'};
+ const sent=[];let event;
+ const scene=()=>({narration:'Scene '+sent.length+'. It rains.',choices:[],dialogue:[],world:{},time:clock,...(event?{event}:{})});
+ g.provider(async(path,opt)=>{
+  const b=JSON.parse(opt.body);sent.push(b);
+  if(b.op==='models')return {models:[b.provider==='ollama'?'local':'cloud'],playersVersion:2};
+  if(b.op==='plot')return {plot};
+  if(b.op==='chapter')return {summary:'They crossed the lower city.'};
+  return scene();
+ });
+ // The hidden story is written once, before the first scene, and only shows in a closed Cheats drawer.
+ let c=play("Revan's Empire",'ollama');g.ui.models=['local'];
+ await g.playTurn(c,'');
+ assert.deepEqual(sent.map(b=>b.op),['plot','turn']);assert.equal(sent[0].hero.class,'Smuggler');assert.equal(sent[1].context.plot,plot);
+ assert.equal(c.plot,plot);
+ g.ui.panel='character';assert(!g.vPlay().includes('quartermaster'));
+ g.ui.panel='cheats';assert(/<details[^>]*><summary>Hidden story \(spoilers\)<\/summary>.*quartermaster/s.test(g.vPlay()));
+ // A chapter closes after 20 scenes or a major event. Local play keeps code-made summaries.
+ for(let i=0;i<19;i++)await g.playTurn(c,'Step '+i);
+ assert.equal(c.chapters.length,1);assert.equal(c.chapters[0].to,20);assert(c.chapters[0].text.length>10);
+ assert(!sent.some(b=>b.op==='chapter'));
+ await g.playTurn(c,'On');assert.equal(sent.at(-1).context.chapters.length,1);assert(!sent.at(-1).context.story);
+ g.rewindScene(c);assert.equal(c.chapters.length,1);g.rewindScene(c);assert.equal(c.chapters.length,0);
+
+ // Through a cloud model the current chapter is sent whole, within its limit.
+ c=play("Revan's Empire",'gemini');c.model='cloud';g.ui.models=['cloud'];g.ui.modelProvider='gemini';
+ for(let i=0;i<6;i++)await g.playTurn(c,i?'Step '+i:'');
+ assert.equal(sent.at(-1).context.story.length,5);
+ event={name:'A fleet defects',result:'happened'};await g.playTurn(c,'Look');event=null;
+ assert.equal(sent.at(-1).op,'chapter');assert.equal(c.chapters[0].text,'They crossed the lower city.');
+ await g.playTurn(c,'Then');assert.deepEqual([...sent.at(-1).context.chapters],['They crossed the lower city.']);assert.equal(sent.at(-1).context.story,undefined);
+ for(const t of c.scene)t.narration='x'.repeat(5000);
+ await g.playTurn(c,'More');assert(JSON.stringify(sent.at(-1).context).length<24000);
+
+ // Claude: live draft, price per scene and in total, and the local narrator when it fails.
+ c=play("Revan's Empire",'claude');c.model='claude-opus-5-6';g.ui.models=['claude-opus-5-6'];g.ui.modelProvider='claude';c.plotTried=true;
+ const reply=(...rows)=>new Response(rows.map(x=>'data: '+JSON.stringify(x)+'\n\n').join(''),{status:200});
+ g.live(async(path,opt)=>{assert.equal(path,'/api/game-master/stream');sent.push(JSON.parse(opt.body));return reply({type:'draft',text:'Rain'},{type:'result',result:{...scene(),cost:.012}})});
+ await g.playTurn(c,'');await g.playTurn(c,'Look');
+ assert.equal(c.scene.length,2);assert.equal(c.scene[1].cost,undefined);
+ const page=g.sceneView(c);assert(page.includes('Last scene $0.012')&&page.includes('Campaign $0.024'),page.slice(0,900));
+ g.live(async()=>reply({type:'error',status:502,error:{code:'gm_cloud',message:'Claude returned HTTP 529.'}}));
+ await g.playTurn(c,'Again');assert.equal(c.scene.length,3);assert.equal(sent.at(-1).provider,'ollama');assert(g.ui.msg.t.includes('local narrator'));
+ g.live(async()=>reply({type:'error',status:400,error:{code:'gm_context',message:'Too large.'}}));
+ await g.playTurn(c,'Again');assert.equal(c.scene.length,3);assert(g.ui.msg.bad);
+
+ // Haiku is the Claude default, and the only Claude model that Auto may pick.
+ const listing=hidden=>{g.hide(hidden);g.provider(async(path,opt)=>({playersVersion:2,models:{claude:['claude-opus-5-6','claude-sonnet-5-6','claude-haiku-5-5'],gemini:['cloud'],ollama:['local']}[JSON.parse(opt.body).provider]}))};
+ c=play("Revan's Empire",'claude');delete c.model;listing([]);await g.loadGMModels();
+ assert.deepEqual([...g.ui.models],['claude-haiku-5-5','claude-opus-5-6','claude-sonnet-5-6']);assert.equal(c.model,'claude-haiku-5-5');
+ c.model='claude-opus-5-6';await g.loadGMModels();assert.equal(c.model,'claude-opus-5-6');
+ c=play("Revan's Empire",'auto');await g.loadGMModels();assert.equal(g.ui.modelError,'');assert.deepEqual([...g.ui.models],['claude::claude-haiku-5-5','gemini::cloud','ollama::local']);
+ listing(['claude-haiku-5-5']);await g.loadGMModels();assert.deepEqual([...g.ui.models],['gemini::cloud','ollama::local']);
+ // In Auto, a Claude failure moves on to the next narrator of the list.
+ listing([]);await g.loadGMModels();c.plotTried=true;sent.length=0;
+ g.live(async()=>reply({type:'error',status:502,error:{code:'gm_cloud',message:'Claude returned HTTP 529.'}}));
+ g.provider(async(path,opt)=>{sent.push(JSON.parse(opt.body));return scene()});
+ await g.playTurn(c,'');assert.equal(sent.at(-1).provider,'gemini');assert.equal(c.lastNarrator,'gemini::cloud');
+
+ // The exam: one question at a time, results kept, stopped on demand.
+ let asked=0;
+ g.provider(async(path,opt)=>{const b=JSON.parse(opt.body);assert.equal(b.op,'exam');asked++;return {question:'Q'+b.n,answer:'A',expected:'E',verdict:['right','partial','wrong'][b.n%3],reason:'',total:20,next:b.n<20?b.n+1:null}});
+ g.ui.exam={dossier:'starwars-revans-empire',provider:'ollama',model:'local',withPeriod:true,rows:[]};await g.runExam();
+ assert.equal(asked,20);const mark=g.S.exams.at(-1);
+ assert.equal(mark.right+mark.partial+mark.wrong,20);assert.equal(mark.rows,undefined);
+ g.provider(async()=>{throw Error('offline')});g.ui.exam.rows=[];await g.runExam();assert.equal(g.S.exams.length,1);assert(g.ui.msg.bad);
+
+ // The finished hero moves on one year later, with the same sheet and a new start.
+ c=play('Mandalorian Wars','ollama');assert(!g.vPlay().includes('data-act="carry-hero"'));
+ c.worldState.time={...clock,done:[{id:'malachor',result:'happened'}]};c.sheet.credits=777;c.sheet.hp=1;c.chapters=[{from:0,to:0,text:'Ona held the line at Dxun.'}];
+ g.ui.panel=null;assert(g.vPlay().includes('data-act="carry-hero"'));
+ g.provider(async(path,opt)=>{sent.push(JSON.parse(opt.body));return {start:{world:{name:'Telos',opening:'A dock',from:'home'},class:{id:'a',text:'t'},species:null,memory:null,story:{id:'s',name:'n',seed:'x'},names:[]}}});
+ await g.carryHero(c);
+ assert.equal(sent.at(-1).dossier,'starwars-revans-empire');assert(sent.at(-1).hero.bio.includes('Ona held the line at Dxun.'));
+ assert.equal(g.ui.view,'start');g.startAction('start-play');
+ const next=g.cur();assert.notEqual(next.id,c.id);assert.equal(next.setup.dossier,'starwars-revans-empire');
+ assert.equal(next.sheet.credits,777);assert.equal(next.sheet.hp,next.sheet.hpMax);assert.equal(c.sheet.hp,1);
+
+ // Starting situations of a custom setting: one is drawn for each new game.
+ const mine={...g.S.settings?.[0],name:'Mine',period:'',description:'A place',stakes:'',opening:'Rain.',rules:'',origins:'Human',money:'Funds',lines:'',veils:'',system:'free20',level:'moderate',cost:'1',tone:'epic',duration:'campaign',roles:[{name:'Scout',description:'',focus:'Mind',skill:'investigation',gear:''}],contexts:'A letter arrives.\nA door is open.'};
+ g.startSetting(mine);assert(/^Rain\. (A letter arrives|A door is open)\.$/.test(g.ui.hero.setting.opening),g.ui.hero.setting.opening);
+}
+function periodTest(){
+ const g=boot(),folder=path.join(__dirname,'..','backend','dossiers');
+ const names={'Mandalorian Wars':'Information Broker',"Revan's Empire":'Double Agent','Galactic Cold War':'Imperial Agent'};
+ const hero=(name,extra={})=>({world:'starwars',name:'Ona',arch:'agent',species:'Human',gender:'Female',era:g.eras[g.periods.find(p=>p.name===name).era||0],answers:{period:name,provider:'ollama'},...extra});
+ for(const [name,title] of Object.entries(names)){
+  const p=g.periods.find(p=>p.name===name),d=JSON.parse(fs.readFileSync(path.join(folder,p.dossier+'.json'),'utf8'));
+  assert.equal(d.period,name);
+  const f=hero(name),classes=[...g.classesFor(f)].map(a=>a.name),species=[...g.origins(f)];
+  const told=[...new Set(d.contexts.texts.filter(t=>t.category==='species').map(t=>t.for))];
+  assert.deepEqual([...species].sort(),told.sort());
+  assert.deepEqual(classes.filter(x=>Object.values(names).includes(x)),[title]);
+  const sheet=g.heroSheet(f);
+  assert.equal(g.classOf(sheet).name,title);
+  assert.equal(g.classOf(g.heroSheet(hero(name,{arch:'jedi'}))).name,'Jedi');
+  const c=g.launchCampaign({world:'starwars',era:[f.era[0]],profile:{...f.answers}},sheet);
+  assert.equal(c.setup.dossier,p.dossier);
+  assert.equal(g.classOf(boot().S.campaigns.find(x=>x.id===c.id).sheet).name,title);
+  g.startHostedGame(hero(name));
+  const host=g.cur();assert.equal(host.setup.dossier,p.dossier);
+  assert.deepEqual([...g.origins(host.hostBuilder)],species);
+  assert(g.classesFor(host.hostBuilder).some(a=>a.name===title));
+ }
+ // In a dossier period the start is drawn: the player is not asked where or how it opens.
+ const asked={setting:'Ancient ruins',pace:'Slow burn',company:'Alone'};
+ const profileOf=(period,role)=>g.launchCampaign({world:'starwars',era:[hero(period).era[0]],profile:{period,role,...asked}},g.heroSheet(hero(period))).setup.profile;
+ for(const name of Object.keys(names)){
+  const own=profileOf(name,'player');
+  assert.deepEqual([own.setting,own.pace,own.company],[undefined,undefined,'Alone']);
+  assert.equal(profileOf(name,'gm').setting,'Ancient ruins');
+ }
+ assert.deepEqual([profileOf('The Clone Wars','player').setting,profileOf('The Clone Wars','player').pace],['Ancient ruins','Slow burn']);
+ const clones=hero('The Clone Wars');
+ assert(g.origins(clones).includes('Kaminoan')&&!g.origins(clones).includes('Taung'));
+ assert.equal(g.launchCampaign({world:'starwars',era:[clones.era[0]],profile:{period:'The Clone Wars'}},g.heroSheet(clones)).setup.dossier,undefined);
+ assert.equal(g.launchCampaign({world:'custom',era:['Mine'],profile:{period:'Mandalorian Wars'}},g.heroSheet(clones)).setup.dossier,undefined);
+
+ const npc={name:'Captain Vell',attitude:'wary',goal:'Sell the convoy route',secret:'Works for both sides',relationship:'Owes you a favor'};
+ const c=g.launchCampaign({world:'starwars',profile:{role:'player'}},example(g,''));
+ c.worldState.npcs=[npc];c.panels={state:true,log:true};
+ for(const panel of ['npcs','character','inventory']){
+  g.ui.panel=panel;const html=g.vPlay();
+  assert(html.includes('Captain Vell'));assert(!html.includes(npc.goal));assert(!html.includes(npc.secret));
+ }
+ g.ui.panel='npcs';assert(g.vPlay().includes('Owes you a favor'));
+ g.ui.panel='cheats';let html=g.vPlay();
+ assert.match(html,/<details[^>]*><summary>NPC goals \(spoilers\)<\/summary>[^]*Sell the convoy route/);
+ assert(!/<details[^>]*open[^>]*><summary>NPC goals/.test(html));assert(!html.includes(npc.secret));
+ const facts=[{kind:'npc',text:'Captain Vell · Goal: Sell the convoy route'},{kind:'npc',text:'Captain Vell · Goal: Flee'},{kind:'decision',text:'Wait · Goal: hold'}];
+ assert.deepEqual([...g.visibleFacts(c,facts)].map(f=>f.text),['Captain Vell · Encountered','Wait · Goal: hold']);
+ assert(JSON.stringify(g.memoryContext(c,'')).includes(npc.goal),'the narrator still knows the goal');
+ c.setup.profile.role='gm';g.ui.panel='npcs';html=g.vPlay();
+ assert(html.includes(npc.goal)&&html.includes(npc.secret),'a human Game Master sees everything');
+ assert.equal(g.visibleFacts(c,facts).length,3);
 }
 async function test(){
  let g=boot();
@@ -323,6 +577,10 @@ async function test(){
   assert(c.pendingCheck,key);assert(c.sheet.cover,key);
   g.undoAction(c);assert(!c.sheet.cover,key);
  }
+ periodTest();
+ await clockTest();
+ await foeTest();
+ await storyTest();
  console.log('Live GM rules, player, host, save, reload and undo passed');
 }
 if(process.argv[2]==='--parity'){

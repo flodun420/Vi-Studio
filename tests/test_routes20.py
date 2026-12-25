@@ -131,7 +131,23 @@ class Routes(RouteCase):
                 self.assertEqual(self.call("/api/credentials/" + name, {"secret": "test-value-123"}), (200, {"saved": True}))
                 self.assertEqual(self.state.credentials.saved[key], "test-value-123")
         self.assertEqual(self.call("/api/credentials/bridge", {"secret": " "})[0], 400)
+        self.assertEqual(self.call("/api/credentials/anthropic", {"secret": "test-value-123"})[0], 400)
+        self.assertEqual(self.call("/api/credentials/anthropic", {"secret": "sk-ant-test-value-123"}), (200, {"saved": True}))
+        self.assertEqual(self.state.credentials.saved["anthropic"], "sk-ant-test-value-123")
         self.assertNotIn("test-value-123", json.dumps(self.call("/api/settings")[1]))
+
+    def test_game_master_scene_is_streamed_then_checked(self):
+        def rows():
+            return [json.loads(line[6:]) for line in self.call("/api/game-master/stream", {"op": "turn"})[1].split("\n\n") if line]
+        def scene(data, state, on_text):
+            on_text("Rain")
+            return {"narration": "Rain falls."}
+        with patch.object(app, "game_master_call", side_effect=scene):
+            self.assertEqual(rows(), [{"type": "draft", "text": "Rain"}, {"type": "result", "result": {"narration": "Rain falls."}}])
+        with patch.object(app, "game_master_call", side_effect=app.AppError(502, "gm_cloud", "Down.")):
+            self.assertEqual((rows()[0]["status"], rows()[0]["error"]["code"]), (502, "gm_cloud"))
+        with patch.object(app, "game_master_call", side_effect=KeyError("x")):
+            self.assertEqual(rows()[0]["error"]["code"], "gm_turn")
 
     def test_projects_and_search(self):
         status, body = self.call("/api/projects", {"name": "Lighthouse"})

@@ -75,7 +75,7 @@ test('Unchecked models are left out of the Game Master',async({page})=>{
  await gm.getByRole('button',{name:'Play as player'}).click();
  await gm.getByRole('button',{name:/Create character/}).click();
  await gm.getByRole('textbox',{name:/name/i}).first().fill('Tester');
- await gm.locator('[data-act=begin]').click();
+ await gm.locator('[data-act=begin]').click();await gm.locator('[data-act=start-play]').click();
  const select=gm.locator('select[data-gm-model]').first();
  // Auto offers one model per provider; the Local provider lists them all.
  await gm.locator('select[data-provider]').selectOption('ollama');
@@ -148,4 +148,26 @@ test('A browser that blocks sound reads the briefing at the first click',async({
  expect(asked.speech).toBe(1);
  await page.locator('.topbar').click({position:{x:5,y:5}});
  await expect.poll(()=>asked.speech).toBe(2);
+});
+
+test('The Vi widget lists the models ticked in Settings, Claude included',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await fake(page);
+ const haiku={id:'claude-haiku-5-5',name:'Claude Haiku 5.5 · Claude API'};
+ await page.route('**/api/models',route=>route.fulfill({json:{models:[...models,haiku]}}));
+ await post(page,{selected_model:'alpha',hidden_models:['beta']});await page.reload();
+ await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ const widget=page.getByRole('combobox',{name:'Assistant model'});
+ await expect.poll(()=>values(widget)).toEqual(['alpha','gamma',haiku.id]);
+ await open(page,'Assistant');
+ const list=page.getByRole('group',{name:'Models shown'});
+ await expect(list.getByLabel(haiku.name)).toBeChecked();
+ await page.screenshot({path:'artifacts/claude-models-shown.png'});
+ // The open widget follows at once.
+ await list.getByLabel('Gamma').uncheck();
+ await expect.poll(()=>values(widget)).toEqual(['alpha',haiku.id]);
+ await page.locator('[data-route=assistant]').click();
+ await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha',haiku.id]);
+ await page.screenshot({path:'artifacts/claude-assistant.png'});
+ expect(errors).toEqual([]);
 });

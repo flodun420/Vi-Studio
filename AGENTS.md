@@ -7,6 +7,9 @@ Speak with Flo in French. All product UI text, accessibility labels, errors, and
 - `backend/app.py`: loopback HTTP routes, SQLite state and chat streaming.
 - `backend/common.py`: service addresses, `AppError` and the local Ollama call, shared by the modules below. Tests patch a name in the module that uses it.
 - `backend/writer.py`, `backend/game_master.py`, `backend/credentials.py`, `backend/web_search.py`: Writer, Game Master narration, encrypted vault and keyring, web search.
+- `backend/gm_dossiers.py`, `backend/dossiers/`: Old Republic period content. It holds secret cards and is never served to the page.
+- `backend/gm_period.py`: one period turn, using `gm_time.py` (clock, major events), `gm_lore.py` (cards, forbidden words), `gm_start.py` and `gm_names.py` (the draw behind "Your start").
+- `backend/gm_plot.py`, `backend/gm_exam.py`: hidden story and chapter summaries, narrator exam. `backend/gm_claude.py`: direct Claude API over standard-library HTTP, with the vault entry `anthropic`. It serves the Game Master, and Claude in the Assistant, Vi widget, Writer edits and capture (`StudioState.assistant_models` lists it after Open WebUI).
 - `backend/integrations.py`: fixed-route adapters for Vi Bridge, Open WebUI audio, Kokoro, and local service health. Keep arbitrary process execution out of this module.
 - `web/index.html`, `web/app.css`, `web/app.js`: application shell, visual system, and interaction logic.
 - `web/writer.js`, `web/notes-widget.js` (loaded before `app.js`) and `web/game-master.js` (after it): Writer, the Quick Note and Vi widget, Game Master. `web/colors.js` (before `writer.js`) holds the colors given to conversations, projects, notes and folders. They share the page's global scope; a new script must be added to `index.html`, to the served files in `backend/app.py`, and to `eslint.config.js`.

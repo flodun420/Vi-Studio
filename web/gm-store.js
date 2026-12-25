@@ -2,7 +2,7 @@
    `sync` records, per item, the database revision and the hash of the text last shared with it. */
 (function(){
 'use strict';
-const LIBRARY='@library',PATH='/api/game-master/campaigns',shared=['settings','catalog','cardOrder'];
+const LIBRARY='@library',PATH='/api/game-master/campaigns',shared=['settings','catalog','cardOrder','startLog','contexts','exams'];
 function hash(text){
  let a=0xdeadbeef,b=0x41c6ce57;
  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
@@ -21,7 +21,7 @@ function assign(target,source){for(const key of Object.keys(target))if(!Object.h
 function mergeLibrary(s,other){
  if(other.settings)s.settings=[...(s.settings||[]),...other.settings.filter(x=>!(s.settings||[]).some(y=>y.id===x.id))];
  if(other.catalog)s.catalog={...other.catalog,...s.catalog};
- if(other.cardOrder&&!s.cardOrder)s.cardOrder=other.cardOrder;
+ for(const key of ['cardOrder','startLog','contexts','exams'])if(other[key]&&!s[key])s[key]=other[key];
 }
 /* Combine database rows with the browser copy. Never discards content changed on both sides. */
 function merge(s,base,remote,newId){

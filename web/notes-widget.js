@@ -202,14 +202,17 @@ function bindNotes(){
   try{
    if(!state.models.length)await refreshModels(false);
    if(ticket!==modelRequest)return;
-   model.replaceChildren(...state.models.map(m=>new Option(m.name,m.id)));
-   if(session.chatId)model.value=session.savedModel||old;else if(state.models.some(m=>m.id===old))model.value=old;
-   else if(state.models.some(m=>m.id===state.model))model.value=state.model;
+   // A linked conversation keeps its own model, even one hidden since.
+   const shown=shownModels(),kept=session.chatId&&state.models.find(m=>m.id===session.savedModel);
+   model.replaceChildren(...(kept&&!shown.includes(kept)?[...shown,kept]:shown).map(m=>new Option(m.name,m.id)));
+   if(session.chatId)model.value=session.savedModel||old;else if(shown.some(m=>m.id===old))model.value=old;
+   else if(shown.some(m=>m.id===state.model))model.value=state.model;
    if(!model.value)session.status='Select a model in Assistant.';
    else if(!session.waiting&&!session.turns.length)session.status='Ready';
    display();updateEditModel()
   }catch(e){if(ticket===modelRequest){session.status=e.message;display()}}
  }
+ document.addEventListener('vi:models-shown',()=>{if(state.models.length)models()});
  model.setAttribute('aria-label','Assistant model');
  model.onchange=()=>{
   if(session.waiting)return;

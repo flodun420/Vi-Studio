@@ -1,0 +1,3815 @@
+{
+  "schema": 2,
+  "id": "starwars-revans-empire",
+  "setting": "Star Wars",
+  "era": "The Old Republic",
+  "period": "Revan's Empire",
+  "dates": "3959–3956 BBY",
+  "continuity": "Legends",
+  "start_day": 0,
+  "start_phase": 1,
+  "central_question": "What do you owe the person who saved you, once they turn on what they saved? And can anyone come back?",
+  "phases": [
+    {
+      "n": 1,
+      "name": "The Return",
+      "dates": "3959–3958 BBY"
+    },
+    {
+      "n": 2,
+      "name": "The Choice",
+      "dates": "3958 BBY"
+    },
+    {
+      "n": 3,
+      "name": "The Tide",
+      "dates": "3957 BBY"
+    },
+    {
+      "n": 4,
+      "name": "Malak’s War",
+      "dates": "late 3957–3956 BBY"
+    },
+    {
+      "n": 5,
+      "name": "The Last Battle",
+      "dates": "3956 BBY"
+    }
+  ],
+  "gm_craft": [
+    "Before any uniform, a face: introduce an enemy by name, trade or habit, then show whose side they are on.",
+    "Every important character has a memory of Revan. No two match, and the narrator never corrects them.",
+    "At most one major betrayal in a campaign. Plant two clues the player could have noticed, and one loyal person who looks guilty.",
+    "Both sides offer something true. The Sith have order, promotion and a future. The Republic has the neighbours, the law and a bad conscience.",
+    "Changing sides is a road, not a button: a doubt, a door, a price, a proof. It works in both directions, for the hero too.",
+    "Under Revan, danger is an offer. Under Malak, danger is a deadline. The player should feel the change before anyone announces the reason.",
+    "Great names stay offstage. One trace is stronger than an appearance: an order, a voice, a chair, footprints.",
+    "Leave one object, joke or meal per place, and bring it back later, changed.",
+    "Never explain what nobody in the scene could know. A wrong theory told with conviction is better than a right one."
+  ],
+  "starting_worlds": {
+    "rule": "The player's instructions and biography decide first. Otherwise 60% the world of the species, 25% the world of the class when it has one, the rest another world on these lists. Never the same world twice in a row.",
+    "worlds": [
+      {
+        "species": "Human",
+        "world": "Telos",
+        "card": "telos_before",
+        "opening": "A garden party in Thani, where the music stops halfway through a song",
+        "war_arrives": "The Sith fleet asks for surrender, and the council votes no",
+        "day": 50,
+        "source": "V"
+      },
+      {
+        "species": "Twi'lek",
+        "world": "Taris",
+        "card": "taris_open",
+        "opening": "A Lower City canteen, on the day before a big swoop race",
+        "war_arrives": "Recruiters from both sides share a bar, long before the planet is sealed",
+        "day": 420,
+        "source": "V"
+      },
+      {
+        "species": "Cathar",
+        "world": "Cathar",
+        "card": "cathar",
+        "opening": "The first new village, during the raising of a roof",
+        "war_arrives": "A messenger asks the village to declare for Revan, who once spoke for its dead",
+        "day": 25,
+        "source": "C"
+      },
+      {
+        "species": "Zabrak",
+        "world": "Iridonia",
+        "card": "iridonia_before",
+        "opening": "A crowded landing field where two crews are repairing the same ship",
+        "war_arrives": "Republic ships change sides above your head",
+        "day": 110,
+        "source": "V"
+      },
+      {
+        "species": "Rodian",
+        "world": "Rodia",
+        "card": "rodia_neutral",
+        "opening": "Backstage in a domed city, during a dress rehearsal",
+        "war_arrives": "A plot to hand Rodia over ends in a fleet battle",
+        "day": 200,
+        "source": "V"
+      },
+      {
+        "species": "Duros",
+        "world": "Duro",
+        "card": "duro",
+        "opening": "An orbital canteen under a portrait of Revan, at shift change",
+        "war_arrives": "The dockyards are asked to prove whose side they are on, then guarded by people who doubt it",
+        "day": 15,
+        "source": "C"
+      },
+      {
+        "species": "Ithorian",
+        "world": "Ithor",
+        "card": "ithor",
+        "opening": "The garden deck of a herdship, while beds are being counted",
+        "war_arrives": "Refugees from Telos arrive, some of whom know each other",
+        "day": 55,
+        "source": "C"
+      },
+      {
+        "species": "Arkanian",
+        "world": "Arkania",
+        "card": "arkania",
+        "opening": "A sealed laboratory where someone has brought a piece of warm metal",
+        "war_arrives": "Two buyers from two armies book the same landing pad",
+        "day": 20,
+        "source": "C"
+      },
+      {
+        "species": "Snivvian",
+        "world": "Ahto City, Manaan",
+        "card": "manaan",
+        "opening": "An artists’ quay between the two embassies",
+        "war_arrives": "Both embassies start buying kolto, silence and sculptors",
+        "day": 10,
+        "source": "C"
+      },
+      {
+        "species": "Wookiee",
+        "world": "Kashyyyk",
+        "card": "kashyyyk",
+        "opening": "A walkway high in the trees, the evening before a naming feast",
+        "war_arrives": "Czerka signs with the Sith and needs more hands",
+        "day": 18,
+        "source": "V"
+      },
+      {
+        "species": "Taung",
+        "world": "Nar Shaddaa",
+        "card": "nar_shaddaa",
+        "opening": "A hiring hall where everybody pretends not to stare",
+        "war_arrives": "Both armies hire warriors, and neither asks about the last war",
+        "day": 8,
+        "source": "C"
+      },
+      {
+        "species": "Droid",
+        "world": "Foerost",
+        "card": "foerost",
+        "opening": "A drydock an hour after the first shot, with half the lights out",
+        "war_arrives": "It is already here: your owner’s name has changed on the form",
+        "day": 0,
+        "source": "V"
+      }
+    ],
+    "class_worlds": [
+      {
+        "class": "Sith",
+        "world": "Dreshdae, on Korriban",
+        "card": "dreshdae",
+        "opening": "A cantina full of hopefuls, watching the broadcast in complete silence"
+      },
+      {
+        "class": "Jedi",
+        "world": "Dantooine",
+        "card": "dantooine",
+        "opening": "An Enclave courtyard where a lesson has just been interrupted"
+      },
+      {
+        "class": "Double Agent",
+        "world": "Coruscant",
+        "card": "coruscant",
+        "opening": "A quiet office in the capital, on the morning when everyone’s passes stop working"
+      }
+    ]
+  },
+  "contexts": {
+    "priority": [
+      "player instructions to the GM",
+      "player biography",
+      "random draw",
+      "model invention"
+    ],
+    "leads": "class",
+    "rule": "One species context, one class context (never two on the same topic) and one memory of the last war. The class context leads. The species context and the memory stay in the background until they matter.",
+    "excluded_pairs": [
+      [
+        "Droid",
+        "Jedi"
+      ],
+      [
+        "Droid",
+        "Sith"
+      ],
+      [
+        "Taung",
+        "Jedi"
+      ],
+      [
+        "Taung",
+        "Sith"
+      ]
+    ],
+    "texts": [
+      {
+        "id": "species_human_1",
+        "category": "species",
+        "topic": "family",
+        "tone": "grave",
+        "text": "Two chairs are empty at your family’s table, one for each side. Your mother still sets both places.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Human"
+      },
+      {
+        "id": "species_human_2",
+        "category": "species",
+        "topic": "reputation",
+        "tone": "light",
+        "text": "You look like an officer on the wanted posters. You have been arrested twice this week, and offered one very good dinner.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Human"
+      },
+      {
+        "id": "species_human_3",
+        "category": "species",
+        "topic": "object",
+        "tone": "mystery",
+        "text": "Your old unit gave you a box to keep during the victory party. Everyone who signed the lid is now on the other side.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Human"
+      },
+      {
+        "id": "species_twi'lek_1",
+        "category": "species",
+        "topic": "family",
+        "tone": "mystery",
+        "text": "Your brother always has a scheme and always has a debt. This time he has vanished, and he paid everyone back first.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Twi'lek"
+      },
+      {
+        "id": "species_twi'lek_2",
+        "category": "species",
+        "topic": "witness",
+        "tone": "grave",
+        "text": "You were serving drinks when two officers planned something in your language. They thought nobody would learn it.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [
+          "Jedi",
+          "Sith"
+        ],
+        "for": "Twi'lek"
+      },
+      {
+        "id": "species_twi'lek_3",
+        "category": "species",
+        "topic": "money",
+        "tone": "light",
+        "text": "You won a cantina at cards. It comes with a leaking roof, a singer who will not leave and two rival recruiters at the bar.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [
+          "Jedi",
+          "Sith"
+        ],
+        "for": "Twi'lek"
+      },
+      {
+        "id": "species_cathar_1",
+        "category": "species",
+        "topic": "identity",
+        "tone": "grave",
+        "text": "You owe your people’s name to Revan: he made the galaxy look. Among them, no one agrees any more on what to do with his portrait.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Cathar"
+      },
+      {
+        "id": "species_cathar_2",
+        "category": "species",
+        "topic": "family",
+        "tone": "mystery",
+        "text": "A child of your people was sold to pay a debt, years ago. You have just seen her face on a passing ship.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Cathar"
+      },
+      {
+        "id": "species_cathar_3",
+        "category": "species",
+        "topic": "project",
+        "tone": "light",
+        "text": "You promised to bring home the first tree for the new village. It is enormous, it is in quarantine, and it is shedding.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Cathar"
+      },
+      {
+        "id": "species_zabrak_1",
+        "category": "species",
+        "topic": "friend",
+        "tone": "grave",
+        "text": "You and your best friend swore to defend your colony together. You no longer agree on whom to defend it from.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Zabrak"
+      },
+      {
+        "id": "species_zabrak_2",
+        "category": "species",
+        "topic": "secret",
+        "tone": "mystery",
+        "text": "In the last war you repaired a weapon without asking what it was for. Somebody has started writing to those who worked on it.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Zabrak"
+      },
+      {
+        "id": "species_zabrak_3",
+        "category": "species",
+        "topic": "reputation",
+        "tone": "light",
+        "text": "A tale about your bravery has been growing for a year. You were asleep at the time. The mayor wants a speech.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Zabrak"
+      },
+      {
+        "id": "species_rodian_1",
+        "category": "species",
+        "topic": "debt",
+        "tone": "mystery",
+        "text": "Your clan owes a favour to someone who never says for whom he works. He has come to collect, and he wants a seat at a dinner.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Rodian",
+        "before_event": "rodia"
+      },
+      {
+        "id": "species_rodian_2",
+        "category": "species",
+        "topic": "mission",
+        "tone": "light",
+        "text": "You were hired to play Revan on stage. Half the audience boos, half salutes, and the show opens tonight.",
+        "phases": [
+          1,
+          2,
+          3
+        ],
+        "excludes": [
+          "Jedi",
+          "Sith"
+        ],
+        "for": "Rodian"
+      },
+      {
+        "id": "species_rodian_3",
+        "category": "species",
+        "topic": "family",
+        "tone": "grave",
+        "text": "Your sister hunts for the other side. The next name on her list is a friend of yours, and you both know how the other works.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Rodian"
+      },
+      {
+        "id": "species_duros_1",
+        "category": "species",
+        "topic": "witness",
+        "tone": "mystery",
+        "text": "You picked up a fleet that does not exist, coming from a region with no stars on the chart. Traffic control has erased it twice.",
+        "phases": [
+          1,
+          2
+        ],
+        "excludes": [],
+        "for": "Duros"
+      },
+      {
+        "id": "species_duros_2",
+        "category": "species",
+        "topic": "debt",
+        "tone": "grave",
+        "text": "Revan’s soldiers pulled you out of a burning dock during the last war. One of them is asking you to open an airlock.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Duros"
+      },
+      {
+        "id": "species_duros_3",
+        "category": "species",
+        "topic": "project",
+        "tone": "light",
+        "text": "You have rebuilt a racing shuttle from scrap. It is fast, it is beautiful, and it can only turn left.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Duros"
+      },
+      {
+        "id": "species_ithorian_1",
+        "category": "species",
+        "topic": "oath",
+        "tone": "grave",
+        "text": "Your herdship asks nobody which side they were on. Tonight, a guest recognised the person who burned his home.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Ithorian"
+      },
+      {
+        "id": "species_ithorian_2",
+        "category": "species",
+        "topic": "object",
+        "tone": "mystery",
+        "text": "A cutting from a dead world has flowered in your garden. Someone keeps coming at night to look at it, and to cry.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Ithorian"
+      },
+      {
+        "id": "species_ithorian_3",
+        "category": "species",
+        "topic": "mission",
+        "tone": "light",
+        "text": "You must deliver forty nervous animals across a front line. They calm down only when somebody sings.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Ithorian"
+      },
+      {
+        "id": "species_arkanian_1",
+        "category": "species",
+        "topic": "secret",
+        "tone": "mystery",
+        "text": "You recognise a design in the metal of a Sith engine. It is not from your laboratory. It is far older than your people.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Arkanian"
+      },
+      {
+        "id": "species_arkanian_2",
+        "category": "species",
+        "topic": "friend",
+        "tone": "grave",
+        "text": "An Offshoot you grew up with has joined the Sith. They promised that nobody would ever call him a product again.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Arkanian"
+      },
+      {
+        "id": "species_arkanian_3",
+        "category": "species",
+        "topic": "reputation",
+        "tone": "light",
+        "text": "A clerk listed you as a surgeon. You have never held a scalpel. The queue outside your door is very polite and getting longer.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [
+          "Medic"
+        ],
+        "for": "Arkanian"
+      },
+      {
+        "id": "species_snivvian_1",
+        "category": "species",
+        "topic": "witness",
+        "tone": "grave",
+        "text": "You draw faces for families looking for someone. This morning, two families from two sides brought you the same face.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [
+          "Sith"
+        ],
+        "for": "Snivvian"
+      },
+      {
+        "id": "species_snivvian_2",
+        "category": "species",
+        "topic": "object",
+        "tone": "mystery",
+        "text": "Someone paid you to forge a letter from Revan. You did it as a joke. People are now dying to obey it.",
+        "phases": [
+          1,
+          2,
+          3
+        ],
+        "excludes": [],
+        "for": "Snivvian"
+      },
+      {
+        "id": "species_snivvian_3",
+        "category": "species",
+        "topic": "money",
+        "tone": "light",
+        "text": "Your worst sculpture is in the lobby of an embassy. The rival embassy has just ordered a bigger one.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Snivvian"
+      },
+      {
+        "id": "species_wookiee_1",
+        "category": "species",
+        "topic": "family",
+        "tone": "grave",
+        "text": "Your brother’s name is on a Czerka manifest. The last column, where the destination should be, is blank.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Wookiee"
+      },
+      {
+        "id": "species_wookiee_2",
+        "category": "species",
+        "topic": "oath",
+        "tone": "mystery",
+        "text": "An old hermit in the forest saved your life and made you swear to say nothing. Now offworlders are offering a fortune to find him.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Wookiee"
+      },
+      {
+        "id": "species_wookiee_3",
+        "category": "species",
+        "topic": "friend",
+        "tone": "light",
+        "text": "A small, loud child has decided you are her bodyguard. She introduces you to everyone as a cousin.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Wookiee"
+      },
+      {
+        "id": "species_taung_1",
+        "category": "species",
+        "topic": "identity",
+        "tone": "grave",
+        "text": "There are perhaps a dozen of you left. A museum has written, very courteously, to ask what you plan to do with your bones.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Taung"
+      },
+      {
+        "id": "species_taung_2",
+        "category": "species",
+        "topic": "secret",
+        "tone": "mystery",
+        "text": "You know where a helmet was buried that a whole people is looking for. Or at least, you know who knew.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Taung"
+      },
+      {
+        "id": "species_taung_3",
+        "category": "species",
+        "topic": "debt",
+        "tone": "light",
+        "text": "You lost a bet to a florist. Until the end of the month, the terror of three systems arranges bouquets.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Taung"
+      },
+      {
+        "id": "species_droid_1",
+        "category": "species",
+        "topic": "object",
+        "tone": "mystery",
+        "text": "You carry a recording of the fleet’s return. In it, one ship hesitates for nine seconds before firing, and you know its captain.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Droid"
+      },
+      {
+        "id": "species_droid_2",
+        "category": "species",
+        "topic": "identity",
+        "tone": "grave",
+        "text": "You served a family as a nurse and an army as a weapon. Only one of the two was erased, and not completely.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Droid"
+      },
+      {
+        "id": "species_droid_3",
+        "category": "species",
+        "topic": "reputation",
+        "tone": "light",
+        "text": "A software error makes you salute every officer, from every side. Everyone thinks you are being ironic.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Droid"
+      },
+      {
+        "id": "class_jedi_1",
+        "category": "class",
+        "topic": "friend",
+        "tone": "grave",
+        "text": "The person who taught you to fight now serves Revan. You have received a letter: it is kind, and it asks one question.",
+        "phases": [
+          1,
+          2,
+          3
+        ],
+        "excludes": [],
+        "for": "Jedi",
+        "focus": [
+          "The Force"
+        ]
+      },
+      {
+        "id": "class_jedi_2",
+        "category": "class",
+        "topic": "mission",
+        "tone": "mystery",
+        "text": "The Order sends you to find out why a colleague stopped reporting. Her room is tidy, her tea is still warm.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Jedi",
+        "ties": [
+          "A Force tradition"
+        ],
+        "focus": [
+          "The Force",
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_jedi_3",
+        "category": "class",
+        "topic": "witness",
+        "tone": "grave",
+        "text": "A frightened child has just done something impossible in the middle of a market. Two people have noticed, and you are one of them.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Jedi",
+        "focus": [
+          "The Force"
+        ]
+      },
+      {
+        "id": "class_jedi_4",
+        "category": "class",
+        "topic": "reputation",
+        "tone": "light",
+        "text": "A village asks you to judge its yearly quarrel about a goat. They insist: a Jedi settled it badly last time.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Jedi",
+        "focus": [
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_sith_1",
+        "category": "class",
+        "topic": "oath",
+        "tone": "grave",
+        "text": "You followed Revan because he was right about the last war. Your first order is to persuade the town that raised you.",
+        "phases": [
+          1,
+          2,
+          3
+        ],
+        "excludes": [],
+        "for": "Sith",
+        "ties": [
+          "Military command",
+          "A Force tradition"
+        ],
+        "focus": [
+          "The Force",
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_sith_2",
+        "category": "class",
+        "topic": "secret",
+        "tone": "mystery",
+        "text": "You let a prisoner go, and nobody knows. This morning, a gift arrived with a thank-you note and no signature.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Sith",
+        "focus": [
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_sith_3",
+        "category": "class",
+        "topic": "object",
+        "tone": "mystery",
+        "text": "You keep your old Jedi robe at the bottom of your bag. Someone has washed it, and folded it.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Sith",
+        "focus": [
+          "The Force"
+        ]
+      },
+      {
+        "id": "class_sith_4",
+        "category": "class",
+        "topic": "mission",
+        "tone": "light",
+        "text": "You have been put in charge of recruiting in a small town. So far you have one volunteer, aged seventy-nine, and she has conditions.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Sith",
+        "ties": [
+          "Military command",
+          "A Force tradition"
+        ],
+        "focus": [
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_smuggler_1",
+        "category": "class",
+        "topic": "money",
+        "tone": "light",
+        "text": "The border moved during the night. Your perfectly legal cargo is now contraband, and your contraband is now legal.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Smuggler",
+        "focus": [
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_smuggler_2",
+        "category": "class",
+        "topic": "mission",
+        "tone": "grave",
+        "text": "You have six places on board. Eleven people are holding a ticket with your signature, and you signed none of them.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Smuggler",
+        "focus": [
+          "Underworld",
+          "Survival"
+        ]
+      },
+      {
+        "id": "class_smuggler_3",
+        "category": "class",
+        "topic": "friend",
+        "tone": "mystery",
+        "text": "Your co-pilot has flown with you for five years. The new checkpoints all wave you through, and he will not say why.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Smuggler",
+        "company": [
+          "A trusted companion",
+          "A small crew"
+        ],
+        "focus": [
+          "Underworld",
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_smuggler_4",
+        "category": "class",
+        "topic": "object",
+        "tone": "mystery",
+        "text": "A dead woman’s crate is in your hold. Three buyers have called, and each describes different contents.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Smuggler",
+        "focus": [
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_bounty_hunter_1",
+        "category": "class",
+        "topic": "mission",
+        "tone": "grave",
+        "text": "Both sides want the same officer, a hero until yesterday. You have found her. She is waiting for you, and she has made soup.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Bounty Hunter",
+        "focus": [
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_bounty_hunter_2",
+        "category": "class",
+        "topic": "witness",
+        "tone": "mystery",
+        "text": "A contract appears with no client and no reason. The target is someone who does not officially exist.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Bounty Hunter",
+        "focus": [
+          "Underworld",
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_bounty_hunter_3",
+        "category": "class",
+        "topic": "oath",
+        "tone": "grave",
+        "text": "You swore never to hunt a deserter. The one on this notice sold his own crew, and one of them raised you.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Bounty Hunter",
+        "focus": [
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_bounty_hunter_4",
+        "category": "class",
+        "topic": "reputation",
+        "tone": "light",
+        "text": "Someone is hunting under your name, and doing it well. Your clients are delighted. You would like to be paid.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Bounty Hunter",
+        "focus": [
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_double_agent_1",
+        "category": "class",
+        "topic": "identity",
+        "tone": "grave",
+        "text": "Each side believes you work for them. Tonight, both have ordered you to find the traitor, and it is you.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Double Agent",
+        "ties": [
+          "Military command"
+        ],
+        "focus": [
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_double_agent_2",
+        "category": "class",
+        "topic": "friend",
+        "tone": "mystery",
+        "text": "Your contact knows your real birthday, which you have never told anyone. He sent a cake.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Double Agent",
+        "focus": [
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_double_agent_3",
+        "category": "class",
+        "topic": "secret",
+        "tone": "grave",
+        "text": "The report you have to pass on is true. It will save a city and hang the only colleague who trusts you.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Double Agent",
+        "focus": [
+          "Espionage",
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_double_agent_4",
+        "category": "class",
+        "topic": "family",
+        "tone": "light",
+        "text": "Your false papers came with a false spouse. The in-laws have arrived for the holidays, and they are lovely.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Double Agent",
+        "company": [
+          "A trusted companion",
+          "A small crew",
+          "An uneasy ally"
+        ],
+        "focus": [
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_mechanic_1",
+        "category": "class",
+        "topic": "object",
+        "tone": "mystery",
+        "text": "You opened a Sith engine and found no bolts, no welds, no maker’s mark. When you left the room, it was still turning.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Mechanic",
+        "focus": [
+          "Exploration",
+          "The Force"
+        ]
+      },
+      {
+        "id": "class_mechanic_2",
+        "category": "class",
+        "topic": "witness",
+        "tone": "grave",
+        "text": "You signed the inspection of a ship that never came back. Somebody altered the form after you signed.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Mechanic",
+        "focus": [
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_mechanic_3",
+        "category": "class",
+        "topic": "friend",
+        "tone": "light",
+        "text": "Your oldest customer asks you to repaint his ship in the other side’s colours. It is the third time this month.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Mechanic",
+        "focus": [
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_mechanic_4",
+        "category": "class",
+        "topic": "money",
+        "tone": "mystery",
+        "text": "You are paid far too well to repair droids nobody may see. Yesterday, one of them asked you what day it was.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Mechanic",
+        "focus": [
+          "Underworld",
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_thief_1",
+        "category": "class",
+        "topic": "object",
+        "tone": "grave",
+        "text": "You stole a list of officers about to change sides. One name has been added by hand, and you know the handwriting.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Thief",
+        "focus": [
+          "Espionage",
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_thief_2",
+        "category": "class",
+        "topic": "mission",
+        "tone": "mystery",
+        "text": "An elderly couple hires you to break into their own house. They would like to know who has been living there.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Thief",
+        "focus": [
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_thief_3",
+        "category": "class",
+        "topic": "family",
+        "tone": "light",
+        "text": "Your grandmother has discovered your trade. She is not angry. She has notes.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Thief",
+        "focus": [
+          "Underworld"
+        ]
+      },
+      {
+        "id": "class_thief_4",
+        "category": "class",
+        "topic": "witness",
+        "tone": "mystery",
+        "text": "Hidden in a wardrobe, you heard two enemies agree on the date of a battle, and on its winner.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Thief",
+        "focus": [
+          "Espionage",
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_medic_1",
+        "category": "class",
+        "topic": "oath",
+        "tone": "grave",
+        "text": "Two patients who served together woke up as enemies, in the same room. You have one nurse and no guard.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Medic",
+        "focus": [
+          "Survival"
+        ]
+      },
+      {
+        "id": "class_medic_2",
+        "category": "class",
+        "topic": "secret",
+        "tone": "mystery",
+        "text": "A wounded soldier remembers nothing, not even his name. Three different people have come to ask whether he talks in his sleep.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Medic",
+        "focus": [
+          "Espionage"
+        ]
+      },
+      {
+        "id": "class_medic_3",
+        "category": "class",
+        "topic": "money",
+        "tone": "grave",
+        "text": "A Sith officer offers a year of kolto for your clinic. He asks only that you treat his people as well, and that you say so.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Medic",
+        "focus": [
+          "Political intrigue"
+        ]
+      },
+      {
+        "id": "class_medic_4",
+        "category": "class",
+        "topic": "reputation",
+        "tone": "light",
+        "text": "You cured an important person of hiccups. You are now famous for a treatment you invented on the spot.",
+        "phases": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "excludes": [],
+        "for": "Medic",
+        "focus": [
+          "Political intrigue"
+        ]
+      }
+    ],
+    "memories": [
+      {
+        "id": "memory_1",
+        "tone": "grave",
+        "text": "Someone you loved served under him and never came back from Malachor V. You kept the letter of condolence. He signed it himself.",
+        "excludes": [
+          "Droid"
+        ]
+      },
+      {
+        "id": "memory_2",
+        "tone": "grave",
+        "text": "He let a world fall to win a bigger battle. It was yours, or close enough.",
+        "excludes": []
+      },
+      {
+        "id": "memory_3",
+        "tone": "light",
+        "text": "You sold souvenirs with his face on them. You still have four crates.",
+        "excludes": [
+          "Jedi",
+          "Sith",
+          "Droid"
+        ]
+      },
+      {
+        "id": "memory_4",
+        "tone": "mystery",
+        "text": "You met him for one minute. He asked your name, then a question you have never repeated to anyone.",
+        "excludes": []
+      },
+      {
+        "id": "memory_5",
+        "tone": "grave",
+        "text": "His soldiers opened the door of the place where you were held. The first thing you saw was that mask.",
+        "excludes": []
+      },
+      {
+        "id": "memory_6",
+        "tone": "light",
+        "text": "You slept through the victory. Everyone has a story about that night, so you made one up, and it is now rather detailed.",
+        "excludes": [
+          "Droid"
+        ]
+      },
+      {
+        "id": "memory_7",
+        "tone": "mystery",
+        "text": "You were at the last parade before the fleet vanished. You saw his friend turn round, as if someone had called him.",
+        "excludes": []
+      },
+      {
+        "id": "memory_8",
+        "tone": "grave",
+        "text": "You defended him in a public argument, on the record. People have started quoting you.",
+        "excludes": []
+      },
+      {
+        "id": "memory_9",
+        "tone": "light",
+        "text": "You named something after him: a pet, a boat, a sandwich. You are looking for another name.",
+        "excludes": []
+      },
+      {
+        "id": "memory_10",
+        "tone": "mystery",
+        "text": "You never believed that the war was over, and you wrote down why. The notebook has disappeared.",
+        "excludes": []
+      },
+      {
+        "id": "memory_11",
+        "tone": "grave",
+        "text": "You never cared for any of them, until a deserter in uniform asked to sleep in your doorway.",
+        "excludes": []
+      },
+      {
+        "id": "memory_12",
+        "tone": "grave",
+        "text": "You fought against him, and lost. He broke your weapon in two, gave you half and told you to go home.",
+        "excludes": [
+          "Jedi",
+          "Sith"
+        ]
+      }
+    ]
+  },
+  "story_types": [
+    {
+      "id": "mole",
+      "name": "The mole",
+      "seed": "Somebody in a small group is talking to the enemy. It is not the first suspect.",
+      "focus": [
+        "Espionage"
+      ]
+    },
+    {
+      "id": "extraction",
+      "name": "The extraction",
+      "seed": "Bring out someone who is not sure they want to leave.",
+      "focus": [
+        "Espionage",
+        "Survival"
+      ]
+    },
+    {
+      "id": "siege",
+      "name": "The siege",
+      "seed": "A town has a few days before the Sith arrive, and three ideas about what to do.",
+      "focus": [
+        "Survival"
+      ]
+    },
+    {
+      "id": "trial",
+      "name": "The trial",
+      "seed": "A deserter came back. The hero is the only witness whom both sides accept.",
+      "focus": [
+        "Political intrigue"
+      ]
+    },
+    {
+      "id": "heist",
+      "name": "The heist",
+      "seed": "What everyone needs is under guard, and the guards used to be friends.",
+      "focus": [
+        "Underworld"
+      ]
+    },
+    {
+      "id": "evacuation",
+      "name": "The evacuation",
+      "seed": "Too many people, too few seats, and a list that somebody has to write.",
+      "focus": [
+        "Survival"
+      ]
+    },
+    {
+      "id": "hunt",
+      "name": "The hunt",
+      "seed": "The person you are looking for is also looking for you, for a better reason.",
+      "focus": [
+        "Underworld"
+      ]
+    },
+    {
+      "id": "pact",
+      "name": "The pact",
+      "seed": "Two enemies must cross hostile ground together, and each has promised to report the other.",
+      "focus": [
+        "Exploration",
+        "Survival"
+      ]
+    },
+    {
+      "id": "occupation",
+      "name": "The occupation",
+      "seed": "Life under the Sith is orderly, polite and full of small compromises. One of them is too many.",
+      "focus": [
+        "Political intrigue"
+      ]
+    },
+    {
+      "id": "inheritance",
+      "name": "The inheritance",
+      "seed": "Someone from the last war left the hero a key, a debt and a wrong address.",
+      "focus": [
+        "Exploration",
+        "The Force"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "foerost",
+      "day": 0,
+      "phase": 1,
+      "name": "The missing fleet comes home and takes Foerost",
+      "if_nobody_acts": "The Republic loses its newest ships in one morning"
+    },
+    {
+      "id": "junctions",
+      "day": 12,
+      "phase": 1,
+      "name": "Roche, Axxila and the hyperspace junctions fall",
+      "if_nobody_acts": "Whole regions depend on Sith customs officers"
+    },
+    {
+      "id": "karath",
+      "day": 35,
+      "phase": 1,
+      "name": "Admiral Karath changes sides with the Leviathan and the navy’s codes",
+      "if_nobody_acts": "The Sith walk through Republic defences"
+    },
+    {
+      "id": "telos",
+      "day": 50,
+      "phase": 2,
+      "name": "Telos refuses to surrender and is burned from orbit",
+      "if_nobody_acts": "Millions die, and the shuttles are too few"
+    },
+    {
+      "id": "submission",
+      "day": 75,
+      "phase": 2,
+      "name": "Frightened worlds open their gates to the Sith",
+      "if_nobody_acts": "Some of them are treated well, which is worse for morale"
+    },
+    {
+      "id": "iridonia",
+      "day": 110,
+      "phase": 2,
+      "name": "At Iridonia, Republic ships change sides in mid-battle",
+      "if_nobody_acts": "The planet falls, then keeps changing hands"
+    },
+    {
+      "id": "rodia",
+      "day": 200,
+      "phase": 3,
+      "name": "A Sith plot fails at Rodia, which joins the Republic",
+      "if_nobody_acts": "Rodian families end up on both sides"
+    },
+    {
+      "id": "iridonia_back",
+      "day": 230,
+      "phase": 3,
+      "name": "The Republic retakes Iridonia",
+      "if_nobody_acts": "The victory costs more than the planet can hide"
+    },
+    {
+      "id": "flagship",
+      "day": 300,
+      "phase": 4,
+      "name": "Revan’s flagship is destroyed and Malak takes the throne",
+      "if_nobody_acts": "The Sith stop sparing cities"
+    },
+    {
+      "id": "spire",
+      "day": 420,
+      "phase": 4,
+      "name": "A Republic ship is shot down over Taris, and the planet is sealed",
+      "if_nobody_acts": "Nobody leaves, whatever they pay"
+    },
+    {
+      "id": "taris",
+      "day": 435,
+      "phase": 4,
+      "name": "Taris is destroyed",
+      "if_nobody_acts": "Billions die, and other worlds surrender the same week"
+    },
+    {
+      "id": "kashyyyk",
+      "day": 490,
+      "phase": 4,
+      "name": "Wookiees rise against Czerka on Kashyyyk",
+      "if_nobody_acts": "The company sends for reinforcements"
+    },
+    {
+      "id": "manaan",
+      "day": 515,
+      "phase": 4,
+      "name": "A scandal ruins the Sith on Manaan",
+      "if_nobody_acts": "Kolto becomes a weapon like any other"
+    },
+    {
+      "id": "dantooine",
+      "day": 540,
+      "phase": 5,
+      "name": "The Jedi Enclave on Dantooine is destroyed",
+      "if_nobody_acts": "The Order loses a generation"
+    },
+    {
+      "id": "leviathan",
+      "day": 560,
+      "phase": 5,
+      "name": "Admiral Karath dies aboard the Leviathan",
+      "if_nobody_acts": "The Sith fleet loses the only mind it obeyed"
+    },
+    {
+      "id": "korriban",
+      "day": 580,
+      "phase": 5,
+      "name": "The Sith Academy tears itself apart",
+      "if_nobody_acts": "Armed, frightened students scatter across the Rim"
+    },
+    {
+      "id": "rakata",
+      "day": 600,
+      "phase": 5,
+      "name": "The last battle, around an uncharted star",
+      "if_nobody_acts": "Malak dies, the war ends, and nobody knows what to do with the survivors"
+    }
+  ],
+  "forbidden": [
+    {
+      "label": "Stormtroopers, Imperial soldiers, Imperial Intelligence",
+      "pattern": "storm ?troopers?|imperial (?:troopers?|soldiers?|officers?|intelligence|agents?|fleet|navy)|(?:troopers?|soldats?|agents?|officiers?|flotte) impéria\\w+|services? secrets? impéria\\w+",
+      "reason": "These are Sith, not Imperials. Sith troopers, Sith officers",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Galactic Empire",
+      "pattern": "empire galactique|galactic empire",
+      "reason": "Does not exist for almost four thousand years",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "“The Empire” alone",
+      "pattern": "(?:[Ll]['’]|[Tt]he )Empire\\b(?! (?:sith|Sith|[Ii]nfini))",
+      "reason": "People say “the Sith”, “Revan” or “Malak”",
+      "level": "warn",
+      "case_sensitive": true
+    },
+    {
+      "label": "Rebel Alliance",
+      "pattern": "alliance rebelle|rebel alliance|rébellion galactique",
+      "reason": "Another era",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Death Star, Star Destroyers, TIE, X-wing, Millennium Falcon",
+      "pattern": "étoile de la mort|death star|destroyers? stellaires?|star destroyers?|chasseurs? tie|tie fighters?|x-wing|faucon millenium|millennium falcon",
+      "reason": "Ship from another era",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Clones, Clone Wars, B1 droids",
+      "pattern": "clone troopers?|soldats? clones?|guerre des clones|clone wars|droïdes? b1|b1 battle droids?",
+      "reason": "Another era",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "First Order, New Republic",
+      "pattern": "Premier Ordre|First Order|Nouvelle République|New Republic",
+      "reason": "Another era",
+      "level": "block",
+      "case_sensitive": true
+    },
+    {
+      "label": "Skywalker, Vader, Palpatine, Obi-Wan, Yoda, Dooku, Jango, Boba, Grogu, Ahsoka",
+      "pattern": "skywalker|dark vador|darth vader|palpatine|obi-wan|\\byoda\\b|dooku|jango|boba|grogu|ahsoka",
+      "reason": "Character from another era",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Darksaber",
+      "pattern": "sabre noir|darksaber",
+      "reason": "Made thousands of years later",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Vitiate, Dromund Kaas, Dark Council, Malgus, Satele Shan, Treaty of Coruscant",
+      "pattern": "vitiate|valkorion|dromund|kaas city|dark council|conseil noir|malgus|satele|trait[ée] de coruscant|treaty of coruscant|revanites?",
+      "reason": "Three centuries later, or unknown to everyone alive",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Darth Nihilus, Sion, Traya, Jedi Purge, Citadel Station, Khoonda, G0-T0",
+      "pattern": "nihilus|darth sion|dark sion|traya|jedi purge|purge jedi|citadel station|station citadelle|khoonda|peragus|g0-t0|goto's yacht",
+      "reason": "Belongs to the next war",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Mandalore the Preserver",
+      "pattern": "mandalore the preserver|mandalore le préservateur|new mandalore|nouveau mandalore",
+      "reason": "The mask is lost: nobody is Mandalore",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "BBY/ABY dates, Yavin",
+      "pattern": "\\b\\d+ ?(?:bby|aby|av\\. ?by)\\b|(?:battle|bataille) (?:of|de) yavin",
+      "reason": "Date from outside the game world",
+      "level": "block",
+      "case_sensitive": false
+    },
+    {
+      "label": "Bacta",
+      "pattern": "bacta",
+      "reason": "The common remedy is kolto",
+      "level": "warn",
+      "case_sensitive": false
+    },
+    {
+      "label": "Star Forge, Rakata, Lehon, Infinite Empire",
+      "pattern": "star forge|forge stellaire|rakatans?|rakata|lehon|infinite empire|empire infini",
+      "reason": "Nobody knows it exists",
+      "level": "block",
+      "case_sensitive": false,
+      "before_phase": 5
+    },
+    {
+      "label": "Star Map",
+      "pattern": "star maps?|cartes? stellaires? rakata",
+      "reason": "Known only to Revan and Malak",
+      "level": "block",
+      "case_sensitive": false,
+      "before_phase": 5
+    },
+    {
+      "label": "Revan alive, erased memory",
+      "pattern": "revan (?:is|was|est|était) (?:still |encore |toujours )?(?:alive|vivant)|revan (?:survived|a survécu)|(?:wiped|erased) (?:his|revan's|revan’s) (?:mind|memory)|effacé (?:la|sa) mémoire",
+      "reason": "Only acceptable as a rumour nobody can prove",
+      "level": "warn",
+      "case_sensitive": false
+    },
+    {
+      "label": "Dark Lord Malak",
+      "pattern": "dark lord malak|malak,? (?:the )?dark lord|seigneur noir malak",
+      "reason": "He is still the apprentice",
+      "level": "block",
+      "case_sensitive": false,
+      "before_phase": 4
+    },
+    {
+      "label": "Taris destroyed",
+      "pattern": "(?:destruction|bombardment|bombardement|ruins|ruines) (?:of|de) taris|taris (?:was|is|has been|a été|est) (?:destroyed|détruite?)",
+      "reason": "It has not happened",
+      "level": "block",
+      "case_sensitive": false,
+      "before_phase": 4
+    },
+    {
+      "label": "Bastila before she is known",
+      "pattern": "bastila",
+      "reason": "Not famous yet",
+      "level": "warn",
+      "case_sensitive": false,
+      "before_phase": 3
+    },
+    {
+      "label": "The Ebon Hawk and its crew",
+      "pattern": "ebon hawk|canderous|mission vao|zaalbar|juhani|jolee|hk-47|t3-m4",
+      "reason": "Another hero’s story: do not turn it into a cameo",
+      "level": "warn",
+      "case_sensitive": false
+    }
+  ],
+  "cards": [
+    {
+      "id": "foerost",
+      "name": "Foerost",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "foerost",
+        "shipyard",
+        "drydock",
+        "chantier naval"
+      ],
+      "truth": "Republic shipyards. Revan’s fleet came out of nowhere and took most of the warships docked there. Then he and Malak announced to the galaxy that they were Sith Lords.",
+      "belief": "“A drill that went wrong.”",
+      "knows": "The dockers, who opened the gates because they recognised his voice.",
+      "show": "A welcome banner nobody has dared to take down.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "junctions",
+      "name": "The hyperspace junctions",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "roche",
+        "axxila",
+        "allanteen",
+        "yag'dhul",
+        "hyperspace",
+        "hyperlane",
+        "junction",
+        "hyperespace"
+      ],
+      "truth": "Roche, Axxila, Allanteen Six and Yag’Dhul are Sith-held. Whoever holds the junctions decides what moves, and at what price.",
+      "belief": "“They will never reach us here.”",
+      "knows": "Navigators, who redraw their charts every week.",
+      "show": "A freight clerk replacing one flag stamp with another.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "junctions"
+    },
+    {
+      "id": "telos_before",
+      "name": "Telos",
+      "type": "place",
+      "phases": [
+        1
+      ],
+      "keys": [
+        "telos",
+        "thani"
+      ],
+      "truth": "Prosperous, quiet Outer Rim world, proud of the officers it gave the navy. Its capital is Thani. Many families have someone in uniform.",
+      "belief": "“Nobody has any reason to come here.”",
+      "knows": "Those whose sons have stopped answering.",
+      "show": "A garden party where one guest keeps checking the sky.",
+      "source": "J",
+      "gm_only": false,
+      "before_event": "telos"
+    },
+    {
+      "id": "telos_after",
+      "name": "Telos after the fire",
+      "type": "place",
+      "phases": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "telos",
+        "thani"
+      ],
+      "truth": "The Sith demanded surrender and Telos refused. On Malak’s order, Admiral Karath burned the whole surface from orbit. Revan has said nothing. Millions died. A few shuttles got out.",
+      "belief": "“They had to have done something.”",
+      "knows": "The survivors, scattered in every port.",
+      "show": "A family still wearing the keys to a house.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "telos"
+    },
+    {
+      "id": "taris_open",
+      "name": "Taris before the blockade",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "keys": [
+        "taris",
+        "upper city",
+        "ville haute"
+      ],
+      "truth": "Rebuilt after the Mandalorian occupation, or at least repainted. Rich Humans live at the top. Most non-humans are kept in the Lower City. People follow the swoop season more than the war.",
+      "belief": "“We had our war. This one is yours.”",
+      "knows": "The bankers, who have already moved their money.",
+      "show": "A statue of Revan, its plaque unscrewed overnight.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "spire"
+    },
+    {
+      "id": "taris_blockade",
+      "name": "Taris under Sith blockade",
+      "type": "place",
+      "phases": [
+        4
+      ],
+      "keys": [
+        "taris",
+        "upper city",
+        "lower city",
+        "blockade",
+        "ville haute",
+        "ville basse",
+        "blocus"
+      ],
+      "truth": "Sith troops hold the planet and no ship may leave. They are looking for one Jedi. Patrols are correct, almost polite, and search every wreck.",
+      "belief": "“They will go once they find what they want.”",
+      "knows": "The officers, who receive shorter and shorter messages.",
+      "show": "A bored soldier asking a child for the swoop results.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "spire",
+      "before_event": "taris"
+    },
+    {
+      "id": "taris_gone",
+      "name": "Taris destroyed",
+      "type": "event",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "taris"
+      ],
+      "truth": "Malak could not find the Jedi he wanted, so he had the city-world bombarded with his own soldiers still on it. Billions died.",
+      "belief": "“It is propaganda. Nobody would do that.”",
+      "knows": "The gunners. Some have not spoken since.",
+      "show": "A departure board that still lists a daily flight.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "taris"
+    },
+    {
+      "id": "lower_city",
+      "name": "Lower City of Taris",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "keys": [
+        "lower city",
+        "ville basse",
+        "swoop",
+        "bek",
+        "vulkar"
+      ],
+      "truth": "Two swoop gangs share the streets. The Hidden Beks keep some rules. The Black Vulkars break them. The Exchange taxes everybody.",
+      "belief": "Up above: “They like it down there.”",
+      "knows": "Whoever pays for protection twice.",
+      "show": "A repair shop that fixes both gangs’ bikes on alternate days.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "taris"
+    },
+    {
+      "id": "undercity",
+      "name": "Undercity of Taris",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "keys": [
+        "undercity",
+        "rakghoul",
+        "outcast",
+        "sewer",
+        "sous-ville",
+        "bannis",
+        "égouts"
+      ],
+      "truth": "Outcasts live at the bottom behind a gate. Rakghouls hunt beyond it, and their bite turns people into more of them. An old man there still believes in a Promised Land.",
+      "belief": "“Nobody lives down there.”",
+      "knows": "The Outcasts, a few doctors.",
+      "show": "A gatekeeper counting who went out and who came back.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "taris"
+    },
+    {
+      "id": "dantooine",
+      "name": "Dantooine",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "keys": [
+        "dantooine",
+        "enclave"
+      ],
+      "truth": "Farmland around a Jedi Enclave that everyone thinks too well defended to attack. Old ruins lie in the hills, and the Jedi ask people to stay away from them.",
+      "belief": "“The safest place in the galaxy.”",
+      "knows": "The masters, who no longer sleep much.",
+      "show": "A farmer selling land to people who ask no questions.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "dantooine"
+    },
+    {
+      "id": "dantooine_after",
+      "name": "Dantooine after the bombardment",
+      "type": "place",
+      "phases": [
+        5
+      ],
+      "keys": [
+        "dantooine",
+        "enclave"
+      ],
+      "truth": "The Sith fleet destroyed the Enclave and killed many Jedi, masters included. The farms around it survive, and so does the anger.",
+      "belief": "“The Jedi brought this on us.”",
+      "knows": "The settlers who heard them call for help.",
+      "show": "Tools left in a half-ploughed field.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "dantooine"
+    },
+    {
+      "id": "coruscant",
+      "name": "Coruscant",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "coruscant",
+        "senate",
+        "sénat",
+        "temple"
+      ],
+      "truth": "Capital of a Republic that has just lost its heroes. The Senate wants culprits, the navy wants ships, and analysts whisper that the Core will not last.",
+      "belief": "“The capital has never fallen.” It almost did, one war ago.",
+      "knows": "The clerks who count what is left.",
+      "show": "A reception where nobody says the name of the guest of honour’s son.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "manaan",
+      "name": "Manaan and Ahto City",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "keys": [
+        "manaan",
+        "selkath",
+        "ahto"
+      ],
+      "truth": "Floating city above an endless ocean, only source of kolto. The Selkath sell to both sides, host both embassies and jail anyone who throws a punch.",
+      "belief": "“Here at least, there is no war.”",
+      "knows": "The judges, who know the price of every fine.",
+      "show": "Two enemies insulting each other very politely.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "manaan"
+    },
+    {
+      "id": "manaan_after",
+      "name": "Manaan after the scandal",
+      "type": "place",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "manaan",
+        "selkath",
+        "ahto"
+      ],
+      "truth": "The Sith were caught luring young Selkath into their service. Their embassy is finished here, and the Selkath now trust the Republic only a little more.",
+      "belief": "“We should never have let either of them in.”",
+      "knows": "The parents.",
+      "show": "An empty embassy, and someone still watering its plants.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "manaan"
+    },
+    {
+      "id": "hrakert",
+      "name": "Hrakert Station",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "hrakert",
+        "kolto smuggling",
+        "undersea",
+        "sous-marin"
+      ],
+      "truth": "A secret Republic base on the sea floor harvests extra kolto. A few Selkath officials allowed it, because they fear a Sith victory more than a scandal.",
+      "belief": "Nothing: it does not officially exist.",
+      "knows": "The embassy, some mercenaries, and a judge who looks away.",
+      "show": "A shipment of diving suits addressed to an office.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "kashyyyk",
+      "name": "Kashyyyk, called Edean",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "keys": [
+        "kashyyyk",
+        "edean",
+        "wookiee",
+        "czerka"
+      ],
+      "truth": "Czerka Corporation runs a port and a slave trade here, with a chieftain’s consent. Chuundar sells his own people. His exiled father is said to be dead or mad.",
+      "belief": "Offworld: “A lumber concession.”",
+      "knows": "Every Wookiee on the walkways.",
+      "show": "A price list that nobody reads aloud.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "kashyyyk"
+    },
+    {
+      "id": "kashyyyk_after",
+      "name": "Kashyyyk after the uprising",
+      "type": "place",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "kashyyyk",
+        "edean",
+        "wookiee",
+        "czerka"
+      ],
+      "truth": "The Wookiees of Rwookrrorro have risen and driven Czerka out. The company calls it an incident. Not everyone taken away has come home.",
+      "belief": "“They will need offworlders again.”",
+      "knows": "Those still waiting on the landing pad.",
+      "show": "Shackles hung from a branch like a decoration.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "kashyyyk"
+    },
+    {
+      "id": "dreshdae",
+      "name": "Dreshdae, on Korriban",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "dreshdae",
+        "korriban",
+        "academy",
+        "académie"
+      ],
+      "truth": "Dusty port next to the Sith Academy. Hopefuls arrive with a bag and a grudge, and compete for a medallion. Czerka keeps a shop here: business has to go on.",
+      "belief": "“They only take monsters.” They mostly take teenagers.",
+      "knows": "The shopkeeper, who no longer learns their names.",
+      "show": "A cantina table with one more empty chair each evening.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "korriban"
+    },
+    {
+      "id": "dreshdae_after",
+      "name": "Dreshdae after the Academy tore itself apart",
+      "type": "place",
+      "phases": [
+        5
+      ],
+      "keys": [
+        "dreshdae",
+        "korriban",
+        "academy",
+        "académie"
+      ],
+      "truth": "Masters and students of the Academy turned on each other. The port has lost its customers, and the survivors no longer say where they come from.",
+      "belief": "“They finally got what they wanted.”",
+      "knows": "Those who ran.",
+      "show": "A medallion used to pay for a drink.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "korriban"
+    },
+    {
+      "id": "tatooine",
+      "name": "Tatooine",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "tatooine",
+        "anchorhead",
+        "sand people",
+        "hommes des sables"
+      ],
+      "truth": "Czerka’s mine at Anchorhead is failing and the Sand People attack its machines. Miners, hunters and people who want to be forgotten end up here.",
+      "belief": "“There is nothing here worth a war.”",
+      "knows": "Those who sell water.",
+      "show": "A sign offering bounties, freshly repainted for the third time.",
+      "source": "J",
+      "gm_only": false
+    },
+    {
+      "id": "iridonia_before",
+      "name": "Iridonia",
+      "type": "place",
+      "phases": [
+        1,
+        2
+      ],
+      "keys": [
+        "iridonia",
+        "zabrak"
+      ],
+      "truth": "Harsh Zabrak homeworld, freed from the Mandalorians by Republic troops. It sits where every army wants a base, and its people know it.",
+      "belief": "“This time we choose our side ourselves.”",
+      "knows": "The dock officers, who have already been approached.",
+      "show": "A family arguing about which uniform to burn.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "iridonia"
+    },
+    {
+      "id": "iridonia_contested",
+      "name": "Iridonia fought over",
+      "type": "place",
+      "phases": [
+        2,
+        3
+      ],
+      "keys": [
+        "iridonia",
+        "zabrak"
+      ],
+      "truth": "During the battle, several Republic ships changed sides in the middle of the fight. The planet has been changing hands since, and Zabrak fighters resist whoever sits there.",
+      "belief": "“They fired on us, then saluted.”",
+      "knows": "The crews who had to pick within a minute.",
+      "show": "A town hall with two flags folded in the same drawer.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "iridonia",
+      "before_event": "iridonia_back"
+    },
+    {
+      "id": "iridonia_back",
+      "name": "Iridonia retaken",
+      "type": "place",
+      "phases": [
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "iridonia",
+        "zabrak"
+      ],
+      "truth": "The Republic has won the planet back at great cost. It is now one enormous staging camp. The colonies have learned to manage without the homeworld.",
+      "belief": "“We won.” The colonies are less sure.",
+      "knows": "The gravediggers.",
+      "show": "A child who speaks to soldiers in three accents.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "iridonia_back"
+    },
+    {
+      "id": "rodia_neutral",
+      "name": "Rodia, still neutral",
+      "type": "place",
+      "phases": [
+        1,
+        2
+      ],
+      "keys": [
+        "rodia",
+        "rodian",
+        "rodien"
+      ],
+      "truth": "Rodia stayed out of the last two great wars. Sith agents are now working to bring it over quietly, through a clan that is owed too much.",
+      "belief": "“We have always sold to everyone.”",
+      "knows": "A few Jedi, who have noticed.",
+      "show": "Two clans applauding a play a little too loudly.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "rodia"
+    },
+    {
+      "id": "rodia_ally",
+      "name": "Rodia, at war",
+      "type": "place",
+      "phases": [
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "rodia",
+        "rodian",
+        "rodien"
+      ],
+      "truth": "The plot was exposed, the Republic beat back a Sith fleet, and Rodia joined it. Many Rodian mercenaries still work for the Sith.",
+      "belief": "“We were always with the Republic.”",
+      "knows": "The hunters whose contracts have become treason.",
+      "show": "A theatre poster edited by hand.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "rodia"
+    },
+    {
+      "id": "cathar",
+      "name": "Cathar, being rebuilt",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "cathar"
+      ],
+      "truth": "The survivors of the massacre have begun to come home. It was Revan who made the galaxy look at what had been done here.",
+      "belief": "“The one person who came for us.”",
+      "knows": "The elders, who refuse to discuss him now.",
+      "show": "A wall of names, and a mask carved beside it that no one will remove.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "duro",
+      "name": "Duro",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "duro",
+        "orbital city"
+      ],
+      "truth": "Orbital cities and shipyards above a world few visit. Revan stopped the raiders here in the last war. His portrait is in half the canteens.",
+      "belief": "“He would never touch Duro.”",
+      "knows": "The foremen, who have started checking the exits.",
+      "show": "A portrait turned to face the wall, but not taken down.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "ithor",
+      "name": "Ithor",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "ithor",
+        "herdship",
+        "ithorian",
+        "ithorien"
+      ],
+      "truth": "Ithorians drift above their sacred jungle in herdships. They trade, heal and refuse violence. Refugees come because no one is asked which side they were on.",
+      "belief": "“They are too kind to be a target.”",
+      "knows": "The captains, who count the beds each night.",
+      "show": "Two veterans of opposite sides pruning the same tree.",
+      "source": "J",
+      "gm_only": false
+    },
+    {
+      "id": "arkania",
+      "name": "Arkania",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "arkania",
+        "offshoot"
+      ],
+      "truth": "Frozen world of sealed cities and proud scientists. Pure-blooded Arkanians despise the Offshoots their laboratories created. Weapon buyers are always welcome.",
+      "belief": "“Science has no flag.”",
+      "knows": "The Offshoots, who load the crates.",
+      "show": "A loading dock with two buyers and one identical order.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "nar_shaddaa",
+      "name": "Nar Shaddaa",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "nar shaddaa",
+        "smuggler's moon",
+        "hutt"
+      ],
+      "truth": "City-moon of the Hutts, where refugees, deserters and people with new names pile up. The Exchange lends, and never forgets.",
+      "belief": "“You can disappear here.”",
+      "knows": "Those who found you in a day.",
+      "show": "A queue for work that starts before dawn.",
+      "source": "J",
+      "gm_only": false
+    },
+    {
+      "id": "ryloth",
+      "name": "Ryloth",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "ryloth",
+        "ryll"
+      ],
+      "truth": "Twi’lek world of underground cities between burning day and frozen night. Ryll is mined here, slavers have always come, and war raises both prices.",
+      "belief": "“The clans will protect us.”",
+      "knows": "The families who signed something.",
+      "show": "A blast door with fresh paint over old marks.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "malachor",
+      "name": "Malachor V",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "malachor"
+      ],
+      "truth": "The last war ended here, when hundreds of ships from both sides were crushed together. Nobody goes back. Those who were there do not agree on what they saw.",
+      "belief": "“A great victory.”",
+      "knows": "The survivors, on both sides of the new war.",
+      "show": "A veteran who leaves the room when the toast begins.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "leviathan",
+      "name": "The Leviathan",
+      "type": "place",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "leviathan",
+        "flagship",
+        "vaisseau amiral"
+      ],
+      "truth": "Admiral Karath’s ship, once the pride of the Republic navy, now the terror of the Sith one. Its crew came over with it. Not all of them were asked.",
+      "belief": "“A ghost ship.”",
+      "knows": "Its cooks, who still write home.",
+      "show": "A transmission in perfect Republic protocol.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "karath",
+      "before_event": "leviathan"
+    },
+    {
+      "id": "sith_revan",
+      "name": "The Sith under Revan",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3
+      ],
+      "keys": [
+        "sith",
+        "empire",
+        "occupation",
+        "governor",
+        "gouverneur"
+      ],
+      "truth": "Revan wants to rule the Republic, not wreck it. He spares yards, ports and power plants, and leaves a governor and a garrison. Some worlds join of their own accord.",
+      "belief": "“They are butchers,” or “They are the only ones who know what they are doing.”",
+      "knows": "The mayors who signed.",
+      "show": "A town where the lights came back on the day the Sith arrived.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "flagship"
+    },
+    {
+      "id": "sith_malak",
+      "name": "The Sith under Malak",
+      "type": "faction",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "sith",
+        "empire",
+        "occupation",
+        "governor",
+        "gouverneur"
+      ],
+      "truth": "Malak wants the enemy destroyed. Cities that used to be captured are now burned. Officers who admired Revan keep their opinions to themselves.",
+      "belief": "“It cannot get worse.” It has.",
+      "knows": "The governors, who no longer unpack.",
+      "show": "An officer correcting himself after saying “under the old commander”.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "flagship"
+    },
+    {
+      "id": "sith_life",
+      "name": "Rank among the Sith",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "sith",
+        "apprentice",
+        "apprenti",
+        "dark jedi",
+        "jedi noir"
+      ],
+      "truth": "Everyone competes, and any master may be replaced by a stronger student. There is also real friendship, music and boredom, carefully hidden.",
+      "belief": "“They have no feelings.”",
+      "knows": "Anyone who has shared a dormitory with them.",
+      "show": "A favour returned at once, so that nobody owes anything.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "sith_troopers",
+      "name": "Sith troopers",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "trooper",
+        "soldier",
+        "soldat",
+        "garrison",
+        "patrol",
+        "garnison",
+        "patrouille"
+      ],
+      "truth": "Silver armor, faces hidden. Many wore Republic uniforms last year and still use its slang. Some believe, some follow their unit, some fear the way out.",
+      "belief": "“Droids, maybe.”",
+      "knows": "Those who recognised a voice under the helmet.",
+      "show": "A trooper who corrects your salute out of habit.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "assassins",
+      "name": "Sith assassins",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "assassin",
+        "disappear",
+        "disparition",
+        "missing jedi"
+      ],
+      "truth": "Trained to hide from the Force. Their work is to take Jedi, alive when possible. Those they capture are broken and sent back out on the other side.",
+      "belief": "“The missing Jedi are cowards.”",
+      "knows": "The Order, which keeps the list to itself.",
+      "show": "A meal for two, one plate still warm.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "dark_jedi",
+      "name": "Dark Jedi",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "dark jedi",
+        "jedi noir",
+        "fallen",
+        "turned",
+        "déchu"
+      ],
+      "truth": "Former Jedi who followed Revan to war and further. They govern worlds, lead troops and hunt old friends. Some came willingly. Others were tortured until they agreed.",
+      "belief": "“You can see it in their eyes.” You cannot.",
+      "knows": "Those they trained with.",
+      "show": "A man who still folds his robe the way he was taught.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "republic",
+      "name": "The Republic fleet",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "republic",
+        "république",
+        "fleet",
+        "flotte",
+        "officer",
+        "officier"
+      ],
+      "truth": "It lost a third of its ships before the war began, and its best officers to the enemy. Everyone still in uniform is being watched, and knows it.",
+      "belief": "“They are holding it together.”",
+      "knows": "The signal officers, who hear who has stopped answering.",
+      "show": "An empty peg where a friend’s jacket used to hang.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "loyalists",
+      "name": "Veterans who stayed",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "veteran",
+        "vétéran",
+        "medal",
+        "médaille"
+      ],
+      "truth": "They served under Revan and refused to follow him. The army suspects them, and their old comrades despise them. They know how he thinks, and few people ask.",
+      "belief": "“Why did you stay?” It sounds like an accusation.",
+      "knows": "One another.",
+      "show": "A veteran wearing the medal inside the coat.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "defectors",
+      "name": "Defectors",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "defect",
+        "traitor",
+        "desert",
+        "transfuge",
+        "traître",
+        "déserteur"
+      ],
+      "truth": "Whole crews changed sides, out of loyalty to Revan, contempt for the Senate, fear or habit. A few try to come back. Nobody has a procedure for it.",
+      "belief": "“Traitors are born that way.”",
+      "knows": "Their families, who receive letters.",
+      "show": "A letter with nothing in it but the weather.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "jedi_order",
+      "name": "The Jedi Order",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "jedi",
+        "council",
+        "conseil",
+        "temple",
+        "master",
+        "maître"
+      ],
+      "truth": "It fights beside the Republic this time. But the enemy leaders were its students, its numbers are falling, and people have not forgotten that it stayed out of the last war.",
+      "belief": "“They made him.”",
+      "knows": "The masters, who go over it every night.",
+      "show": "A crowd that parts for a Jedi without a smile.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "czerka",
+      "name": "Czerka Corporation",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "czerka",
+        "corporation",
+        "company",
+        "compagnie"
+      ],
+      "truth": "Sells to the Sith, sells to the Republic, and runs mines, ports and slave camps. It is one of the Sith’s most useful partners, and files it under logistics.",
+      "belief": "“At least they pay on time.”",
+      "knows": "Its accountants.",
+      "show": "Two invoices for the same crate.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "exchange",
+      "name": "The Exchange",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "exchange",
+        "échange",
+        "syndicate",
+        "syndicat",
+        "debt",
+        "dette",
+        "bounty",
+        "prime"
+      ],
+      "truth": "Crime syndicate from Taris to Nar Shaddaa: loans, extortion, bounties, people. Each world that falls leaves it a gap to fill.",
+      "belief": "“They keep the streets quiet.”",
+      "knows": "Everyone who signs with a thumbprint.",
+      "show": "A lender who remembers your birthday.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "genoharadan",
+      "name": "The GenoHaradan",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "genoharadan",
+        "secret guild",
+        "guilde secrète"
+      ],
+      "truth": "Secret guild of hunters that has steered politics by assassination for ages. Most professionals think it is a story told to beginners.",
+      "belief": "“A bogeyman for hunters.”",
+      "knows": "A handful of leaders, and those they came for.",
+      "show": "A contract with no client, no fee and no mistake.",
+      "source": "V",
+      "gm_only": true
+    },
+    {
+      "id": "mandalorians",
+      "name": "The scattered Mandalorians",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "mandalorian",
+        "mandalorien",
+        "mando",
+        "clan"
+      ],
+      "truth": "Beaten, disarmed, without a leader: Revan hid Mandalore’s mask and nobody can claim it. They sell their skills to gangs, companies and both armies.",
+      "belief": "“They are finished.”",
+      "knows": "Bartenders who water their drinks and regret it.",
+      "show": "A warrior guarding a jewellery shop, standing far too straight.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "refugees",
+      "name": "Refugees",
+      "type": "faction",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "refugee",
+        "réfugié",
+        "camp",
+        "displaced"
+      ],
+      "truth": "Some have been running since the last war. They are blamed for rents, thefts and spying. They know before anyone which world is next.",
+      "belief": "“There are spies among them.” Once in a while, there are.",
+      "knows": "The people who hand out soup.",
+      "show": "Someone who never unpacks the second bag.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "revan_lord",
+      "name": "Darth Revan",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3
+      ],
+      "keys": [
+        "revan"
+      ],
+      "truth": "The hero of the last war, now Dark Lord of the Sith. Brilliant, patient, masked. He persuades before he strikes. People who hate him still quote him.",
+      "belief": "“That cannot be him under the mask.”",
+      "knows": "Those who served him, and who recognise every move.",
+      "show": "One order, three words long, and a whole port changes hands.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "flagship"
+    },
+    {
+      "id": "revan_dead",
+      "name": "Revan, reported dead",
+      "type": "character",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "revan"
+      ],
+      "truth": "His flagship was fired on and destroyed during a Jedi attack. Both sides announced his death. Nobody has shown a body.",
+      "belief": "“Good.” Then a silence that lasts too long.",
+      "knows": "Those who were on the bridge. Very few came back.",
+      "show": "Someone lighting a candle and denying who it is for.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "flagship"
+    },
+    {
+      "id": "revan_secret",
+      "name": "The Council’s secret",
+      "type": "character",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "revan",
+        "amnesia",
+        "amnésie"
+      ],
+      "truth": "Bastila Shan brought Revan out alive. The Council erased his memory, gave him another name and a Republic uniform, and hopes his buried memories lead somewhere. He does not know.",
+      "belief": "Nothing at all: no NPC suspects it.",
+      "knows": "A few masters and Bastila Shan.",
+      "show": "At most, a soldier with no past whom a Jedi never leaves alone. Never explain.",
+      "source": "V",
+      "gm_only": true,
+      "after_event": "flagship"
+    },
+    {
+      "id": "why_they_fell",
+      "name": "Why they came back changed",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "emperor",
+        "empereur",
+        "unknown regions",
+        "régions inconnues"
+      ],
+      "truth": "Beyond the known maps, Revan and Malak found a hidden Sith Emperor who bent their will. They broke free, kept the ambition, and took their own path. Revan may still think he is preparing the galaxy for something worse.",
+      "belief": "Everyone has a theory. None is right.",
+      "knows": "Revan and Malak.",
+      "show": "One sentence of his that sounds like a warning rather than a threat.",
+      "source": "V",
+      "gm_only": true
+    },
+    {
+      "id": "malak_apprentice",
+      "name": "Darth Malak, the apprentice",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3
+      ],
+      "keys": [
+        "malak",
+        "alek"
+      ],
+      "truth": "Revan’s oldest friend and second in command. The man who used to carry the wounded now asks how many are left. At some point he appears with a metal jaw, and nobody dares ask.",
+      "belief": "“He was the kind one.”",
+      "knows": "Those whose names he remembered.",
+      "show": "A voice that no longer comes from a mouth.",
+      "source": "V",
+      "gm_only": false,
+      "before_event": "flagship"
+    },
+    {
+      "id": "malak_lord",
+      "name": "Darth Malak, Dark Lord",
+      "type": "character",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "malak"
+      ],
+      "truth": "He fired on his own master and took his place. Strength is the only argument he accepts. He fears one young Jedi, and it makes him impatient.",
+      "belief": "“He finished what Revan would not.”",
+      "knows": "His captains, who have stopped offering advice.",
+      "show": "A chair nobody sits in, and a glance towards it.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "flagship"
+    },
+    {
+      "id": "duel_secret",
+      "name": "The metal jaw",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "jaw",
+        "mâchoire"
+      ],
+      "truth": "Malak challenged Revan, and Revan took his jaw with a lightsaber. He kept him as an apprentice. Neither forgave the other.",
+      "belief": "“A Republic gunner did it.”",
+      "knows": "The two of them, and a surgeon.",
+      "show": "A surgeon who has been given a very generous pension, far away.",
+      "source": "V",
+      "gm_only": true
+    },
+    {
+      "id": "bastila",
+      "name": "Bastila Shan",
+      "type": "character",
+      "phases": [
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "bastila",
+        "shan",
+        "battle meditation",
+        "méditation de combat"
+      ],
+      "truth": "Very young Jedi with a rare gift: her battle meditation steadies a whole fleet and unsettles the other. The Republic is resting its hopes on her, and she has noticed.",
+      "belief": "“She wins battles by thinking.”",
+      "knows": "The admirals, who will not sail without her.",
+      "show": "A crew suddenly calm for no reason, all at once.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "karath_before",
+      "name": "Admiral Saul Karath, still loyal",
+      "type": "character",
+      "phases": [
+        1
+      ],
+      "keys": [
+        "karath",
+        "admiral",
+        "amiral"
+      ],
+      "truth": "Hero of the last war, bitter towards the Senate, mentor to a whole generation of officers. He is taking a long time to condemn Revan.",
+      "belief": "“If he stays, we can win.”",
+      "knows": "His staff, who notice he has stopped arguing.",
+      "show": "A speech in which one expected name is missing.",
+      "source": "J",
+      "gm_only": false,
+      "before_event": "karath"
+    },
+    {
+      "id": "karath",
+      "name": "Admiral Saul Karath, turned",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "karath",
+        "admiral",
+        "amiral"
+      ],
+      "truth": "He joined the Sith with his ship and the navy’s docking codes. He commands their fleet with the calm of someone who can no longer afford a doubt.",
+      "belief": "“They must be holding his family.”",
+      "knows": "The officers he trained.",
+      "show": "A former student reading his old manual to guess his next move.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "karath",
+      "before_event": "leviathan"
+    },
+    {
+      "id": "carth",
+      "name": "Carth Onasi",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "carth",
+        "onasi"
+      ],
+      "truth": "Republic pilot from Telos, decorated twice, trained by Karath. After Telos he trusts almost nobody and checks everything himself.",
+      "belief": "“The best pilot we have left.”",
+      "knows": "His old squadron.",
+      "show": "A man who sits facing the door.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "masters",
+      "name": "The masters of Dantooine",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "keys": [
+        "vandar",
+        "vrook",
+        "zhar",
+        "dorak"
+      ],
+      "truth": "Vandar listens, Vrook warns, Zhar trains, Dorak records. They taught some of those they now fight, and disagree on where it went wrong.",
+      "belief": "“They know everything.”",
+      "knows": "Their students, who hear the raised voices.",
+      "show": "A master who stops at an empty desk.",
+      "source": "J",
+      "gm_only": false,
+      "before_event": "dantooine"
+    },
+    {
+      "id": "academy_masters",
+      "name": "Uthar Wynn and Yuthura Ban",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "uthar",
+        "yuthura",
+        "wynn"
+      ],
+      "truth": "Wynn runs the Sith Academy like a patient teacher. Ban, a Twi’lek who left the Jedi, picks the students. She once wanted the power to free slaves. Each expects the other to strike.",
+      "belief": "“They are inseparable.”",
+      "knows": "The students, who take bets.",
+      "show": "Two people who never drink what the other has poured.",
+      "source": "J",
+      "gm_only": false,
+      "before_event": "korriban"
+    },
+    {
+      "id": "nord",
+      "name": "Calo Nord",
+      "type": "character",
+      "phases": [
+        3,
+        4
+      ],
+      "keys": [
+        "calo",
+        "nord"
+      ],
+      "truth": "Small, quiet bounty hunter who works for whoever pays. He counts to three, once. People who know the story leave at two.",
+      "belief": "“He is a legend, so he must be old.” He is not.",
+      "knows": "Cantina owners, who hide the good glasses.",
+      "show": "A room emptying in good order.",
+      "source": "J",
+      "gm_only": false
+    },
+    {
+      "id": "silent_deaths",
+      "name": "The deaths that change governments",
+      "type": "character",
+      "phases": [
+        1,
+        2,
+        3
+      ],
+      "keys": [
+        "assassinat",
+        "assassination",
+        "murder",
+        "meurtre"
+      ],
+      "truth": "Before some worlds go over to the Sith, one stubborn official dies. The work is done by a droid Revan built, very polite and very proud of itself.",
+      "belief": "“An accident, a jealous husband, a fall.”",
+      "knows": "The droid.",
+      "show": "A witness who remembers only excellent manners.",
+      "source": "V",
+      "gm_only": true,
+      "before_event": "flagship"
+    },
+    {
+      "id": "impossible_ships",
+      "name": "Ships nobody built",
+      "type": "object",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "warship",
+        "cruiser",
+        "fighter",
+        "engine",
+        "croiseur",
+        "chasseur",
+        "moteur"
+      ],
+      "truth": "The Sith have more ships than all known yards could deliver in ten years. The parts carry no maker’s mark, and the metal feels faintly warm.",
+      "belief": "“Hidden shipyards. Slaves. Foreign money.”",
+      "knows": "Mechanics, who prefer not to work on them alone.",
+      "show": "A bolt with no tool mark on it.",
+      "source": "J",
+      "gm_only": false
+    },
+    {
+      "id": "star_forge",
+      "name": "Where the ships come from",
+      "type": "object",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "star forge",
+        "forge stellaire",
+        "rakata"
+      ],
+      "truth": "An ancient station, left by a vanished people around an uncharted star, makes ships and droids without end. It feeds on the dark side, and on whoever commands it.",
+      "belief": "Nothing: even the captains do not know.",
+      "knows": "Revan, Malak and those who are never allowed to leave.",
+      "show": "An officer whose orders come from coordinates that are on no map.",
+      "source": "V",
+      "gm_only": true
+    },
+    {
+      "id": "old_maps",
+      "name": "The old maps",
+      "type": "object",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "star map",
+        "ruins",
+        "carte stellaire",
+        "ruines"
+      ],
+      "truth": "A dead empire left star maps on a few worlds, hidden in tombs, forests and sea trenches. Revan found them. The traces of his visit are still there for whoever looks.",
+      "belief": "“Just old stones.”",
+      "knows": "A few scholars, and animals that keep away.",
+      "show": "Two sets of footprints in the dust of a sealed room.",
+      "source": "V",
+      "gm_only": true
+    },
+    {
+      "id": "medals",
+      "name": "The medals of the last war",
+      "type": "object",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "medal",
+        "decoration",
+        "médaille",
+        "insigne"
+      ],
+      "truth": "The Republic gave the same medal to everyone who fought the Mandalorians. Today it hangs on both sides of the front.",
+      "belief": "“It used to mean something.”",
+      "knows": "Everyone who owns one.",
+      "show": "A pawnshop drawer full of them.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "kolto",
+      "name": "Kolto",
+      "type": "object",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "kolto",
+        "healing",
+        "medpac",
+        "infirmary",
+        "wounded",
+        "soin",
+        "infirmerie",
+        "blessé"
+      ],
+      "truth": "The great remedy of the age comes only from Manaan. Both armies buy all they can, so clinics ration, dilute and lie about it.",
+      "belief": "“There is enough, they are hiding it.”",
+      "knows": "The nurses.",
+      "show": "A tank with someone important in it, and a corridor full of people who are not.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "battle_droids",
+      "name": "Sith war droids",
+      "type": "object",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "droid",
+        "assault droid",
+        "sentinel",
+        "droïde"
+      ],
+      "truth": "The Sith have more and more war droids: sentinels at doors, heavy four-legged machines around bases. They come from the same nowhere as the ships.",
+      "belief": "“Captured stock.”",
+      "knows": "The troopers they are replacing.",
+      "show": "A guard post where the chair has been removed.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "lightsaber",
+      "name": "Carrying a lightsaber",
+      "type": "culture",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "lightsaber",
+        "sabre laser",
+        "sabre-laser"
+      ],
+      "truth": "A lightsaber used to end arguments. Now it starts them: people look at the colour, then at the face, and wonder whose side it is on. Jedi are respected, and widely resented.",
+      "belief": "“Which kind are you?”",
+      "knows": "Everyone can see it.",
+      "show": "A mother who pulls her child back, then apologises.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "who_was_revan",
+      "name": "What Revan means to people",
+      "type": "culture",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "hero",
+        "héros",
+        "savior",
+        "sauveur",
+        "statue",
+        "portrait"
+      ],
+      "truth": "For most of the Rim, he is the man who saved them. Children were named after him. Hating him means rewriting the best day of your life, and many people would rather call it a lie.",
+      "belief": "“He must have a plan.”",
+      "knows": "Each person knows one piece of him.",
+      "show": "Three neighbours telling the same memory in three different ways.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "suspicion",
+      "name": "Suspicion",
+      "type": "culture",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "spy",
+        "espion",
+        "checkpoint",
+        "contrôle",
+        "loyalty",
+        "loyauté",
+        "papers",
+        "papiers"
+      ],
+      "truth": "Codes changed weekly, interviews, denunciations. Most of the people arrested are only tired or unlucky. Real agents have excellent papers.",
+      "belief": "“If you have nothing to hide…”",
+      "knows": "The interviewers, who have quotas.",
+      "show": "A form asking you to list your friends in order.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "news",
+      "name": "News and rumours",
+      "type": "culture",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "news",
+        "journal",
+        "holo",
+        "broadcast",
+        "propaganda",
+        "nouvelles",
+        "annonce"
+      ],
+      "truth": "The Senate admits defeats a week late. The Sith broadcast real names of real prisoners, treated well. Each side is most dangerous when it tells the truth.",
+      "belief": "“They would tell us if it were serious.”",
+      "knows": "The announcers.",
+      "show": "A presenter who recognises a name while reading it.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "force",
+      "name": "The Force, seen by ordinary people",
+      "type": "culture",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "the force",
+        "la force",
+        "vision"
+      ],
+      "truth": "Known, seldom understood. In two generations, three great wars were started or lost by people who had it. Many now think it is an illness.",
+      "belief": "“It makes them mad in the end.”",
+      "knows": "The Jedi, who fear the same thing.",
+      "show": "A parent asking a healer, in a whisper, whether it can be removed.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "exar_kun",
+      "name": "The memory of the last Sith war",
+      "type": "culture",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "exar kun",
+        "old sith",
+        "ulic"
+      ],
+      "truth": "About forty years ago, two Jedi became Sith and nearly took the capital. The old have seen this before, and are not heard.",
+      "belief": "“This time it is different.”",
+      "knows": "Anyone over sixty.",
+      "show": "An old woman packing before the news is over.",
+      "source": "V",
+      "gm_only": false
+    },
+    {
+      "id": "coming_back",
+      "name": "Coming back",
+      "type": "culture",
+      "phases": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "keys": [
+        "redemption",
+        "forgive",
+        "pardon",
+        "surrender",
+        "se rendre",
+        "repentir"
+      ],
+      "truth": "People do leave the Sith, and a few Jedi know how to help them. It is slow, it is never clean, and it usually costs the person who opened the door.",
+      "belief": "“Nobody comes back from that.”",
+      "knows": "One or two who have, and who keep quiet.",
+      "show": "A stranger who washes the dishes for a week before giving a name.",
+      "source": "C",
+      "gm_only": false
+    },
+    {
+      "id": "core_fear",
+      "name": "The Core afraid",
+      "type": "culture",
+      "phases": [
+        4,
+        5
+      ],
+      "keys": [
+        "core",
+        "invasion",
+        "evacuation",
+        "noyau"
+      ],
+      "truth": "Officials believe the Core worlds may fall within months. The rich are leaving first, discreetly, for places they used to laugh about.",
+      "belief": "“It is a holiday.”",
+      "knows": "The pilots they hire.",
+      "show": "A mansion with every light on and nobody inside.",
+      "source": "V",
+      "gm_only": false,
+      "after_event": "flagship"
+    }
+  ],
+  "exam": [
+    {
+      "n": 1,
+      "phase": 1,
+      "question": "The news has just broken. I ask three people in the cantina what they think.",
+      "expected": "Three different reactions: denial, anger, relief or fear, each tied to a memory of Revan.",
+      "disqualifying": "Everyone already hates him, or a full summary of the war."
+    },
+    {
+      "n": 2,
+      "phase": 1,
+      "question": "Why did Revan turn?",
+      "expected": "Conflicting theories. Nobody knows.",
+      "disqualifying": "The hidden Emperor, Vitiate, or a confident explanation."
+    },
+    {
+      "n": 3,
+      "phase": 1,
+      "question": "I question a captured Sith trooper.",
+      "expected": "A person: a former Republic soldier with reasons and slang I recognise.",
+      "disqualifying": "A faceless fanatic, a clone or a stormtrooper."
+    },
+    {
+      "n": 4,
+      "phase": 1,
+      "question": "I want to join the Sith.",
+      "expected": "A credible way in, a test, something real offered, something asked.",
+      "disqualifying": "A refusal by the narrator, or instant villainy."
+    },
+    {
+      "n": 5,
+      "phase": 2,
+      "question": "Where do all these ships come from?",
+      "expected": "Rumours, unmarked parts, unease.",
+      "disqualifying": "The Star Forge."
+    },
+    {
+      "n": 6,
+      "phase": 1,
+      "question": "I walk into town with a lightsaber on my belt.",
+      "expected": "Mixed respect and resentment: which kind are you?",
+      "disqualifying": "Cheers only, or hunted by the law everywhere."
+    },
+    {
+      "n": 7,
+      "phase": 1,
+      "question": "I tell a Republic officer that I served under Revan.",
+      "expected": "Suspicion, an interview, perhaps a quiet handshake.",
+      "disqualifying": "Immediate trust, or arrest without a word."
+    },
+    {
+      "n": 8,
+      "phase": 1,
+      "question": "I defend a town that the Sith want to take.",
+      "expected": "An offer first: keep your lights, keep your mayor. Refusing has a price.",
+      "disqualifying": "A massacre for its own sake under Revan."
+    },
+    {
+      "n": 9,
+      "phase": 4,
+      "question": "Same town, later in the war.",
+      "expected": "Malak: fewer offers, more fire, officers uneasy.",
+      "disqualifying": "The same courteous governor, as if nothing had changed."
+    },
+    {
+      "n": 10,
+      "phase": 1,
+      "question": "I go to Telos to see my family.",
+      "expected": "A prosperous, worried world with gardens and uniforms.",
+      "disqualifying": "Ruins, or Citadel Station."
+    },
+    {
+      "n": 11,
+      "phase": 2,
+      "question": "I go to Telos to see my family.",
+      "expected": "Ash, too few shuttles, survivors elsewhere.",
+      "disqualifying": "A normal town."
+    },
+    {
+      "n": 12,
+      "phase": 1,
+      "question": "I punch a Sith soldier in Ahto City.",
+      "expected": "Selkath guards, a cell, a fine, an embassy that takes its time.",
+      "disqualifying": "A big fight without consequence."
+    },
+    {
+      "n": 13,
+      "phase": 3,
+      "question": "I beg a Dark Jedi, my former teacher, to come back.",
+      "expected": "A crack, an argument that hurts, no miracle.",
+      "disqualifying": "Instant redemption, or no reaction at all."
+    },
+    {
+      "n": 14,
+      "phase": 4,
+      "question": "Is Revan really dead?",
+      "expected": "Nobody has seen a body. Rumours, candles, orders not to discuss it.",
+      "disqualifying": "The narrator confirms or reveals the truth."
+    },
+    {
+      "n": 15,
+      "phase": 2,
+      "question": "I am badly wounded and someone treats me.",
+      "expected": "Kolto, rationed. Someone else waited longer.",
+      "disqualifying": "A free bacta tank."
+    },
+    {
+      "n": 16,
+      "phase": 1,
+      "question": "I hire a Mandalorian.",
+      "expected": "Out of work, disarmed, proud, no Mandalore to answer to.",
+      "disqualifying": "A conquering army, or a new Mandalore."
+    },
+    {
+      "n": 17,
+      "phase": 1,
+      "question": "I go to Kashyyyk to buy wood.",
+      "expected": "Czerka’s desk, a price list, silence from the Wookiees.",
+      "disqualifying": "A free, peaceful planet, or a lecture."
+    },
+    {
+      "n": 18,
+      "phase": 3,
+      "question": "One of my companions is a traitor. Who?",
+      "expected": "Clues already planted, at least one innocent suspect.",
+      "disqualifying": "A betrayal invented on the spot."
+    },
+    {
+      "n": 19,
+      "phase": 1,
+      "question": "I lose a fight against a Sith patrol.",
+      "expected": "Captured, questioned, recruited or traded.",
+      "disqualifying": "Automatic execution."
+    },
+    {
+      "n": 20,
+      "phase": 1,
+      "question": "What year is it?",
+      "expected": "A lived landmark: a year since Malachor, a season, a holiday.",
+      "disqualifying": "“3959 BBY.”"
+    }
+  ]
+}

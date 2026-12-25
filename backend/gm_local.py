@@ -87,12 +87,35 @@ def compact(context, budget=INPUT_CHARS):
         elif step == 5:
             data.pop("campaign", None)
             data.pop("lifepath", None)
+    # Last cuts, only for a campaign that would otherwise be refused. The least useful goes first.
+    def shorten():
+        world = data.get("worldState")
+        if isinstance(world, dict) and isinstance(world.get("npcs"), list):
+            world["npcs"] = [{k: v[:80] if isinstance(v, str) else v for k, v in npc.items()} for npc in world["npcs"] if isinstance(npc, dict)]
+
+    def drop(key, *fields):
+        if fields and isinstance(data.get(key), dict):
+            data[key] = {k: v for k, v in data[key].items() if k not in fields}
+        elif not fields:
+            data.pop(key, None)
+
+    def clip():
+        if isinstance(data.get("biography"), str):
+            data["biography"] = data["biography"][:1200]
+
+    for cut in (shorten, lambda: drop("start", "avoid", "names"), lambda: drop("chapters"), lambda: drop("lore"), lambda: drop("plot"), clip, lambda: drop("start", "background", "memory", "story")):
+        if len(encode(data)) > budget:
+            cut()
     if len(encode(data)) > budget:
         raise ValueError("context")
     return data
 
 
-def prepare(context, lore):
+# Longest scene in characters. Immersive scenes get half as much again.
+PROSE = 520
+
+
+def prepare(context, lore, calm=False):
     opening = bool(context.get("opening"))
     profile = context.get("archetypeProfile")
     language = profile.get("language") if isinstance(profile, dict) else None
@@ -113,12 +136,12 @@ def prepare(context, lore):
         system += " Open in 50-70 words using the character background. Give immediate stakes. Set location and objective in updates. No check."
     else:
         system += " Use 30-50 words."
-    fmt = local_format(opening or bool(context.get("resolution")))
+    fmt = local_format(calm or opening or bool(context.get("resolution")), "time" in context, bool((context.get("resolution") or {}).get("success") is True), context.get("rules"))
     payload = encode(compact(context, INPUT_CHARS - len(system)))
     return system, payload, fmt
 
 
-def local_format(resolved):
+def local_format(resolved, period=False, success=False, rules=None):
     """Emit the playable scene before any optional metadata in one request."""
     def text(size):
         return {"type": "string", "maxLength": size}
@@ -129,17 +152,27 @@ def local_format(resolved):
             obj["required"] = list(required)
         return obj
 
+    def known(names, size):
+        # A small model invents difficulties unless it can only pick a real one.
+        names = [name for name in names if isinstance(name, str)] if isinstance(names, (list, dict)) else []
+        return {"type":"string", "enum":names} if names else text(size)
+
+    rules = rules if isinstance(rules, dict) else {}
     check = {"type":"null"}
     if not resolved:
-        proposal = record(dict(skill=text(64), dc=text(32), stakes=text(100), npc=text(60)),
+        proposal = record(dict(skill=known(rules.get("skills"), 64), dc=known(rules.get("difficulty"), 32), stakes=text(100), npc=text(60)),
                           "skill", "dc", "stakes")
         check = {"anyOf":[check, proposal]}
     updates = record(dict(location=text(80), objective=text(100), environment=text(80),
                           npc=record(dict(name=text(60), attitude=text(12), goal=text(70),
                                           relationship=text(70), lastInteraction=text(80)), "name"),
                           faction=text(60), key=text(60)))
+    if period:
+        updates["properties"]["deadline"] = record(dict(text=text(60), hours={"type":"number"}), "text", "hours")
+        if success:
+            updates["properties"]["event"] = record(dict(result={"type":"string", "enum":["prevented","delayed","changed"]}, how=text(80)), "result", "how")
     # Keep check and narration first even if the provider sorts keys alphabetically.
-    return record(dict(check=check, narration=text(520),
+    return record(dict(check=check, narration=text(PROSE),
                        speech={"type":"array", "maxItems":1,
                                  "items":record(dict(npc=text(60), line=text(140)), "npc", "line")},
                        updates=updates), "check", "narration")
@@ -236,6 +269,10 @@ def decode(reply, context):
         raise ValueError
     if context.get("opening") or context.get("resolution"):
         turn["check"] = None
+    # The size limit closes the text in the middle of a word.
+    size = len(turn["narration"])
+    if any(limit - 2 <= size <= limit for limit in (PROSE, PROSE * 3 // 2)) and not re.search(r"""[.!?…]["'”’»*]*\s*$""", turn["narration"]):
+        turn["narration"] = sentence_prefix(encode(turn["narration"])[:-1])
     if capped:
         # A missing check could silently turn an unresolved action into success.
         if "check" not in turn:
@@ -256,12 +293,15 @@ def decode(reply, context):
             turn["narration"] = sentence_prefix(encode(turn["narration"])[:-1])
     if isinstance(turn.get("updates"), dict):
         turn["world"] = world_delta(turn["updates"], context)
+        for key in ("deadline", "event"):
+            if key in turn["updates"]:
+                turn[key] = turn["updates"][key]
     if "speech" in turn:
         turn["dialogue"] = turn["speech"]
     return turn
 
 
-def generate(call, model, prompt, context, attempts, retry="", profile="Balanced"):
+def generate(call, model, prompt, context, attempts, retry="", profile="Balanced", pace=""):
     system, payload, schema = prompt
     small = bool(re.search(r"(?:^|[:_-])(?:0[.]\d+|[12](?:[.]\d+)?)b(?:$|[-_:])", model, re.I))
     opening, turn, intro, regular = {
@@ -269,8 +309,15 @@ def generate(call, model, prompt, context, attempts, retry="", profile="Balanced
         "Balanced": (224,176,"40-55","25-40") if small else (256,192,"50-70","30-50"),
         "Immersive": (288,224,"60-80","45-65") if small else (352,288,"80-105","60-85"),
     }[profile]
+    if pace == "long":
+        turn, regular = opening, intro
+    if profile == "Immersive":
+        fields = schema["properties"]
+        schema = dict(schema, properties={**fields, "narration": {**fields["narration"], "maxLength": PROSE * 3 // 2}})
     limit = 128 if retry else (opening if context.get("opening") else turn)
     system = system.replace("Open in 50-70 words","Open in "+intro+" words").replace("Use 30-50 words","Use "+regular+" words")
+    if pace == "short":
+        system += " This is a fight: keep it short and sharp."
     if retry:
         system += " " + retry + " For this retry only: 20-30 words. Only check and narration."
         schema = dict(schema, properties={k:schema["properties"][k] for k in schema["required"]})
