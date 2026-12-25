@@ -29,11 +29,15 @@ export default [
   // What each file split out of app.js uses from the other page scripts.
   {
     files: ["web/app.js"],
-    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer"), noteGuard: "writable", quickFolder: "writable" } }
+    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer focusKey keyPress"), noteGuard: "writable", quickFolder: "writable" } }
+  },
+  {
+    files: ["web/rich-text.js"],
+    languageOptions: { globals: shared("getSelection NodeFilter InputEvent innerHeight") }
   },
   {
     files: ["web/writer.js"],
-    languageOptions: { globals: shared("$ api toast iconSvg line27 confirmAction iconButtonLabel colorAttributes paintColor openColorDrawer placeDrawer") }
+    languageOptions: { globals: shared("$ api toast iconSvg line27 composerInput confirmAction iconButtonLabel colorAttributes paintColor openColorDrawer placeDrawer viCombo viRichText viEmphasis") }
   },
   {
     files: ["web/notes-widget.js"],

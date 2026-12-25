@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour
+    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check
     from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
     from .game_master import game_master_call, gm_claude_catalog
@@ -31,7 +31,7 @@ try:
     from .web_search import enrich_sources, public_page, us_summary, vi_web_search, web_followup
     from .writer import writer_call
 except ImportError:
-    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour
+    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check
     from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
     from game_master import game_master_call, gm_claude_catalog
@@ -1685,7 +1685,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
-        if self.path in ("/app.js", "/colors.js", "/writer.js", "/notes-widget.js", "/game-master.js"):
+        if self.path in ("/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/game-master.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")
@@ -2198,6 +2198,26 @@ class Handler(BaseHTTPRequestHandler):
             messages = state.prepare_turn(chat_id, model_id, message, allow_switch)
         # Only the current user turn can trigger the direct path. No second dispatch.
         prompt = messages[-1]["content"] if messages and messages[-1]["role"] == "user" else ""
+        check = None if widget or search else story_check.from_message(self.state, prompt)
+        if check:
+            actions = []
+            try:
+                report = story_check.check(self.state, *check, model_id)
+                answer = story_check.markdown(report)
+                cited = {p["id"]: p["title"] for i in report["issues"] for p in i["places"]}
+                actions = [{"action": vi_context.READ_ACTION, "status": "Writer",
+                            "documents": [{"id": k, "title": t} for k, t in cited.items()]}]
+            except AppError as exc:
+                answer = exc.message
+            state.finish_turn(chat_id, model_id, answer, "complete", replace_message_id=replace_message_id,
+                              tool_actions=actions)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self._sse({"type": "delta", "text": answer})
+            self._sse({"type": "done", "status": "complete"})
+            return
         intent = bridge_intent(prompt) if not search and data.get("direct_bridge") is True else None
         if not intent and not search and data.get("direct_bridge") is True:
             preview=command_preview(prompt)
