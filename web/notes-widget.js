@@ -953,7 +953,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
   let answer='',done=false;
   try{
    const response=await fetch(s.chatId?'/api/chat/stream':'/api/widget/stream',{method:'POST',headers:{'Content-Type':'application/json'},signal:pendingController.signal,
-    body:JSON.stringify({chat_id:s.chatId,turns:s.chatId?undefined:previous,model_id:modelId,message:text,personal:window.viContext.personal(s.metadata),history:s.metadata?.map(m=>({model:m.model,read:window.viContext.reads(m.actions)})),direct_bridge:!text.startsWith('Analyze this performance snapshot.')})});
+    body:JSON.stringify({chat_id:s.chatId,turns:s.chatId?undefined:previous,model_id:modelId,message:text,personal:window.viContext.personal(s.metadata),history:s.metadata?.map(m=>({model:m.model,read:window.viContext.wasRead(m.actions)})),direct_bridge:!text.startsWith('Analyze this performance snapshot.'),surface:'widget',voice:voiceConversation})});
    if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.error?.message||'Request failed ('+response.status+').')}
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
    function consume(packet){
@@ -961,7 +961,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
     const item=JSON.parse(line.slice(6));
     if(item.type==='delta'){answer+=item.text;s.status='Responding…';}
     if(item.type==='done')answeredBy=item.model||'';
-    if(item.type==='action'){actions.push(item);s.status=item.action==='vi_core.read'?'Reading…':'Executing';viFx.log('Vi tool · '+(item.action||'tool')+' · '+(item.status||'result')+(item.application?' · '+item.application:''),item.status==='failed');}
+    if(item.type==='action'){actions.push(item);if(item.action!=='vi_core.read'||item.status){s.status=item.action==='vi_core.read'?'Reading…':'Executing';viFx.log('Vi tool · '+(item.action||'tool')+' · '+(item.status||'result')+(item.application?' · '+item.application:''),item.status==='failed');}}
     if(item.type==='error')throw Error(item.message);
     if(item.type==='done')done=item.status==='complete';
    }

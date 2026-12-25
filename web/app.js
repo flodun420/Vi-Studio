@@ -364,7 +364,7 @@ function bindDashboard(){
  };
 }
 
-function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label>${composerParts.start}<textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea>${composerParts.actions}</form>${composerParts.panels}</section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-rename>Rename…</button><button data-move>Move to project…</button><button data-remove title="Delete conversation" aria-label="Delete conversation">${iconSvg("clear")}</button></div><div id="history-list" class="history-list"></div></aside></div>`}
+function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="select-wrap"><label class="vi-label" for="assistant-model">Model</label><select id="assistant-model" aria-label="Select a model"></select><button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer"><label class="sr-only" for="message-input">Message</label>${composerParts.start}<textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea>${composerParts.actions}</form>${composerParts.panels}</section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-rename>Rename…</button><button data-move>Move to project…</button><button data-export title="Export conversation" aria-label="Export conversation">${iconSvg("export")}</button><button data-remove title="Delete conversation" aria-label="Delete conversation">${iconSvg("clear")}</button></div><div id="history-list" class="history-list"></div></aside></div>`}
 function modelVisibilityList(){
  const host=$('#model-visibility-list');if(!host)return;
  if(!state.models.length){host.textContent='No models loaded. Check the Open WebUI connection.';return}
@@ -381,6 +381,66 @@ function modelVisibilityList(){
   };
   row.append(box,document.createTextNode(' '+m.name));return row;
  }));
+}
+function behaviourCard(){
+ const card=document.createElement('details');card.className='card behaviour-settings';
+ const fields=[['personality','Personality',4],['assistant','In Assistant',4],['widget','In Vi Widget',4]];
+ card.innerHTML='<summary>Vi behaviour</summary><p>How Vi talks. Personality applies everywhere; the two other texts set the style of each place. An empty field brings the built-in text back.</p>'+fields.map(([key,label,rows])=>'<label class="field">'+label+'<textarea name="'+key+'" rows="'+rows+'" maxlength="1500" disabled></textarea></label>').join('')+'<div class="inline-actions"><button type="button" class="button primary" name="save" disabled>Save</button><button type="button" class="button secondary" name="defaults" disabled>Reset to defaults</button></div><p>Safety rules are always applied and cannot be edited.</p>';
+ const boxes=[...card.querySelectorAll('textarea')],[save,defaults]=card.querySelectorAll('button');
+ const busy=on=>[...boxes,save,defaults].forEach(n=>n.disabled=on);
+ const show=saved=>{boxes.forEach(box=>box.value=saved.vi_behaviour[box.name]);busy(false)};
+ const send=async(texts,done)=>{
+  busy(true);
+  try{show(await api('/api/settings',{method:'POST',body:JSON.stringify({vi_behaviour:texts})}));toast(done)}
+  catch(e){busy(false);toast(e.message)}
+ };
+ save.onclick=()=>send(Object.fromEntries(boxes.map(box=>[box.name,box.value])),'Vi behaviour saved.');
+ defaults.onclick=async()=>{if(await confirmAction('Reset Vi behaviour?','Your own texts are replaced by the built-in ones.'))send(Object.fromEntries(boxes.map(box=>[box.name,''])),'Vi behaviour reset.')};
+ api('/api/settings').then(show).catch(e=>toast(e.message));
+ boxes[0].closest('label').after(filesBlock('behaviour'));
+ return card;
+}
+// Text files read together with the box above them.
+function filesBlock(section){
+ const block=document.createElement('div');
+ block.innerHTML='<label class="field">Add text files (.txt or .md), read with the text above<input type="file" accept=".txt,.md" multiple></label><ul class="vi-files"></ul>';
+ const input=block.querySelector('input'),list=block.querySelector('ul');
+ const send=async body=>{
+  input.disabled=true;
+  try{show(await api('/api/settings',{method:'POST',body:JSON.stringify({vi_files:{section,...body}})}))}catch(e){toast(e.message)}
+  input.disabled=false;
+ };
+ const show=saved=>list.replaceChildren(...saved.vi_files[section].map(file=>{
+  const item=document.createElement('li'),name=document.createElement('span'),remove=document.createElement('button');
+  name.textContent=file.name;remove.type='button';remove.className='button secondary';remove.innerHTML=iconSvg('clear');
+  remove.title='Remove '+file.name;remove.setAttribute('aria-label',remove.title);remove.onclick=()=>send({remove:file.name});
+  item.append(name,remove);return item;
+ }));
+ input.onchange=async()=>{for(const file of input.files)await send({name:file.name,text:await file.text()});input.value=''};
+ api('/api/settings').then(show).catch(e=>toast(e.message));
+ return block;
+}
+// One box for what cloud models may know: personal information and everything Vi reads in Vi Studio.
+function personalCard(){
+ const card=document.createElement('details');card.className='card personal-settings';
+ card.innerHTML='<summary>Personal information</summary><p>What Vi should know about you. Stored on this computer. Models that run here always receive it.</p><label class="field">About you<textarea name="text" rows="8" maxlength="2000" placeholder="Your name, where you live, your work, what you like…" disabled></textarea></label><div class="inline-actions"><button type="button" class="button primary" disabled>Save</button></div><label class="check-row"><input type="checkbox" name="cloud" disabled> Share with cloud models such as Claude: my personal information and everything Vi reads</label><p role="status"></p><p>Unticked, cloud models also lose the earlier exchanges where Vi used any of it.</p>';
+ const text=card.querySelector('textarea'),cloud=card.querySelector('input'),save=card.querySelector('button'),status=card.querySelector('[role=status]');
+ const busy=on=>[text,cloud,save].forEach(n=>n.disabled=on);
+ const show=saved=>{
+  cloud.checked=saved.personal_info.cloud;
+  status.textContent=cloud.checked?'Cloud models receive your personal information and everything Vi reads.':'Cloud models receive nothing about you or your work.';
+  busy(false);
+ };
+ const send=async(body,done)=>{
+  const before=cloud.checked;busy(true);
+  try{show(await api('/api/settings',{method:'POST',body:JSON.stringify(body)}));toast(done)}
+  catch(e){cloud.checked=before;busy(false);toast(e.message)}
+ };
+ save.onclick=()=>send({personal_info:{text:text.value}},'Personal information saved.');
+ cloud.onchange=()=>send({personal_info:{cloud:cloud.checked}},'Cloud sharing saved.');
+ api('/api/settings').then(saved=>{text.value=saved.personal_info.text;show(saved)}).catch(e=>toast(e.message));
+ text.closest('label').after(filesBlock('personal'));
+ return card;
 }
 function greetingsCard(entry=false){
  const field=entry?'entry_greetings':'greetings',id=entry?'entry-greeting-list':'greeting-list';
@@ -531,7 +591,7 @@ function organizeSettingsTabs(){
    for(const [card,index] of assigned)if(index===i)grid.append(card);
    panel.append(grid);
   }
-  if(i===1)panel.append(greetingsCard());
+  if(i===1)panel.append(behaviourCard(),personalCard(),greetingsCard());
   if(i===3)panel.append(remindersCard(),backupCard());
   tabs.push(tab);panels.push(panel);nav.append(tab);shell.append(panel);
  });
@@ -922,13 +982,25 @@ async function loadChats(){
    menu.querySelector('[data-rename]').onclick=()=>{menu.hidePopover();renameChat(chat)};
    menu.querySelector('[data-move]').onclick=()=>{menu.hidePopover();moveToProject(chat)};
    menu.querySelector('.color-swatches')?.remove();
-   menu.querySelector('[data-remove]').before(colorSwatches('Conversation color',chat.color,async color=>{
+   menu.querySelector('[data-export]').before(colorSwatches('Conversation color',chat.color,async color=>{
     menu.hidePopover();
     try{await projectPost('/api/chats/'+encodeURIComponent(id)+'/color',{color});await loadChats();$('[data-options="'+id+'"]')?.focus()}catch(e){toast(e.message)}
    }));
+   menu.querySelector('[data-export]').onclick=()=>{menu.hidePopover();exportChat(id)};
    menu.querySelector('[data-remove]').onclick=()=>{menu.hidePopover();deleteChat(id)};
    menu.showPopover();placeDrawer(menu,b)
   })
+ }catch(e){toast(e.message)}
+}
+// The whole conversation as plain text, saved by the browser.
+async function exportChat(id){
+ try{
+  const chat=(await api('/api/chats/'+encodeURIComponent(id))).chat;
+  const lines=[chat.title,'Exported from Vi Studio on '+new Date().toLocaleDateString('en-CA'),''];
+  for(const m of chat.messages)lines.push((m.role==='user'?'You':viFx.name(m.model_id))+':',m.content,'');
+  const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download=(chat.title.replace(/[\\/:*?"<>|]/g,'_').trim()||'Conversation')+'.txt';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
  }catch(e){toast(e.message)}
 }
 // Cuts a reply into plain text and fenced code. A fence still open at the end holds the rest.
@@ -1111,7 +1183,7 @@ const target=regenerate?host.querySelector('[data-message-id="'+operation.messag
 if(target)target.after(assistantNode);else host.append(assistantNode);
 assistantNode.scrollIntoView({block:"nearest"});
 const started=performance.now(),kind=regenerate?'Regenerate':operation?.type==='resend'?'Resend':'Message';
-viFx.log(kind+' requested · '+viFx.name(state.model));const requestId=state.chat.id;let assistantText="";const response=await fetch(webSearch?"/api/chat/web-stream":"/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({search_provider:provider,followup,web_search:webSearch,direct_bridge:!webSearch,chat_id:requestId,model_id:state.model,message:regenerate?"":text,confirm_model_switch:confirmedSwitch,operation:regenerate?"regenerate":"send",message_id:operation?.message_id,confirmed_repeat:operation?.confirmed_repeat===true})});if(!response.ok){const err=await response.json().catch(()=>({}));if(response.status===428){
+viFx.log(kind+' requested · '+viFx.name(state.model));const requestId=state.chat.id;let assistantText="";const response=await fetch(webSearch?"/api/chat/web-stream":"/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({search_provider:provider,followup,web_search:webSearch,direct_bridge:!webSearch,voice:talkMode,chat_id:requestId,model_id:state.model,message:regenerate?"":text,confirm_model_switch:confirmedSwitch,operation:regenerate?"regenerate":"send",message_id:operation?.message_id,confirmed_repeat:operation?.confirmed_repeat===true})});if(!response.ok){const err=await response.json().catch(()=>({}));if(response.status===428){
  if(!input.value&&!regenerate)input.value=text;
  await checkAccess();viFx.log("Chat · Open WebUI key unavailable. Check the vault.",true)
 }

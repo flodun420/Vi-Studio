@@ -61,13 +61,16 @@ class Cloud(base.Core):
         self.ask("Tell me about tides", model="vi")
         self.assertEqual(self.sent[-1].get("tool_ids"), ["vi_system_monitor"])
 
-    # Data a cloud model may read
+    # Data a cloud model may read: all of it or none, as the share box says
+    def share(self, on=True):
+        self.assertEqual(self.call("/api/settings", {"personal_info": {"cloud": on}})[0], 200)
+
     def test_cloud_tells_the_next_tasks_by_itself(self):
         self.add_task()
         self.fill()
         self.enable()
         self.use_local()
-        self.assertEqual(self.call("/api/settings")[1]["vi_core"]["cloud"], ["planner"])
+        self.share()
         chat, _ = self.ask("Quelles sont mes prochaines tâches à compléter ?", model="gemini")
         self.assertEqual(self.sent[-1]["model"], "gemini")
         self.assertIn("Water the plants", self.system())
@@ -77,14 +80,15 @@ class Cloud(base.Core):
     def test_revoking_cloud_access_removes_old_exchanges(self):
         self.add_task()
         self.enable()
+        self.share()
         chat, _ = self.ask("What are my tasks?", model="gemini")
-        self.call("/api/settings", {"vi_core": {"enabled": True, "sources": base.ALL, "cloud": []}})
+        self.share(False)
         self.ask("Go on", model="gemini", chat=chat)
         self.assertNotIn("What are my tasks?", json.dumps(self.sent[-1]))
 
     def test_without_cloud_access_tasks_stay_local(self):
         self.add_task()
-        self.call("/api/settings", {"vi_core": {"enabled": True, "sources": base.ALL, "cloud": []}})
+        self.enable()
         self.use_local()
         self.ask("What are my tasks?", model="gemini")
         self.assertEqual(self.sent[-1]["model"], "vi")
@@ -96,12 +100,6 @@ class Cloud(base.Core):
         self.use_local()
         self.ask("What are my tasks and did LouLou go out?", model="gemini")
         self.assertEqual(self.sent[-1]["model"], "vi")
-
-    def test_invalid_cloud_sources_are_refused(self):
-        for bad in ("planner", ["secrets"], [3]):
-            with self.subTest(bad):
-                status, _ = self.call("/api/settings", {"vi_core": {"enabled": True, "sources": [], "cloud": bad}})
-                self.assertEqual(status, 400)
 
     # Complex requests
     def hand_over(self):

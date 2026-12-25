@@ -66,14 +66,14 @@ class Core(RouteCase):
     # Settings
     def test_everything_is_off_by_default(self):
         self.fill()
-        self.assertEqual(self.call("/api/settings")[1]["vi_core"], {"enabled": False, "sources": [], "cloud": ["planner"]})
+        self.assertEqual(self.call("/api/settings")[1]["vi_core"], {"enabled": False, "sources": []})
         self.ask("Did LouLou go out today?")
         self.assertNotIn("Park", json.dumps(self.sent))
 
     def test_settings_are_validated_and_kept(self):
         place = {"name": "Home", "lat": 43.9, "lon": 4.8}
         status, body = self.enable(["loulou", "game", "loulou"], dashboard_preferences={"weather_location": place, "briefing_sources": ["planner"]})
-        self.assertEqual((status, body["vi_core"]), (200, {"enabled": True, "sources": ["loulou", "game"], "cloud": ["planner"]}))
+        self.assertEqual((status, body["vi_core"]), (200, {"enabled": True, "sources": ["loulou", "game"]}))
         self.assertEqual(self.call("/api/settings")[1]["dashboard_preferences"], {"weather_location": place, "briefing_sources": ["planner"]})
         self.call("/api/settings", {"dashboard_preferences": {"briefing_sources": []}})
         self.assertEqual(self.call("/api/settings")[1]["dashboard_preferences"], {"weather_location": place, "briefing_sources": []})
@@ -128,8 +128,10 @@ class Core(RouteCase):
         chat, (status, stream) = self.ask("Did LouLou go out today?")
         self.assertEqual(status, 200)
         self.assertIn("Park", self.system())
-        for private in ("lamp went dark", "Cold cargo"):
+        # Other sources appear by name in the overview only; their content is not read.
+        for private in ("lamp went dark", "A patrol arrives"):
             self.assertNotIn(private, self.system())
+        self.assertNotIn("Cold cargo", self.system().split("<studio_data>")[1].split("</studio_data>")[0])
         self.assertFalse(self.sent[-1].get("tool_ids"))
         self.assertNotIn("tools", self.sent[-1])
         self.assertIn("vi_core.read", stream)
