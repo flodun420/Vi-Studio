@@ -13,8 +13,9 @@ test('Dashboard settings and new Assistant conversation',async({page})=>{
  await expect(page.getByRole('checkbox',{name:'Writer',exact:true})).not.toBeChecked();
  await page.getByRole('checkbox',{name:'Writer',exact:true}).check();
  await expect(page.locator('[data-widget=writer]')).toBeVisible();
- // Quick Note is Small by default: its title opens it.
+ // Quick Note is Small by default: its title opens the full view, which leads to the note window.
  await page.getByRole('button',{name:'Open Quick Note'}).click();
+ await page.getByRole('dialog',{name:'Quick Note'}).getByRole('button',{name:'Quick Note window'}).click();
  await expect(page.locator('#pocket-panel')).toBeVisible();
  await page.locator('#pocket-panel header button[aria-label=Minimize]').click();
  await page.locator('#dashboard-message').fill('Hello from dashboard');

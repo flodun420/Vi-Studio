@@ -140,3 +140,17 @@ test('A widget record is checked before it joins the others',async({page})=>{
  expect(result.again.ok).toBe(false);
  expect(result.after).toEqual([...result.before,'sample']);
 });
+
+test('A list row can open something, and a long text can be held to a few lines',async({page})=>{
+ await draw(page,[
+  {type:'list',label:'Recent',items:[{title:'Chapter',open:'act',value:'c1'},{title:'Plain'}]},
+  {type:'text',text:'word '.repeat(200),clamp:2}
+ ]);
+ const bench=page.locator('#bench');
+ await bench.getByRole('button',{name:'Chapter'}).click();
+ expect(await ran(page)).toEqual([['act','c1']]);
+ await expect(bench.getByRole('button',{name:'Plain'})).toHaveCount(0);
+ expect(await bench.locator('p.dw-text').evaluate(n=>getComputedStyle(n).webkitLineClamp)).toBe('2');
+ expect(await page.evaluate(()=>globalThis.refusal([{type:'list',items:[{title:'x',open:'other'}]}]))).toContain('list');
+ expect(await page.evaluate(()=>globalThis.refusal([{type:'text',text:'x',clamp:0}]))).toContain('text');
+});

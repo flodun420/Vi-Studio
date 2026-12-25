@@ -16,13 +16,16 @@
  const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture'];
  // The closed list of actions, each with the permission it needs.
  const actions={
-  'open-weather':'weather','open-briefing':'clock','read-briefing':'clock','open-loulou':'loulou',
+  'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
+  'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou',
+  'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
+  'save-note':'capture','open-note':'capture','open-notes':'capture',
   'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
   'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
   '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
  };
  const permissions=new Set([...sources,...Object.values(actions)]);
- const fields=['id','title','description','icon','color','sizes','defaultSize','defaultSide','source','interval','content','full','actions','permissions','label'];
+ const fields=['id','title','description','icon','color','sizes','defaultSize','defaultSide','source','interval','content','full','actions','permissions'];
  const list=[];
  const words=(value,most)=>typeof value==='string'&&value.trim()!==''&&value.length<=most;
  const some=(value,from)=>Array.isArray(value)&&new Set(value).size===value.length&&value.every(v=>from(v));
@@ -32,7 +35,7 @@
   if(Object.keys(d).some(k=>!fields.includes(k)))return 'Unknown field.';
   if(typeof d.id!=='string'||!/^[a-z][a-z0-9-]{0,39}$/.test(d.id))return 'Invalid id.';
   if(list.some(other=>other.id===d.id))return 'This id is already taken.';
-  if(!words(d.title,60)||!words(d.description,200)||(d.label!==undefined&&!words(d.label,40)))return 'Invalid title or description.';
+  if(!words(d.title,60)||!words(d.description,200))return 'Invalid title or description.';
   if(!Object.hasOwn(icons,d.icon)||!colors.includes(d.color))return 'Unknown icon or color.';
   if(!some(d.sizes,v=>sizes.includes(v))||!d.sizes.includes(d.defaultSize)||!sides.includes(d.defaultSide))return 'Invalid size or side.';
   if(!some(d.permissions,v=>permissions.has(v)))return 'Unknown permission.';
@@ -56,9 +59,6 @@
  const short=day=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(at(day));
  const text=value=>[{type:'text',text:value}];
  const buttons=(...items)=>({type:'buttons',items});
- const same=content=>({small:content,medium:content,large:content});
- // The other widgets keep one sentence at every size.
- const sentence=same(data=>text(data));
 
  const onDay=(e,day)=>e.occurrence_start.slice(0,10)<=day&&e.occurrence_end>day+'T00:00';
  const upcoming=data=>data.events.filter(e=>e.occurrence_end>data.now);
@@ -186,16 +186,97 @@
   full:d=>!d.chosen?text('No sources chosen.'):!d.lines?text('Loading…'):[briefingRows(d.lines),buttons(readButton(d),openAssistant)]
  };
 
+ const counted=(n,one)=>n.toLocaleString('en-GB')+' '+one+(n===1?'':'s');
+
+ const newDocument={label:'New document',action:'new-document'};
+ const noDocuments=()=>[...text('No documents yet.'),buttons({...newDocument,primary:true})];
+ const resume=(action,value)=>({label:'Resume',action,value,primary:true});
+ function goal(doc){
+  if(!(doc.goal>0))return text(counted(doc.words,'word'));
+  return [...text(doc.words.toLocaleString('en-GB')+' of '+counted(doc.goal,'word')),{type:'progress',value:doc.words,max:doc.goal,label:'Word goal'}];
+ }
+ const writer={
+  small:d=>text(d.docs.length?d.docs[0].title+' · '+counted(d.docs[0].words,'word'):'No documents yet'),
+  medium(d){
+   const last=d.docs[0];
+   if(!last)return noDocuments();
+   return [{type:'text',text:last.title,clamp:2},...goal(last),buttons(resume('open-document',last.id))];
+  },
+  large(d){
+   if(!d.docs.length)return noDocuments();
+   return [{type:'list',label:'Recent documents',items:d.docs.slice(0,4).map(x=>({title:x.title,detail:counted(x.words,'word'),open:'open-document',value:x.id}))},
+    ...(d.docs[0].goal>0?goal(d.docs[0]):[]),buttons(newDocument)];
+  }
+ };
+
+ const noCampaigns=()=>[...text('No campaigns yet.'),buttons({label:'Open Game Master',action:'/go game-master',primary:true})];
+ const turn=c=>'Turn '+c.turns;
+ const scene=(c,lines)=>c.scene?[{type:'text',text:c.scene,clamp:lines}]:[];
+ const game={
+  small:d=>text(d.campaigns.length?d.campaigns[0].name+' · '+turn(d.campaigns[0]):'No campaigns yet'),
+  medium(d){
+   const c=d.campaigns[0];
+   if(!c)return noCampaigns();
+   return [{type:'text',text:c.name,clamp:1},{type:'text',text:(c.location||'—')+' · '+turn(c),clamp:1},...scene(c,2),buttons(resume('resume-campaign',c.id))];
+  },
+  large(d){
+   const [c,...others]=d.campaigns;
+   if(!c)return noCampaigns();
+   return [{type:'text',text:c.name,clamp:1},...scene(c,6),
+    {type:'text',text:c.character+' · '+c.hp+'/'+c.hpMax+' HP',clamp:1},{type:'text',text:(c.location||'—')+' · '+turn(c),clamp:1},
+    ...(others.length?[{type:'list',label:'Other campaigns',items:others.slice(0,3).map(x=>({title:x.name,detail:turn(x),open:'resume-campaign',value:x.id}))}]:[]),
+    buttons(resume('resume-campaign',c.id))];
+  }
+ };
+
+ const minutes=seconds=>Math.round((seconds||0)/60)+' min';
+ const walks=d=>counted(d.walks,'walk')+' · '+minutes(d.totals.walk);
+ function vet(d){
+  const next=d.reminders[0];
+  if(!next)return 'No vet reminders.';
+  const when=next.moment<=d.now?'Vet due':'Next vet '+short(next.moment.slice(0,10));
+  return when+' · '+(next.note||'Reminder');
+ }
+ const walkButton=d=>({label:d.active?'End walk':'Start walk',action:'toggle-walk',value:d.active?'end':'start',primary:true});
+ // The walked minutes of the seven days ending today.
+ function week(d){
+  const days=Array.from({length:7},(_,i)=>shift(d.today,i-6));
+  return {type:'bars',label:'Walk minutes this week',items:days.map(day=>({label:weekday(day),value:Math.round(d.entries.filter(e=>e.kind==='walk'&&!e.started&&e.moment.startsWith(day)).reduce((sum,e)=>sum+e.value,0)/60)}))};
+ }
+ const loulou={
+  small:d=>text((d.active?'Walking · ':'')+walks(d)),
+  medium:d=>[{type:'value',value:minutes(d.totals.walk),label:d.active?'Walk in progress':'Walked today'},{type:'text',text:vet(d),clamp:2},buttons(walkButton(d))],
+  large:d=>[
+   {type:'stats',items:[{value:String(d.walks),label:'Walks'},{value:minutes(d.totals.walk),label:'Walked'},{value:(d.totals.meal||0)+' g',label:'Food'}]},
+   week(d),{type:'text',text:vet(d),clamp:2},
+   buttons(walkButton(d),{label:'Add meal',action:'add-meal'},{label:'Add mood',action:'add-mood'})
+  ]
+ };
+
+ const draft={type:'field',name:'note',label:'Note',placeholder:'Capture an idea',multiline:true,maxlength:100000};
+ const save={label:'Save note',action:'save-note',primary:true};
+ function notes(data,count){
+  if(!data.notes)return text('Loading…');
+  if(!data.notes.length)return text('No notes yet.');
+  return [{type:'list',label:'Latest notes',items:data.notes.slice(0,count).map(n=>({title:n.title,open:'open-note',value:n.id}))}];
+ }
+ const note={
+  small:()=>text('Capture an idea'),
+  medium:()=>[draft,buttons(save)],
+  large:d=>[draft,buttons(save),...notes(d,3)],
+  full:d=>[draft,buttons(save,{label:'Quick Note window',action:'/note'}),...notes(d,20)]
+ };
+
  // In the display order of the default layout.
  for(const definition of [
   {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
-  {id:'writer',title:'Writer',description:'Your documents and where you left them.',icon:'writer',color:'violet',defaultSize:'medium',defaultSide:'left',source:'documents',interval:0,content:sentence,full:'/go writer',actions:['/go writer'],permissions:['documents','navigate'],label:'Open Writer'},
-  {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:same(data=>text(window.louSummary(data))),full:'open-loulou',actions:['open-loulou'],permissions:['loulou'],label:'Open tracker'},
+  {id:'writer',title:'Writer',description:'Your documents and where you left them.',icon:'writer',color:'violet',defaultSize:'medium',defaultSide:'left',source:'documents',interval:0,content:writer,full:'/go writer',actions:['open-document','new-document','/go writer'],permissions:['documents','navigate']},
+  {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','add-meal','add-mood'],permissions:['loulou']},
   {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:briefing,full:'open-briefing',actions:['open-briefing','read-briefing','/go assistant'],permissions:['clock','navigate']},
   {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
   {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
-  {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:sentence,full:'/go game-master',actions:['/go game-master'],permissions:['campaigns','navigate'],label:'Open Game Master'},
-  {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:sentence,full:'/note',actions:['/note'],permissions:['capture','note'],label:'Open Quick Note'}
+  {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
+  {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']}
  ])register({sizes:[...sizes],...definition});
 
  window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});

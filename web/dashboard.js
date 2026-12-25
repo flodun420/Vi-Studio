@@ -6,6 +6,8 @@ const dashboardSizes=[['small','Small'],['medium','Medium'],['large','Large']];
 const dashboardIntervals=[['0','On open'],['60','Every minute'],['300','Every 5 minutes']];
 // The month, day and filter browsed in each tile; they outlast a redraw, not a return to the Dashboard.
 let tileViews={};
+// What is being typed in a tile's field. It outlasts a return to the Dashboard and is cleared only once saved.
+const tileDrafts={};
 // Read by showGreeting once the message arrives.
 let placeDashboard;
 // The room the Dashboard last had, so that Settings can refuse what would not fit there.
@@ -55,6 +57,22 @@ function briefingChoices(host,changed){
  }
  host.append(group);
 }
+// When a campaign was last played, as the Game Master page orders them.
+function playedAt(c){
+ return Math.max(0,...[c.lastPlayedAt,c.created,c.scene?.at(-1)?.t,c.hostTurns?.at(-1)?.t,c.journal?.[0]?.t].filter(t=>Number.isFinite(t)&&t>0&&t<8640000000000000));
+}
+// The only fields of a campaign that leave this page's storage: a hidden card or seed must never show.
+function publicCampaign(c){
+ const words=(value,most)=>typeof value==='string'?value.slice(0,most):'';
+ // A table you run keeps its turns apart.
+ const turns=(c.setup?.profile?.role==='gm'?c.hostTurns:c.scene)||[];
+ return {
+  id:c.id,name:words(c.name,120)||'Campaign',character:words(c.sheet?.name,80)||'—',
+  hp:Number.isFinite(c.sheet?.hp)?c.sheet.hp:'—',hpMax:Number.isFinite(c.sheet?.hpMax)?c.sheet.hpMax:'—',
+  location:words(c.worldState?.location,120),turns:turns.length,
+  scene:readableScene(turns.at(-1)?.narration).replace(/\s+/g,' ').slice(0,600)
+ };
+}
 // The last forecast, so that Daily Briefing does not ask Open-Meteo every minute.
 let lastForecast={place:'',at:0,data:null};
 async function readForecast(signal,maxAge=0){
@@ -97,16 +115,17 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    return data;
   },
   documents:async signal=>{
-   const data=await api('/api/writer',{method:'POST',body:JSON.stringify({op:'catalog'}),signal});
-   const docs=data.docs.filter(d=>!d.deleted&&!d.attachment);
-   return docs.length?docs.length+' saved '+(docs.length===1?'document':'documents'):'No documents yet';
+   const docs=(await readCatalog(signal)).map(d=>({id:d.id,title:(d.title||'Untitled').slice(0,200),words:d.words||0,goal:d.goal||0}));
+   return {docs};
   },
   campaigns:()=>{
    const runs=JSON.parse(localStorage.getItem('vi-studio-gm-v1')||'{}').campaigns||[];
-   const n=runs.filter(c=>!c.archivedAt).length;
-   return n?n+' saved '+(n===1?'campaign':'campaigns'):'No campaigns yet';
+   return {campaigns:runs.filter(c=>!c.archivedAt).sort((a,b)=>playedAt(b)-playedAt(a)).map(publicCampaign)};
   },
-  loulou:signal=>louRead(undefined,signal),
+  loulou:async signal=>{
+   const now=louNow(),today=now.slice(0,10);
+   return {...await louRead(today,signal),now,today};
+  },
   planner:async(signal,r)=>{
    const now=louNow(),day=now.slice(0,10),month=r.view.month||day.slice(0,7);
    const start=r.size==='large'?gridStart(month):day,end=louShift(start,42);
@@ -120,15 +139,26 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    const data=await planRead({mode:'tasks',day,status,page:'0'},signal);
    return {items:data.items,more:data.more,summary:data.summary,today:day,filter};
   },
-  capture:()=>'Capture an idea.'
+  // A quick note is one Writer keeps in no folder, as in the global search.
+  capture:async(signal,r)=>{
+   if(r.size!=='large'&&!r.window)return {};
+   const docs=await readCatalog(signal);
+   return {notes:docs.filter(d=>!d.node&&d.status==='Active').map(d=>({id:d.id,title:(d.title||'Untitled').slice(0,200)}))};
+  }
  };
+ // Writer's documents, the latest first, without the binned ones and the imported files.
+ async function readCatalog(signal){
+  const {docs}=await api('/api/writer',{method:'POST',body:JSON.stringify({op:'catalog'}),signal});
+  return docs.filter(d=>!d.deleted&&!d.attachment).sort((a,b)=>b.updated-a.updated);
+ }
+ const saved=(n,one)=>n?n+' saved '+one+(n===1?'':'s'):'No '+one+'s yet';
  // The sentence Daily Briefing reads for each of its sources.
  const planSummary=async(kind,mode,signal)=>window.viPlanner.summary(kind,await planRead({mode,day:today()},signal));
  const briefingText={
   planner:signal=>planSummary('planner','summary',signal),
   tasks:signal=>planSummary('tasks','tasks_summary',signal),
-  writer:signal=>loaders.documents(signal),
-  game:()=>loaders.campaigns(),
+  writer:async signal=>saved((await readCatalog(signal)).length,'document'),
+  game:()=>saved(loaders.campaigns().campaigns.length,'campaign'),
   loulou:async signal=>louSummary(await loaders.loulou(signal)),
   weather:async(signal,maxAge)=>dashboardModules.find(m=>m.id==='weather').content.sentence(await readForecast(signal,maxAge))
  };
@@ -204,12 +234,39 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  function paint(host,blocks,r,home){
   const shown=JSON.stringify(blocks);
   if(shown===host.shown)return;
-  const key=host.contains(document.activeElement)?document.activeElement.dataset.key:null;
+  const active=host.contains(document.activeElement)?document.activeElement:null,key=active?.dataset.key,caret=active?.selectionStart;
   host.replaceChildren(window.viBlocks.render(blocks,{actions:r.m.actions,run:(...asked)=>act(r,...asked)}));
   host.shown=shown;
+  keepDrafts(r,host);
   if(key===null||key===undefined)return;
-  const keys=[...host.querySelectorAll('[data-key]')];
-  (keys.find(n=>n.dataset.key===key)||keys[0]||home).focus();
+  const keys=[...host.querySelectorAll('[data-key]')],next=keys.find(n=>n.dataset.key===key)||keys[0]||home;
+  next.focus();
+  if(caret!==undefined&&caret!==null&&next.setSelectionRange)next.setSelectionRange(caret,caret);
+ }
+ const fields=r=>[r.body,...(r.window?[r.window.content]:[])].flatMap(host=>[...host.querySelectorAll('input[name],textarea[name]')]);
+ // A field shows what was typed in it, and the same field of the full view follows.
+ function keepDrafts(r,host){
+  for(const field of host.querySelectorAll('.dw-field :is(input,textarea)')){
+   const key=r.id+':'+field.name;
+   field.value=tileDrafts[key]||'';
+   field.oninput=()=>{tileDrafts[key]=field.value;for(const other of fields(r))if(other!==field&&other.name===field.name)other.value=field.value};
+  }
+ }
+ let saving=false;
+ // The note goes to Main Quick Notes, where the note window puts it unless another folder is chosen.
+ async function saveNote(r){
+  const text=tileDrafts['note:note']||'';
+  if(saving)return;
+  if(!text.trim()){toast('Write a note first.');return}
+  saving=true;
+  for(const field of fields(r))field.readOnly=true;
+  try{
+   await api('/api/writer',{method:'POST',body:JSON.stringify({op:'capture',body:text,title:'',node:'',path:[]})});
+   delete tileDrafts['note:note'];
+   for(const field of fields(r))field.value='';
+   toast('Saved in Main Quick Notes');
+   rows.filter(x=>['capture','documents'].includes(x.m.source)).forEach(refresh);
+  }catch(e){toast(e.message)}finally{saving=false;for(const field of fields(r))field.readOnly=false}
  }
  const failed=[{type:'text',text:'Data unavailable.'}];
  function draw(r){
@@ -236,11 +293,9 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    if(job.signal.aborted)return;
    r.data=data;draw(r);
    if(r.window)r.window.retry.hidden=true;
-   if(r.id==='loulou'){r.quick.hidden=false;r.quick.textContent=data.active?'End walk':'Start walk';r.quick.dataset.running=String(!!data.active)}
    r.card.dataset.state='ready';r.retry.hidden=true;
   }catch{
    if(job.signal.aborted)return;
-   if(r.quick)r.quick.hidden=true;
    r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
    if(r.window){paint(r.window.content,failed,r,r.window.shut);r.window.retry.hidden=false}
   }
@@ -264,6 +319,26 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    // Drawn again from what is saved, so that the box does not lie.
    catch(e){toast(e.message);r.body.shown=null}
    return refreshPlanner();
+  }
+  if(action==='toggle-walk'){
+   if(r.busy)return;
+   r.busy=true;
+   try{await louWrite({op:value,moment:louNow()})}catch(e){toast(e.message)}
+   finally{r.busy=false}
+   return refresh(r);
+  }
+  if(action==='add-meal'||action==='add-mood'){louOpen(()=>refresh(r),action.slice(4));return}
+  if(action==='save-note')return saveNote(r);
+  // A note or a document opens in its own window, which must not lie under this one.
+  if(action==='open-note'){openView?.window?.dialog.close();return window.openPocketDoc(value)}
+  if(action==='open-document')return window.viOpenResult({kind:'Document',id:value});
+  if(action==='resume-campaign')return window.viOpenResult({kind:'Campaign',id:value});
+  if(action==='new-document'){
+   try{
+    const created=await api('/api/writer',{method:'POST',body:JSON.stringify({op:'new'})});
+    await window.viOpenResult({kind:'Document',id:created.note.id});
+   }catch(e){toast(e.message)}
+   return;
   }
   if(action==='new-event')return openPlanner('calendar',{kind:'event',day:value});
   if(action==='new-task')return openPlanner('tasks',{kind:'task'});
@@ -435,13 +510,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(r.id==='weather')placeForm(extra,r);
   if(r.id==='briefing')briefingChoices(extra,()=>{controls();refresh(r)});
   draw(r);
-  // Daily Briefing reads more for its full view than its tile shows.
-  if(!r.data||r.id==='briefing')refresh(r);
+  if(r.id==='note')content.querySelector('textarea')?.focus();
+  // Daily Briefing and Quick Note read more for their full view than their tile shows.
+  if(!r.data||r.id==='briefing'||r.id==='note')refresh(r);
  }
  // What the title, an empty part of the tile and its own button do: the full view.
  async function open(r,action=r.m.full){
   try{
-   if(action==='open-weather'||action==='open-briefing')return openWindow(r);
+   if(['open-weather','open-briefing','open-notes'].includes(action))return openWindow(r);
    if(action==='open-loulou'){louOpen(()=>refresh(r));return}
    if(action==='open-planner'||action==='open-tasks'){openPlanner(action==='open-tasks'?'tasks':'calendar');return}
    if(!r.m.permissions.includes(action==='/note'?'note':'navigate')||!['/go writer','/go assistant','/go game-master','/note'].includes(action))throw Error();
@@ -495,15 +571,8 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   card.ondragstart=e=>{drag=r;e.dataTransfer.setData('text/plain',r.id);root.classList.add('dw-moving')};
   card.ondragend=endDrag;
   r.retry=button(actions,'Retry',()=>refresh(r));r.retry.hidden=true;r.retry.dataset.retry='';
-  // Planner and Tasks carry their buttons in their content instead.
-  const action=r.m.label?button(actions,r.m.label,()=>open(r)):null;
-  if(r.id==='loulou'){
-   r.quick=button(actions,'Start walk',async()=>{
-    r.quick.disabled=true;
-    try{await louWrite({op:r.quick.dataset.running==='true'?'end':'start',moment:louNow()});await refresh(r)}catch(e){toast(e.message)}finally{r.quick.disabled=false}
-   });r.quick.hidden=true;
-  }
-  if(r.id==='note')action.id='dashboard-note';
+  // A drag would take the selection away from a field.
+  card.onpointerdown=e=>{card.draggable=!e.target.closest('input,textarea')};
   stage.append(card);
   r.life=window.viCore.register('dashboard.'+r.id,{open:()=>refresh(r),close:()=>stop(r),suspend:()=>stop(r),resume:()=>refresh(r),dispose:()=>stop(r)});
   sync(r);

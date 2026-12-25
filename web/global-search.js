@@ -51,8 +51,13 @@
    }
    if(r.kind==='Campaign'){
     document.querySelector('.nav-item[data-route="game-master"]')?.click();
-    const button=[...document.querySelectorAll('[data-act="open"]')].find(b=>b.dataset.id===r.id);
-    button?.click();return;
+    // The page draws itself a moment after the click: wait for its campaign buttons.
+    for(let i=0;i<60;i++){
+     const button=[...document.querySelectorAll('[data-act="open"]')].find(b=>b.dataset.id===r.id);
+     if(button){button.click();return}
+     await new Promise(ok=>setTimeout(ok,50));
+    }
+    throw Error('Campaign not found.');
    }
   }catch(e){toast(e.message)}
  }

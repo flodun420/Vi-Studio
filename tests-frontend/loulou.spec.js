@@ -17,8 +17,9 @@ test('LouLou local walk, journal, health and export',async({page})=>{
  await page.reload();
  await expect(widget.getByRole('button',{name:'End walk'})).toBeVisible();
  await widget.getByRole('button',{name:'End walk'}).click();
- await expect(widget.locator('p')).toHaveText('1 walk · 0 min · 0 g');
- await widget.getByRole('button',{name:'Open tracker'}).click();
+ await expect(widget.locator('.dw-value')).toContainText('0 min');
+ await expect(widget).toContainText('No vet reminders.');
+ await widget.getByRole('button',{name:'Open LouLou Tracker'}).click();
  const dialog=page.getByRole('dialog',{name:'LouLou Tracker'});
  await dialog.getByRole('button',{name:'+ Meal',exact:true}).click();
  await dialog.getByRole('button',{name:'100 g',exact:true}).click();
@@ -52,11 +53,89 @@ test('LouLou local walk, journal, health and export',async({page})=>{
  const csv=await page.request.get('/api/loulou/export.csv');
  expect(csv.ok()).toBeTruthy();expect(await csv.text()).toContain('Checkup');
  await dialog.getByRole('button',{name:'Close LouLou Tracker'}).click();
- await expect(widget).toContainText('125 g');
+ await expect(widget).toHaveAttribute('data-state','ready');
+ await page.locator('#dashboard-customize').click();
+ await page.locator('[data-widget-config=loulou] summary').click();
+ await page.getByRole('combobox',{name:'Size'}).and(page.locator('[data-widget-config=loulou] select')).selectOption('large');
+ await page.keyboard.press('Escape');
+ await expect(widget.locator('.dw-stats')).toContainText('125 g');
  await page.screenshot({path:'artifacts/loulou-dashboard.png'});
  await page.locator('#dashboard-customize').click();
  await page.getByRole('checkbox',{name:'LouLou Tracker',exact:true}).uncheck();
  await expect(widget).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.viCore.snapshot().widgets['dashboard.loulou'])).toBe('closed');
+ expect(errors).toEqual([]);
+});
+
+// The LouLou tile at each size, against a mocked journal on Friday 25 December 2026.
+const journal={
+ entries:[
+  {id:'w1',kind:'walk',moment:'2026-12-25T08:00',value:1500,started:null},
+  {id:'w2',kind:'walk',moment:'2026-12-24T08:00',value:600,started:null},
+  {id:'m1',kind:'meal',moment:'2026-12-25T07:00',value:100,started:null}
+ ],
+ totals:{walk:1500,meal:100},walks:1,weights:[],active:null,truncated:false,
+ reminders:[{id:'v',kind:'vet',moment:'2027-01-05T10:00',note:'Vaccine <b>boost</b>',done:0}]
+};
+async function mocked(page,size,data=journal){
+ const state={data:JSON.parse(JSON.stringify(data)),posts:[],fail:false};
+ await page.clock.setFixedTime(new Date('2026-12-25T10:00:00'));
+ await page.route(url=>url.pathname==='/api/loulou',route=>{
+  if(route.request().method()==='POST'){
+   const body=route.request().postDataJSON();state.posts.push(body);
+   if(body.op==='start')state.data.active={id:'a',started:Date.now()/1000};
+   if(body.op==='end')state.data.active=null;
+   return route.fulfill({json:{ok:true}});
+  }
+  return state.fail?route.fulfill({status:503,json:{}}):route.fulfill({json:state.data});
+ });
+ await page.addInitScript(([row])=>{
+  if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
+  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
+ },[{id:'loulou',size,side:'left'}]);
+ await page.goto('/');
+ const widget=page.locator('[data-widget=loulou]');
+ await expect(widget).toHaveAttribute('data-state','ready');
+ return {state,widget};
+}
+const fits=async widget=>expect(await widget.locator('.dw-body').evaluate(n=>n.scrollHeight-n.clientHeight),'the tile overflows').toBeLessThanOrEqual(1);
+
+test('LouLou Small gives the walks and minutes of the day',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const {widget}=await mocked(page,'small');
+ await expect(widget).toContainText('1 walk · 25 min');
+ expect(errors).toEqual([]);
+});
+
+test('LouLou Medium: minutes, reminder, no ring, and the walk button',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const {state,widget}=await mocked(page,'medium');
+ await expect(widget.locator('.dw-value')).toContainText('25 min');
+ await expect(widget).toContainText('Next vet 5 Jan · Vaccine <b>boost</b>');
+ await expect(widget.getByRole('progressbar')).toHaveCount(0);
+ await fits(widget);
+ await widget.getByRole('button',{name:'Start walk'}).click();
+ await expect(widget.getByRole('button',{name:'End walk'})).toBeFocused();
+ await expect.poll(()=>state.posts.map(p=>p.op)).toEqual(['start']);
+ await widget.getByRole('button',{name:'End walk'}).click();
+ await expect(widget.getByRole('button',{name:'Start walk'})).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+test('LouLou Large: today, week bars, reminder and adds that open the window',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const {widget}=await mocked(page,'large');
+ await expect(widget.locator('.dw-stats')).toContainText('Walks');
+ const bars=widget.getByRole('list',{name:'Walk minutes this week'}).getByRole('listitem');
+ await expect(bars).toHaveCount(7);
+ await expect(bars.last()).toContainText('25');
+ await expect(bars.nth(5)).toContainText('10');
+ await fits(widget);
+ await widget.getByRole('button',{name:'Add meal'}).click();
+ const dialog=page.getByRole('dialog',{name:'LouLou Tracker'});
+ await expect(dialog.getByLabel('Quantity (g)')).toBeVisible();
+ await dialog.getByRole('button',{name:'Close LouLou Tracker'}).click();
+ await widget.getByRole('button',{name:'Add mood'}).click();
+ await expect(dialog.getByRole('combobox',{name:'Mood'})).toBeVisible();
  expect(errors).toEqual([]);
 });

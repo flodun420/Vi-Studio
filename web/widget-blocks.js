@@ -17,10 +17,10 @@
  function shapes(action){
   return {
    value:{value:text,label:optional(text)},
-   text:{text},
+   text:{text,clamp:optional(positive)},
    ring:{value:number,max:positive,label:text},
    progress:{value:number,max:positive,label:text},
-   list:{label:optional(text),items:many(record({title:text,lead:optional(text),detail:optional(text),done:optional(flag),check:optional(action),value:optional(text)}))},
+   list:{label:optional(text),items:many(record({title:text,lead:optional(text),detail:optional(text),done:optional(flag),check:optional(action),open:optional(action),value:optional(text)}))},
    stats:{items:many(record({value:text,label:text}))},
    bars:{label:text,items:many(record({label:text,value:number}))},
    month:{month,selected:day,today:day,marks:many(day),previous:action,next:action,pick:action},
@@ -54,7 +54,11 @@
    if(b.label!==undefined)node.append(element('span','',b.label));
    return node;
   },
-  text:b=>element('p','dw-text',b.text),
+  text(b){
+   const node=element('p','dw-text',b.text);
+   if(b.clamp!==undefined){node.classList.add('dw-clamp');node.style.webkitLineClamp=String(b.clamp)}
+   return node;
+  },
   ring(b){
    const node=element('div','dw-ring'),share=Math.min(1,b.value/b.max),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
    node.setAttribute('role','progressbar');node.setAttribute('aria-label',b.label);
@@ -81,7 +85,9 @@
     }
     if(item.done)line.className='dw-done';
     if(item.lead!==undefined)host.append(element('span','dw-lead',item.lead+' '));
-    const title=element('span','dw-name',item.title);title.title=item.title;host.append(title);
+    // A row that opens something carries its title on a button.
+    const title=item.open?button(host,item.title,item.open+':'+item.value,()=>context.run(item.open,item.value),'dw-name dw-open'):element('span','dw-name',item.title);
+    title.title=item.title;if(!item.open)host.append(title);
     if(item.detail!==undefined)host.append(element('span','dw-detail',' '+item.detail));
    });
   },
@@ -94,7 +100,8 @@
    const top=Math.max(1,...b.items.map(i=>i.value));
    const node=listOf(b.label,b.items,(line,item)=>{
     const bar=element('i');bar.setAttribute('aria-hidden','true');bar.style.height=Math.round(item.value/top*100)+'%';
-    line.append(bar,element('span','',item.label+': '),element('b','',String(item.value)));
+    const label=element('span','',item.label);label.append(element('span','sr-only',': '));
+    line.append(bar,label,element('b','',String(item.value)));
    });
    node.className='dw-bars';return node;
   },

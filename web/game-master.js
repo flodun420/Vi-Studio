@@ -1545,10 +1545,6 @@ async function loadGMModels(refresh=false){
   }
 }
 
-function readableScene(text){
-  return String(text || '').split(/(?:^|<start_of_image>)\s*(?:turns played\s*:|dice roll\s*:|\d+\s+credits awarded|1[.)]\s+)/im)[0]
-    .replace(/<(?:start|end)_of_image>/gi,' ').trim().replace(/\}+$/,'');
-}
 const journalFilters=[['all','All'],['scene','Narration'],['decision','Decisions'],['roll','Dice'],['damage','Damage'],['event','World'],['note','Notes'],['direction','Director']];
 function journalEvents(c){
  const turns=[...(c.scene||[]),...(c.resolved?.started?[c.resolved]:[])];

@@ -30,6 +30,11 @@ function pageHead(kicker,title,description,action=""){return `<div class="page-h
 /* LouLou: local journal, opened from the dashboard widget. */
 const louKinds={walk:'Walk',meal:'Meal',mood:'Mood',weight:'Weight',vet:'Vet reminder'};
 const louMoods=['Very low','Low','Okay','Good','Great'];
+// A scene without the dice and choice lines the narrator sometimes adds after it.
+function readableScene(text){
+  return String(text || '').split(/(?:^|<start_of_image>)\s*(?:turns played\s*:|dice roll\s*:|\d+\s+credits awarded|1[.)]\s+)/im)[0]
+    .replace(/<(?:start|end)_of_image>/gi,' ').trim().replace(/\}+$/,'');
+}
 function louNow(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function louShift(day,offset){const d=new Date(day+'T12:00');d.setDate(d.getDate()+offset);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
 function louDuration(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+'m '+String(n%60).padStart(2,'0')+'s'}
@@ -37,7 +42,7 @@ function louRead(day=louNow().slice(0,10),signal){return api('/api/loulou?day='+
 function louWrite(data){return api('/api/loulou',{method:'POST',body:JSON.stringify(data)})}
 function louSummary(data){const due=data.reminders.filter(e=>e.moment<=louNow()).length;return (data.active?'Walk in progress · ':'')+data.walks+(data.walks===1?' walk · ':' walks · ')+Math.round((data.totals.walk||0)/60)+' min · '+(data.totals.meal||0)+' g'+(due?' · '+due+' due':data.reminders.length?' · Next vet '+data.reminders[0].moment.slice(5,10):'')}
 function louEntryValue(e){return e.kind==='walk'?louDuration(e.value):e.kind==='meal'?e.value+' g':e.kind==='weight'?e.value+' kg':e.kind==='mood'?louMoods[e.value-1]:e.done?'Done':'Reminder'}
-function louOpen(onClose){
+function louOpen(onClose,add){
  const dialog=document.createElement('dialog');dialog.className='lou-dialog';dialog.setAttribute('aria-labelledby','lou-title');
  dialog.innerHTML='<header class="lou-header"><div><span class="eyebrow">PERSONAL DASHBOARD</span><h2 id="lou-title">LouLou Tracker</h2></div><div class="lou-actions"><a class="button secondary" href="/api/loulou/export.csv" download>Export CSV</a><button type="button" class="button secondary" data-lou-close aria-label="Close LouLou Tracker">×</button></div></header><div class="lou-content"><p role="status">Loading…</p></div>';
  document.body.append(dialog);dialog.showModal();
@@ -82,9 +87,10 @@ function louOpen(onClose){
  }
  async function load(){
   request?.abort();const job=request=new AbortController();
-  try{const result=await louRead(selected,job.signal);if(!job.signal.aborted&&dialog.open){data=result;draw()}}
+  try{const result=await louRead(selected,job.signal);if(!job.signal.aborted&&dialog.open){data=result;if(add){edit=newEntry(add);add=null}draw()}}
   catch(e){if(!job.signal.aborted&&dialog.open){host.innerHTML='<p role="alert">'+esc(e.message)+'</p>'+btn('Retry','retry')}}
  }
+ const newEntry=kind=>kind==='mood'?data.entries.find(x=>x.kind==='mood'&&x.moment.startsWith(selected))||{kind,value:3}:{kind};
  function error(e){const node=host.querySelector('.lou-error');if(node)node.textContent=e.message;else toast(e.message)}
  async function mutate(payload){if(busy)return;busy=true;try{await louWrite(payload);edit=null;await load()}catch(e){error(e)}finally{busy=false}}
  host.addEventListener('change',e=>{if(e.target.type==='date'){if(!busy&&e.target.value){selected=e.target.value;edit=null;load()}}});
@@ -98,7 +104,7 @@ function louOpen(onClose){
   if(action==='portion'){host.querySelector('[name=value]').value=arg;return}
   if(action==='start'||action==='end')return mutate({op:action,moment:louNow()});
   if(action==='quickwalk')return mutate({op:'save',kind:'walk',moment:selected+louNow().slice(10),value:900});
-  if(action==='add'){edit=arg==='mood'?data.entries.find(x=>x.kind==='mood'&&x.moment.startsWith(selected))||{kind:arg,value:3}:{kind:arg};return draw()}
+  if(action==='add'){edit=newEntry(arg);return draw()}
   if(action==='edit'){edit=[...data.entries,...data.reminders,...data.weights].find(x=>x.id===arg);return draw()}
   if(action==='done')return mutate({op:'done',id:arg});
   if(action==='delete'&&window.confirm('Delete this LouLou entry?'))return mutate({op:'delete',id:arg});

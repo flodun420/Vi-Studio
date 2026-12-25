@@ -35,7 +35,7 @@ export default [
     files: ["web/dashboard.js"],
     languageOptions: {
       globals: { briefingReset: "writable", ...shared([
-        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary composerParts",
+        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts",
         "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
         "viTypedCommand createChat renderMessages sendMessage placeDrawer"
       ].join(" ")) }
@@ -67,6 +67,6 @@ export default [
   },
   {
     files: ["web/game-master.js"],
-    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio") }
+    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
   }
 ];

@@ -91,8 +91,8 @@
 .dw-stats{display:flex;gap:14px}
 .dw-stats div{display:flex;flex-direction:column-reverse}
 .dw-stats dd{color:var(--dw-text);font-size:22px;font-weight:300}
-.dw-bars{display:flex;align-items:flex-end;gap:6px;height:70px;list-style:none;text-align:center;font-size:11px}
-.dw-bars li{display:flex;flex:1;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.dw-bars{display:flex;flex:none;align-items:flex-end;gap:6px;height:90px;list-style:none;text-align:center;font-size:11px}
+.dw-bars li{display:grid;flex:1;grid-template-rows:minmax(0,1fr) auto auto;align-items:end;justify-items:center;height:100%}
 .dw-bars i{width:100%;min-height:2px;border-radius:4px;background:var(--dw-violet)}
 .dw-forecast{display:flex;justify-content:space-between;gap:8px;list-style:none;text-align:center;font-size:12px}
 .dw-forecast li{display:grid;gap:2px}
@@ -126,6 +126,24 @@
 .wd-place p{flex-basis:100%;margin:0;font-size:13px}
 .wd-place .wd-error{color:var(--dw-warn)}
 .widget-dialog .briefing-choices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;border:1px solid #3a3866;border-radius:14px}
+
+/* Writer, Game Master, LouLou and Quick Note. */
+.dw-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+/* A line is shown whole or not at all, never squeezed. */
+.dw-blocks>:is(.dw-text,.dw-value,.dw-stats){flex:none}
+.daily-widget:is([data-widget=game],[data-widget=loulou])[data-size=medium] .dw-blocks{gap:4px;font-size:13px}
+.daily-widget:is([data-widget=game],[data-widget=loulou])[data-size=medium] p{line-height:1.35}
+.dw-rows .dw-open{padding:0;border:0;border-radius:0;background:none;color:var(--dw-text);font:inherit;text-align:left;cursor:pointer}
+.dw-open:hover{text-decoration:underline}
+.daily-widget[data-widget=game] .dw-rows .dw-name{color:var(--dw-text)}
+.daily-widget:is([data-widget=writer],[data-widget=game]) .dw-blocks>.dw-text:first-child{color:var(--dw-text);font-size:15px;font-weight:600}
+.daily-widget[data-widget=writer] .dw-blocks>ul{margin-top:2px}
+.daily-widget[data-widget=loulou][data-size=medium] .dw-value strong{font-size:30px}
+.daily-widget[data-widget=loulou][data-size=medium] .dw-value span{display:block}
+.daily-widget[data-widget=note] .dw-field{font-size:0;line-height:0}
+.daily-widget .dw-field textarea{height:80px;font-size:13px;line-height:1.35}
+.daily-widget[data-size=large] .dw-field textarea{height:110px;font-size:14px}
+.widget-dialog .dw-field textarea{height:140px;font-size:15px}
 
 /* The `…` button of a tile, out of sight until the pointer or the focus is on the tile. */
 .daily-widget h3{padding-right:30px}

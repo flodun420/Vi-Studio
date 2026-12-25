@@ -54,7 +54,7 @@ test('The eight widgets are tiles around Vi, at their default sizes',async({page
  const bar=await page.locator('#dashboard-compose').boundingBox();
  for(const [id,box] of Object.entries(placed))expect(box.y+box.height,id).toBeLessThanOrEqual(bar.y);
  await expect(page.locator('.daily-stage details')).toHaveCount(0);
- await expect(tile(page,'note')).toContainText('Capture an idea.');
+ await expect(tile(page,'note')).toContainText('Capture an idea');
 });
 
 test('Vi shrinks when a side needs two columns, then takes its size again',async({page})=>{
