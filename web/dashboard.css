@@ -1,0 +1,68 @@
+/* Personal dashboard */
+.daily-dashboard{min-height:calc(100dvh - 130px);display:flex;flex-direction:column;gap:20px;max-width:1450px;margin:auto}
+.daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;min-height:64px}
+.dashboard-options{position:absolute;right:0;top:44px;z-index:10;background:#111d2a;border:1px solid #294052;border-radius:8px;padding:12px;box-shadow:0 12px 30px #0008}
+.dashboard-options:not([hidden]){display:grid;gap:8px}.dashboard-options label{display:flex;align-items:center;gap:8px}
+.daily-grid{flex:1;display:grid;grid-template-columns:minmax(160px,220px) minmax(200px,1fr) minmax(160px,220px);gap:22px;align-items:start}
+.daily-column{display:grid;gap:12px}.daily-widget{background:#101d2bc9;border:1px solid #253b4c;border-radius:9px;padding:13px;font-size:13px}.daily-widget[hidden]{display:none}
+.daily-widget summary{cursor:pointer;font-weight:600;color:#d9e8f1}.daily-widget p{color:#92a7b9;margin:12px 0 6px}
+.dashboard-link{padding:0;border:0;background:none;color:#80dcd8;font-size:12px}.dashboard-link:hover{text-decoration:underline}
+.daily-center{align-self:center;display:grid;justify-items:center;gap:0}.daily-hologram{width:min(360px,100%);height:300px}.daily-status{color:#9edfdc;font-size:13px}
+.dashboard-compose{width:min(760px,100%);margin:0 auto 12px;display:flex;gap:8px;padding:8px;border:1px solid #2c4657;background:#101d2b;border-radius:12px}
+.dashboard-compose textarea{resize:none;flex:1;min-width:0;border:0;background:transparent;max-height:140px}.dashboard-compose textarea:focus-visible{outline-offset:-2px}
+@media(max-width:760px){.daily-grid{grid-template-columns:1fr 1fr}.daily-center{grid-column:1/-1;grid-row:1}.daily-hologram{height:190px}.daily-dashboard{min-height:0}}
+
+/* Dashboard composer and central Vi */
+.daily-center{align-self:start;margin-top:clamp(0px,3vh,28px)}
+.daily-hologram{width:min(540px,100%);height:clamp(300px,50vh,450px)}
+.dashboard-compose{width:min(1200px,100%);align-items:center;gap:6px;flex-wrap:wrap}
+.dashboard-compose textarea{flex:1 1 160px}
+.dashboard-compose .button{padding:8px;white-space:nowrap}
+@media(max-width:760px){.daily-hologram{height:240px}.daily-center{margin-top:0}}
+
+/* Larger central hologram, raised on the dashboard */
+/* The box follows the drawing, so the greeting sits right under it; the margin keeps the logo where it was. */
+.daily-center{margin-top:clamp(-183px,37.5vh - 408px,-71px)}
+.daily-hologram{width:min(810px,100%);height:auto;aspect-ratio:480/260}
+@media(max-width:760px){.daily-center{margin-top:0}}
+.daily-greeting{text-align:center;padding:0 8px 20px}
+.daily-greeting h1,.greeting-preview{font-size:calc(clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--greeting-scale,1))}
+.daily-greeting h1{margin:0;color:#eaf3f9;font-weight:500;letter-spacing:-.02em;line-height:1.15;-webkit-box-reflect:below -.32em linear-gradient(transparent 35%,rgba(255,255,255,.45))}
+.daily-greeting h1:not(:empty){animation:greeting-in .7s cubic-bezier(.2,.7,.2,1) backwards}
+@keyframes greeting-in{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
+@media(prefers-reduced-motion:reduce){.daily-greeting h1:not(:empty){animation:none}}
+
+/* Consistent dashboard composer controls */
+.dashboard-compose{gap:8px;align-items:center}
+.dashboard-compose .button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;border-radius:8px;line-height:1;flex:0 0 auto}
+.dashboard-compose :is(.composer-start,.composer-actions){display:contents}
+.dashboard-compose .button:not(#vi-web,[type=submit]){width:40px;padding:0;margin:0}
+/* The recorder takes the place of the message bar until it is sent or cancelled. */
+.dashboard-compose.voice-recording{display:none}
+.daily-dashboard>.voice-panel{width:min(1200px,100%);max-height:none;box-sizing:border-box;margin:0 auto 12px}
+.dashboard-compose .button svg{width:18px;height:18px;flex:none}
+.dashboard-compose textarea{height:40px;min-height:40px;box-sizing:border-box;padding:9px 10px;border:1px solid #2c4657;border-radius:8px;line-height:20px}
+
+/* Dashboard composer offset at CSS reference resolution */
+.daily-dashboard>:is(.dashboard-compose,.voice-panel){position:relative;top:-76px}
+@media(max-height:650px),(max-width:760px){.daily-dashboard>:is(.dashboard-compose,.voice-panel){top:0}}
+.daily-head{z-index:3;pointer-events:none}
+.daily-head button,.daily-head .dashboard-options{pointer-events:auto}
+.daily-column{min-width:0;align-content:start}
+.daily-widget summary{cursor:grab}
+.daily-widget[data-size=roomy]{padding:20px;font-size:15px;min-height:145px}
+.daily-widget:not([open]){min-height:0;padding:12px}
+.daily-widget[data-state=error] p{color:#efbd81}
+.daily-widget button+button{margin-left:8px}
+.daily-widget [hidden]+button{margin-left:0}
+.dw-moving .daily-column{min-height:220px;outline:1px dashed #528e99;border-radius:10px}
+#dashboard-options{width:min(360px,88vw);max-height:65dvh;overflow:auto;gap:12px}
+.dw-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #293b4b;padding-bottom:8px}
+.dw-line>label{flex:1;font-size:13px}
+.dw-line details{width:100%;font-size:12px;color:#a6bacf}
+.dw-line summary{cursor:pointer}
+.dw-line select{min-width:0;flex:1;padding:5px}
+.dw-line details label{margin:8px 0}
+.dw-line button:disabled{opacity:.35;cursor:default}
+.dw-line details button{margin-right:15px}
+.daily-dashboard:has(.daily-column .daily-widget:nth-child(3):not([hidden]))>:is(.dashboard-compose,.voice-panel){top:0}

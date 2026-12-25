@@ -29,7 +29,17 @@ export default [
   // What each file split out of app.js uses from the other page scripts.
   {
     files: ["web/app.js"],
-    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer focusKey keyPress"), noteGuard: "writable", quickFolder: "writable" } }
+    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer focusKey keyPress"), ...shared("dashboard bindDashboard refreshDashboardWidgets bindWidgetLibrary dashboardModules showGreeting sizeGreeting"), noteGuard: "writable", quickFolder: "writable", disposeDashboard: "writable", greetingDone: "writable" } }
+  },
+  {
+    files: ["web/dashboard.js"],
+    languageOptions: {
+      globals: { briefingReset: "writable", ...shared([
+        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louSummary composerParts",
+        "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
+        "viTypedCommand createChat renderMessages sendMessage"
+      ].join(" ")) }
+    }
   },
   {
     files: ["web/rich-text.js"],
