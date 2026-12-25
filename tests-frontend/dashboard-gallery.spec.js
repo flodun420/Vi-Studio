@@ -87,7 +87,9 @@ test('The gallery lies over Vi: the tiles and + Add stay in sight and usable',as
  await ready(page);
  await customize(page).click();
  const panel=await rect(gallery(page)),add=await rect(addTile(page));
- expect([Math.round(add.width),Math.round(add.height)]).toEqual([220,60]);
+ // As wide as a tile, and as high as the room left under the column allows.
+ expect(Math.round(add.width)).toBe(220);
+ expect(add.height).toBeGreaterThanOrEqual(28);expect(add.height).toBeLessThanOrEqual(60);
  expect(overlap(panel,add)).toBe(false);
  for(const card of await page.locator('.daily-widget:visible').all()){
   const box=await rect(card);
@@ -124,6 +126,19 @@ test('With every widget removed, + Add stays in sight beside the gallery',async(
  const add=await rect(addTile(page));
  expect(overlap(await rect(gallery(page)),add)).toBe(false);
  expect(await page.locator('#main-content').evaluate(n=>n.scrollHeight-n.clientHeight)).toBe(0);
+});
+
+test('Opening the gallery moves neither the page nor the message bar',async({page})=>{
+ // At the reference size the default columns leave about half a tile free: + Add takes what is left.
+ await ready(page);
+ await settled(page);
+ const bar=page.locator('#dashboard-compose'),before=await rect(bar);
+ await customize(page).click();
+ expect(await page.locator('#main-content').evaluate(n=>n.scrollHeight-n.clientHeight)).toBe(0);
+ expect(await rect(bar)).toEqual(before);
+ const add=await rect(addTile(page));
+ expect(add.height).toBeGreaterThanOrEqual(28);
+ for(const card of await page.locator('.daily-widget:visible').all())expect(overlap(add,await rect(card))).toBe(false);
 });
 
 test('A widget is removed and added back, and the choice is kept',async({page})=>{

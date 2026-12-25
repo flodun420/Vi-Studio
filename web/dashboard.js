@@ -633,7 +633,9 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    const still=(empty||next.vi.width===result.vi.width)&&result.tiles.every((t,i)=>t.x===next.tiles[i].x&&t.y===next.tiles[i].y);
    if(next.fits&&still&&spot.y+spot.height<=space.height)return {...spot,side};
   }
-  return {x:0,y:result.contentHeight+12,width:Math.min(220,space.width),height:60};
+  // Under the lowest tile, as high as what is left there, so that the page does not move.
+  const under=Math.max(0,...result.tiles.map(t=>t.y+t.height+12));
+  return {x:0,y:under,width:Math.min(220,space.width),height:Math.max(28,Math.min(60,space.height-under))};
  }
  for(const r of rows){
   const card=r.card=document.createElement('article');card.className='daily-widget dw-tile';card.dataset.widget=card.dataset.kind=r.id;card.dataset.color=r.m.color;card.setAttribute('aria-label',r.m.title);
