@@ -23,18 +23,18 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
+    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
     from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
-    from .game_master import game_master_call
+    from .game_master import game_master_call, gm_claude_catalog
     from .integrations import LocalServices, ServiceFailure
     from .web_search import enrich_sources, public_page, us_summary, vi_web_search, web_followup
     from .writer import writer_call
 except ImportError:
-    import gm_checks, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
+    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup
     from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
-    from game_master import game_master_call
+    from game_master import game_master_call, gm_claude_catalog
     from integrations import LocalServices, ServiceFailure
     from web_search import enrich_sources, public_page, us_summary, vi_web_search, web_followup
     from writer import writer_call
@@ -1166,6 +1166,18 @@ class StudioState:
         # server's routing identifiers, and both routes can expose accessible entries.
         return normalize_models(collected)
 
+    def assistant_models(self) -> list[dict[str, str]]:
+        """Open WebUI's models, then the ones reached straight at Anthropic when a key is saved."""
+        models = self.fetch_models()
+        if not self.credentials.get("anthropic"):
+            return models
+        try:
+            direct = gm_claude_catalog(self, False)[0]
+        except AppError:
+            return models
+        return ([model for model in models if model["id"] not in direct]
+                + [{"id": name, "name": gm_claude.label(name)} for name in direct])
+
     def is_local_model(self, model_id: Any) -> bool:
         return model_id in self.local_models([model_id])
 
@@ -1309,7 +1321,7 @@ class StudioState:
         model_message = "No model selected." if not model_id else "The selected model could not be verified."
         if model_id:
             try:
-                accessible = {model["id"] for model in self.fetch_models()}
+                accessible = {model["id"] for model in self.assistant_models()}
                 model_status = "online" if model_id in accessible else "error"
                 model_message = "Selected model is accessible." if model_status == "online" else "Selected model is not in the accessible model list."
             except AppError as exc:
@@ -1450,6 +1462,8 @@ def capture_models(state, model=""):
 
 
 def ask_capture_model(state, model, messages):
+    if gm_claude.serves(state, model):
+        return gm_claude.ask(state, model, messages, 20)
     key = state.credentials.get("open-webui")
     if not key:
         raise AppError(428, "credential_missing", "Connect Open WebUI in Settings.")
@@ -1509,7 +1523,7 @@ class WidgetConversation:
     def prepare_turn(self,chat_id,model_id,text,allow_model_switch=False):
         if not isinstance(text,str) or not text.strip() or len(text)>4000:
             raise AppError(400,"widget","Enter a message up to 4,000 characters.")
-        if not isinstance(model_id,str) or model_id not in {m["id"] for m in self.base.fetch_models()}:
+        if not isinstance(model_id,str) or not gm_claude.serves(self.base,model_id) and model_id not in {m["id"] for m in self.base.fetch_models()}:
             raise AppError(400,"widget","Choose an available Assistant model.")
         return self.turns+[{"role":"user","content":text.strip()}]
 
@@ -1732,7 +1746,7 @@ class Handler(BaseHTTPRequestHandler):
                 settings = self.state.settings()
                 return self.json_response(200, settings["encrypted_vault"])
             if self.path == "/api/models":
-                return self.json_response(200, {"models": self.state.fetch_models()})
+                return self.json_response(200, {"models": self.state.assistant_models()})
             if self.path == "/api/projects":
                 return self.json_response(200, {"projects": self.state.list_projects()})
             profile = re.fullmatch(r"/api/projects/([a-z0-9-]+)/settings", self.path)
@@ -1901,6 +1915,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise AppError(400, "gm_check", "Check the system, dice and difficulty.")
                 return self.json_response(200, result)
             if self.path=="/api/game-master":return self.json_response(200,game_master_call(data,self.state))
+            if self.path=="/api/game-master/stream":return self.stream_scene(data)
             if self.path=="/api/commands/preview":return self.json_response(200,preview_for(self.state,data.get("text")))
             if self.path=="/api/widget/save":return self.json_response(201,save_widget_conversation(self.state,data))
             if self.path=="/api/widget/stream":return self.stream_chat(data,widget=True)
@@ -1958,6 +1973,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[A-Za-z0-9._-]{8,256}",str(data.get("secret","")).strip()):
                     raise AppError(400,"key_format","Check the Serper API key.")
                 return self.save_credential("serper",data)
+            if self.path == "/api/credentials/anthropic":
+                if not re.fullmatch(r"sk-ant-[A-Za-z0-9_-]{8,400}", str(data.get("secret", "")).strip()):
+                    raise AppError(400, "key_format", "Check the Anthropic API key. It starts with sk-ant-.")
+                return self.save_credential("anthropic", data)
             if self.path == "/api/credentials/openwebui":
                 return self.save_credential("open-webui", data)
             if self.path == "/api/credentials/bridge":
@@ -1999,6 +2018,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(exc.status, {"error": {"code": exc.code, "message": exc.message}})
         if self.path == "/api/credentials/serper":
             return self.clear_credential("serper")
+        if self.path == "/api/credentials/anthropic":
+            return self.clear_credential("anthropic")
         if self.path == "/api/credentials/openwebui":
             return self.clear_credential("open-webui")
         if self.path == "/api/credentials/bridge":
@@ -2031,6 +2052,25 @@ class Handler(BaseHTTPRequestHandler):
         if length < 0 or length > MAX_BODY:
             raise AppError(413, "request_too_large", "The request is too large.")
         return self.rfile.read(length), self.headers.get("Content-Type", "application/octet-stream")
+
+    def stream_scene(self, data) -> None:
+        """A Game Master turn shown while it is written. The checked scene, or the error, comes last."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            row = {"type": "result", "result": game_master_call(data, self.state, lambda text: self._sse({"type": "draft", "text": text}))}
+        except AppError as exc:
+            row = {"type": "error", "status": exc.status, "error": {"code": exc.code, "message": exc.message}, "gmTrace": getattr(exc, "gm_trace", [])}
+        except OSError:
+            return  # The page was closed.
+        except Exception:  # The headers are gone: only a last row can tell the page.
+            row = {"type": "error", "status": 500, "error": {"code": "gm_turn", "message": "The scene could not be written. Try again."}}
+        try:
+            self._sse(row)
+        except OSError:
+            pass  # The page was closed.
 
     def save_credential(self, service: str, data: dict[str, Any]) -> None:
         secret = data.get("secret") if isinstance(data, dict) else None
@@ -2074,7 +2114,7 @@ class Handler(BaseHTTPRequestHandler):
                          and data.get("direct_bridge") is True
                          and data.get("web_search") is not True
                          and operation == "send" else None)
-        if not key and not direct_intent:
+        if not key and not direct_intent and (data.get("web_search") is True or not gm_claude.serves(state, model_id)):
             store=state.credentials
             vault=getattr(store,"vault",None)
             if getattr(store,"mode",None)=="encrypted_vault" and vault and vault.exists and not vault.unlocked:
@@ -2241,14 +2281,18 @@ class Handler(BaseHTTPRequestHandler):
         legacy_tool_execution = "tool_ids" in payload_object
         if operation != "regenerate" and permission.get("application_control") is True:
             state.mark_last_turn_side_effects_possible(chat_id)
+        direct = gm_claude.serves(state, answer_model)
+        provider = "Claude" if direct else "Open WebUI"
+        if not direct and not key:
+            raise AppError(428, "credential_missing", "Save an Open WebUI API key in Settings before chatting.")
         payload = json.dumps(payload_object, ensure_ascii=False).encode("utf-8")
         request = Request(OPEN_WEBUI + "/api/chat/completions", data=payload, headers={
-            "Authorization": "Bearer " + key,
+            "Authorization": "Bearer " + (key or ""),
             "Content-Type": "application/json",
             "Accept": "text/event-stream",
         }, method="POST")
         try:
-            upstream = state.http_open(request, timeout=300)
+            upstream = gm_claude.chat(state, payload_object) if direct else state.http_open(request, timeout=300)
         except HTTPError as exc:
             if exc.code in (401, 403):
                 message_text = "Open WebUI rejected the credential or model access."
@@ -2272,7 +2316,7 @@ class Handler(BaseHTTPRequestHandler):
         defer_text = permission.get("application_control") is True
         tool_calls: dict[int, dict[str, str]] = {}
         executed_actions: list[dict[str, Any]] = list(core_actions)
-        status = "interrupted"
+        status, reason = "interrupted", provider + " stopped before completing the response. Check the last action before retrying."
         try:
             for action in core_actions:
                 self._sse({"type": "action", **action, "model": answer_model})
@@ -2296,6 +2340,8 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     if packet.get("error"):
                         status = "error"
+                        if direct:
+                            reason = packet["error"]["message"]
                         break
                     choices = packet.get("choices")
                     if not isinstance(choices,list) or not choices or not isinstance(choices[0],dict):
@@ -2324,7 +2370,7 @@ class Handler(BaseHTTPRequestHandler):
                             if isinstance(function.get("arguments"), str):
                                 slot["arguments"] += function["arguments"]
             if status != "complete":
-                self._sse({"type":"error","message":"Open WebUI stopped before completing the response. Check the last action before retrying."})
+                self._sse({"type":"error","message":reason})
                 return
             if tool_calls and not search and not legacy_tool_execution:
                 # Discard model-authored claims whenever a tool call is present;
@@ -2351,7 +2397,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._sse({"type": "delta", "text": assistant})
             if not assistant.strip():
                 status = "error"
-                assistant = "No final text from Open WebUI. Check whether a tool ran before retrying."
+                assistant = f"No final text from {provider}. Check whether a tool ran before retrying."
                 self._sse({"type": "error", "message": assistant})
             if sources and status=="complete" and assistant.strip():
                 assistant+="\n\nWeb sources:\n"+"\n".join(f"[{x['id']}] {x['url']}" + (" "+x["label"] if x.get("label") else "") for x in sources)

@@ -86,6 +86,64 @@ def anchor(ctx):
     return ctx
 
 
+def triples(text):
+    found = re.findall(r"\w+", text.casefold())
+    return {tuple(found[i:i + 3]) for i in range(len(found) - 2)}
+
+
+def retold(text, scenes, share=.5):
+    """True when half of the scene was already told in one of the last ones, give or take a few words."""
+    new = triples(text)
+    return len(new) >= 5 and any(old and len(new & old) >= share * min(len(new), len(old)) for old in map(triples, scenes))
+
+
+def news(text, scenes):
+    """The sentences that were not told before."""
+    known = set().union(*map(triples, scenes)) if scenes else set()
+    kept = [s for s in re.split(r"(?<=[.!?…])\s+", text) if (new := triples(s)) and len(new & known) < .4 * len(new)]
+    return " ".join(kept)
+
+
+def untold(text, scenes):
+    """The same scene without the sentences copied word for word from the last ones."""
+    def same(sentence):
+        return " ".join(re.findall(r"\w+", sentence.casefold()))
+    old = {same(s) for scene in scenes for s in re.split(r"(?<=[.!?…])\s+", scene)}
+    return " ".join(s for s in re.split(r"(?<=[.!?…])\s+", text) if len(s.split()) < 5 or same(s) not in old) or text
+
+
+COMMON = set("about above across after again against along also around away back because been before behind being below beside between beyond both could does down "
+             "each else even ever every from have here herself himself into itself just like made make more most much near never only onto other over past same "
+             "says some something still such than that their them then there these they this those through toward towards under until upon very well were what when where "
+             "which while whose will with without would your yours yourself avec aussi autour avant bien cette chez comme dans derrière donc elle elles encore entre est "
+             "être fait ils leur leurs mais même moins nous plus pour puis quand sans ses sont sous sur tandis toujours tous tout toute très une vers votre vous".split())
+
+
+def worn(scenes, subject="", least=3, limit=6):
+    """Word pairs, such as a prop and its gesture, told in several of the last scenes. Names and the subject of the scene never count."""
+    def root(word):
+        return re.sub(r"(?:ing|ed|es|s|e)$", "", word) if len(word) > 4 else word
+    texts = [text for text in scenes if isinstance(text, str)][-8:]
+    lower = {word for text in texts for word in re.findall(r"\w+", text) if word.islower()}
+    asked = {root(word) for word in re.findall(r"\w+", str(subject).casefold())}
+    found = {}
+    for number, text in enumerate(texts):
+        for sentence in re.split(r"[.!?…:;]\s+", text):
+            last = None
+            for place, word in enumerate(re.findall(r"\w+", sentence)):
+                small = word.casefold()
+                if len(small) < 4 or small in COMMON:
+                    continue
+                name = not word.islower() and small not in lower
+                if last and not name and place - last[0] <= 3:
+                    pair = frozenset((last[1], root(small)))
+                    if len(pair) == 2 and not pair & asked:
+                        found.setdefault(pair, (set(), f"{last[2]} {small}"))[0].add(number)
+                last = None if name else (place, root(small), small)
+    rows = sorted((row for row in found.values() if len(row[0]) >= least), key=lambda row: -len(row[0]))
+    return [text for _, text in rows[:limit]]
+
+
 def finish(text, *, prose=True):
     """Drop an unfinished tail only when there is a safe sentence boundary."""
     text = text.strip()
