@@ -9,7 +9,7 @@
     "test:frontend": "bash scripts/test-frontend.sh",
     "test:backend": "bash scripts/test-backend.sh",
     "test": "npm run test:backend && npm run test:frontend",
-    "lint": "eslint web/app.js web/colors.js web/rich-text.js web/writer.js web/notes-widget.js web/dashboard.js web/game-master.js web/music.js web/gm-store.js web/vi-context.js web/vi-core.js scripts tests-frontend"
+    "lint": "eslint web/app.js web/colors.js web/rich-text.js web/writer.js web/notes-widget.js web/dashboard-layout.js web/dashboard.js web/game-master.js web/music.js web/gm-store.js web/vi-context.js web/vi-core.js scripts tests-frontend"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",

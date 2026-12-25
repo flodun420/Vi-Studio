@@ -42,6 +42,10 @@ export default [
     }
   },
   {
+    files: ["web/dashboard-layout.js"],
+    languageOptions: { sourceType: "script" }
+  },
+  {
     files: ["web/rich-text.js"],
     languageOptions: { globals: shared("getSelection NodeFilter InputEvent innerHeight") }
   },

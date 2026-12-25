@@ -184,7 +184,7 @@ Une conversation par étape, dans l'ordre, une seule à la fois : les étapes mo
 ## Suivi
 
 - [x] Étape 1 : Séparer le code du Dashboard
-- [ ] Étape 2 : Calcul des places
+- [x] Étape 2 : Calcul des places
 - [ ] Étape 3 : Nouvelles tuiles et Vi adaptative
 - [ ] Étape 4 : Menu, déplacement et clavier
 - [ ] Étape 5 : Blocs, Planner et Tasks
@@ -197,3 +197,6 @@ Une conversation par étape, dans l'ordre, une seule à la fois : les étapes mo
 
 Après l'étape 1 : le Dashboard est dans `web/dashboard.js` (chargé avant `app.js`, noms partagés déclarés dans `eslint.config.js`) et `web/dashboard.css` (après `shell.css`) ; `composerParts` et `louOpen` restent dans `app.js`.
 Des tests d'écran sont parfois instables, sans lien avec ce découpage (`shell.spec.js:86`, `startup-settings.spec.js`) : rejouer le fichier seul avec `--repeat-each=5` avant de chercher une cause.
+
+Après l'étape 2 : `viLayout.load(definitions, area)` lit `defaultSize`, `defaultSide` et `interval`, et l'ordre par défaut est celui des fiches : ajouter ces champs à `dashboardModules` dans l'ordre du design, passer `area={width,height}` (sinon `Roomy` reste Medium), puis appeler `save` (`load` n'écrit rien).
+`viLayout.pack` ne reçoit que les widgets visibles, avec `greeting` = hauteur mesurée du message (52 par défaut) ; sous 700 px de Dashboard il empile avec `fits` vrai. `music-ducking.spec.js:61` a échoué une fois dans la suite complète, puis 0 fois sur 5 seul.

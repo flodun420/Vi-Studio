@@ -1685,7 +1685,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
-        if self.path in ("/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard.js", "/game-master.js"):
+        if self.path in ("/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard-layout.js", "/dashboard.js", "/game-master.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")
