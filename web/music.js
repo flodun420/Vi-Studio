@@ -212,7 +212,7 @@
   panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}});
  }
  async function refreshMeta(){meta=await call('/api/music/meta')}
- function open(){if(!panel)return;if(!panel.hidden){close();return}panel.hidden=false;dock.querySelector('[data-mp="open"]').setAttribute('aria-expanded','true');placeVideo();paint();renderView();panel.querySelector('[data-mp="close"]').focus();refreshMeta().then(()=>{if(!panel.hidden){if(['folders','playlists'].includes(view)){if(!document.activeElement?.matches('input,select,textarea'))renderView()}else if(!meta.roots.length&&view==='tracks'&&!queue.length){view='folders';renderView()}}}).catch(e=>{if(!panel.hidden)report(e.message)})}
+ function open(){if(!panel)return;if(!panel.hidden){close();return}panel.hidden=false;dock.querySelector('[data-mp="open"]').setAttribute('aria-expanded','true');placeVideo();paint();renderView();panel.querySelector('[data-mp="close"]').focus();refreshMeta().then(()=>{if(!panel.hidden){if(['folders','playlists'].includes(view)){if(!document.activeElement?.matches('input,select,textarea,[contenteditable]'))renderView()}else if(!meta.roots.length&&view==='tracks'&&!queue.length){view='folders';renderView()}}}).catch(e=>{if(!panel.hidden)report(e.message)})}
  function close(){if(!panel||panel.hidden)return;clearTimeout(queryTimer);queryJob?.abort();panel.hidden=true;placeVideo();dock.querySelector('[data-mp="open"]').setAttribute('aria-expanded','false');dock.querySelector('[data-mp="open"]').focus({preventScroll:true})}
  function volumePop(on){
   const pop=dock.querySelector('.mp-volume-pop'),button=dock.querySelector('[data-mp="volume"]');

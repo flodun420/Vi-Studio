@@ -8,10 +8,11 @@ from urllib.error import HTTPError
 from urllib.request import Request
 
 if __package__:
-    from . import gm_claude, vi_context
+    from . import gm_claude, story_check, vi_context
     from .common import OPEN_WEBUI, AppError, clean_color, local_ollama
 else:
     import gm_claude
+    import story_check
     import vi_context
     from common import OPEN_WEBUI, AppError, clean_color, local_ollama
 
@@ -62,22 +63,29 @@ def writer_call(state,d):
         font=data.get('font')
         points=data.get('points')
         paragraphs=data.get('paragraphs')
-        kinds={'text':0,'cue':0,'screenplay':1260,'play':720}
+        kinds={'text':0,'cue':0,'heading':0,'screenplay':1260,'play':720}
         aligns={'left':'left','right':'right','center':'center','justify':'both'}
         if (form not in ('docx','odt') or not isinstance(title,str) or len(title)>160
                 or font not in ('Liberation Serif','Liberation Sans','Liberation Mono')
                 or type(points) is not int or not 9<=points<=24 or not isinstance(paragraphs,list)
-                or len(paragraphs)>20000):
+                or len(paragraphs)>100000):
             raise AppError(400,'writer_export','Invalid export options.')
         entries=[dict(text=title,kind='title',align='left')]
         total=0
         for p in paragraphs:
             if (not isinstance(p,dict) or not isinstance(p.get('text'),str)
                     or not isinstance(p.get('align'),str) or p['align'] not in aligns
-                    or not isinstance(p.get('kind'),str) or p['kind'] not in kinds):
+                    or not isinstance(p.get('kind'),str) or p['kind'] not in kinds
+                    or not isinstance(p.get('break',False),bool)):
+                raise AppError(400,'writer_export','Invalid document paragraph.')
+            # Bold and italic arrive as runs: [text, 1 bold | 2 italic | 3 both].
+            runs=p.get('runs')
+            if runs is not None and (not isinstance(runs,list) or not all(
+                    isinstance(r,list) and len(r)==2 and isinstance(r[0],str) and type(r[1]) is int
+                    and 0<=r[1]<=3 for r in runs) or ''.join(r[0] for r in runs)!=p['text']):
                 raise AppError(400,'writer_export','Invalid document paragraph.')
             total+=len(p['text'])
-            if total>500000:raise AppError(400,'writer_export','Document is too large to export.')
+            if total>3000000:raise AppError(400,'writer_export','Document is too large to export.')
             entries.append(p)
         kinds['title']=0
         buf=BytesIO()
@@ -90,27 +98,39 @@ def writer_call(state,d):
                 pieces=[]
                 for p in entries:
                     kind=p['kind']; indent=kinds[kind]
-                    bold='<w:b/>' if kind in ('title','cue') else ''
-                    keep='<w:keepNext/>' if kind in ('title','cue') else ''
-                    text='<w:br/>'.join('<w:t xml:space="preserve">'+xml(line)+'</w:t>' for line in p['text'].split('\n'))
-                    size=points*2+(12 if kind=='title' else 0)
-                    pieces.append(f'<w:p><w:pPr>{keep}<w:spacing w:after="140"/><w:ind w:left="{indent}" w:right="{indent}"/><w:jc w:val="{aligns[p["align"]]}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="{font}" w:hAnsi="{font}"/>{bold}<w:sz w:val="{size}"/></w:rPr>{text}</w:r></w:p>')
+                    bold='<w:b/>' if kind in ('title','cue','heading') else ''
+                    keep='<w:keepNext/>' if kind in ('title','cue','heading') else ''
+                    if kind=='heading' and p.get('break'):keep+='<w:pageBreakBefore/>'
+                    size=points*2+dict(title=12,heading=8).get(kind,0)
+                    pieces.append(f'<w:p><w:pPr>{keep}<w:spacing w:after="140"/><w:ind w:left="{indent}" w:right="{indent}"/><w:jc w:val="{aligns[p["align"]]}"/></w:pPr>')
+                    for part,style in p.get('runs') or [[p['text'],0]]:
+                        marks=('<w:b/>' if bold or style&1 else '')+('<w:i/>' if style&2 else '')
+                        text='<w:br/>'.join('<w:t xml:space="preserve">'+xml(line)+'</w:t>' for line in part.split('\n'))
+                        pieces.append(f'<w:r><w:rPr><w:rFonts w:ascii="{font}" w:hAnsi="{font}"/>{marks}<w:sz w:val="{size}"/></w:rPr>{text}</w:r>')
+                    pieces.append('</w:p>')
                 out.writestr('word/document.xml',header+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+''.join(pieces)+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>')
             else:
                 mime='application/vnd.oasis.opendocument.text'
                 out.writestr('mimetype',mime,compress_type=ZIP_STORED)
                 out.writestr('META-INF/manifest.xml',header+'<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="'+mime+'"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>')
                 styles=[]; pieces=[]
+                for number,looks in ((1,'fo:font-weight="bold"'),(2,'fo:font-style="italic"'),(3,'fo:font-weight="bold" fo:font-style="italic"')):
+                    styles.append(f'<style:style style:name="S{number}" style:family="text"><style:text-properties {looks}/></style:style>')
                 for kind,indent in kinds.items():
                     for alignment in aligns:
                         name=kind+alignment
-                        weight='bold' if kind in ('cue','title') else 'normal'
-                        size=points+(6 if kind=='title' else 0)
+                        weight='bold' if kind in ('cue','title','heading') else 'normal'
+                        size=points+dict(title=6,heading=4).get(kind,0)
                         margin=indent/1440
-                        styles.append(f'<style:style style:name="{name}" style:family="paragraph"><style:paragraph-properties fo:text-align="{alignment}" fo:margin-left="{margin}in" fo:margin-right="{margin}in" fo:margin-bottom="0.09in"/><style:text-properties fo:font-family="{font}" fo:font-size="{size}pt" fo:font-weight="{weight}"/></style:style>')
+                        for suffix,page in (('',''),('break',' fo:break-before="page"'))[:2 if kind=='heading' else 1]:
+                            styles.append(f'<style:style style:name="{name}{suffix}" style:family="paragraph"><style:paragraph-properties fo:text-align="{alignment}" fo:margin-left="{margin}in" fo:margin-right="{margin}in" fo:margin-bottom="0.09in"{page}/><style:text-properties fo:font-family="{font}" fo:font-size="{size}pt" fo:font-weight="{weight}"/></style:style>')
                 for p in entries:
-                    text='<text:line-break/>'.join(xml(line).replace(' ','<text:s/>').replace('\t','<text:tab/>') for line in p['text'].split('\n'))
-                    pieces.append('<text:p text:style-name="'+p['kind']+p['align']+'">'+text+'</text:p>')
+                    text=''
+                    for part,look in p.get('runs') or [[p['text'],0]]:
+                        piece='<text:line-break/>'.join(xml(line).replace(' ','<text:s/>').replace('\t','<text:tab/>') for line in part.split('\n'))
+                        text+='<text:span text:style-name="S'+str(look)+'">'+piece+'</text:span>' if look else piece
+                    style=p['kind']+p['align']+('break' if p['kind']=='heading' and p.get('break') else '')
+                    pieces.append('<text:p text:style-name="'+style+'">'+text+'</text:p>')
                 out.writestr('content.xml',header+'<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2"><office:automatic-styles>'+''.join(styles)+'</office:automatic-styles><office:body><office:text>'+''.join(pieces)+'</office:text></office:body></office:document-content>')
         return dict(mime=mime,data=base64.b64encode(buf.getvalue()).decode('ascii'))
 
@@ -122,6 +142,8 @@ def writer_call(state,d):
     if not isinstance(d,dict):fail('Invalid request.')
     op=d.get('op')
     if op=='assistant-edit':return writer_assistant_edit(state,d)
+    if op=='check':return story_check.check(state,d.get('scope'),d.get('id'),d.get('model'))
+    if op=='checkTargets':return story_check.targets(state)
     if op in ('models','ask','companion'):
         if op=='ask':
             text=d.get('text')

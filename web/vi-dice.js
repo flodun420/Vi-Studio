@@ -116,7 +116,7 @@
     }
     const onKey = e => {
       if (e.ctrlKey || e.metaKey || e.altKey || !host.isConnected || host.getAttribute('aria-busy') === 'true') return;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       if (e.key === '8') { e.preventDefault(); free && free.focus(); }
       else if (/^[1-7]$/.test(e.key) && items[+e.key - 1]) host.querySelectorAll('.vc-item')[+e.key - 1].click();
     };

@@ -58,7 +58,7 @@ test('Archive moves a note to the Archive folder, without a drafts option',async
  await expect(page.locator('#wside')).toBeHidden();
  await expect(page.getByRole('button',{name:'Send to drafts'})).toHaveCount(0);
  await expect(drawer).toHaveText('');
- expect(await drawer.getByRole('button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label')))).toEqual(['Details & word goal','Move, copy or convert','Archive','Move to Trash']);
+ expect(await drawer.getByRole('button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label')))).toEqual(['Details & word goal','Daily word goal','Move, copy or convert','Archive','Move to Trash']);
  const [from,menu]=[await options.boundingBox(),await drawer.boundingBox()];
  await page.screenshot({path:'artifacts/writer-options.png'});
  expect(menu.width).toBeLessThan(200);

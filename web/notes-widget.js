@@ -65,7 +65,7 @@ function bindNotes(){
   power.append(quitButton);
  }
  document.addEventListener('keydown',e=>{
-  if(noteGuard?.root.isConnected&&(e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='x'&&(!(e.target instanceof Element)||!e.target.closest('input,textarea,[contenteditable=true]')||!(e.target.selectionStart!==e.target.selectionEnd))){
+  if(noteGuard?.root.isConnected&&(e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='x'&&(!(e.target instanceof Element)||!e.target.closest('input,textarea,[contenteditable=true],[contenteditable=plaintext-only]')||!(e.target.selectionStart!==e.target.selectionEnd))){
    e.preventDefault();noteGuard.search()
   }
  });
@@ -212,6 +212,7 @@ function bindNotes(){
    display();updateEditModel()
   }catch(e){if(ticket===modelRequest){session.status=e.message;display()}}
  }
+ window.viWidgetModel=async()=>{if(!model.value)await models();return model.value};
  document.addEventListener('vi:models-shown',()=>{if(state.models.length)models()});
  model.setAttribute('aria-label','Assistant model');
  model.onchange=()=>{
@@ -297,8 +298,8 @@ function bindNotes(){
   const observer=new MutationObserver(records=>{
    for(const record of records)for(const node of record.addedNodes){
     if(node.nodeType!==1)continue;
-    if(node.matches('textarea'))node.style.setProperty('font-size',size+'px','important');
-    node.querySelectorAll('textarea').forEach(field=>field.style.setProperty('font-size',size+'px','important'));
+    if(node.matches('textarea,.rich-text'))node.style.setProperty('font-size',size+'px','important');
+    node.querySelectorAll('textarea,.rich-text').forEach(field=>field.style.setProperty('font-size',size+'px','important'));
    }
   });
   observer.observe(panel,{childList:true,subtree:true});

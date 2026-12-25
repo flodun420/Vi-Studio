@@ -70,6 +70,17 @@
 
 function writer(){return '<section id="notes"><div id="book">Opening Writer…</div><dialog id="paper"></dialog></section>'}
 let noteGuard=null,quickFolder=null;
+// The key that enters and leaves Focus. It is set in Settings and stays in this browser.
+const focusKey=()=>localStorage.getItem('vi.writer.focusKey')??'F2';
+const keyPress=e=>/^F([1-9]|1[0-2])$/.test(e.key)&&!(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)?e.key:viCombo(e);
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing||!focusKey()||keyPress(e)!==focusKey()||e.target.name==='focusKey')return;
+ const article=document.querySelector('#notes .desk>article'),button=article?.querySelector('[data-wact=focusMode]');
+ if(!button||document.querySelector('dialog[open]'))return;
+ e.preventDefault();
+ if(e.repeat)return;
+ if(document.fullscreenElement===article)document.exitFullscreen();else button.click();
+},true);
 async function copyWriterText(value){
  try{await navigator.clipboard.writeText(value);toast('Copied')}
  catch{toast('Clipboard unavailable. Check clipboard permissions.')}
@@ -361,6 +372,12 @@ function setupNotes(){
  if(inUniverse)actions=btn('project','New project','','main')+btn('manage','Organize')+btn('removeUniverse','Delete folder',here,'danger');
  else if(inNoteFolder)actions=btn('new','New note','','main')+btn('manage','Organize')+btn('removeNoteFolder','Delete folder',here,'danger');
  else if(screen==='folder'&&node(here))actions+=btn('removeFolder','Move to Trash',here,'danger');
+ if(screen==='folder'&&p&&here===p.id&&manuscriptRoots[p.kind]){
+  const label=['Play','Screenplay'].includes(p.kind)?'Export script':'Export manuscript';
+  actions+='<span class="writer-export" title="'+label+'">'+iconSvg('export')+'<select id="wbookexport" aria-label="'+label+'"><option value="" disabled selected>'+label+'</option>'+
+   [['docx','Word (.docx)'],['pdf','PDF'],['odt','OpenDocument (.odt)'],['html','HTML'],['md','.md'],['txt','.txt']].map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></span>';
+ }
+ if(screen==='folder'&&p&&here===p.id&&!inUniverse&&!inNoteFolder)actions+=btn('checkProject','Check project',p.id,'writer-ai','storyCheck');
  let info='';
  if(p&&!inUniverse&&!inNoteFolder){
   const all=docs.filter(d=>project(d.node)?.id===p.id&&visible(d)),total=all.filter(d=>!resources.includes(d.type)).reduce((a,d)=>a+d.words,0);
@@ -368,6 +385,7 @@ function setupNotes(){
  }
  book.innerHTML=crumb()+'<section class="shelf"><header class="writer-list-head"><h1'+colorAttributes(screen==='folder'?node(here)?.color:'')+'>'+esc(names[screen])+'</h1>'+(screen==='folder'?colorButton(node(here)):'')+actions+'</header>'+info+'<header class="filters"><input id="wfind" aria-label="Search" placeholder="Find by title, folder or text…" maxlength="200"><select id="wfilter" aria-label="Filter">'+options([['','All '+(screen==='projects'?'formats':'types')],...choices])+'</select>'+(scopes.length?'<select id="wscope" aria-label="Scope">'+options([['',screen==='projects'?'All collections':'All projects'],...scopes])+'</select>':'')+'</header><div id="wrows"></div></section>';
  if(screen==='folder')q('filter')?.remove();
+ if(q('bookexport'))q('bookexport').onchange=e=>{const format=e.target.value;e.target.value='';run(()=>exportManuscript(format))};
  if(screen==='resources'){
   q('filter').innerHTML=options([['','All file types'],['pdf','PDF'],['image','Images'],['document','Documents'],['text','Text']]);
   q('filter').closest('header').insertAdjacentHTML('beforeend','<select id="wlibraryMode" aria-label="File collection">'+options([['','All files'],['favorite','Favorites'],['recent','Recent']])+'</select>');
@@ -672,8 +690,8 @@ function setupNotes(){
  if(inNotesAndDocuments(here)&&(active.meta.type||'Text')==='Text')return;
  const b=q('b'),t=b.value,sel=t.slice(b.selectionStart,b.selectionEnd);
  const words=segments(t,'word'),goal=active.meta.goal;
- const chars=x=>segments(q('spaces').checked?x:x.replace(/\s/gu,''),'grapheme');
- q('c').textContent=(active.meta.type==='Character'?'Notes · ':'')+words.toLocaleString()+(goal?' / '+goal:'')+' words · '+chars(t).toLocaleString()+' characters · '+Math.ceil(words/220)+' min'+(sel?'    /    Selected · '+segments(sel,'word')+' words · '+chars(sel)+' characters':'')
+ const chars=x=>{const read=viEmphasis.plain(x);return segments(q('spaces').checked?read:read.replace(/\s/gu,''),'grapheme')};
+ q('c').textContent=(active.meta.type==='Character'?'Notes · ':'')+words.toLocaleString()+(goal?' / '+goal:'')+' words · '+chars(t).toLocaleString()+' characters · '+Math.ceil(words/220)+' min'+(dailyGoal()?' · '+writtenToday()+' / '+dailyGoal()+' today':'')+(sel?'    /    Selected · '+segments(sel,'word')+' words · '+chars(sel)+' characters':'')
  }
  function versions(){
   const history=q('historyButton');
@@ -763,7 +781,24 @@ function setupNotes(){
    draw();preview.textContent='Choose a version to preview it.';
   }catch(error){if(ticket===drawerId)q('side').querySelector('small').textContent=error.message}
  }
- function dirty(){pending=true;editId++;q('s').dataset.state='pending';q('s').textContent='Unsaved';clearTimeout(timer);timer=setTimeout(save,750);if(q('y'))q('y').disabled=true}
+ // The daily goal is off until a number is chosen. It stays in this browser.
+ const dailyGoal=()=>Math.max(0,Math.floor(Number(localStorage.getItem('vi.writer.dailyGoal'))||0));
+ const today=()=>new Date().toLocaleDateString('en-CA');
+ function writtenToday(){try{const s=JSON.parse(localStorage.getItem('vi.writer.today'));if(s.date===today())return s.words}catch{}return 0}
+ let lastWords=0;
+ function trackDaily(){
+  const b=q('b');if(!b)return;
+  const words=segments(b.value,'word'),added=words-lastWords;lastWords=words;
+  if(added&&dailyGoal())localStorage.setItem('vi.writer.today',JSON.stringify({date:today(),words:Math.max(0,writtenToday()+added)}));
+ }
+ function dailyGoalForm(){
+  form('Daily word goal','<label>Words per day<input type="number" id="wdaily" min="0" max="100000" value="'+(dailyGoal()||'')+'"></label><small>Leave empty to turn it off. Counts words added minus words removed, in Writer.</small>','Save',async()=>{
+   const goal=Math.min(100000,Math.max(0,Math.floor(Number(q('daily').value)||0)));
+   if(goal)localStorage.setItem('vi.writer.dailyGoal',goal);else localStorage.removeItem('vi.writer.dailyGoal');
+   counts();
+  });
+ }
+ function dirty(){trackDaily();pending=true;editId++;q('s').dataset.state='pending';q('s').textContent='Unsaved';clearTimeout(timer);timer=setTimeout(save,750);if(q('y'))q('y').disabled=true}
  async function save(checkpoint=false){
  clearTimeout(timer);
  if(saveJob){
@@ -871,34 +906,13 @@ function setupNotes(){
 
  function wireEditor(){
   const b=q('b'),m=active.meta,editorDoc=docs.find(d=>d.id===active.note.id);
-  const wrap=document.createElement('div'),mirror=document.createElement('div'),menu=document.createElement('div');
-  wrap.className='wsource';mirror.className='wmirror';mirror.setAttribute('aria-hidden','true');
+  const wrap=document.createElement('div'),menu=document.createElement('div');
+  wrap.className='wsource';
   menu.className='wresults wcomplete';menu.hidden=true;
-  b.before(wrap);wrap.append(mirror,b,menu);
+  b.before(wrap);wrap.append(b,menu);
   if(resources.includes(m.type))wrap.insertAdjacentHTML('afterend',backlinkBox(active.note.id));
-  const syncScroll=()=>{mirror.scrollTop=b.scrollTop;mirror.scrollLeft=b.scrollLeft};
-  function size(){
-   if(!b.isConnected)return;
-   const css=getComputedStyle(b);
-   for(const p of ['padding','font','letterSpacing','wordSpacing','tabSize','textAlign','direction'])mirror.style[p]=css[p];
-   mirror.style.width=b.clientWidth+'px';mirror.style.height=b.clientHeight+'px';syncScroll()
-  }
-  const observer=new ResizeObserver(()=>{if(!b.isConnected)observer.disconnect();else size()});observer.observe(b);
-  b.addEventListener('scroll',syncScroll);
-  redraw=()=>{
-   mirror.replaceChildren();let last=0;
-   const source=b.value;
-   for(const hit of source.matchAll(/\[\[([^\[\]\r\n]{1,256})\]\]/g)){
-    mirror.append(source.slice(last,hit.index));
-    const mark=document.createElement('span');mark.textContent=hit[0];
-    const dest=links.resolve(hit[1],editorDoc);
-    if(dest)mark.dataset.link=dest.id;
-    mirror.append(mark);last=hit.index+hit[0].length
-   }
-   wrap.classList.toggle('hasLinks',!!last);
-   if(last)mirror.append(source.slice(last)+(source.endsWith('\n')?'\u200b':''));
-   size()
-  };
+  redraw=()=>b.render();
+  b.linksWith(name=>links.resolve(name,editorDoc)?.id);
   dismiss=()=>{menu.hidden=true;menu.replaceChildren()};
   let control;
   function suggest(){
@@ -931,11 +945,8 @@ function setupNotes(){
   });
   b.addEventListener('click',e=>{
    dismiss();if(b.selectionStart!==b.selectionEnd)return;
-   for(const span of mirror.querySelectorAll('span')){
-    if(!Array.from(span.getClientRects()).some(r=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom))continue;
-    if(span.dataset.link)references(span.dataset.link);else toast('No unique match. Type [[ to select a file.');
-    break
-   }
+   const link=e.target.closest('.md-link');if(!link)return;
+   if(link.dataset.link)references(link.dataset.link);else toast('No unique match. Type [[ to select a file.');
   });
   const grip=document.createElement('div'),sidePanel=q('side'),desk=sidePanel.parentElement;
   grip.className='wgrip';grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-label','Resize panel');grip.setAttribute('aria-orientation','vertical');
@@ -955,7 +966,7 @@ function setupNotes(){
     return;
    }
    const a=document.createElement('a');
-   const raw=ext==='md'?b.value:exportText();
+   const raw=ext==='md'?b.value:viEmphasis.plain(exportText());
    a.href=URL.createObjectURL(new Blob([raw],{type:(ext==='md'?'text/markdown':'text/plain')+';charset=utf-8'}));
    a.download=(q('t').value.trim()||'Note').replace(/[\\/:*?"<>|]/g,'_')+'.'+ext;
    a.click();e.target.value='';setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -1082,8 +1093,10 @@ function setupNotes(){
  function editor(){
  const m=active.meta,k=m.type||'Text',n=active.note;
  if(m.imported||m.attachment)return importedFileEditor();
- book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+'<input aria-label="Title" id="wt" maxlength="160" placeholder="Untitled">'+btn('refs','Files')+btn('linkedFiles','References')+(['Location','Scene'].includes(k)?btn('details',k+' details'):'')+'<button type="button" id="wtools" class="action-icon" popovertarget="wmenu" title="Document options" aria-label="Document options">'+iconSvg('more')+'</button><div id="wmenu" class="color-drawer writer-options" popover role="group" aria-label="Document options"></div>'+'<button type="button" class="writer-ai" data-wact="assist" title="Edit with Vi" aria-label="Edit with Vi"><svg viewBox="0 0 36 36" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 5h8l10 19-4 8z M26 14h7L22 33h-8z M29 5h6l-3 6h-6z"/></svg></button></header><textarea id="wb" placeholder="Start writing…" aria-label="Document" maxlength="500000"></textarea><footer class="writer-counts"><small id="wc"></small><label><input id="wspaces" type="checkbox" checked> Spaces</label></footer><footer class="writer-actions"><small id="ws" role="status" data-state="saved">Saved · v'+n.rev+'</small>'+btn('copyDocument',k==='Character'?'Copy notes':'Copy')+btn('delete','Move to Trash','','danger')+btn('save','Save','','writer-save')+'<span class="writer-export" title="Export">'+iconSvg('export')+'<select id="wformat" aria-label="Export"><option value="" disabled selected>Export</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="odt">OpenDocument (.odt)</option><option value="html">HTML</option><option value="md">.md</option><option value="txt">.txt</option></select></span><button type="button" id="whistoryButton" data-wact="versionHistory">'+line27('clock')+'</button></footer></article><aside id="wside" hidden></aside></section>';
- q('t').value=n.title;q('b').value=n.body;versions();
+ book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+'<input aria-label="Title" id="wt" maxlength="160" placeholder="Untitled">'+btn('refs','Files')+btn('linkedFiles','References')+(['Location','Scene'].includes(k)?btn('details',k+' details'):'')+(k==='Character'?'':btn('focusMode','Focus','','','fullscreen'))+'<button type="button" id="wtools" class="action-icon" popovertarget="wmenu" title="Document options" aria-label="Document options">'+iconSvg('more')+'</button><div id="wmenu" class="color-drawer writer-options" popover role="group" aria-label="Document options"></div>'+(project(here)&&!resources.includes(k)&&!m.outline?btn('checkScene','Check consistency',n.id,'writer-ai','storyCheck'):'')+'<button type="button" class="writer-ai" data-wact="assist" title="Edit with Vi" aria-label="Edit with Vi"><svg viewBox="0 0 36 36" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 5h8l10 19-4 8z M26 14h7L22 33h-8z M29 5h6l-3 6h-6z"/></svg></button></header><div id="wb"></div><footer class="writer-counts"><small id="wc"></small><label><input id="wspaces" type="checkbox" checked> Spaces</label></footer><footer class="writer-actions"><small id="ws" role="status" data-state="saved">Saved · v'+n.rev+'</small>'+btn('copyDocument',k==='Character'?'Copy notes':'Copy')+btn('delete','Move to Trash','','danger')+btn('save','Save','','writer-save')+'<span class="writer-export" title="Export">'+iconSvg('export')+'<select id="wformat" aria-label="Export"><option value="" disabled selected>Export</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="odt">OpenDocument (.odt)</option><option value="html">HTML</option><option value="md">.md</option><option value="txt">.txt</option></select></span><button type="button" id="whistoryButton" data-wact="versionHistory">'+line27('clock')+'</button></footer></article><aside id="wside" hidden></aside></section>';
+ const area=viRichText();area.id='wb';area.placeholder='Start writing…';area.setAttribute('aria-label','Document');q('b').replaceWith(area);
+ const focus=book.querySelector('[data-wact=focusMode]');if(focus&&focusKey())focus.title='Focus ('+focusKey()+')';
+ q('t').value=n.title;q('b').value=n.body;lastWords=segments(q('b').value,'word');versions();
  if(['Note','Text'].includes(k)){const button=document.createElement('button');button.title='Open in Quick Note';button.setAttribute('aria-label',button.title);button.innerHTML=iconSvg('quickOpen');button.onclick=()=>window.openPocketDoc(n.id);button.className='quick-note-link';q('t').after(button);requestAnimationFrame(()=>{if(button.isConnected)button.previousElementSibling.style.setProperty('font-size',getComputedStyle(button.closest('article').querySelector('#wb')).fontSize,'important')})}
  if(k==='Text'&&inNotesAndDocuments(here))q('c').closest('footer').style.display='none';
  let frame;q('b').oninput=()=>{dirty();cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(q('b'))counts()})};q('t').oninput=dirty;q('b').onselect=q('b').onclick=q('spaces').onchange=counts;counts();
@@ -1096,39 +1109,99 @@ function setupNotes(){
  if(active.note.id&&m.attachment)q('side').hidden=true;
  if(project(here))projectFormat()
  }
- async function exportDocument(format,body){
-  const title=q('t').value.trim()||'Untitled';
-  const filename=title.replace(/[\\/:*?"<>|]/g,'_');
-  const character=active.meta.type==='Character';
-  const paperback=project(here),key='vi.writer.format.'+paperback?.id;
+ function exportSettings(paperback){
+  const key='vi.writer.format.'+paperback?.id;
   let cfg={align:'left',font:'serif',size:12};
   if(paperback)try{Object.assign(cfg,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
-  const align=choice=>['left','right','center','justify'].includes(choice)?choice:'left';
   const fonts={serif:'Liberation Serif','system-ui':'Liberation Sans',monospace:'Liberation Mono'};
-  const font=fonts[cfg.font]||fonts.serif;
-  const screenplay=paperback?.kind==='Screenplay';
-  const points=Number.isFinite(Number(cfg.size))?Math.max(9,Math.min(24,Math.round(Number(cfg.size)*.75))):12;
-  const blocks=paragraphBlocks(character?exportText():body,character?'':active.meta.blockLayout);
+  return {align:cfg.align,font:fonts[cfg.font]||fonts.serif,screenplay:paperback?.kind==='Screenplay',
+   points:Number.isFinite(Number(cfg.size))?Math.max(9,Math.min(24,Math.round(Number(cfg.size)*.75))):12};
+ }
+ function sceneParagraphs(body,layout,settings){
+  const align=choice=>['left','right','center','justify'].includes(choice)?choice:'left';
   const paragraphs=[];
-  for(const block of blocks){
+  for(const block of paragraphBlocks(body,layout)){
    const lines=block.value.split('\n');
    if(block.style==='dialogue')paragraphs.push({text:lines.shift()||'',align:'center',kind:'cue'});
-   paragraphs.push({text:lines.join('\n'),align:align(block.align||(block.style==='text'?cfg.align:'left')),
-    kind:block.style==='dialogue'?(screenplay?'screenplay':'play'):'text'});
+   paragraphs.push({text:lines.join('\n'),align:align(block.align||(block.style==='text'?settings.align:'left')),
+    kind:block.style==='dialogue'?(settings.screenplay?'screenplay':'play'):'text'});
   }
+  return paragraphs;
+ }
+ async function exportDocument(format,body){
+  const character=active.meta.type==='Character';
+  const settings=exportSettings(project(here));
+  await saveExport(format,q('t').value.trim()||'Untitled',
+   sceneParagraphs(character?exportText():body,character?'':active.meta.blockLayout,settings),settings);
+ }
+ // The whole book is built from the scenes on request: they stay separate documents.
+ const manuscriptRoots={Novel:['manuscript'],'Short story':['draft'],Play:['acts'],Screenplay:['script','sequences','scenes']};
+ async function manuscriptParagraphs(book,settings){
+  const roots=manuscriptRoots[book.kind]||[],named=book.kind==='Play'||book.kind==='Screenplay';
+  const separator={text:'* * *',align:'center',kind:'text',role:'separator'};
+  const collect=async(folder,quiet)=>{
+   const out=[];
+   for(const sub of ordered(nodes.filter(n=>n.parent===folder.id),true)){
+    const name=sub.name.toLowerCase();
+    out.push(...await collect(sub,name==='acts'&&folder.name.toLowerCase()==='script'));
+   }
+   for(const d of ordered(docs.filter(d=>d.node===folder.id&&visible(d)&&!isImported(d)&&!d.outline&&!resources.includes(d.type)))){
+    const r=await call('get',{id:d.id});
+    if(!r.note.body.trim())continue;
+    if(out.length)out.push(separator);
+    if(named)out.push({text:(r.note.title||'Untitled').replace(/\.txt$/i,''),align:'left',kind:'cue',role:'scene'});
+    out.push(...sceneParagraphs(r.note.body,r.meta.blockLayout,settings));
+   }
+   if(out.length&&!quiet)out.unshift({text:folder.name,align:'center',kind:'heading',break:true});
+   return out;
+  };
+  const found=[];
+  for(const root of ordered(nodes.filter(n=>n.parent===book.id&&roots.includes(n.name.toLowerCase())),true)){
+   const part=await collect(root,true);
+   if(found.length&&part.length&&part[0].kind!=='heading')found.push(separator);
+   found.push(...part);
+  }
+  return found;
+ }
+ async function exportManuscript(format){
+  const book=project(here),settings=exportSettings(book);
+  const paragraphs=await manuscriptParagraphs(book,settings);
+  if(!paragraphs.length){toast('Nothing to export: the manuscript has no text yet.');return}
+  await saveExport(format,book.name,paragraphs,settings);
+ }
+ // Headings and scene names are folder and file names: their stars are only stars.
+ const written=p=>p.kind!=='heading'&&!p.role&&p.text.includes('*');
+ function runs(text){
+  const out=[];
+  for(const {c,s} of viEmphasis.visible(text)){if(out.length&&out.at(-1)[1]===s)out.at(-1)[0]+=c;else out.push([c,s])}
+  return out;
+ }
+ const marked=p=>!written(p)?esc(p.text):runs(p.text).map(([text,s])=>{
+  const em=s&viEmphasis.ITALIC?'<em>'+esc(text)+'</em>':esc(text);
+  return s&viEmphasis.BOLD?'<strong>'+em+'</strong>':em;
+ }).join('');
+ function plainBook(title,paragraphs,markdown){
+  const mark=p=>!markdown?'':p.kind==='heading'?'## ':p.role==='scene'?'### ':'';
+  let out=(markdown?'# ':'')+title,cue=false;
+  for(const p of paragraphs){
+   out+=(cue?'\n':'\n\n')+mark(p)+(!markdown&&written(p)?viEmphasis.plain(p.text):p.text);
+   cue=p.kind==='cue'&&!p.role;
+  }
+  return out+'\n';
+ }
+ async function saveExport(format,title,paragraphs,{font,points}){
+  const filename=title.replace(/[\\/:*?"<>|]/g,'_');
+  const save=(data,type)=>{const url=URL.createObjectURL(new Blob([data],{type}));downloadAsset(url,filename+'.'+format);setTimeout(()=>URL.revokeObjectURL(url),5000)};
+  if(format==='md'||format==='txt')return save(plainBook(title,paragraphs,format==='md'),(format==='md'?'text/markdown':'text/plain')+';charset=utf-8');
   if(format==='docx'||format==='odt'){
-   const data=await call('exportDocument',{format,title,font,points,paragraphs});
-   const bytes=Uint8Array.from(atob(data.data),c=>c.charCodeAt(0));
-   const url=URL.createObjectURL(new Blob([bytes],{type:data.mime}));
-   downloadAsset(url,filename+'.'+format);setTimeout(()=>URL.revokeObjectURL(url),5000);return;
+   const styled=paragraphs.map(p=>written(p)?{...p,text:viEmphasis.plain(p.text),runs:runs(p.text)}:p);
+   const data=await call('exportDocument',{format,title,font,points,paragraphs:styled});
+   return save(Uint8Array.from(atob(data.data),c=>c.charCodeAt(0)),data.mime);
   }
-  const styles='@page{size:A4;margin:20mm}body{max-width:175mm;margin:auto;padding:16px;color:#111;background:#fff;font:'+points+'pt/1.5 "'+font+'",serif}h1{font-size:1.55em;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 .85em}.cue{font-weight:bold;break-after:avoid;margin-bottom:.15em}.screenplay{max-width:38ch;margin-inline:auto}.play{max-width:54ch;margin-inline:auto}@media print{body{padding:0}}';
+  const styles='@page{size:A4;margin:20mm}body{max-width:175mm;margin:auto;padding:16px;color:#111;background:#fff;font:'+points+'pt/1.5 "'+font+'",serif}h1{font-size:1.55em;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 .85em}.cue{font-weight:bold;break-after:avoid;margin-bottom:.15em}.screenplay{max-width:38ch;margin-inline:auto}.play{max-width:54ch;margin-inline:auto}h2{font-size:1.3em;text-align:center;break-after:avoid}@media print{body{padding:0}}';
   const html='<!doctype html><html lang="fr"><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+styles+'</style><body><h1>'+esc(title)+'</h1>'+
-   paragraphs.map(p=>'<p class="'+p.kind+'" style="text-align:'+p.align+'">'+esc(p.text)+'</p>').join('')+'</body></html>';
-  if(format==='html'){
-   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-   downloadAsset(url,filename+'.html');setTimeout(()=>URL.revokeObjectURL(url),5000);return;
-  }
+   paragraphs.map(p=>p.kind==='heading'?'<h2'+(p.break?' style="break-before:page"':'')+'>'+esc(p.text)+'</h2>':'<p class="'+p.kind+'" style="text-align:'+p.align+'">'+marked(p)+'</p>').join('')+'</body></html>';
+  if(format==='html')return save(html,'text/html;charset=utf-8');
   const frame=document.createElement('iframe');frame.title='PDF print preview';
   frame.style.cssText='position:fixed;left:-10000px;top:0;width:800px;height:1100px;border:0';
   frame.onload=()=>{
@@ -1205,7 +1278,7 @@ function setupNotes(){
    blockPane.style.fontFamily=cfg.font;
    blockPane.style.fontSize=cfg.size+'px';
    blockPane.style.lineHeight=cfg.spacing;
-   for(const area of blockPane.querySelectorAll('textarea')){
+   for(const area of blockPane.querySelectorAll('.rich-text')){
     area.style.textIndent=cfg.indent&&area.dataset.paragraph==='text'?'2em':'0';
     area.style.textAlign=area.dataset.alignment||cfg.align;
     fit(area);
@@ -1231,9 +1304,9 @@ function setupNotes(){
    blocks.forEach((block,index)=>{
     const row=document.createElement('div');
     row.style.cssText='margin:0 auto 8px;max-width:'+(block.style==='dialogue'?(appearance().screenplay?'38ch':'54ch'):'none');
-    const area=document.createElement('textarea');
-    area.rows=1;area.maxLength=500000;
-    area.style.cssText='width:100%;display:block;resize:none;overflow:hidden;background:transparent';
+    const area=viRichText();
+    area.maxLength=500000;
+    area.style.cssText='width:100%;display:block;overflow:hidden;background:transparent';
     area.dataset.paragraph=block.style;
     area.dataset.alignment=block.align||(block.style==='text'?'':'left');
     area.setAttribute('aria-label',(block.style==='narration'?'Narration':block.style==='dialogue'?'Dialogue':'Paragraph')+' '+(index+1));
@@ -1377,6 +1450,14 @@ function setupNotes(){
   try{Object.assign(cfg,JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
   const bar=document.createElement('div');bar.className='wformatting';
   bar.innerHTML='<label>Font <select aria-label="Font"><option value="serif">Serif</option><option value="system-ui">Sans serif</option><option value="monospace">Monospace</option></select></label><label>Size <select aria-label="Font size">'+[13,14,15,16,17,18,20,22,24,28,32].map(n=>'<option>'+n+'</option>').join('')+'</select></label><label>Spacing <select aria-label="Line spacing"><option>1.3</option><option>1.6</option><option>1.85</option><option>2</option><option>2.5</option></select></label><label>Alignment <select aria-label="Paragraph alignment"><option value="justify">Justified</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label><label><input type="checkbox"> First-line indent</label>';
+  for(const [bit,name,letter] of [[viEmphasis.BOLD,'Bold','B'],[viEmphasis.ITALIC,'Italic','I']]){
+   const button=document.createElement('button');button.type='button';button.className='wstyle action-icon';iconButtonLabel(button,name.toLowerCase(),name);
+   button.setAttribute('aria-label',name);button.title=name+' (Ctrl+'+letter+')';
+   // Pressing it must not take the selection away from the text.
+   button.onmousedown=e=>e.preventDefault();
+   button.onclick=()=>{const area=document.activeElement?.classList.contains('rich-text')?document.activeElement:b;area.focus();area.toggleStyle(bit)};
+   bar.append(button);
+  }
   wrap.before(bar);
   const align=bar.querySelector('[aria-label="Paragraph alignment"]'),indent=bar.querySelector('input'),font=bar.querySelector('[aria-label="Font"]'),size=bar.querySelector('[aria-label="Font size"]'),spacing=bar.querySelector('[aria-label="Line spacing"]');
   font.value=['serif','system-ui','monospace'].includes(cfg.font)?cfg.font:'serif';size.value=String(cfg.size||17);spacing.value=cfg.spacing||'1.85';
@@ -1394,7 +1475,7 @@ function setupNotes(){
   font.onchange=size.onchange=spacing.onchange=apply;indent.onchange=()=>{
    if(wrap.hidden){apply();return}
    if(indent.checked){
-    const old=b.value, next=old.replace(/^(?![\s#>*+\-\d]|$)(?=.)/gm,(m,offset)=>offset===0?m:'\u2003');
+    const old=b.value, next=old.replace(/^(?![\s#>+\-\d]|\* |\*$|$)(?=.)/gm,(m,offset)=>offset===0?m:'\u2003');
     if(next!==old){b.value=next;dirty();redraw();counts()}
    }
    if(!indent.checked){const next=b.value.replace(/^ /gm,'');if(next!==b.value){b.value=next;dirty();redraw();counts()}}
@@ -1406,7 +1487,7 @@ function setupNotes(){
   b.addEventListener('input',()=>{
    if(!indent.checked||!b.value.includes('\n'))return;
    const old=b.value, start=b.selectionStart,end=b.selectionEnd;
-   const pattern=/^(?![\s#>*+\-\d]|$)(?=.)/gm;
+   const pattern=/^(?![\s#>+\-\d]|\* |\*$|$)(?=.)/gm;
    const adjust=pos=>pos+[...old.matchAll(pattern)].filter(m=>m.index>0&&m.index<pos).length;
    const next=old.replace(pattern,(m,offset)=>offset===0?m:'\u2003');
    if(next!==old){b.value=next;b.setSelectionRange(adjust(start),adjust(end));redraw()}
@@ -1420,13 +1501,44 @@ function setupNotes(){
   });
  }
  
+ // Vi reports contradictions beside the text; nothing here writes to a document.
+ function alerts(r){
+  const found=r.raw?'<p class="writer-check-raw">'+esc(r.raw)+'</p>':!r.issues.length?'<p>No inconsistency found in what Vi read. This does not prove that the story is consistent.</p>':
+   r.issues.map(i=>'<article><h3>'+esc(i.subject)+'</h3>'+i.places.map(p=>'<p><button type="button" data-wact="edit" data-wid="'+esc(p.id)+'">'+esc(p.title)+'</button> <q>'+esc(p.quote)+'</q>'+(p.found?'':' <small>(not found word for word)</small>')+'</p>').join('')+'</article>').join('');
+  return found;
+ }
+ function checkPanel(scope,inner){
+  const body='<div id="wcheck" class="writer-check" role="status">'+inner+'</div>';
+  if(scope==='scene'){side('Consistency check',body);return}
+  q('check')?.closest('.writer-check-card').remove();
+  book.querySelector('.writer-list-head').insertAdjacentHTML('afterend','<section class="writer-check-card"><header><b>Project check</b>'+btn('closeCheck','×')+'</header>'+body+'</section>');
+ }
+ async function checkStory(scope,id){
+  if(!await save())return;
+  const model=await window.viWidgetModel();
+  if(!model){toast('Choose a model in Ask Vi first.');return}
+  checkPanel(scope,'<p>Vi is reading…</p>');
+  // Stay usable while Vi reads; a screen changed in between gets no late result.
+  const panel=q('check');
+  try{const r=await call('check',{scope,id,model});if(panel.isConnected)panel.innerHTML=alerts(r)}
+  catch(e){if(panel.isConnected)panel.innerHTML='<p>'+esc(e.message)+'</p>';toast(e.message)}
+ }
+ // Full screen with only the title, the text and the counter; the style sheet hides the rest.
+ async function focusMode(article){
+  try{await article.requestFullscreen()}catch{toast('Full screen is unavailable.');return}
+  q('b')?.focus();
+  article.onkeydown=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&document.fullscreenElement===article)document.exitFullscreen()};
+ }
  function side(title,inner){
  drawerId++;const el=q('side');el.hidden=false;el.innerHTML='<header><b>'+esc(title)+'</b>'+btn('close','×')+'</header>'+inner;
  }
+ // A novel or short story scene has no stage: it asks what prose needs.
+ const proseScene=['Characters present','Point of view','Date and time','Scene goal'];
+ function fieldsFor(type,kind){return type==='Scene'&&(kind==='Novel'||kind==='Short story')?proseScene:fields[type]}
  function details(){
- const type=active.meta.type||'Text';
- side(type+' details',fields[type].map((f,i)=>'<label>'+f+btn('copyField','Copy','wfield'+i,'w-copy-field')+'<textarea id="wfield'+i+'" maxlength="2500" rows="3"></textarea></label>').join('')+'<label>Word goal<input id="wtarget" type="number" min="0" max="10000000"></label>');
- fields[type].forEach((f,i)=>{const a=q('field'+i);a.value=active.meta[f]||'';a.oninput=()=>{active.meta[f]=a.value;dirty()}});
+ const type=active.meta.type||'Text',names=fieldsFor(type,project(here)?.kind);
+ side(type+' details',names.map((f,i)=>'<label>'+f+btn('copyField','Copy','wfield'+i,'w-copy-field')+'<textarea id="wfield'+i+'" aria-label="'+esc(f)+'" maxlength="2500" rows="3"></textarea></label>').join('')+'<label>Word goal<input id="wtarget" type="number" min="0" max="10000000"></label>');
+ names.forEach((f,i)=>{const a=q('field'+i);a.value=active.meta[f]||'';a.oninput=()=>{active.meta[f]=a.value;dirty()}});
  q('target').value=active.meta.goal||'';q('target').oninput=()=>{active.meta.goal=Math.min(10000000,Math.max(0,Math.floor(+q('target').value)));dirty();counts()}
  }
  function references(target){
@@ -1435,7 +1547,7 @@ function setupNotes(){
  if(!files.length)return;
  if(target)q('ref').value=target;
  const show=async()=>{const ticket=++drawerId;try{const r=await call('get',{id:q('ref').value});if(ticket!==drawerId)return;
- q('card').innerHTML=(r.meta.type==='Character'&&r.meta.avatar?'<div class="miniPhoto">'+photo(r.meta)+'</div>':'')+'<h2>'+esc(label(r.note))+'</h2>'+fields[r.meta.type].filter(k=>r.meta[k]).map(k=>'<b>'+k+'</b><p>'+esc(r.meta[k])+'</p>').join('')+'<p>'+esc(r.note.body)+'</p>'+backlinkBox(r.note.id)
+ q('card').innerHTML=(r.meta.type==='Character'&&r.meta.avatar?'<div class="miniPhoto">'+photo(r.meta)+'</div>':'')+'<h2>'+esc(label(r.note))+'</h2>'+fieldsFor(r.meta.type,project(here)?.kind).filter(k=>r.meta[k]).map(k=>'<b>'+k+'</b><p>'+esc(r.meta[k])+'</p>').join('')+'<p>'+esc(r.note.body)+'</p>'+backlinkBox(r.note.id)
  }catch(e){if(ticket===drawerId)message(e)}};q('ref').onchange=show;show()
  }
  function ai(){
@@ -1480,7 +1592,7 @@ function setupNotes(){
   menu.onbeforetoggle=e=>{
    if(e.newState!=='open')return;
    const archived=active.meta.status&&active.meta.status!=='Active';
-   menu.innerHTML=(active.meta.type==='Character'?'':btn('details','Details & word goal'))+btn('transfer','Move, copy or convert')+
+   menu.innerHTML=(active.meta.type==='Character'?'':btn('details','Details & word goal'))+btn('dailyGoal','Daily word goal','','','dailyGoal')+btn('transfer','Move, copy or convert')+
     (archived?btn('status','Return to workspace','Active'):btn('status','Archive','Archived'))+btn('delete','Move to Trash','','danger');
   };
   menu.addEventListener('toggle',e=>{if(e.newState==='open')placeDrawer(menu,button)});
@@ -1550,6 +1662,11 @@ function setupNotes(){
  const b=e.target.closest('[data-wact]');if(!b||busy)return;
  const a=b.dataset.wact,id=b.dataset.wid;
  if(a==='search')return search();
+ if(a==='checkProject')return checkStory('project',id);
+ if(a==='checkScene')return checkStory('scene',id);
+ if(a==='closeCheck')return b.closest('.writer-check-card').remove();
+ if(a==='focusMode')return focusMode(b.closest('article'));
+ if(a==='dailyGoal')return dailyGoalForm();
  // Inside a section heading, the click must not fold the section.
  if(a==='color'){e.preventDefault();return chooseColor(b,id)}
  if(a==='assist')return window.viEditWriter?.();
@@ -1670,4 +1787,44 @@ function setupNotes(){
  pending:()=>pending||saveJob||busy};
  const target=quickFolder;quickFolder=null;
  if(target!==null)openDestination(target);else run(()=>go('hub'))
+}
+
+// Assistant: choose what Vi checks. The request is an ordinary message, so it stays in the conversation.
+function bindStoryCheck(){
+ const actions=$('#composer .composer-actions');if(!actions)return;
+ const button=document.createElement('button');button.type='button';button.className='button secondary';button.id='vi-check';
+ button.title='Check project';button.setAttribute('aria-label','Check project');button.innerHTML=iconSvg('storyCheck');
+ actions.prepend(button);
+ button.onclick=async()=>{
+  if(composerInput().value.trim()){toast('Send or clear your draft first.');return}
+  if($('#vi-web')?.getAttribute('aria-pressed')==='true'){toast('Turn off Web search first.');return}
+  let projects;
+  try{projects=(await api('/api/writer',{method:'POST',body:JSON.stringify({op:'checkTargets'})})).projects}catch(e){toast(e.message);return}
+  if(!projects.length){toast('Create a Writer project first.');return}
+  const dialog=document.createElement('dialog');dialog.className='story-check-dialog';dialog.setAttribute('aria-label','Check project');
+  dialog.innerHTML='<form method="dialog"><h2>Check project</h2><label>Project to check<select name="project"></select></label><label>What to check<select name="target"></select></label><p>Vi reports inconsistencies and changes nothing.</p><div><button type="button" class="button secondary" value="cancel">Cancel</button><button class="button primary" value="start">Start check</button></div></form>';
+  const [project,target]=dialog.querySelectorAll('select');
+  project.append(...projects.map(p=>new Option(p.name,p.name)));
+  const fill=()=>{const p=projects.find(x=>x.name===project.value);
+   target.replaceChildren(new Option('Whole project','Check project: '+p.name),...p.documents.map(d=>new Option(d.slice(p.name.length+3),'Check document: '+d)));
+   for(const option of target.options)if(option.index)option.value=option.value.slice('Check document: '.length)};
+  project.onchange=fill;fill();
+  dialog.querySelector('[value=cancel]').onclick=()=>dialog.close();
+  dialog.querySelector('form').onsubmit=()=>{
+   composerInput().value=target.selectedIndex?'Check document: '+target.value:'Check project: '+project.value;
+   setTimeout(()=>$('#composer')?.requestSubmit(),0);
+  };
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);dialog.showModal();
+ };
+}
+function storyDocuments(message){
+ const documents=(message.tool_actions||[]).flatMap(a=>a.documents||[]);
+ if(!documents.length)return null;
+ const row=document.createElement('div');row.className='story-documents';
+ for(const d of documents){
+  const open=document.createElement('button');open.type='button';open.className='button secondary';open.textContent='Open '+d.title;
+  open.onclick=()=>window.viOpenResult({kind:'Document',id:d.id});row.append(open);
+ }
+ return row;
 }
