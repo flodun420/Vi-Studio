@@ -3059,6 +3059,10 @@ function render(){
   if(!root)return;
   const offsets=Object.fromEntries([...root.querySelectorAll('.gm-arranged')].map(col=>[col.dataset.side,col.scrollTop]));
   const v=ui.view==='play'&&!cur()?'home':ui.view,changed=root.dataset.gmView!==v;if(v!=='play')stopGMSpeech();
+  // The toggle event comes late: a menu opened just before this drawing would close.
+  gameSettingsExpanded=root.querySelector('[data-game-settings]')?.open??gameSettingsExpanded;
+  campaignsExpanded=root.querySelector('[data-campaigns]')?.open??campaignsExpanded;
+  settingsExpanded=root.querySelector('[data-settings-fold]')?.open??settingsExpanded;
   root.classList.toggle('gm-home-page',v==='home');root.dataset.gmView=v;root.dataset.gmVersion='15.1.2';
   root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
   hydrateMapThumbs();

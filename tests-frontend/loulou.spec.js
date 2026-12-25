@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
-import {fromMenu,fromGallery} from './dashboard-settings.js';
+import {fromMenu,fromGallery,openHome} from './dashboard-settings.js';
 test('LouLou local walk, journal, health and export',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/');
+ await openHome(page);
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
  const snapshot=await page.evaluate(async()=>{const d=new Date();const day=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);return fetch('/api/loulou?day='+day).then(r=>r.json())});
  const headers={Origin:new URL(page.url()).origin};
@@ -90,7 +90,7 @@ async function mocked(page,size,data=journal){
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
  },[{id:'loulou',size,side:'left'}]);
- await page.goto('/');
+ await openHome(page);
  const widget=page.locator('[data-widget=loulou]');
  await expect(widget).toHaveAttribute('data-state','ready');
  return {state,widget};

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 /* global Buffer, state */
 
 // The Dashboard message bar finishes each action where it started. Only Send and Voice chat open the Assistant.
@@ -21,7 +22,7 @@ test.beforeEach(async({page})=>{
   const out=context.createMediaStreamDestination(),tone=context.createOscillator();
   tone.connect(out);tone.start();globalThis.testMic.push(...out.stream.getTracks());return out.stream;
  }});
- await page.goto('/');await expect(form(page)).toBeVisible();
+ await openHome(page);await expect(form(page)).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>state.models.length&&state.model)).toBe('local-test');
 });
 test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'})});

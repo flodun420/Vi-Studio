@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 
 // The default layout of the design, in its display order.
 const DEFS=[
@@ -14,7 +15,7 @@ const many=(prefix,count,size,side)=>Array.from({length:count},(_,i)=>({id:prefi
 const tile=(id,size,side)=>({id,size,side});
 
 test.beforeEach(async({page})=>{
- await page.goto('/');
+ await openHome(page);
  await page.evaluate(()=>localStorage.clear());
 });
 

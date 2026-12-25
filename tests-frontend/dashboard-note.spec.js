@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Quick Note tile and its full view. Writer is answered here unless a test asks for the real one.
@@ -25,7 +26,7 @@ async function open(page,{size='medium',docs=DOCS,mocked=true}={}){
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','briefing','planner','tasks','game'].map(id=>({id,hidden:true}))]));
  },[{id:'note',size,side:'left'}]);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state','ready');
  await page.evaluate(()=>{globalThis.opened=[];globalThis.realOpen=window.openPocketDoc;window.openPocketDoc=id=>globalThis.opened.push(id)});
  return state;

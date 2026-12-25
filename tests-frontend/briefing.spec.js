@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {inLibrary} from './dashboard-settings.js';
+import {inLibrary,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Daily Briefing tile and its full view, on a fixed day: Friday 25 December 2026, 10:00.
@@ -38,7 +38,7 @@ async function open(page,{size='medium',sources=['planner','tasks','writer','gam
   localStorage.setItem('vi.briefing.sources.v1',JSON.stringify(chosen));
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
  },[sources,{id:'briefing',size,side:'left'}]);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state','ready');
  return state;
 }
@@ -175,7 +175,7 @@ test('A tile with nothing to show can still stop the voice',async({page})=>{
 });
 
 test('Daily Briefing source choices persist and can all be disabled',async({page})=>{
- await page.goto('/');
+ await openHome(page);
  // Choices are stored by the server, so a previous run must not leak into this one.
  const reset=()=>page.evaluate(()=>{localStorage.removeItem('vi.preferences.unsaved');return fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dashboard_preferences:{briefing_sources:['planner','tasks','writer','game']}})})});
  await reset();await page.reload();

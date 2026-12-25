@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Planner and Tasks tiles, against a mocked Planner on a fixed day: Friday 25 December 2026, 10:00.
@@ -55,7 +56,7 @@ const tile=(page,id)=>page.locator('[data-widget='+id+']');
 async function open(page,sizes,options){
  const state=await mock(page,options);
  if(sizes)await layout(sizes)(page);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page,'planner')).toHaveAttribute('data-state',options?.fail?'error':'ready');
  await expect(tile(page,'tasks')).toHaveAttribute('data-state',options?.fail?'error':'ready');
  return state;
@@ -219,7 +220,7 @@ test('With nothing in it, each tile invites to add something',async({page})=>{
 
 test('When the Planner cannot be read, Retry reads it again',async({page})=>{
  const state=await mock(page);state.fail=true;
- await page.goto('/');
+ await openHome(page);
  for(const id of ['planner','tasks']){
   await expect(tile(page,id)).toHaveAttribute('data-state','error');
   await expect(tile(page,id).locator('.dw-body')).toHaveText('Data unavailable.');
@@ -234,7 +235,7 @@ test('When the Planner cannot be read, Retry reads it again',async({page})=>{
 
 test('A task saved by the real Planner can be ticked from the tile',async({page})=>{
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
- await page.goto('/');
+ await openHome(page);
  const headers={Origin:new URL(page.url()).origin},title='Tile tick '+Date.now();
  const post=data=>page.request.post('/api/planner',{headers,data});
  // High priority and long overdue: first of the list, whatever other tests left.
@@ -250,7 +251,7 @@ test('A task saved by the real Planner can be ticked from the tile',async({page}
 test('Planner and Tasks at the three sizes',async({page})=>{
  const state=await mock(page);
  await layout({planner:'small',tasks:'small',weather:'small',writer:'small',loulou:'small',game:'small'},{tasks:'left',weather:'left',writer:'left',loulou:'left'})(page);
- await page.goto('/');
+ await openHome(page);
  for(const [size,name] of [['small','Small'],['medium','Medium'],['large','Large']]){
   for(const id of ['planner','tasks']){
    const title=id==='planner'?'Planner':'Tasks';

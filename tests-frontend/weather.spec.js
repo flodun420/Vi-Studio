@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Weather tile and its full view, against a mocked forecast on a fixed day: Friday 25 December 2026, 10:00.
@@ -31,7 +32,7 @@ async function open(page,{size='medium',data=forecast(),place=PLACE,status=200}=
   if(weather)localStorage.setItem('vi.weather.location',JSON.stringify(weather));
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row]));
  },[place,{id:'weather',size,side:'left'}]);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state',status===200?'ready':'error');
  return state;
 }

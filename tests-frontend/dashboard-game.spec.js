@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Game Master tile, from campaigns kept in this browser.
@@ -29,7 +30,7 @@ async function open(page,{size='medium',campaigns=CAMPAIGNS}={}){
   localStorage.setItem(key,JSON.stringify({v:1,campaigns:saved}));
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','briefing','planner','tasks','note'].map(id=>({id,hidden:true}))]));
  },[{id:'game',size,side:'left'},KEY,campaigns]);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state','ready');
  await page.evaluate(()=>{globalThis.opened=[];window.viOpenResult=r=>globalThis.opened.push(r)});
 }
@@ -99,7 +100,7 @@ test('Resume from the tile reaches the campaign on the real Game Master page',as
   if(b.op==='models')return r.fulfill({json:{models:['local'],playersVersion:2}});
   return r.fulfill({json:{narration:'Rain on the landing pad.',choices:['Wait'],dialogue:[],world:{location:'Landing pad'},time:b.context?.time||{minute:1080,shift:0,world:'Taris',done:[],deadlines:[],label:'Day 1 · 18:00 · Taris'}}});
  });
- await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();
+ await openHome(page);await expect(page.locator('#vi-pocket')).toBeVisible();
  await page.evaluate(()=>window.viCore.run('/go game-master'));
  const act=(name,id)=>page.locator('#gm-root [data-act="'+name+'"]'+(id===undefined?'':'[data-id="'+id+'"]')).first();
  await act('preset','starwars').click();

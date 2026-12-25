@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
+/* global CSSStyleSheet */
 import {contrasts} from './contrast.js';
-import {inLibrary} from './dashboard-settings.js';
+import {inLibrary,openHome} from './dashboard-settings.js';
 
 // The tiles with the longest content they can meet: freezing days, long titles, a failed reading.
 const LONG='An unusually long title that nobody would ever type but which happens, chapter twenty-two';
@@ -30,7 +31,7 @@ async function open(page,id,size,{weather=200,events=[]}={}){
   localStorage.setItem('vi-studio-gm-v1',JSON.stringify({v:1,campaigns}));
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','briefing','planner','tasks','game','note'].filter(x=>x!==row.id).map(x=>({id:x,hidden:true}))]));
  },[{id,size,side:'left'},[campaign('a',9),campaign('b',8),campaign('c',7),campaign('d',6)]]);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page,id)).toHaveAttribute('data-state',weather===200?'ready':'error');
 }
 const overflow=(page,id)=>tile(page,id).locator('.dw-body').evaluate(n=>[n.scrollHeight-n.clientHeight,n.scrollWidth-n.clientWidth].every(v=>v<=1));
@@ -38,7 +39,11 @@ const overflow=(page,id)=>tile(page,id).locator('.dw-body').evaluate(n=>[n.scrol
 const whole=node=>node.evaluate(n=>n.scrollWidth<=n.clientWidth);
 
 let errors;
-test.beforeEach(async({page})=>{errors=[];page.on('pageerror',e=>errors.push(e.message))});
+test.beforeEach(async({page})=>{
+ errors=[];page.on('pageerror',e=>errors.push(e.message));
+ // The widest font the system can choose, so that a tile which fits here fits everywhere.
+ await page.addInitScript(()=>{const wide=new CSSStyleSheet();wide.replaceSync(':root{font-family:"DejaVu Sans",sans-serif!important}');document.adoptedStyleSheets=[wide]});
+});
 test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'});expect(errors).toEqual([])});
 
 test('A freezing day keeps each figure of Weather on one line',async({page})=>{
@@ -66,7 +71,7 @@ test('A tile that cannot be read says so in full, in the same color everywhere',
  for(const size of ['small','medium']){
   await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),
    ['loulou','briefing','writer','planner','tasks','weather','game','note'].map(id=>({id,size,side:'left',hidden:['weather','game','note'].includes(id)})));
-  await page.goto('/');
+  await openHome(page);
   for(const id of ['loulou','briefing','writer','planner','tasks']){
    await expect(tile(page,id)).toHaveAttribute('data-state','error');
    for(const part of ['.dw-title','.dw-text'])expect(await whole(tile(page,id).locator(part)),size+' '+id+' '+part).toBe(true);

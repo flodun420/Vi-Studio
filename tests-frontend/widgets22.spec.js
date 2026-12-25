@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
-import {fromMenu,fromGallery} from './dashboard-settings.js';
+import {fromMenu,fromGallery,openHome} from './dashboard-settings.js';
 test('Widget layout, local failure, pause and restore',async({page})=>{
  let calls=0,fail=true;
  await page.route('**/api/writer',r=>{calls++;return r.fulfill(fail?{status:503,json:{}}:{json:{docs:[]}})});
- await page.goto('/');
+ await openHome(page);
  const writer=page.locator('[data-widget=writer]'),menu=page.locator('#dashboard-customize');
  await expect(writer).toHaveAttribute('data-state','error');
  await expect(page.locator('[data-widget=game]')).toHaveAttribute('data-state','ready');

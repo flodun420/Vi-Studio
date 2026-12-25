@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The widget gallery behind the Customize icon, and the place kept for the Builder's widgets.
@@ -21,7 +22,7 @@ async function seed(page,rows){
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(saved));
  },rows);
 }
-const ready=async(page,ids=['writer'])=>{await page.goto('/');for(const id of ids)await expect(tile(page,id)).toHaveAttribute('data-state','ready')};
+const ready=async(page,ids=['writer'])=>{await openHome(page);for(const id of ids)await expect(tile(page,id)).toHaveAttribute('data-state','ready')};
 // Every tile has read what it shows; the page itself never falls silent.
 const settled=async page=>{await expect(page.locator('.daily-widget:not([hidden]):not([data-state=ready])')).toHaveCount(0);await page.waitForTimeout(500)};
 const writerDocs=(page,docs)=>page.route('**/api/writer',route=>route.request().postDataJSON().op==='catalog'?route.fulfill({json:{docs,nodes:[]}}):route.fallback());
@@ -121,7 +122,7 @@ test('In a smaller window the gallery still stays between the tiles',async({page
 test('With every widget removed, + Add stays in sight beside the gallery',async({page})=>{
  await page.setViewportSize({width:895,height:994});
  await seed(page,['weather','writer','loulou','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true})));
- await page.goto('/');
+ await openHome(page);
  await customize(page).click();
  const add=await rect(addTile(page));
  expect(overlap(await rect(gallery(page)),add)).toBe(false);

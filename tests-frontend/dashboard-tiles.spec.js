@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {fromMenu} from './dashboard-settings.js';
+import {fromMenu,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 const SIZE={small:[220,60],medium:[220,204],large:[452,420]};
@@ -30,7 +30,7 @@ test.afterEach(async({page})=>{
 });
 
 test('The eight widgets are tiles around Vi, at their default sizes',async({page})=>{
- await page.goto('/');
+ await openHome(page);
  await expect(page.locator('.daily-widget')).toHaveCount(8);
  await expect(tile(page,'writer')).toHaveAttribute('data-state','ready');
  await expect.poll(()=>width(page)).toBe(810);
@@ -52,7 +52,7 @@ test('The eight widgets are tiles around Vi, at their default sizes',async({page
 });
 
 test('Vi shrinks when a side needs two columns, then takes its size again',async({page})=>{
- await page.goto('/');
+ await openHome(page);
  await expect.poll(()=>width(page)).toBe(810);
  await fromMenu(page,'Weather','Large');
  await expect(tile(page,'weather')).toHaveAttribute('data-size','large');
@@ -71,7 +71,7 @@ test('Vi shrinks when a side needs two columns, then takes its size again',async
 test('The settings of the former Dashboard are taken over and left as they were',async({page})=>{
  const old=JSON.stringify([{id:'writer',side:1,hidden:false,fold:true,size:'compact',interval:60},{id:'note',side:0,hidden:true,fold:false,size:'compact',interval:0}]);
  await page.addInitScript(value=>{if(!localStorage.getItem('vi.dashboard.layout.v2'))localStorage.setItem('vi.dashboard.layout.v1',value)},old);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page,'writer')).toHaveAttribute('data-size','small');
  await expect(tile(page,'writer')).toHaveAttribute('data-side','right');
  await expect(tile(page,'note')).toBeHidden();
@@ -82,7 +82,7 @@ test('The settings of the former Dashboard are taken over and left as they were'
 test('The title or an empty part of a tile opens it, its buttons do not',async({page})=>{
  let fail=true;
  await page.route('**/api/writer',r=>r.fulfill(fail?{status:503,json:{}}:{json:{docs:[],folders:[],notebooks:[],sections:[]}}));
- await page.goto('/');
+ await openHome(page);
  const writer=tile(page,'writer'),title=writer.getByRole('button',{name:'Open Writer'}).first();
  await expect(writer).toHaveAttribute('data-state','error');
  fail=false;
@@ -104,7 +104,7 @@ test('The title or an empty part of a tile opens it, its buttons do not',async({
 
 test('Under 760 px Vi comes first and nothing overflows',async({page})=>{
  await page.setViewportSize({width:700,height:900});
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page,'writer')).toHaveAttribute('data-state','ready');
  await expect.poll(()=>overlaps(page)).toEqual([]);
  const placed=await boxes(page);
@@ -131,7 +131,7 @@ test('Under 760 px Vi comes first and nothing overflows',async({page})=>{
 });
 
 test('Vi changes size smoothly, or at once with reduced motion',async({page})=>{
- await page.goto('/');
+ await openHome(page);
  const durations=()=>page.locator('.daily-center').evaluate(n=>getComputedStyle(n).transitionDuration.split(',').map(parseFloat));
  await expect.poll(async()=>Math.max(...await durations())).toBe(.35);
  await page.emulateMedia({reducedMotion:'reduce'});
@@ -140,7 +140,7 @@ test('Vi changes size smoothly, or at once with reduced motion',async({page})=>{
 });
 
 test('The greeting keeps its room, so Vi does not change size when it leaves',async({page})=>{
- await page.goto('/');
+ await openHome(page);
  await expect(page.locator('.daily-greeting')).toBeVisible();
  await fromMenu(page,'Weather','Large');
  await expect.poll(()=>width(page)).toBeLessThan(700);
@@ -157,7 +157,7 @@ test('The greeting keeps its room, so Vi does not change size when it leaves',as
 
 test('Text on the tiles has a contrast of at least 4.5 to 1',async({page})=>{
  await page.route('**/api/writer',r=>r.fulfill({status:503,json:{}}));
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page,'writer')).toHaveAttribute('data-state','error');
  await expect(tile(page,'loulou')).toHaveAttribute('data-state','ready');
  const result=await contrasts(page);
@@ -166,7 +166,7 @@ test('Text on the tiles has a contrast of at least 4.5 to 1',async({page})=>{
 });
 
 test('Settings → Widget library writes the same settings as the Dashboard',async({page})=>{
- await page.goto('/');
+ await openHome(page);
  await page.locator('#vi-settings').click();
  await page.locator('summary',{hasText:/^Widget library$/}).click();
  const set=async(id,label,value)=>{
@@ -185,7 +185,7 @@ test('Settings → Widget library writes the same settings as the Dashboard',asy
 });
 
 test('The tiles and Vi',async({page})=>{
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page,'loulou')).toHaveAttribute('data-state','ready');
  await expect.poll(()=>width(page)).toBe(810);
  await page.screenshot({path:'artifacts/dashboard-etape-3.png'});

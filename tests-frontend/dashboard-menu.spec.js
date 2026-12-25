@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 
 const REFUSED='Not enough room. Make another widget smaller or hide it.';
 const tile=(page,id)=>page.locator('[data-widget='+id+']');
@@ -7,7 +8,7 @@ const menu=page=>page.locator('.dw-menu:popover-open');
 const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')));
 const row=async(page,id)=>(await stored(page)).find(r=>r.id===id);
 const order=(page,side)=>page.locator('.daily-widget[data-side='+side+']:not([hidden])').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
-const ready=async page=>{await page.goto('/');await expect(tile(page,'writer')).toHaveAttribute('data-state','ready')};
+const ready=async page=>{await openHome(page);await expect(tile(page,'writer')).toHaveAttribute('data-state','ready')};
 // Opens a tile's menu and walks to an entry with the arrow keys only.
 async function choose(page,title,entry){
  await more(page,title).focus();

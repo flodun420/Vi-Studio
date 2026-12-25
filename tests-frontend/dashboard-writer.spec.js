@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Writer tile, against a mocked Writer catalog.
@@ -27,7 +28,7 @@ async function open(page,{size='medium',docs=DOCS,fail=false}={}){
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','loulou','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
  },[{id:'writer',size,side:'left'}]);
- await page.goto('/');
+ await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state',fail?'error':'ready');
  // What the page is asked to open, instead of leaving the Dashboard.
  await page.evaluate(()=>{globalThis.opened=[];window.viOpenResult=r=>globalThis.opened.push(r)});
