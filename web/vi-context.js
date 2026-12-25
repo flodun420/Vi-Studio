@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const READ='vi_core.read';
-const sources=[['planner','Planner and tasks'],['weather','Weather'],['loulou','LouLou Tracker'],['writer','Writer'],['game','Game Master']];
+const sources=[['planner','Planner and tasks'],['weather','Weather'],['loulou','LouLou Tracker'],['writer','Writer'],['game','Game Master'],['chats','Conversations'],['music','Music']];
 const local={weather_location:'vi.weather.location',briefing_sources:'vi.briefing.sources.v1'};
 const stored=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
 const post=(api,body)=>api('/api/settings',{method:'POST',body:JSON.stringify(body)});
@@ -33,6 +33,7 @@ function share(api,name){
 }
 const reads=actions=>(actions||[]).filter(a=>a?.action===READ).map(a=>a.status).join(', ');
 const effects=actions=>(actions||[]).some(a=>a?.action!==READ);
+const wasRead=actions=>(actions||[]).some(a=>a?.action===READ);
 function label(actions){
  const names=reads(actions);if(!names)return null;
  const note=document.createElement('small');note.className='vi-read-note';note.textContent='Vi read '+names;return note;
@@ -70,11 +71,11 @@ async function models(host,{api,toast,all,auto,local,permission,onChange}){
  localBox.value=saved;localBox.disabled=false;describe();
 }
 async function panel(host,{api,toast,all,onChange,permission}){
- host.innerHTML='<div class="core-models"></div><h3 id="core-read-title">What Vi can read</h3><p>Vi reads a source only when your question needs it. Local models can read the checked sources; cloud models only those marked Cloud. Cloud models cannot open applications, use the terminal or change settings.</p>'+
+ host.innerHTML='<div class="core-models"></div><h3 id="core-read-title">What Vi can read</h3><p>Vi sees an overview of the checked sources and reads details when your question needs them. Cloud models receive them only when “Share with cloud models” is ticked in Settings → Assistant → Personal information. They cannot open applications, use the terminal or change settings.</p>'+
   '<label class="core-switch"><input type="checkbox" data-core-enabled> Let Vi read Studio data</label>'+
   '<div class="core-sources" role="group" aria-labelledby="core-read-title"></div><p class="core-read-status" role="status"></p><pre class="core-preview" tabindex="0" aria-label="Preview" hidden></pre>';
  const main=host.querySelector('[data-core-enabled]'),list=host.querySelector('.core-sources'),preview=host.querySelector('.core-preview'),status=host.querySelector('.core-read-status');
- let core={enabled:false,sources:[],cloud:['planner']};
+ let core={enabled:false,sources:[]};
  const rows=sources.map(([id,name])=>{
   const row=document.createElement('div'),text=document.createElement('label'),box=document.createElement('input'),show=document.createElement('button');
   box.type='checkbox';box.value=id;text.append(box,document.createTextNode(' '+name));
@@ -85,15 +86,12 @@ async function panel(host,{api,toast,all,onChange,permission}){
    draw();
   };
   box.onchange=()=>save(current());
-  const share=document.createElement('input'),shared=document.createElement('label');
-  share.type='checkbox';share.value=id;share.setAttribute('aria-label','Cloud models may read '+name);shared.className='core-cloud';shared.append(share,document.createTextNode(' Cloud'));
-  share.onchange=()=>save({...current(),cloud:rows.filter(r=>r.share.checked).map(r=>r.share.value)});
-  row.append(text,shared,show);list.append(row);return {box,share,show};
+  row.append(text,show);list.append(row);return {box,show};
  });
- function current(){return {enabled:main.checked,sources:rows.filter(r=>r.box.checked).map(r=>r.box.value),cloud:core.cloud}}
+ function current(){return {enabled:main.checked,sources:rows.filter(r=>r.box.checked).map(r=>r.box.value)}}
  function draw(){
   main.checked=core.enabled;
-  for(const {box,share,show} of rows){box.checked=core.sources.includes(box.value);share.checked=core.cloud.includes(box.value);box.disabled=!core.enabled;share.disabled=show.disabled=!core.enabled||!box.checked}
+  for(const {box,show} of rows){box.checked=core.sources.includes(box.value);box.disabled=!core.enabled;show.disabled=!core.enabled||!box.checked}
  }
  async function save(next){
   for(const input of host.querySelectorAll('input'))input.disabled=true;
@@ -101,12 +99,12 @@ async function panel(host,{api,toast,all,onChange,permission}){
   main.disabled=false;draw();
  }
  // First activation offers every source; each one can then be removed.
- main.onchange=()=>save({enabled:main.checked,sources:main.checked&&!core.sources.length?sources.map(([id])=>id):core.sources,cloud:core.cloud});
+ main.onchange=()=>save({enabled:main.checked,sources:main.checked&&!core.sources.length?sources.map(([id])=>id):core.sources});
  main.disabled=true;draw();
  try{
   const current=await api('/api/settings');core=current.vi_core;main.disabled=false;draw();
   models(host.querySelector('.core-models'),{api,toast,all,auto:current.selected_model,local:current.vi_local_model,permission,onChange});
  }catch(e){status.textContent=e.message}
 }
-window.viContext=Object.freeze({sync,share,label,effects,reads,personal:rows=>(rows||[]).some(m=>reads(m?.actions)),panel});
+window.viContext=Object.freeze({sync,share,label,effects,wasRead,personal:rows=>(rows||[]).some(m=>wasRead(m?.actions)),panel});
 })();

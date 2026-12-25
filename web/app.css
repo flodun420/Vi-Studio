@@ -525,7 +525,7 @@ main:has(#assistant-layout){padding-top:2px}
 .chat-more{padding:3px;font-size:19px}
 #row-options{position:fixed;inset:auto;margin:0;width:166px;padding:5px;border-radius:10px;border:1px solid #33506a;background:#132335;box-shadow:0 10px 24px #020711aa}
 #row-options button{width:100%;text-align:left;padding:9px 10px}
-#row-options [data-remove]{display:flex;color:#a9bccf}
+#row-options :is([data-export],[data-remove]){display:flex;color:#a9bccf}
 #row-options [data-remove]:is(:hover,:focus-visible){color:#ffb0ac;background:#3a2430}
 .chat-more:hover,#row-options button:hover{background:#284058}
 #vx-face{width:100%}
@@ -2170,3 +2170,4 @@ html,body{height:100%;margin:0}
 @media (prefers-reduced-motion:reduce){.note-drawer{animation:none}}
 .model-visibility [role=group]{display:grid;gap:8px;max-height:260px;overflow:auto}
 .model-visibility label{display:flex;align-items:center;gap:8px}
+.vi-files{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}.vi-files li{display:flex;align-items:center;justify-content:space-between;gap:10px;overflow-wrap:anywhere}

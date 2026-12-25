@@ -3,7 +3,7 @@ import {unfold} from './unfold.js';
 const post=(page,url,body)=>page.evaluate(async([url,body])=>{
  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};
 },[url,body]);
-const off={vi_core:{enabled:false,sources:[],cloud:['planner']},vi_local_model:''};
+const off={vi_core:{enabled:false,sources:[]},vi_local_model:''};
 async function settings(page){
  await page.locator('#vi-settings').click();
  await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
@@ -54,7 +54,7 @@ test('Widget shows what Vi read and marks the conversation as personal',async({p
  await box.fill('Thanks');await box.press('Enter');
  await expect(panel).toContainText('Reply 2');
  expect(sent.map(x=>x.personal)).toEqual([false,true]);
- expect(sent[1].history.map(x=>x.read)).toEqual(['','LouLou']);
+ expect(sent[1].history.map(x=>x.read)).toEqual([false,true]);
  expect(sent[1].history[1].model).toBe('auto-test');
  await expect(panel.locator('.vi-read-note')).toHaveCount(1);
 });
@@ -84,19 +84,6 @@ test('Auto and Local models are two separate choices',async({page})=>{
  await auto.selectOption('cloud-test');
  await expect.poll(()=>saved).toEqual([{vi_local_model:'local-test'},{selected_model:'cloud-test',vi_auto_model:'cloud-test'}]);
  await page.screenshot({path:'artifacts/vi-core-models.png'});
- await page.setViewportSize({width:390,height:844});
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-});
-
-test('Each source has its own cloud permission, tasks only at first',async({page})=>{
- const main=await settings(page);await main.check();
- const cloud=name=>page.getByRole('checkbox',{name:'Cloud models may read '+name});
- await expect(cloud('Planner and tasks')).toBeChecked();
- await expect(cloud('LouLou Tracker')).not.toBeChecked();
- await cloud('Weather').check();
- await expect.poll(()=>page.evaluate(async()=>(await (await fetch('/api/settings')).json()).vi_core.cloud)).toEqual(['planner','weather']);
- await page.screenshot({path:'artifacts/vi-core-cloud.png'});
- await cloud('Weather').uncheck();
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
