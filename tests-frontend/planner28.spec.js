@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('Custom recurrence can skip a single occurrence',async({page})=>{
  await page.goto('/');
- await page.locator('[data-widget=planner]').getByRole('button',{name:'Open planner'}).click();
+ await page.locator('[data-widget=planner]').getByRole('button',{name:'Open planner',exact:true}).click();
  const d=page.getByRole('dialog',{name:'Planner & Tasks'});
  await d.getByRole('button',{name:'Day',exact:true}).click();
  await d.getByRole('button',{name:'+ Event'}).click();

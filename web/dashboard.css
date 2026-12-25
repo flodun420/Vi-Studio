@@ -1,61 +1,73 @@
-/* Personal dashboard */
-.daily-dashboard{min-height:calc(100dvh - 130px);display:flex;flex-direction:column;gap:20px;max-width:1450px;margin:auto}
-.daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;min-height:64px}
-.dashboard-options{position:absolute;right:0;top:44px;z-index:10;background:#111d2a;border:1px solid #294052;border-radius:8px;padding:12px;box-shadow:0 12px 30px #0008}
+/* Personal dashboard: dashboard.js places the tiles and Vi in the stage. Violet night colors. */
+.daily-dashboard{--dw-text:#f2f1fb;--dw-soft:#c3c2de;--dw-tile:#1c1d38e6;--dw-line:#8f86d033;--dw-violet:#b7aaff;--dw-action:#4a3f8f;--dw-warn:#ffc58c;display:flex;flex-direction:column;gap:10px;max-width:1450px;margin:auto}
+#app #main-content:has(.daily-dashboard){padding-block:12px;scrollbar-gutter:stable;background:radial-gradient(ellipse at 94% 38%,#6b4bd23d,transparent 52%),#090b18}
+.daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;height:34px;z-index:3;pointer-events:none}
+.daily-head button,.daily-head .dashboard-options{pointer-events:auto}
+.dashboard-options{position:absolute;right:0;top:40px;z-index:10;background:#161831;border:1px solid #3a3866;border-radius:12px;padding:12px;box-shadow:0 12px 30px #0008}
 .dashboard-options:not([hidden]){display:grid;gap:8px}.dashboard-options label{display:flex;align-items:center;gap:8px}
-.daily-grid{flex:1;display:grid;grid-template-columns:minmax(160px,220px) minmax(200px,1fr) minmax(160px,220px);gap:22px;align-items:start}
-.daily-column{display:grid;gap:12px}.daily-widget{background:#101d2bc9;border:1px solid #253b4c;border-radius:9px;padding:13px;font-size:13px}.daily-widget[hidden]{display:none}
-.daily-widget summary{cursor:pointer;font-weight:600;color:#d9e8f1}.daily-widget p{color:#92a7b9;margin:12px 0 6px}
-.dashboard-link{padding:0;border:0;background:none;color:#80dcd8;font-size:12px}.dashboard-link:hover{text-decoration:underline}
-.daily-center{align-self:center;display:grid;justify-items:center;gap:0}.daily-hologram{width:min(360px,100%);height:300px}.daily-status{color:#9edfdc;font-size:13px}
-.dashboard-compose{width:min(760px,100%);margin:0 auto 12px;display:flex;gap:8px;padding:8px;border:1px solid #2c4657;background:#101d2b;border-radius:12px}
-.dashboard-compose textarea{resize:none;flex:1;min-width:0;border:0;background:transparent;max-height:140px}.dashboard-compose textarea:focus-visible{outline-offset:-2px}
-@media(max-width:760px){.daily-grid{grid-template-columns:1fr 1fr}.daily-center{grid-column:1/-1;grid-row:1}.daily-hologram{height:190px}.daily-dashboard{min-height:0}}
+.dashboard-link{padding:0;border:0;background:none;color:#b7aaff;font-size:12px}.dashboard-link:hover{text-decoration:underline}
+.daily-stage{position:relative}
+.dw-moving .daily-stage{outline:1px dashed var(--dw-violet);border-radius:24px}
 
-/* Dashboard composer and central Vi */
-.daily-center{align-self:start;margin-top:clamp(0px,3vh,28px)}
-.daily-hologram{width:min(540px,100%);height:clamp(300px,50vh,450px)}
-.dashboard-compose{width:min(1200px,100%);align-items:center;gap:6px;flex-wrap:wrap}
-.dashboard-compose textarea{flex:1 1 160px}
-.dashboard-compose .button{padding:8px;white-space:nowrap}
-@media(max-width:760px){.daily-hologram{height:240px}.daily-center{margin-top:0}}
-
-/* Larger central hologram, raised on the dashboard */
-/* The box follows the drawing, so the greeting sits right under it; the margin keeps the logo where it was. */
-.daily-center{margin-top:clamp(-183px,37.5vh - 408px,-71px)}
-.daily-hologram{width:min(810px,100%);height:auto;aspect-ratio:480/260}
-@media(max-width:760px){.daily-center{margin-top:0}}
-.daily-greeting{text-align:center;padding:0 8px 20px}
-.daily-greeting h1,.greeting-preview{font-size:calc(clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--greeting-scale,1))}
+/* Vi takes the room left between the tiles; its greeting follows its size. */
+.daily-center{position:absolute;left:0;top:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center}
+.daily-center.vi-placed{transition:left .35s ease,top .35s ease,width .35s ease}
+@media(prefers-reduced-motion:reduce){.daily-center.vi-placed{transition:none}}
+.daily-hologram{width:100%;height:auto;aspect-ratio:480/260}
+.daily-status{color:#9edfdc;font-size:13px}
+.daily-greeting{box-sizing:border-box;max-width:none;text-align:center;padding:0 8px 20px}
+.daily-greeting[hidden]{display:block;visibility:hidden}
+.daily-greeting h1,.greeting-preview{font-size:calc(max(16px,clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--vi-fit,1)) * var(--greeting-scale,1))}
 .daily-greeting h1{margin:0;color:#eaf3f9;font-weight:500;letter-spacing:-.02em;line-height:1.15;-webkit-box-reflect:below -.32em linear-gradient(transparent 35%,rgba(255,255,255,.45))}
 .daily-greeting h1:not(:empty){animation:greeting-in .7s cubic-bezier(.2,.7,.2,1) backwards}
 @keyframes greeting-in{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
 @media(prefers-reduced-motion:reduce){.daily-greeting h1:not(:empty){animation:none}}
 
-/* Consistent dashboard composer controls */
+/* Tiles: Small is a bar, Medium and Large are cards. */
+.daily-widget{position:absolute;box-sizing:border-box;overflow:hidden;display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:16px;border:1px solid var(--dw-line);border-radius:24px;background:var(--dw-tile);color:var(--dw-text);font-size:15px;cursor:pointer}
+.daily-widget[hidden]{display:none}
+.daily-widget:hover,.daily-widget:focus-within{border-color:var(--dw-violet)}
+.daily-widget button:focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
+.daily-widget .dw-icon{grid-area:1/1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ffffff14;color:var(--dw-violet);cursor:grab}
+.daily-widget h3{grid-area:1/2;align-self:center;min-width:0;margin:0;font-size:13px}
+.daily-widget .dw-title{display:block;max-width:100%;padding:0;border:0;background:none;color:var(--dw-text);font-weight:600;text-align:left;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.daily-widget p{grid-area:2/1/auto/-1;min-height:0;margin:0;overflow:hidden;color:var(--dw-soft);line-height:1.4;overflow-wrap:anywhere}
+.daily-widget .dw-actions{grid-area:3/1/auto/-1;display:flex;flex-wrap:wrap;gap:8px}
+.daily-widget .dw-actions button{min-height:30px;padding:4px 12px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px;text-decoration:none}
+.daily-widget .dw-actions button:hover{filter:brightness(1.2)}
+.daily-widget[data-size=large]{font-size:17px;padding:22px}
+.daily-widget[data-size=small]{grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;gap:1px 10px;padding:8px 14px;border-radius:20px;font-size:12px}
+.daily-widget[data-size=small] .dw-icon{grid-area:1/1/span 2;align-self:center}
+.daily-widget[data-size=small] p{grid-area:2/2;white-space:nowrap;text-overflow:ellipsis}
+.daily-widget[data-size=small] .dw-actions{grid-area:1/3/span 2;align-self:center}
+.daily-widget[data-size=small] .dw-actions button:not([data-retry],[data-epoch]){display:none}
+.daily-widget[data-state=error] p{color:var(--dw-warn)}
+.daily-widget[data-widget=weather],.daily-widget[data-widget=game]{--dw-soft:#e3eafb;--dw-action:#0000004d;--dw-violet:#fff}
+.daily-widget[data-widget=weather]{background:linear-gradient(155deg,#1f4a86,#2b609c)}
+.daily-widget[data-widget=game]{background:linear-gradient(155deg,#3a2262,#64305f)}
+.daily-widget[data-widget=briefing] .dw-icon{color:#ffb86b}
+.daily-widget[data-widget=loulou] .dw-icon{color:#7fe0a8}
+.daily-widget[data-widget=planner] .dw-icon{color:#8fc0ff}
+.daily-widget[data-widget=note] .dw-icon{color:#ff9fcf}
+
+/* The message bar, and the recorder that takes its place. */
+.daily-bar{position:relative}
+.dashboard-compose{width:min(760px,100%);margin:0 auto 12px;display:flex;gap:8px;padding:8px;border:1px solid #2c4657;background:#101d2b;border-radius:12px}
+.dashboard-compose textarea{resize:none;flex:1;min-width:0;border:0;background:transparent;max-height:140px}.dashboard-compose textarea:focus-visible{outline-offset:-2px}
+.dashboard-compose{width:min(1200px,100%);align-items:center;gap:6px;flex-wrap:wrap}
+.dashboard-compose textarea{flex:1 1 160px}
+.dashboard-compose .button{padding:8px;white-space:nowrap}
 .dashboard-compose{gap:8px;align-items:center}
 .dashboard-compose .button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;border-radius:8px;line-height:1;flex:0 0 auto}
 .dashboard-compose :is(.composer-start,.composer-actions){display:contents}
 .dashboard-compose .button:not(#vi-web,[type=submit]){width:40px;padding:0;margin:0}
-/* The recorder takes the place of the message bar until it is sent or cancelled. */
-.dashboard-compose.voice-recording{display:none}
-.daily-dashboard>.voice-panel{width:min(1200px,100%);max-height:none;box-sizing:border-box;margin:0 auto 12px}
 .dashboard-compose .button svg{width:18px;height:18px;flex:none}
 .dashboard-compose textarea{height:40px;min-height:40px;box-sizing:border-box;padding:9px 10px;border:1px solid #2c4657;border-radius:8px;line-height:20px}
+.dashboard-compose.voice-recording{display:none}
+/* It lies over the foot of the stage, between the two sides, so that nothing moves while recording. */
+.daily-bar>#voice-panel{position:absolute;z-index:4;bottom:12px;left:var(--zone-left,0);right:var(--zone-right,0);box-sizing:border-box;max-height:60dvh;margin:0}
 
-/* Dashboard composer offset at CSS reference resolution */
-.daily-dashboard>:is(.dashboard-compose,.voice-panel){position:relative;top:-76px}
-@media(max-height:650px),(max-width:760px){.daily-dashboard>:is(.dashboard-compose,.voice-panel){top:0}}
-.daily-head{z-index:3;pointer-events:none}
-.daily-head button,.daily-head .dashboard-options{pointer-events:auto}
-.daily-column{min-width:0;align-content:start}
-.daily-widget summary{cursor:grab}
-.daily-widget[data-size=roomy]{padding:20px;font-size:15px;min-height:145px}
-.daily-widget:not([open]){min-height:0;padding:12px}
-.daily-widget[data-state=error] p{color:#efbd81}
-.daily-widget button+button{margin-left:8px}
-.daily-widget [hidden]+button{margin-left:0}
-.dw-moving .daily-column{min-height:220px;outline:1px dashed #528e99;border-radius:10px}
+/* The Customize panel. */
 #dashboard-options{width:min(360px,88vw);max-height:65dvh;overflow:auto;gap:12px}
 .dw-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #293b4b;padding-bottom:8px}
 .dw-line>label{flex:1;font-size:13px}
@@ -65,4 +77,3 @@
 .dw-line details label{margin:8px 0}
 .dw-line button:disabled{opacity:.35;cursor:default}
 .dw-line details button{margin-right:15px}
-.daily-dashboard:has(.daily-column .daily-widget:nth-child(3):not([hidden]))>:is(.dashboard-compose,.voice-panel){top:0}

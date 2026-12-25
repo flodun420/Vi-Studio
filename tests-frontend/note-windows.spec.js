@@ -50,7 +50,7 @@ test('The Quick Note icon hides every note window, then brings them all back',as
  for(const i of [0,1])await expect(extra(page).nth(i)).toBeVisible();
  await expect(main(page)).toBeHidden();
  // The Dashboard link asks for the capture window itself.
- await page.locator('#dashboard-note').click();
+ await page.locator('[data-widget=note]').getByRole('button',{name:'Open Quick Note'}).click();
  await expect(main(page)).toBeVisible();
 });
 

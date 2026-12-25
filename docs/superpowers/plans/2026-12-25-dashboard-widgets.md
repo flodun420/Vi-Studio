@@ -185,7 +185,7 @@ Une conversation par étape, dans l'ordre, une seule à la fois : les étapes mo
 
 - [x] Étape 1 : Séparer le code du Dashboard
 - [x] Étape 2 : Calcul des places
-- [ ] Étape 3 : Nouvelles tuiles et Vi adaptative
+- [x] Étape 3 : Nouvelles tuiles et Vi adaptative
 - [ ] Étape 4 : Menu, déplacement et clavier
 - [ ] Étape 5 : Blocs, Planner et Tasks
 - [ ] Étape 6 : Weather et Daily Briefing
@@ -200,3 +200,6 @@ Des tests d'écran sont parfois instables, sans lien avec ce découpage (`shell.
 
 Après l'étape 2 : `viLayout.load(definitions, area)` lit `defaultSize`, `defaultSide` et `interval`, et l'ordre par défaut est celui des fiches : ajouter ces champs à `dashboardModules` dans l'ordre du design, passer `area={width,height}` (sinon `Roomy` reste Medium), puis appeler `save` (`load` n'écrit rien).
 `viLayout.pack` ne reçoit que les widgets visibles, avec `greeting` = hauteur mesurée du message (52 par défaut) ; sous 700 px de Dashboard il empile avec `fits` vrai. `music-ducking.spec.js:61` a échoué une fois dans la suite complète, puis 0 fois sur 5 seul.
+
+Après l'étape 3 : les tuiles sont des `article.daily-widget` placées par `place()` dans `mountDashboardWidgets`, qui relance le calcul quand la fenêtre, la barre de message ou le message d'accueil changent ; `open(r)` sert au titre, à la zone vide et au bouton (Weather ouvre encore la saisie du lieu, Briefing l'Assistant, jusqu'à l'étape 6). Une tuile Small ne montre que `Retry` et `Stop briefing`.
+Pour l'étape 4 : `move()` et le choix de taille ne refusent rien quand `fits` est faux, le glisser et `Move` ne vont qu'à gauche ou à droite, et Settings → Widget library lit et écrit déjà `v2` (avec `Under Vi`).

@@ -54,7 +54,9 @@ test('LouLou local walk, journal, health and export',async({page})=>{
  await dialog.getByRole('button',{name:'Close LouLou Tracker'}).click();
  await expect(widget).toContainText('125 g');
  await page.screenshot({path:'artifacts/loulou-dashboard.png'});
- await widget.locator('summary').click();
+ await page.locator('#dashboard-customize').click();
+ await page.getByRole('checkbox',{name:'LouLou Tracker',exact:true}).uncheck();
+ await expect(widget).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.viCore.snapshot().widgets['dashboard.loulou'])).toBe('closed');
  expect(errors).toEqual([]);
 });
