@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 # File -> top-level names it owns.
 SCRIPTS = {
-    "dashboard.js": ["const dashboardModules=[", "function mountDashboardWidgets(", "function dashboard(",
+    "dashboard.js": ["const dashboardModules=", "function mountDashboardWidgets(", "function dashboard(",
                      "function bindDashboard(", "function bindWidgetLibrary(", "function showGreeting("],
     "game-master.js": ["window.__viGm=true"],
     "writer.js": ["function imageViewer(", "function writer(", "let noteGuard=", "function setupNotes("],
@@ -80,6 +80,8 @@ class PageScriptTests(unittest.TestCase):
         self.assertLess(order.index("writer.js"), order.index("app.js"))
         self.assertLess(order.index("notes-widget.js"), order.index("app.js"))
         self.assertLess(order.index("dashboard.js"), order.index("app.js"))
+        # The records of the widgets are read as soon as dashboard.js runs.
+        self.assertLess(order.index("dashboard-widgets.js"), order.index("dashboard.js"))
 
     def test_the_dashboard_style_loads_right_after_the_shell(self):
         page = (WEB / "index.html").read_text(encoding="utf-8")

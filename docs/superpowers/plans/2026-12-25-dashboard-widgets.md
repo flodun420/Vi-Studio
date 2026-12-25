@@ -187,7 +187,7 @@ Une conversation par étape, dans l'ordre, une seule à la fois : les étapes mo
 - [x] Étape 2 : Calcul des places
 - [x] Étape 3 : Nouvelles tuiles et Vi adaptative
 - [x] Étape 4 : Menu, déplacement et clavier
-- [ ] Étape 5 : Blocs, Planner et Tasks
+- [x] Étape 5 : Blocs, Planner et Tasks
 - [ ] Étape 6 : Weather et Daily Briefing
 - [ ] Étape 7 : Writer, Game Master, LouLou et Quick Note
 - [ ] Étape 8 : Galerie et place du Builder
@@ -206,3 +206,6 @@ Pour l'étape 4 : `move()` et le choix de taille ne refusent rien quand `fits` e
 
 Après l'étape 4 : toute modification d'une tuile passe par `change(r, patch, before)` dans `mountDashboardWidgets`, et le refus par `refused` / `fitsDashboard` (`dashboardRoom` sert aussi à Settings → Widget library) : la galerie de l'étape 8 doit les réutiliser. Le menu `…` (`tileMenu`) vit dans `document.body` et est retiré au démontage ; son « Refresh » ne coche rien pour Weather, dont la fréquence par défaut (1800 s) n'est pas proposée.
 `greeting-calendar.spec.js` mesurait le message pendant l'animation de Vi (échec 9 fois sur 10 dès l'étape 3) : il attend maintenant la fin.
+
+Après l'étape 5 : les fiches sont dans `web/dashboard-widgets.js` (`content.<taille>(data)` → blocs, vue agrandie dans `full`), le dessin dans `web/widget-blocks.js` ; dans `dashboard.js`, `loaders[source](signal, r)` lit les données (`r.size`, `r.view`, gardé dans `tileViews`), `act` reçoit les actions des blocs et `show` ne redessine que ce qui change.
+Les six autres widgets ont encore `label` et leurs boutons dans `.dw-actions` (à passer dans leurs blocs aux étapes 6 et 7) ; `register` n'accepte que des fonctions (les blocs en JSON sont pour l'étape 8). Planner et Tasks ne montrent plus les rappels ; `viPlanner.open` a un cinquième paramètre qui ouvre un nouvel événement ou une nouvelle tâche.

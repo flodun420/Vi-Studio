@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {contrasts} from './contrast.js';
 
 const SIZE={small:[220,60],medium:[220,204],large:[452,420]};
 const DEFAULTS={weather:'medium',writer:'medium',loulou:'medium',briefing:'small',planner:'medium',tasks:'medium',game:'medium',note:'small'};
@@ -165,27 +166,7 @@ test('Text on the tiles has a contrast of at least 4.5 to 1',async({page})=>{
  await page.goto('/');
  await expect(tile(page,'writer')).toHaveAttribute('data-state','error');
  await expect(tile(page,'loulou')).toHaveAttribute('data-state','ready');
- const result=await page.evaluate(()=>{
-  const read=text=>(text.match(/rgba?\([^)]*\)/g)||[]).map(c=>{const [r,g,b,a=1]=c.match(/[\d.]+/g).map(Number);return {r,g,b,a}});
-  const over=(top,under)=>({r:top.r*top.a+under.r*(1-top.a),g:top.g*top.a+under.g*(1-top.a),b:top.b*top.a+under.b*(1-top.a),a:1});
-  const light=c=>{const [r,g,b]=[c.r,c.g,c.b].map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
-  const ratio=(a,b)=>{const [hi,lo]=[light(a),light(b)].sort((x,y)=>y-x);return (hi+.05)/(lo+.05)};
-  // Every color that can be behind the node: the page, then each layer and gradient stop above it.
-  function backgrounds(node){
-   const chain=[];for(let n=node;n;n=n.parentElement)chain.unshift(n);
-   let found=read(getComputedStyle(document.body).backgroundColor);
-   for(const n of chain){
-    const style=getComputedStyle(n);
-    for(const color of read(style.backgroundColor))if(color.a)found=found.map(under=>over(color,under));
-    const stops=read(style.backgroundImage).filter(c=>c.a);
-    if(stops.length)found=[...found,...found.flatMap(under=>stops.map(c=>over(c,under)))];
-   }
-   return found;
-  }
-  return [...document.querySelectorAll('.daily-widget *')].filter(n=>n.getClientRects().length&&[...n.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))
-   .map(n=>({text:n.closest('[data-widget]').dataset.widget+': '+n.textContent.trim().slice(0,30),
-    ratio:Math.min(...backgrounds(n).map(under=>ratio(over(read(getComputedStyle(n).color)[0],under),under)))}));
- });
+ const result=await contrasts(page);
  expect(result.length).toBeGreaterThan(16);
  expect(result.filter(r=>r.ratio<4.5)).toEqual([]);
 });

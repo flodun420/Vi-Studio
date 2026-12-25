@@ -35,14 +35,14 @@ export default [
     files: ["web/dashboard.js"],
     languageOptions: {
       globals: { briefingReset: "writable", ...shared([
-        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louSummary composerParts",
+        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary composerParts",
         "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
         "viTypedCommand createChat renderMessages sendMessage placeDrawer"
       ].join(" ")) }
     }
   },
   {
-    files: ["web/dashboard-layout.js"],
+    files: ["web/dashboard-layout.js", "web/widget-blocks.js", "web/dashboard-widgets.js"],
     languageOptions: { sourceType: "script" }
   },
   {

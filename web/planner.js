@@ -16,7 +16,8 @@
   const next=r.next?' · '+(r.next.all_day?'All day':r.next.occurrence_start.slice(11))+' '+r.next.title:'';
   return r.events+' today'+next+(r.reminders.length?' · '+r.reminders.length+' reminder'+(r.reminders.length===1?'':'s'):'');
  }
- function open(api,initial,onClose,itemId){
+ // `draft` opens straight into the editor of a new event ({kind:'event',day}) or task.
+ function open(api,initial,onClose,itemId,draft){
   if(document.querySelector('.pl-dialog'))return;
   const dialog=document.createElement('dialog');dialog.className='pl-dialog';dialog.setAttribute('aria-labelledby','pl-title');
   dialog.innerHTML='<header class="pl-header"><div><h2 id="pl-title">Planner &amp; Tasks</h2><p>Your local calendar and to-do list</p></div><div class="pl-actions"><a class="button secondary" href="/api/planner/export.ics" download>Export ICS</a><button type="button" class="button secondary" data-pl="import">Import ICS</button><input type="file" accept=".ics,text/calendar" class="pl-file" aria-label="Import calendar file" hidden><button type="button" class="button secondary" data-pl="close" aria-label="Close Planner">×</button></div></header><nav class="pl-nav" aria-label="Planner views"></nav><div class="pl-feedback" role="status" aria-live="polite"></div><div class="pl-body"></div>';
@@ -188,7 +189,11 @@
     await load();if(dialog.open&&data)openEdit(item);
    }catch(e){if(dialog.open){await load();msg(e.message,true)}}
   }
-  host.innerHTML='<p class="pl-empty" role="status">Loading…</p>';if(itemId)reveal();else load();
+  async function begin(){
+   if(draft.day)selected=draft.day;
+   await load();if(dialog.open&&data)openEdit({kind:draft.kind==='task'?'task':'event'});
+  }
+  host.innerHTML='<p class="pl-empty" role="status">Loading…</p>';if(itemId)reveal();else if(draft)begin();else load();
  }
  window.viPlanner=Object.freeze({open,summary});
 })();
