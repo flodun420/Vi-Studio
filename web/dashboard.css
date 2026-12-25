@@ -1,5 +1,6 @@
 /* Personal dashboard: dashboard.js places the tiles and Vi in the stage. Violet night colors. */
-.daily-dashboard{--dw-text:#f2f1fb;--dw-soft:#c3c2de;--dw-tile:#1c1d38e6;--dw-line:#8f86d033;--dw-violet:#b7aaff;--dw-action:#4a3f8f;--dw-warn:#ffc58c;display:flex;flex-direction:column;gap:10px;max-width:1450px;margin:auto}
+.daily-dashboard,.widget-dialog{--dw-text:#f2f1fb;--dw-soft:#c3c2de;--dw-tile:#1c1d38e6;--dw-line:#8f86d033;--dw-violet:#b7aaff;--dw-action:#4a3f8f;--dw-warn:#ffc58c}
+.daily-dashboard{display:flex;flex-direction:column;gap:10px;max-width:1450px;margin:auto}
 #app #main-content:has(.daily-dashboard){padding-block:12px;scrollbar-gutter:stable;background:radial-gradient(ellipse at 94% 38%,#6b4bd23d,transparent 52%),#090b18}
 .daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;height:34px;z-index:3;pointer-events:none}
 .daily-head button,.daily-head .dashboard-options{pointer-events:auto}
@@ -27,7 +28,7 @@
 .daily-widget{position:absolute;box-sizing:border-box;overflow:hidden;display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:16px;border:1px solid var(--dw-line);border-radius:24px;background:var(--dw-tile);color:var(--dw-text);font-size:15px;cursor:pointer}
 .daily-widget[hidden]{display:none}
 .daily-widget:hover,.daily-widget:focus-within{border-color:var(--dw-violet)}
-.daily-widget button:focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
+.daily-widget button:focus-visible,.widget-dialog :focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
 .daily-widget .dw-icon{grid-area:1/1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ffffff14;color:var(--dw-violet);cursor:grab}
 .daily-widget h3{grid-area:1/2;align-self:center;min-width:0;margin:0;font-size:13px}
 .daily-widget .dw-title{display:block;max-width:100%;padding:0;border:0;background:none;color:var(--dw-text);font-weight:600;text-align:left;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -35,18 +36,22 @@
 .daily-widget .dw-actions{grid-area:3/1/auto/-1;display:flex;flex-wrap:wrap;gap:8px}
 .daily-widget .dw-actions:not(:has(button:not([hidden]))){display:none}
 .daily-widget:not([data-size=small]):not(:has(.dw-actions button:not([hidden]))) .dw-body{grid-row:2/span 2}
-.daily-widget :is(.dw-actions,.dw-buttons) button{min-height:30px;padding:4px 12px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px;text-decoration:none}
-.daily-widget :is(.dw-actions,.dw-buttons) button:hover{filter:brightness(1.2)}
+.daily-widget :is(.dw-actions,.dw-buttons) button,.widget-dialog button{min-height:30px;padding:4px 12px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px;text-decoration:none}
+.daily-widget :is(.dw-actions,.dw-buttons) button:hover,.widget-dialog button:hover{filter:brightness(1.2)}
 .daily-widget[data-size=large]{font-size:17px;padding:22px}
 .daily-widget[data-size=small]{grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;gap:1px 10px;padding:8px 14px;border-radius:20px;font-size:12px}
 .daily-widget[data-size=small] .dw-icon{grid-area:1/1/span 2;align-self:center}
 .daily-widget[data-size=small] .dw-body{grid-area:2/2;white-space:nowrap}
 .daily-widget[data-size=small] .dw-body p{overflow:hidden;text-overflow:ellipsis}
 .daily-widget[data-size=small] .dw-actions{grid-area:1/3/span 2;align-self:center}
-.daily-widget[data-size=small] .dw-actions button:not([data-retry],[data-epoch]){display:none}
+.daily-widget[data-size=small] .dw-actions button:not([data-retry]){display:none}
+.daily-widget[data-size=small] .dw-buttons button{min-height:22px;padding:1px 12px}
 .daily-widget[data-state=error] .dw-body{color:var(--dw-warn)}
 .daily-widget[data-widget=weather],.daily-widget[data-widget=game]{--dw-soft:#e3eafb;--dw-action:#0000004d;--dw-violet:#fff}
 .daily-widget[data-widget=weather]{background:linear-gradient(155deg,#1f4a86,#2b609c)}
+.daily-widget[data-widget=weather][data-sky=cloudy]{background:linear-gradient(155deg,#343f58,#4b5872)}
+.daily-widget[data-widget=weather][data-sky=rain]{background:linear-gradient(155deg,#1d3147,#31485f)}
+.daily-widget[data-widget=weather][data-sky=snow]{background:linear-gradient(155deg,#35506e,#47617f)}
 .daily-widget[data-widget=game]{background:linear-gradient(155deg,#3a2262,#64305f)}
 .daily-widget[data-color=orange] .dw-icon{color:#ffb86b}
 .daily-widget[data-color=green] .dw-icon{color:#7fe0a8}
@@ -93,6 +98,34 @@
 .dw-forecast li{display:grid;gap:2px}
 .dw-field{display:grid;gap:4px;font-size:12px}
 .dw-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--dw-line);border-radius:10px;background:#0000004d;color:var(--dw-text);font:inherit;resize:none}
+
+/* Weather and Daily Briefing. */
+.dw-forecast li{flex:1;min-width:0}
+.dw-forecast strong{color:var(--dw-text);font-weight:600}
+.dw-forecast small{font-size:11px;line-height:1.25}
+.daily-widget[data-widget=weather][data-size=large] .dw-blocks{gap:10px}
+.daily-widget[data-widget=weather][data-size=medium] .dw-value span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.daily-widget[data-widget=briefing] .dw-lead,.widget-dialog[aria-labelledby] .dw-lead{color:var(--dw-violet)}
+.daily-widget[data-widget=briefing][data-size=large] .dw-rows li,.widget-dialog .dw-rows li{align-items:baseline;white-space:normal}
+
+/* The full view of Weather and Daily Briefing. */
+.widget-dialog{box-sizing:border-box;width:min(1140px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:20px 24px;border:1px solid #3a3866;border-radius:24px;background:#12132a;color:var(--dw-soft);font-size:15px;box-shadow:0 12px 50px #0008}
+.widget-dialog::backdrop{background:#050611c2}
+.widget-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.widget-dialog h2{margin:0;color:var(--dw-text);font-size:20px}
+.widget-dialog .dw-blocks{height:auto;gap:16px}
+.widget-dialog .dw-rows{gap:8px;font-size:15px}
+.widget-dialog .dw-name{overflow:visible}
+.widget-dialog .dw-lead,.widget-dialog .dw-detail{font-size:13px}
+.widget-dialog .dw-forecast{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.widget-dialog .dw-forecast li{align-content:start;padding:10px 6px;border-radius:14px;background:#1c1d38}
+.widget-dialog .dw-buttons{margin-top:0}
+.wd-place{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:20px}
+.wd-place label{display:grid;gap:4px;font-size:13px}
+.wd-place input{padding:8px;border:1px solid #3a3866;border-radius:10px;background:#0b0c1c;color:var(--dw-text);font:inherit}
+.wd-place p{flex-basis:100%;margin:0;font-size:13px}
+.wd-place .wd-error{color:var(--dw-warn)}
+.widget-dialog .briefing-choices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;border:1px solid #3a3866;border-radius:14px}
 
 /* The `…` button of a tile, out of sight until the pointer or the focus is on the tile. */
 .daily-widget h3{padding-right:30px}

@@ -331,7 +331,9 @@ def mentioned(state, question, sources):
 
 def fetch_weather(lat, lon):
     query = urlencode(dict(latitude=lat, longitude=lon, current="temperature_2m,weather_code",
-                           daily="temperature_2m_max,temperature_2m_min,precipitation_probability_max", timezone="auto", forecast_days=3))
+                           hourly="temperature_2m,weather_code,precipitation_probability",
+                           daily="temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
+                           timezone="auto", forecast_days=7))
     request = Request("https://api.open-meteo.com/v1/forecast?" + query, headers={"Accept": "application/json"})
     with build_opener(ProxyHandler({})).open(request, timeout=7) as response:
         return json.loads(response.read(65537))
@@ -345,7 +347,7 @@ def read_weather(state, question):
     current, days = data["current"], data["daily"]
     sky = next((label for limit, label in CONDITIONS if current["weather_code"] <= limit), "unknown conditions")
     rows = [f"{place['name']}: now {current['temperature_2m']} °C, {sky}."]
-    for i, day in enumerate(days["time"]):
+    for i, day in enumerate(days["time"][:3]):
         rows.append(f"{day}: {days['temperature_2m_min'][i]} to {days['temperature_2m_max'][i]} °C, rain chance {days['precipitation_probability_max'][i]}%.")
     return "\n".join(rows)
 

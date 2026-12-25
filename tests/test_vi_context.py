@@ -3,6 +3,7 @@ import io
 import json
 from datetime import datetime
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from backend import app, gm_store, loulou, planner, vi_context
 from tests.test_routes20 import Keys, RouteCase
@@ -270,6 +271,46 @@ class Core(RouteCase):
         fetch.assert_called_once_with(43.9, 4.8)
         for expected in ("Home", "12.4", "rain", "80"):
             self.assertIn(expected, self.system())
+
+    def test_weather_reading_keeps_three_days_of_the_week(self):
+        self.enable(dashboard_preferences={"weather_location": {"name": "Home", "lat": 43.9, "lon": 4.8}})
+        days = [f"2027-03-{n}" for n in range(12, 19)]
+        data = {"current": {"temperature_2m": 12.4, "weather_code": 0}, "daily": {"time": days, "temperature_2m_min": [5] * 7,
+                "temperature_2m_max": [14] * 7, "precipitation_probability_max": [80] * 7, "weather_code": [0] * 7}}
+        with patch.object(vi_context, "fetch_weather", return_value=data):
+            self.ask("Quel temps fait-il ?")
+        self.assertIn(days[2], self.system())
+        self.assertNotIn(days[3], self.system())
+
+    def test_weather_request_asks_for_hours_and_a_week(self):
+        hours = [f"2026-12-{22 + n // 24}T{n % 24:02d}:00" for n in range(168)]
+        answer = json.dumps({"current": {"time": hours[10], "temperature_2m": 12.4, "weather_code": 3},
+                             "hourly": {"time": hours, "temperature_2m": [-12.4] * 168, "weather_code": [99] * 168,
+                                        "precipitation_probability": [100] * 168},
+                             "daily": {"time": hours[::24], "temperature_2m_max": [14.5] * 7, "temperature_2m_min": [-5.5] * 7,
+                                       "precipitation_probability_max": [100] * 7, "weather_code": [99] * 7}}).encode()
+        asked, sizes = [], []
+
+        class Answer(io.BytesIO):
+            def read(self, size=-1):
+                sizes.append(size)
+                return super().read(size)
+
+        class Opener:
+            def open(self, request, timeout):
+                asked.append(request.full_url)
+                return Answer(answer)
+
+        with patch.object(vi_context, "build_opener", return_value=Opener()):
+            data = vi_context.fetch_weather(43.9, 4.8)
+        query = parse_qs(urlsplit(asked[0]).query)
+        self.assertEqual(query["hourly"], ["temperature_2m,weather_code,precipitation_probability"])
+        self.assertIn("weather_code", query["daily"][0].split(","))
+        self.assertEqual(query["forecast_days"], ["7"])
+        self.assertEqual(len(data["hourly"]["time"]), 168)
+        # A whole week still fits under the reading limit.
+        self.assertEqual(sizes, [65537])
+        self.assertLess(len(answer), 65536)
 
     def test_preview_shows_what_vi_can_read(self):
         self.fill()

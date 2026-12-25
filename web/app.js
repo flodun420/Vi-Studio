@@ -1649,8 +1649,8 @@ async function playAssistantAudio(text,modelId,button=null,progress=null,speed=n
 function readBriefingOnClick(){
  toast('Click anywhere to hear the Daily Briefing.');
  document.addEventListener('click',e=>{
-  const read=[...document.querySelectorAll('button')].find(b=>b.textContent==='Read briefing');
-  if(read&&!read.contains(e.target))read.click();
+  // A click on the button itself already reads it.
+  if(e.target.closest?.('button')?.textContent!=='Read briefing')window.viReadBriefing?.();
  },{once:true,capture:true});
 }
 function attachHistoricalAudio(){document.querySelectorAll(".message.assistant").forEach(node=>{const text=node.querySelector(".message-content")?.textContent;if(text&&!node.querySelector(".message-audio"))attachAudioControls(node,text,node.querySelector(".role")?.textContent)})}
@@ -2564,7 +2564,7 @@ async function viCapture(text,model){
   }
   else if(ui==='search')$('.shell-dock-right button[title^="Global search"]')?.click();
   else if(ui==='settings'){route('settings');(await until(()=>$('#settings-tab-'+arg))).click()}
-  else if(ui==='briefing'){route('dashboard');(await until(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Read briefing'))).click()}
+  else if(ui==='briefing'){route('dashboard');(await until(()=>window.viReadBriefing))()}
   else if(ui==='folder'){route('writer');await (await until(()=>noteGuard?.root.isConnected&&noteGuard)).openFolder(arg)}
   else if(ui==='result')await window.viOpenResult(arg);
   else if(ui==='writer'){route('writer');await (await until(()=>noteGuard?.root.isConnected&&noteGuard)).openSection(arg)}

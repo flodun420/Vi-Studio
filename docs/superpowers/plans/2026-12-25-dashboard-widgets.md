@@ -188,7 +188,7 @@ Une conversation par étape, dans l'ordre, une seule à la fois : les étapes mo
 - [x] Étape 3 : Nouvelles tuiles et Vi adaptative
 - [x] Étape 4 : Menu, déplacement et clavier
 - [x] Étape 5 : Blocs, Planner et Tasks
-- [ ] Étape 6 : Weather et Daily Briefing
+- [x] Étape 6 : Weather et Daily Briefing
 - [ ] Étape 7 : Writer, Game Master, LouLou et Quick Note
 - [ ] Étape 8 : Galerie et place du Builder
 - [ ] Étape 9 : Vérification finale
@@ -209,3 +209,6 @@ Après l'étape 4 : toute modification d'une tuile passe par `change(r, patch, b
 
 Après l'étape 5 : les fiches sont dans `web/dashboard-widgets.js` (`content.<taille>(data)` → blocs, vue agrandie dans `full`), le dessin dans `web/widget-blocks.js` ; dans `dashboard.js`, `loaders[source](signal, r)` lit les données (`r.size`, `r.view`, gardé dans `tileViews`), `act` reçoit les actions des blocs et `show` ne redessine que ce qui change.
 Les six autres widgets ont encore `label` et leurs boutons dans `.dw-actions` (à passer dans leurs blocs aux étapes 6 et 7) ; `register` n'accepte que des fonctions (les blocs en JSON sont pour l'étape 8). Planner et Tasks ne montrent plus les rappels ; `viPlanner.open` a un cinquième paramètre qui ouvre un nouvel événement ou une nouvelle tâche.
+
+Après l'étape 6 : `loaders[source]` renvoie des données et `draw(r)` dessine la tuile et sa fenêtre ; une fiche avec une fenêtre a `full:'open-…'` et `content.full` (plus `content.tone` pour la couleur, `content.sentence` pour le Briefing). `openWindow(r)` ouvre `.widget-dialog` : Quick Note (étape 7) doit y brancher ses blocs, et son brouillon devra survivre au redessin du champ. Writer, Game Master, LouLou et Quick Note ont encore `label` et `.dw-actions`.
+La lecture passe par `window.viReadBriefing`, sans chercher de bouton. Le Dashboard est monté deux fois à l'ouverture : un test ne doit pas compter les demandes à l'unité, et une route simulée se ferme avec `unrouteAll` en fin de test.

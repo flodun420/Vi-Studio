@@ -41,7 +41,7 @@ function getBriefingSources(){
  try{const saved=JSON.parse(localStorage.getItem(briefingKey));if(Array.isArray(saved))return saved.filter(id=>briefingSources.some(([k])=>k===id))}catch{}
  return ['planner','tasks','writer','game'];
 }
-function briefingChoices(host){
+function briefingChoices(host,changed){
  const group=document.createElement('fieldset'),legend=document.createElement('legend');
  group.className='briefing-choices';legend.textContent='Briefing sources';group.append(legend);
  for(const [id,title] of briefingSources){
@@ -49,12 +49,28 @@ function briefingChoices(host){
   box.type='checkbox';box.checked=getBriefingSources().includes(id);box.value=id;
   box.onchange=()=>{
    const selected=[...group.querySelectorAll('input:checked')].map(b=>b.value);
-   try{localStorage.setItem(briefingKey,JSON.stringify(selected));window.viContext.share(api,'briefing_sources').catch(e=>toast(e.message))}catch{box.checked=!box.checked;toast('Could not save briefing settings.')}
+   try{localStorage.setItem(briefingKey,JSON.stringify(selected));window.viContext.share(api,'briefing_sources').catch(e=>toast(e.message));changed?.()}catch{box.checked=!box.checked;toast('Could not save briefing settings.')}
   };
   label.append(box,document.createTextNode(' '+title));group.append(label);
  }
  host.append(group);
 }
+// The last forecast, so that Daily Briefing does not ask Open-Meteo every minute.
+let lastForecast={place:'',at:0,data:null};
+async function readForecast(signal,maxAge=0){
+ const place=JSON.parse(localStorage.getItem('vi.weather.location')||'null');
+ if(!place)return {place:null};
+ const key=place.lat+','+place.lon;
+ if(lastForecast.place!==key||Date.now()-lastForecast.at>=maxAge){
+  const data=await api('/api/weather?lat='+encodeURIComponent(place.lat)+'&lon='+encodeURIComponent(place.lon),{signal});
+  if(!data.current||!data.daily)throw Error('Weather unavailable');
+  lastForecast={place:key,at:Date.now(),data};
+ }
+ return {...lastForecast.data,place,now:louNow()};
+}
+// What the Briefing button shows; it outlasts a redraw of the Dashboard, as the voice does.
+let briefingReading='idle',briefingRedraw;
+function setBriefingReading(value){briefingReading=value;briefingRedraw?.()}
 function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  const stage=root.querySelector('.daily-stage'),center=root.querySelector('.daily-center'),greeting=root.querySelector('.daily-greeting');
  const bar=root.querySelector('.daily-bar'),form=bar.querySelector('form'),main=root.closest('main');
@@ -64,8 +80,22 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  const gridStart=month=>{const first=month+'-01';return louShift(first,-((new Date(first+'T12:00').getDay()+6)%7))};
  // What each tile reads; Planner and Tasks read what their size shows.
  const loaders={
-  weather:async signal=>{const loc=JSON.parse(localStorage.getItem('vi.weather.location')||'null');if(!loc)return 'Set your location to see the forecast.';const d=await api('/api/weather?lat='+encodeURIComponent(loc.lat)+'&lon='+encodeURIComponent(loc.lon),{signal});const c=d.current,days=d.daily;if(!c||!days)throw Error('Weather unavailable');return loc.name+' · '+Math.round(c.temperature_2m)+' °C · Today '+Math.round(days.temperature_2m_min[0])+'–'+Math.round(days.temperature_2m_max[0])+' °C · Rain '+days.precipitation_probability_max[0]+'%';},
-  clock:()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+' · '+(viBackendOnline===false?'Open WebUI offline':viBackendOnline?'Open WebUI online':'Checking services…'),
+  weather:signal=>readForecast(signal),
+  // Daily Briefing: the next event for the narrow tile, else one line per chosen source.
+  clock:async(signal,r)=>{
+   const chosen=getBriefingSources(),data={chosen:chosen.length};
+   if(r.size==='small'){
+    const now=louNow(),day=now.slice(0,10);
+    const {events}=await planRead({mode:'calendar',day,start:day,end:louShift(day,42)},signal);
+    data.agenda={events,now,today:day};
+   }
+   if(r.size!=='small'||r.window){
+    const shown=r.window||r.size==='large'?chosen:chosen.slice(0,3);
+    data.lines=await briefingLines(shown,window.AbortSignal.any([signal,window.AbortSignal.timeout(10000)]),1800000);
+    if(data.lines.length&&data.lines.every(l=>l.text===null))throw Error();
+   }
+   return data;
+  },
   documents:async signal=>{
    const data=await api('/api/writer',{method:'POST',body:JSON.stringify({op:'catalog'}),signal});
    const docs=data.docs.filter(d=>!d.deleted&&!d.attachment);
@@ -100,9 +130,29 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   writer:signal=>loaders.documents(signal),
   game:()=>loaders.campaigns(),
   loulou:async signal=>louSummary(await loaders.loulou(signal)),
-  weather:signal=>loaders.weather(signal)
+  weather:async(signal,maxAge)=>dashboardModules.find(m=>m.id==='weather').content.sentence(await readForecast(signal,maxAge))
  };
- let rows=[],drag=null,dropAt=null,noticeTimer=0,dead=false,barRoom=0,frame=0,placedFor='';
+ // A source that cannot be read has no text; the others are still shown and read.
+ const briefingLines=(ids,signal,maxAge)=>Promise.all(ids.map(async id=>{
+  const title=briefingSources.find(([k])=>k===id)?.[1];
+  try{return {title,text:await briefingText[id](signal,maxAge)}}catch{return {title,text:null}}
+ }));
+ async function readBriefing(){
+  if(briefingReading!=='idle')return;
+  const date=new Intl.DateTimeFormat('en',{weekday:'long',month:'long',day:'numeric'}).format(new Date());
+  const time=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  setBriefingReading('preparing');
+  const lines=await briefingLines(getBriefingSources(),window.AbortSignal.timeout(10000),0);
+  if(dead||document.hidden||window.viAudio.capturing()){setBriefingReading('idle');return}
+  const summary=lines.map(l=>l.text===null?l.title+' is unavailable.':l.title+'. '+l.text);
+  const task=playAssistantAudio(['Hello Flo. Today is '+date+'. It is '+time+'.',...summary].join(' '),state.model,null,null,null,'briefing');
+  if(window.viAudio.capturing())setBriefingReading('idle');
+  else{briefingReset=()=>setBriefingReading('idle');setBriefingReading('reading')}
+  await task;
+ }
+ // Spoken commands and the session start read it whatever the size of the tile.
+ window.viReadBriefing=readBriefing;
+ let openView=null,rows=[],drag=null,dropAt=null,noticeTimer=0,dead=false,barRoom=0,frame=0,placedFor='';
  // The room left for the tiles and Vi: it never depends on what is placed there.
  function area(){
   const box=getComputedStyle(main),gap=parseFloat(getComputedStyle(root).rowGap)||0;
@@ -151,16 +201,30 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  if(fresh)save();
  function stop(r){clearTimeout(r.timer);r.request?.abort();r.request=null}
  // Only a change is drawn again, and the focus comes back to what it was on.
- function show(r,blocks){
+ function paint(host,blocks,r,home){
   const shown=JSON.stringify(blocks);
-  if(shown===r.shown)return;
-  const key=r.body.contains(document.activeElement)?document.activeElement.dataset.key:null;
-  r.body.replaceChildren(window.viBlocks.render(blocks,{actions:r.m.actions,run:(...asked)=>act(r,...asked)}));
-  r.shown=shown;
+  if(shown===host.shown)return;
+  const key=host.contains(document.activeElement)?document.activeElement.dataset.key:null;
+  host.replaceChildren(window.viBlocks.render(blocks,{actions:r.m.actions,run:(...asked)=>act(r,...asked)}));
+  host.shown=shown;
   if(key===null||key===undefined)return;
-  const keys=[...r.body.querySelectorAll('[data-key]')];
-  (keys.find(n=>n.dataset.key===key)||keys[0]||r.title).focus();
+  const keys=[...host.querySelectorAll('[data-key]')];
+  (keys.find(n=>n.dataset.key===key)||keys[0]||home).focus();
  }
+ const failed=[{type:'text',text:'Data unavailable.'}];
+ function draw(r){
+  if(!r.data){
+   // A voice that is running can always be stopped, even from a tile with nothing to show.
+   if(r.id==='briefing'&&briefingReading!=='idle')paint(r.body,r.m.content.small({reading:briefingReading}),r,r.title);
+   else if(r.card.dataset.state==='error')paint(r.body,failed,r,r.title);
+   return;
+  }
+  const data=r.id==='briefing'?{...r.data,reading:briefingReading}:r.data;
+  paint(r.body,r.m.content[r.size](data),r,r.title);
+  if(r.window)paint(r.window.content,r.m.content.full(data),r,r.window.shut);
+  r.card.dataset.sky=r.m.content.tone?.(data)||'';
+ }
+ briefingRedraw=()=>{const r=rows.find(x=>x.id==='briefing');if(!dead&&r)draw(r)};
  async function refresh(r){
   stop(r);
   if(dead||document.hidden||r.hidden||!root.isConnected)return;
@@ -170,18 +234,20 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    if(!r.m.permissions.includes(r.m.source)||!Object.hasOwn(loaders,r.m.source))throw Error();
    const data=await loaders[r.m.source](job.signal,r);
    if(job.signal.aborted)return;
-   show(r,r.m.content[r.size](data));
+   r.data=data;draw(r);
+   if(r.window)r.window.retry.hidden=true;
    if(r.id==='loulou'){r.quick.hidden=false;r.quick.textContent=data.active?'End walk':'Start walk';r.quick.dataset.running=String(!!data.active)}
    r.card.dataset.state='ready';r.retry.hidden=true;
   }catch{
    if(job.signal.aborted)return;
    if(r.quick)r.quick.hidden=true;
-   show(r,[{type:'text',text:'Data unavailable.'}]);r.card.dataset.state='error';r.retry.hidden=false;
+   r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
+   if(r.window){paint(r.window.content,failed,r,r.window.shut);r.window.retry.hidden=false}
   }
   if(r.interval&&!job.signal.aborted)r.timer=setTimeout(()=>refresh(r),r.interval*1000);
  }
  // A change in Planner or in Tasks shows in both.
- const refreshPlanner=()=>rows.filter(x=>['planner','tasks'].includes(x.m.source)).forEach(refresh);
+ const refreshPlanner=()=>rows.filter(x=>['planner','tasks','clock'].includes(x.m.source)).forEach(refresh);
  const openPlanner=(tab,draft)=>window.viPlanner.open(api,tab,refreshPlanner,undefined,draft);
  // What a button, a box or a filter inside a tile asks for.
  async function act(r,action,value,checked){
@@ -196,11 +262,15 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(action==='complete-task'){
    try{await api('/api/planner',{method:'POST',body:JSON.stringify({op:'complete',id:value,done:checked})})}
    // Drawn again from what is saved, so that the box does not lie.
-   catch(e){toast(e.message);r.shown=null}
+   catch(e){toast(e.message);r.body.shown=null}
    return refreshPlanner();
   }
   if(action==='new-event')return openPlanner('calendar',{kind:'event',day:value});
   if(action==='new-task')return openPlanner('tasks',{kind:'task'});
+  if(action==='read-briefing'){
+   if(briefingReading==='reading')stopAssistantAudio();else await readBriefing();
+   return;
+  }
   return open(r,action);
  }
  function sync(r){
@@ -215,7 +285,8 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   // Only a new order moves the cards: moving one takes the focus from what it holds.
   if([...stage.querySelectorAll('.daily-widget')].some((card,i)=>card!==rows[i].card))for(const x of rows)stage.append(x.card);
   sync(r);place();save();
-  if(patch.size&&['planner','tasks'].includes(r.m.source))refresh(r);
+  // What a tile reads and shows depends on its size.
+  if(patch.size)refresh(r);
   return true;
  }
  function move(r,side,before){
@@ -314,19 +385,67 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  function button(parent,name,fn){
   const b=document.createElement('button');b.type='button';b.textContent=name;b.className='dashboard-link';b.onclick=fn;parent.append(b);return b;
  }
+ // The place is kept in this browser and shared with the server, as the briefing's sources are.
+ function placeForm(host,r){
+  const form=document.createElement('form');form.className='wd-place';form.noValidate=true;
+  let saved=null;try{saved=JSON.parse(localStorage.getItem('vi.weather.location'))}catch{}
+  const inputs={};
+  for(const [key,name] of [['name','Location name'],['lat','Latitude'],['lon','Longitude']]){
+   const label=document.createElement('label'),input=inputs[key]=document.createElement('input');
+   input.type='text';input.name=key;input.value=saved?.[key]??'';input.autocomplete='off';
+   if(key==='name')input.maxLength=80;else input.inputMode='decimal';
+   label.append(document.createTextNode(name),input);form.append(label);
+  }
+  const submit=document.createElement('button');submit.textContent='Save location';
+  const note=document.createElement('p');note.textContent='Your coordinates are sent to Open-Meteo.';
+  const error=document.createElement('p');error.className='wd-error';error.setAttribute('role','alert');
+  form.append(submit,note,error);
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const name=inputs.name.value.trim(),lat=inputs.lat.value.trim(),lon=inputs.lon.value.trim();
+   if(!name){error.textContent='Enter a location name.';inputs.name.focus();return}
+   if(!lat||!lon||!(Math.abs(Number(lat))<=90)||!(Math.abs(Number(lon))<=180)){error.textContent='Invalid coordinates.';return}
+   error.textContent='';
+   localStorage.setItem('vi.weather.location',JSON.stringify({name,lat:Number(lat),lon:Number(lon)}));
+   window.viContext.share(api,'weather_location').catch(x=>toast(x.message));
+   refresh(r);
+  };
+  host.append(form);
+  if(!saved)inputs.name.focus();
+ }
+ // A large window like the Planner's. Escape or Close gives the focus back to what opened it.
+ function openWindow(r){
+  if(openView)return;
+  const from=document.activeElement;
+  const dialog=document.createElement('dialog');dialog.className='widget-dialog';
+  const head=document.createElement('header'),title=document.createElement('h2');
+  title.id='widget-dialog-title';title.textContent=r.m.title;dialog.setAttribute('aria-labelledby',title.id);
+  head.append(title);
+  const shut=button(head,'Close',()=>dialog.close());shut.className='';
+  const content=document.createElement('div');content.textContent='Loading…';
+  dialog.append(head,content);
+  const retry=button(dialog,'Retry',()=>refresh(r));retry.className='';retry.hidden=true;
+  const extra=document.createElement('div');dialog.append(extra);
+  r.window={dialog,content,retry,shut};openView=r;
+  dialog.onclose=()=>{
+   r.window=null;openView=null;dialog.remove();
+   if(!dead)(from?.isConnected&&from!==document.body?from:r.title).focus();
+  };
+  document.body.append(dialog);dialog.showModal();
+  if(r.id==='weather')placeForm(extra,r);
+  if(r.id==='briefing')briefingChoices(extra,()=>{controls();refresh(r)});
+  draw(r);
+  // Daily Briefing reads more for its full view than its tile shows.
+  if(!r.data||r.id==='briefing')refresh(r);
+ }
  // What the title, an empty part of the tile and its own button do: the full view.
  async function open(r,action=r.m.full){
   try{
-   if(action==='configure-weather'){
-    const name=window.prompt('Location name (coordinates are sent to Open-Meteo)');if(!name)return;
-    const lat=window.prompt('Latitude (for example 43.88)');if(lat===null)return;
-    const lon=window.prompt('Longitude (for example 4.85)');if(lon===null)return;
-    if(!lat.trim()||!lon.trim()||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lon))||Math.abs(Number(lat))>90||Math.abs(Number(lon))>180){toast('Invalid coordinates.');return}
-    localStorage.setItem('vi.weather.location',JSON.stringify({name:name.slice(0,80),lat:Number(lat),lon:Number(lon)}));window.viContext.share(api,'weather_location').catch(e=>toast(e.message));await refresh(r);return;
-   }
+   if(action==='open-weather'||action==='open-briefing')return openWindow(r);
    if(action==='open-loulou'){louOpen(()=>refresh(r));return}
    if(action==='open-planner'||action==='open-tasks'){openPlanner(action==='open-tasks'?'tasks':'calendar');return}
    if(!r.m.permissions.includes(action==='/note'?'note':'navigate')||!['/go writer','/go assistant','/go game-master','/note'].includes(action))throw Error();
+   openView?.window?.dialog.close();
    await window.viCore.run(action,'widget');
   }catch{toast('Widget action unavailable.')}
  }
@@ -351,7 +470,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
     s.setAttribute('aria-label',title);for(const [v,t] of values)s.add(new Option(t,v));s.value=String(value);s.onchange=()=>apply(s.value,s);
     l.append(document.createTextNode(title),s);config.append(l);
    }
-   if(r.id==='briefing')briefingChoices(config);
+   if(r.id==='briefing')briefingChoices(config,()=>refresh(r));
    select('Size',dashboardSizes,r.size,(v,s)=>{if(!change(r,{size:v}))s.value=r.size});
    select('Refresh',dashboardIntervals,r.interval,v=>{r.interval=Number(v);save();refresh(r)});
    button(config,'Refresh now',()=>refresh(r));
@@ -384,29 +503,6 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
     try{await louWrite({op:r.quick.dataset.running==='true'?'end':'start',moment:louNow()});await refresh(r)}catch(e){toast(e.message)}finally{r.quick.disabled=false}
    });r.quick.hidden=true;
   }
-  if(r.id==='briefing'){
-   const read=button(actions,'Read briefing',async()=>{
-    if(read.dataset.epoch===String(playbackEpoch)){stopAssistantAudio();return}
-    const date=new Intl.DateTimeFormat('en',{weekday:'long',month:'long',day:'numeric'}).format(new Date());
-    const time=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-    const selected=getBriefingSources();
-    read.disabled=true;read.textContent='Preparing briefing…';
-    const summary=await Promise.all(selected.map(async id=>{
-     const title=briefingSources.find(([k])=>k===id)?.[1];
-     try{return title+'. '+await briefingText[id](window.AbortSignal.timeout(10000))}
-     catch{return title+' is unavailable.'}
-    }));
-    read.disabled=false;read.textContent='Read briefing';
-    if(dead||document.hidden||window.viAudio.capturing())return;
-    const task=playAssistantAudio(['Hello Flo. Today is '+date+'. It is '+time+'.',...summary].join(' '),state.model,null,null,null,'briefing');
-    if(!window.viAudio.capturing()){
-     read.dataset.epoch=String(playbackEpoch);read.textContent='Stop briefing';
-     const reset=()=>{delete read.dataset.epoch;read.textContent='Read briefing'};
-     briefingReset=reset;
-    }
-    await task;
-   });
-  }
   if(r.id==='note')action.id='dashboard-note';
   stage.append(card);
   r.life=window.viCore.register('dashboard.'+r.id,{open:()=>refresh(r),close:()=>stop(r),suspend:()=>stop(r),resume:()=>refresh(r),dispose:()=>stop(r)});
@@ -428,7 +524,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  function outside(e){if(!options.contains(e.target)&&!toggle.contains(e.target))close()}
  function escape(e){if(e.key==='Escape'&&!options.hidden){close();toggle.focus()}}
  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
- return ()=>{dead=true;placeDashboard=null;clearTimeout(noticeTimer);notice.remove();marker.remove();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
+ return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();clearTimeout(noticeTimer);notice.remove();marker.remove();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
 }
 // The server picks one message per run; a redraw of the Dashboard carries its entrance on.
 // It welcomes the opening only: once another tab has been shown, greetingDone stays set.

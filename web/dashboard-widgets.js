@@ -16,7 +16,7 @@
  const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture'];
  // The closed list of actions, each with the permission it needs.
  const actions={
-  'configure-weather':'weather','open-loulou':'loulou',
+  'open-weather':'weather','open-briefing':'clock','read-briefing':'clock','open-loulou':'loulou',
   'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
   'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
   '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
@@ -125,12 +125,73 @@
   }
  };
 
+ // The names and limits of CONDITIONS in backend/vi_context.py, with the colour each gives the tile.
+ const skies=[[0,'Clear','clear'],[3,'Partly cloudy or overcast','cloudy'],[48,'Fog','cloudy'],[57,'Drizzle','rain'],[67,'Rain','rain'],[77,'Snow','snow'],[82,'Rain showers','rain'],[86,'Snow showers','snow'],[99,'Thunderstorm','rain']];
+ const sky=code=>(Number.isFinite(code)&&skies.find(([limit])=>code<=limit))||[0,'—',''];
+ // A value the forecast did not give shows as —, never as a made-up one.
+ const degrees=(v,unit=' °C')=>Number.isFinite(v)?Math.round(v)+unit:'—';
+ const chance=v=>Number.isFinite(v)?v+'%':'—';
+ const weekday=day=>new Intl.DateTimeFormat('en-GB',{weekday:'short'}).format(at(day));
+ const todays=({daily})=>({high:degrees(daily.temperature_2m_max?.[0]),low:degrees(daily.temperature_2m_min?.[0]),rain:chance(daily.precipitation_probability_max?.[0])});
+ const nowValue=d=>({type:'value',value:degrees(d.current.temperature_2m),label:sky(d.current.weather_code)[1]+' · '+d.place.name});
+ const todayStats=d=>{const t=todays(d);return {type:'stats',items:[{value:t.high,label:'High'},{value:t.low,label:'Low'},{value:t.rain,label:'Rain'}]}};
+ const forecast=(label,items)=>items.length?{type:'forecast',label,items}:{type:'text',text:label+': —'};
+ // The hours after the forecast's own time, which is that of the place.
+ function hours(d,count){
+  const h=d.hourly,from=d.current.time||d.now;
+  const next=(h?.time||[]).map((time,i)=>({time,i})).filter(x=>x.time>from).slice(0,count);
+  return forecast('Next '+count+' hours',next.map(({time,i})=>({label:time.slice(11),value:degrees(h.temperature_2m?.[i],'°'),detail:sky(h.weather_code?.[i])[1]})));
+ }
+ function days(d,count,rain){
+  const day=d.daily,length=Math.min(count,day.temperature_2m_max?.length||0);
+  return forecast('Next '+count+' days',Array.from({length},(_,i)=>({
+   label:i===0?'Today':day.time?.[i]?weekday(day.time[i]):'—',
+   value:degrees(day.temperature_2m_max[i],'°')+' / '+degrees(day.temperature_2m_min?.[i],'°'),
+   detail:sky(day.weather_code?.[i])[1]+(rain?' · Rain '+chance(day.precipitation_probability_max?.[i]):'')
+  })));
+ }
+ const noPlace='Set your location to see the forecast.';
+ const setPlace=buttons({label:'Set location',action:'open-weather',primary:true});
+ const weather={
+  small:d=>text(d.place?degrees(d.current.temperature_2m)+' · '+sky(d.current.weather_code)[1]:'Set your location'),
+  medium:d=>d.place?[nowValue(d),todayStats(d)]:[...text(noPlace),setPlace],
+  large(d){
+   if(!d.place)return [...text(noPlace),setPlace];
+   const t=todays(d);
+   return [nowValue(d),...text('High '+t.high+' · Low '+t.low+' · Rain '+t.rain),hours(d,6),days(d,5)];
+  },
+  full:d=>d.place?[nowValue(d),todayStats(d),hours(d,24),days(d,7,true)]:text(noPlace),
+  // What Daily Briefing shows and reads for the weather.
+  sentence(d){
+   if(!d.place)return noPlace;
+   const t=todays(d);
+   return d.place.name+' · '+degrees(d.current.temperature_2m)+' · Today '+t.low.replace(' °C','')+'–'+t.high+' · Rain '+t.rain;
+  },
+  tone:d=>d.place?sky(d.current.weather_code)[2]:''
+ };
+
+ const reading={idle:'Read briefing',preparing:'Preparing briefing…',reading:'Stop briefing'};
+ const readButton=d=>({label:reading[d.reading],action:'read-briefing',primary:true});
+ const openAssistant={label:'Open Assistant',action:'/go assistant'};
+ const briefingRows=lines=>({type:'list',label:'Briefing',items:lines.map(l=>({lead:l.title,title:l.text??'—'}))});
+ function sourced(d,count,extra){
+  if(!d.chosen)return [...text('No sources chosen.'),buttons({label:'Choose sources',action:'open-briefing',primary:true})];
+  return [briefingRows((d.lines||[]).slice(0,count)),buttons(readButton(d),...extra)];
+ }
+ const briefing={
+  // While it reads, the narrow tile gives its one line to the button that stops it.
+  small:d=>d.reading!=='idle'?[buttons(readButton(d))]:d.agenda?planner.small(d.agenda):text('—'),
+  medium:d=>sourced(d,3,[]),
+  large:d=>sourced(d,6,[openAssistant]),
+  full:d=>!d.chosen?text('No sources chosen.'):!d.lines?text('Loading…'):[briefingRows(d.lines),buttons(readButton(d),openAssistant)]
+ };
+
  // In the display order of the default layout.
  for(const definition of [
-  {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:sentence,full:'configure-weather',actions:['configure-weather'],permissions:['weather'],label:'Set location'},
+  {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
   {id:'writer',title:'Writer',description:'Your documents and where you left them.',icon:'writer',color:'violet',defaultSize:'medium',defaultSide:'left',source:'documents',interval:0,content:sentence,full:'/go writer',actions:['/go writer'],permissions:['documents','navigate'],label:'Open Writer'},
   {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:same(data=>text(window.louSummary(data))),full:'open-loulou',actions:['open-loulou'],permissions:['loulou'],label:'Open tracker'},
-  {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:sentence,full:'/go assistant',actions:['/go assistant'],permissions:['clock','navigate'],label:'Open Assistant'},
+  {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:briefing,full:'open-briefing',actions:['open-briefing','read-briefing','/go assistant'],permissions:['clock','navigate']},
   {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
   {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:sentence,full:'/go game-master',actions:['/go game-master'],permissions:['campaigns','navigate'],label:'Open Game Master'},
