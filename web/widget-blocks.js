@@ -156,8 +156,8 @@
    return node;
   }
  };
- // `actions` is what the widget declared; `run` receives the action's name, then its value.
- function render(blocks,{actions=[],run=()=>{}}={}){
+ // Throws unless every block is well formed and asks only for one of `actions`.
+ function check(blocks,actions=[]){
   const known=shapes(v=>actions.includes(v));
   if(!Array.isArray(blocks)||blocks.length>20)refuse('expected a list of blocks');
   for(const block of blocks){
@@ -165,9 +165,13 @@
    const {type,...fields}=block;
    if(!record(known[type])(fields))refuse(type);
   }
+ }
+ // `actions` is what the widget declared; `run` receives the action's name, then its value.
+ function render(blocks,{actions=[],run=()=>{}}={}){
+  check(blocks,actions);
   const host=element('div','dw-blocks');
   for(const block of blocks)host.append(draw[block.type](block,{run}));
   return host;
  }
- window.viBlocks=Object.freeze({render});
+ window.viBlocks=Object.freeze({render,check});
 })();

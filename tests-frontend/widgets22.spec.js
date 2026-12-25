@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {fromMenu,fromGallery} from './dashboard-settings.js';
 test('Widget layout, local failure, pause and restore',async({page})=>{
  let calls=0,fail=true;
  await page.route('**/api/writer',r=>{calls++;return r.fulfill(fail?{status:503,json:{}}:{json:{docs:[]}})});
@@ -9,16 +10,12 @@ test('Widget layout, local failure, pause and restore',async({page})=>{
  fail=false;
  await writer.getByText('Retry').click();
  await expect(writer).toContainText('No documents yet');
- await menu.click();
- await page.getByRole('button',{name:'Move right · Writer'}).click();
+ await fromMenu(page,'Writer','Right side');
  await expect(writer).toHaveAttribute('data-side','right');
- const line=page.locator('[data-widget-config=writer]');
- await line.locator('summary').click();
- await line.getByLabel('Size').selectOption('large');
- await line.getByLabel('Refresh',{exact:true}).selectOption('60');
+ await fromMenu(page,'Writer','Large');
+ await fromMenu(page,'Writer','Every minute');
  await expect(writer).toHaveAttribute('data-size','large');
- await page.getByRole('checkbox',{name:'Writer',exact:true}).uncheck();
- await page.keyboard.press('Escape');
+ await fromGallery(page,'Remove','Writer');
  await expect(writer).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.viCore.snapshot().widgets['dashboard.writer'])).toBe('closed');
  const before=calls;
@@ -28,7 +25,8 @@ test('Widget layout, local failure, pause and restore',async({page})=>{
  await expect(writer).toBeHidden();
  expect(calls).toBe(before);
  await menu.click();
- await page.getByText('Restore defaults').click();
+ await page.getByRole('button',{name:'Restore defaults'}).click();
+ await page.getByRole('button',{name:'Confirm',exact:true}).click();
  await expect(writer.locator('p')).toBeVisible();
  await expect(writer).toHaveAttribute('data-side','left');
  await expect(writer).toHaveAttribute('data-size','medium');

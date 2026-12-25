@@ -190,7 +190,7 @@ Une conversation par étape, dans l'ordre, une seule à la fois : les étapes mo
 - [x] Étape 5 : Blocs, Planner et Tasks
 - [x] Étape 6 : Weather et Daily Briefing
 - [x] Étape 7 : Writer, Game Master, LouLou et Quick Note
-- [ ] Étape 8 : Galerie et place du Builder
+- [x] Étape 8 : Galerie et place du Builder
 - [ ] Étape 9 : Vérification finale
 
 ### Notes pour l'étape suivante
@@ -215,3 +215,6 @@ La lecture passe par `window.viReadBriefing`, sans chercher de bouton. Le Dashbo
 
 Après l'étape 7 : les huit fiches ont leurs blocs, le champ `label` n'existe plus et `.dw-actions` ne porte que `Retry`. Deux ajouts aux blocs : une ligne de liste peut avoir `open` (action) et un texte `clamp` (nombre de lignes). Les champs sont remplis par `keepDrafts` à partir de `tileDrafts`, jamais par le bloc. La vue agrandie de Quick Note garde un bouton `Quick Note window` (`/note`). `readableScene` est passé dans `app.js` (le banc `tests/gm_live.cjs` l'y lit), et `viOpenResult` attend maintenant que la page Game Master soit dessinée.
 Les notes rapides comptent aussi parmi les documents récents de Writer, comme sur sa page : à confirmer avec Flo à l'étape 9. Sur la base de test, `/api/models` répond 428 (coffre verrouillé) : ce n'est pas une erreur du Dashboard.
+
+Après l'étape 8 : `Customize` est une icône qui ouvre la galerie (`fillGallery` dans `web/dashboard.js`), placée entre les deux colonnes, par-dessus Vi ; l'ancien panneau n'existe plus, ses réglages sont dans le menu `…` et dans Settings → Widget library (les tests passent par `tests-frontend/dashboard-settings.js`).
+`register` accepte des blocs en JSON (`content.<taille>`, `full` facultatif), sans lire de données ; les fiches d'origine ont en plus `content.ready` et `content.example` pour les aperçus (une taille dont les données ne sont pas chargées est marquée `Example`).

@@ -123,8 +123,9 @@ function fromOld(definitions,area){
 }
 function load(definitions,area){
  if(localStorage.getItem(KEY)===null)return fromOld(definitions,area);
+ const offered=(d,size)=>Object.hasOwn(SIZES,size)&&(!d.sizes||d.sizes.includes(size));
  return merge(definitions,savedList(KEY),(d,v)=>({
-  id:d.id,size:Object.hasOwn(SIZES,v.size)?v.size:d.defaultSize,side:SIDES.includes(v.side)?v.side:d.defaultSide,
+  id:d.id,size:offered(d,v.size)?v.size:d.defaultSize,side:SIDES.includes(v.side)?v.side:d.defaultSide,
   hidden:v.hidden===true,interval:interval(d,v.interval)
  }));
 }

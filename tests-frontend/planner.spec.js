@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {fromGallery} from './dashboard-settings.js';
 import {Buffer} from 'node:buffer';
 test('Planner calendar, recurrence, tasks, subtasks, archive and local persistence',async({page})=>{
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
@@ -88,7 +89,6 @@ test('Planner import, authenticated routes and compact layout',async({page,reque
  await d.getByRole('button',{name:'Month',exact:true}).click();
  await expect(d.locator('.pl-daycell')).toHaveCount(42);
  await d.getByRole('button',{name:'Close Planner'}).click();
- await page.locator('#dashboard-customize').click();
- await page.getByRole('checkbox',{name:'Planner',exact:true}).uncheck();
+ await fromGallery(page,'Remove','Planner');
  await expect.poll(()=>page.evaluate(()=>window.viCore.snapshot().widgets['dashboard.planner'])).toBe('closed');
 });

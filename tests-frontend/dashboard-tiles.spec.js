@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {fromMenu} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 const SIZE={small:[220,60],medium:[220,204],large:[452,420]};
@@ -15,13 +16,6 @@ async function overlaps(page){
  const list=Object.entries(await boxes(page)),found=[];
  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)if(overlap(list[i][1],list[j][1]))found.push(list[i][0]+' / '+list[j][0]);
  return found;
-}
-async function chooseSize(page,title,size){
- await page.locator('#dashboard-customize').click();
- const line=page.locator('.dw-line').filter({has:page.getByRole('checkbox',{name:title,exact:true})});
- await line.locator('summary').click();
- await line.getByLabel('Size').selectOption({label:size});
- await page.keyboard.press('Escape');
 }
 
 let errors;
@@ -60,7 +54,7 @@ test('The eight widgets are tiles around Vi, at their default sizes',async({page
 test('Vi shrinks when a side needs two columns, then takes its size again',async({page})=>{
  await page.goto('/');
  await expect.poll(()=>width(page)).toBe(810);
- await chooseSize(page,'Weather','Large');
+ await fromMenu(page,'Weather','Large');
  await expect(tile(page,'weather')).toHaveAttribute('data-size','large');
  await expect.poll(()=>dimensions(page,'weather')).toEqual(SIZE.large);
  await expect.poll(()=>width(page)).toBeLessThan(700);
@@ -69,7 +63,7 @@ test('Vi shrinks when a side needs two columns, then takes its size again',async
  await page.reload();
  await expect(tile(page,'weather')).toHaveAttribute('data-size','large');
  await expect.poll(()=>width(page)).toBe(small);
- await chooseSize(page,'Weather','Small');
+ await fromMenu(page,'Weather','Small');
  await expect.poll(()=>dimensions(page,'weather')).toEqual(SIZE.small);
  await expect.poll(()=>width(page)).toBe(810);
 });
@@ -148,7 +142,7 @@ test('Vi changes size smoothly, or at once with reduced motion',async({page})=>{
 test('The greeting keeps its room, so Vi does not change size when it leaves',async({page})=>{
  await page.goto('/');
  await expect(page.locator('.daily-greeting')).toBeVisible();
- await chooseSize(page,'Weather','Large');
+ await fromMenu(page,'Weather','Large');
  await expect.poll(()=>width(page)).toBeLessThan(700);
  await page.waitForTimeout(500);
  const before=(await boxes(page)).vi;

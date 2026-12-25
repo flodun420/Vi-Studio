@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {fromMenu,fromGallery} from './dashboard-settings.js';
 test('LouLou local walk, journal, health and export',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
@@ -54,14 +55,10 @@ test('LouLou local walk, journal, health and export',async({page})=>{
  expect(csv.ok()).toBeTruthy();expect(await csv.text()).toContain('Checkup');
  await dialog.getByRole('button',{name:'Close LouLou Tracker'}).click();
  await expect(widget).toHaveAttribute('data-state','ready');
- await page.locator('#dashboard-customize').click();
- await page.locator('[data-widget-config=loulou] summary').click();
- await page.getByRole('combobox',{name:'Size'}).and(page.locator('[data-widget-config=loulou] select')).selectOption('large');
- await page.keyboard.press('Escape');
+ await fromMenu(page,'LouLou Tracker','Large');
  await expect(widget.locator('.dw-stats')).toContainText('125 g');
  await page.screenshot({path:'artifacts/loulou-dashboard.png'});
- await page.locator('#dashboard-customize').click();
- await page.getByRole('checkbox',{name:'LouLou Tracker',exact:true}).uncheck();
+ await fromGallery(page,'Remove','LouLou Tracker');
  await expect(widget).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.viCore.snapshot().widgets['dashboard.loulou'])).toBe('closed');
  expect(errors).toEqual([]);

@@ -57,6 +57,11 @@ function briefingChoices(host,changed){
  }
  host.append(group);
 }
+// A widget made only of data carries its blocks; the others build them from what was read.
+const written=m=>Array.isArray(m.content[m.defaultSize]);
+const blocksOf=(m,view,data)=>typeof m.content[view]==='function'?m.content[view](data):m.content[view];
+const offeredSizes=m=>dashboardSizes.filter(([v])=>m.sizes.includes(v));
+const widgetIcon=m=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+window.viDashboard.icons[m.icon]+'</svg>';
 // When a campaign was last played, as the Game Master page orders them.
 function playedAt(c){
  return Math.max(0,...[c.lastPlayedAt,c.created,c.scene?.at(-1)?.t,c.hostTurns?.at(-1)?.t,c.journal?.[0]?.t].filter(t=>Number.isFinite(t)&&t>0&&t<8640000000000000));
@@ -128,16 +133,16 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   },
   planner:async(signal,r)=>{
    const now=louNow(),day=now.slice(0,10),month=r.view.month||day.slice(0,7);
-   const start=r.size==='large'?gridStart(month):day,end=louShift(start,42);
+   const grid=r.size==='large',start=grid?gridStart(month):day,end=louShift(start,42);
    const data=await planRead({mode:'calendar',day,start,end},signal);
-   return {events:data.events,now,today:day,start,end,month,day:r.view.day||day};
+   return {events:data.events,now,today:day,start,end,month,day:r.view.day||day,grid};
   },
   tasks:async(signal,r)=>{
    const day=today(),filter=r.view.filter||'all';
    if(r.size==='small')return {summary:await planRead({mode:'tasks_summary',day},signal)};
    const status=r.size==='large'&&(filter==='all'||filter==='done')?filter:'open';
    const data=await planRead({mode:'tasks',day,status,page:'0'},signal);
-   return {items:data.items,more:data.more,summary:data.summary,today:day,filter};
+   return {items:data.items,more:data.more,summary:data.summary,today:day,filter,status};
   },
   // A quick note is one Writer keeps in no folder, as in the global search.
   capture:async(signal,r)=>{
@@ -209,12 +214,17 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   let taken=Math.max(room,greeting.offsetHeight),result=apply(taken);
   if(greeting.offsetHeight>room)result=apply(taken=greeting.offsetHeight);
   dashboardRoom={...space,greeting:taken};
-  stage.style.height=Math.max(space.width<700?0:space.height,result.contentHeight)+'px';
+  const spot=options.hidden?null:addSpot(space,tiles,taken,result);
+  if(spot)Object.assign(addTile.style,{left:spot.x+'px',top:spot.y+'px',width:spot.width+'px',height:spot.height+'px'});
+  stage.style.height=Math.max(space.width<700?0:space.height,result.contentHeight,spot?spot.y+spot.height:0)+'px';
   // Under the tiles of neither side, the recorder covers none of them.
-  const boxes=side=>result.tiles.filter(t=>rows.find(r=>r.id===t.id).side===side);
+  const boxes=side=>[...result.tiles.filter(t=>rows.find(r=>r.id===t.id).side===side),...(spot?.side===side?[spot]:[])];
   const left=Math.max(0,...boxes('left').map(t=>t.x+t.width+12)),right=Math.max(0,...boxes('right').map(t=>space.width-t.x+12));
   const narrow=space.width<700||space.width-left-right<360;
   bar.style.setProperty('--zone-left',(narrow?0:left)+'px');bar.style.setProperty('--zone-right',(narrow?0:right)+'px');
+  // The gallery goes between the sides as long as a reduced Large preview fits there.
+  const between=space.width>=700&&space.width-left-right>=352;
+  Object.assign(options.style,{left:(between?left:0)+'px',right:(between?right:0)+'px',height:space.height+'px'});
   // Only later changes of size are animated, not the first placing.
   center.getBoundingClientRect();center.classList.add('vi-placed');
  }
@@ -272,13 +282,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  function draw(r){
   if(!r.data){
    // A voice that is running can always be stopped, even from a tile with nothing to show.
-   if(r.id==='briefing'&&briefingReading!=='idle')paint(r.body,r.m.content.small({reading:briefingReading}),r,r.title);
+   if(r.id==='briefing'&&briefingReading!=='idle')paint(r.body,blocksOf(r.m,'small',{reading:briefingReading}),r,r.title);
    else if(r.card.dataset.state==='error')paint(r.body,failed,r,r.title);
    return;
   }
   const data=r.id==='briefing'?{...r.data,reading:briefingReading}:r.data;
-  paint(r.body,r.m.content[r.size](data),r,r.title);
-  if(r.window)paint(r.window.content,r.m.content.full(data),r,r.window.shut);
+  paint(r.body,blocksOf(r.m,r.size,data),r,r.title);
+  // A record of data without a full view shows its largest size.
+  if(r.window)paint(r.window.content,blocksOf(r.m,'full',data)||blocksOf(r.m,offeredSizes(r.m).at(-1)[0],data),r,r.window.shut);
   r.card.dataset.sky=r.m.content.tone?.(data)||'';
  }
  briefingRedraw=()=>{const r=rows.find(x=>x.id==='briefing');if(!dead&&r)draw(r)};
@@ -289,7 +300,8 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   r.card.dataset.state='loading';
   try{
    if(!r.m.permissions.includes(r.m.source)||!Object.hasOwn(loaders,r.m.source))throw Error();
-   const data=await loaders[r.m.source](job.signal,r);
+   // Blocks already written need nothing read.
+   const data=written(r.m)?{}:await loaders[r.m.source](job.signal,r);
    if(job.signal.aborted)return;
    r.data=data;draw(r);
    if(r.window)r.window.retry.hidden=true;
@@ -299,7 +311,9 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
    if(r.window){paint(r.window.content,failed,r,r.window.shut);r.window.retry.hidden=false}
   }
-  if(r.interval&&!job.signal.aborted)r.timer=setTimeout(()=>refresh(r),r.interval*1000);
+  if(job.signal.aborted)return;
+  drawChoice(r);
+  if(r.interval)r.timer=setTimeout(()=>refresh(r),r.interval*1000);
  }
  // A change in Planner or in Tasks shows in both.
  const refreshPlanner=()=>rows.filter(x=>['planner','tasks','clock'].includes(x.m.source)).forEach(refresh);
@@ -351,6 +365,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  function sync(r){
   r.card.hidden=r.hidden;r.card.dataset.size=r.size;r.card.dataset.side=r.side;
   r.life.setOpen(!r.hidden);
+  drawChoice(r);
  }
  // The one way a tile is resized, moved or hidden. False when there is no room for it.
  function change(r,patch,before){
@@ -364,12 +379,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(patch.size)refresh(r);
   return true;
  }
- function move(r,side,before){
-  if(before===r)return false;
-  const done=change(r,{side},before);
-  if(done)controls();
-  return done;
- }
+ const move=(r,side,before)=>before!==r&&change(r,{side},before);
  const neighbours=r=>rows.filter(x=>x.side===r.side&&!x.hidden);
  // The message after Hide. It stays while the pointer or the focus is on it.
  const notice=document.createElement('div');notice.className='dw-notice';notice.hidden=true;root.append(notice);
@@ -378,11 +388,11 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   noticeTimer=setTimeout(()=>{if(notice.matches(':hover,:focus-within'))expire();else notice.hidden=true},8000);
  }
  function hide(r){
-  change(r,{hidden:true});controls();
+  change(r,{hidden:true});
   const text=document.createElement('span');text.setAttribute('role','status');notice.replaceChildren(text);
   const undo=button(notice,'Undo',()=>{
    // It goes back where it was, even if the window has shrunk since.
-   notice.hidden=true;r.hidden=false;sync(r);place();save();controls();r.more.focus();
+   notice.hidden=true;r.hidden=false;sync(r);place();save();r.more.focus();
   });
   notice.hidden=false;text.textContent=r.m.title+' hidden.';undo.focus();expire();
  }
@@ -409,14 +419,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   function fill(){
    menu.replaceChildren();
    const size=group('Size');
-   for(const [v,t] of dashboardSizes)item(size,t,()=>{if(change(r,{size:v}))controls()},r.size===v);
+   for(const [v,t] of offeredSizes(r.m))item(size,t,()=>change(r,{size:v}),r.size===v);
    const to=group('Move'),line=neighbours(r),i=line.indexOf(r);
    for(const [side,t] of [['left','Left side'],['right','Right side'],['below','Under Vi']])item(to,t,()=>{if(r.side!==side&&move(r,side,null))more.focus()},r.side===side);
    item(to,'Earlier',()=>{if(move(r,r.side,line[i-1]))more.focus()}).disabled=i<1;
    item(to,'Later',()=>{if(move(r,r.side,line[i+2]||null))more.focus()}).disabled=i===line.length-1;
    const often=group('Refresh');
    item(often,'Refresh now',()=>refresh(r));
-   for(const [v,t] of dashboardIntervals)item(often,t,()=>{r.interval=Number(v);save();controls();refresh(r)},String(r.interval)===v);
+   for(const [v,t] of dashboardIntervals)item(often,t,()=>{r.interval=Number(v);save();refresh(r)},String(r.interval)===v);
    item(menu,'Hide',()=>hide(r));
   }
   menu.addEventListener('beforetoggle',e=>{if(e.newState==='open')fill()});
@@ -508,7 +518,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   };
   document.body.append(dialog);dialog.showModal();
   if(r.id==='weather')placeForm(extra,r);
-  if(r.id==='briefing')briefingChoices(extra,()=>{controls();refresh(r)});
+  if(r.id==='briefing')briefingChoices(extra,()=>refresh(r));
   draw(r);
   if(r.id==='note')content.querySelector('textarea')?.focus();
   // Daily Briefing and Quick Note read more for their full view than their tile shows.
@@ -525,42 +535,110 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    await window.viCore.run(action,'widget');
   }catch{toast('Widget action unavailable.')}
  }
- function controls(){
-  options.replaceChildren();
-  for(const r of rows){
-   const line=document.createElement('div');line.className='dw-line';line.dataset.widgetConfig=r.id;options.append(line);
-   const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!r.hidden;
-   check.onchange=()=>{if(!change(r,{hidden:!check.checked}))check.checked=!r.hidden};
-   label.append(check,document.createTextNode(r.m.title));line.append(label);
-   const group=rows.filter(x=>x.side===r.side),i=group.indexOf(r);
-   function shift(name,fn,disabled){
-    const b=button(line,name,()=>{fn();options.querySelector('[data-focus="'+r.id+'"]')?.focus()});
-    b.disabled=disabled;b.setAttribute('aria-label',name+' · '+r.m.title);return b;
-   }
-   shift(r.side==='left'?'Move right':'Move left',()=>move(r,r.side==='left'?'right':'left')).dataset.focus=r.id;
-   shift('Up',()=>move(r,r.side,group[i-1]),!i);
-   shift('Down',()=>move(r,r.side,group[i+2]),i===group.length-1);
-   const config=document.createElement('details');config.innerHTML='<summary>Settings</summary>';line.append(config);
-   function select(title,values,value,apply){
-    const l=document.createElement('label'),s=document.createElement('select');
-    s.setAttribute('aria-label',title);for(const [v,t] of values)s.add(new Option(t,v));s.value=String(value);s.onchange=()=>apply(s.value,s);
-    l.append(document.createTextNode(title),s);config.append(l);
-   }
-   if(r.id==='briefing')briefingChoices(config,()=>refresh(r));
-   select('Size',dashboardSizes,r.size,(v,s)=>{if(!change(r,{size:v}))s.value=r.size});
-   select('Refresh',dashboardIntervals,r.interval,v=>{r.interval=Number(v);save();refresh(r)});
-   button(config,'Refresh now',()=>refresh(r));
+ // The gallery: every widget with its three previews, to add or remove it.
+ const choices=new Map();
+ const addTile=document.createElement('button');addTile.type='button';addTile.className='dw-add';addTile.textContent='+ Add';
+ addTile.onclick=()=>{
+  const absent=rows.find(r=>r.hidden),first=absent?choices.get(absent.id):choices.values().next().value;
+  first?.toggle.focus();
+ };
+ const make=(parent,tag,name,content)=>{
+  const node=document.createElement(tag);
+  if(name)node.className=name;
+  if(content!==undefined)node.textContent=content;
+  parent.append(node);return node;
+ };
+ // What a preview shows: what the widget already read, else a made-up example. Nothing is asked again.
+ function previewData(r,size){
+  if(written(r.m))return {data:{}};
+  const {ready,example}=r.m.content;
+  if(r.data&&(!ready||ready(r.data,size)))return {data:r.data};
+  return {data:example?example(louNow()):null,example:true};
+ }
+ function drawChoice(r){
+  const choice=choices.get(r.id);
+  if(!choice)return;
+  const name=r.hidden?'Add':'Remove';
+  choice.toggle.textContent=name;choice.toggle.setAttribute('aria-label',name+' '+r.m.title);
+  for(const view of choice.previews){
+   const {data,example}=previewData(r,view.size);
+   const blocks=data?blocksOf(r.m,view.size,{...data,reading:'idle'}):[];
+   const shown=JSON.stringify([blocks,!!example]);
+   if(shown===view.shown)continue;
+   view.shown=shown;
+   view.body.replaceChildren(window.viBlocks.render(blocks,{actions:r.m.actions}));
+   view.tile.dataset.sky=data&&r.m.content.tone?.(data)||'';
+   view.caption.querySelector('.dw-example')?.remove();
+   if(example)make(view.caption,'span','dw-example','Example');
   }
-  button(options,'Restore defaults',()=>{
-   rows.sort((a,b)=>modules.indexOf(a.m)-modules.indexOf(b.m));
-   for(const r of rows){Object.assign(r,{hidden:false,side:r.m.defaultSide,size:r.m.defaultSize,interval:r.m.interval});stage.append(r.card);stop(r);r.life.setOpen(false);sync(r)}
-   place();save();controls();toggle.focus();
-  });
+ }
+ // An added widget takes the side that leaves Vi the most room, its own one first.
+ function addWidget(r){
+  let best=r.side,widest=-1;
+  if(dashboardRoom)for(const side of [r.side,...['left','right','below'].filter(x=>x!==r.side)]){
+   const result=window.viLayout.pack({...dashboardRoom,tiles:changedRows(rows,r,{hidden:false,side}).filter(x=>!x.hidden)});
+   if(result.fits&&result.vi.width>widest){best=side;widest=result.vi.width}
+  }
+  change(r,{hidden:false,side:best});
+ }
+ async function restoreDefaults(){
+  if(!await confirmAction('Restore defaults?','Every widget returns to its default place, size and refresh. Your notes and data are not changed.')||dead)return;
+  rows.sort((a,b)=>modules.indexOf(a.m)-modules.indexOf(b.m));
+  for(const r of rows){Object.assign(r,{hidden:false,side:r.m.defaultSide,size:r.m.defaultSize,interval:r.m.interval});stage.append(r.card);stop(r);r.life.setOpen(false);sync(r)}
+  place();save();
+ }
+ function fillGallery(){
+  options.replaceChildren();choices.clear();
+  const head=make(options,'header');
+  make(head,'h2','','Widgets');
+  button(head,'Restore defaults',restoreDefaults).className='';
+  button(head,'Close',closeGallery).className='';
+  // In the order of the records, which moving a tile does not change.
+  for(const m of modules){
+   const r=rows.find(x=>x.m===m),card=make(options,'div','dw-choice'),about=make(card,'div','dw-about');
+   card.dataset.gallery=r.id;
+   make(about,'h3','',m.title);make(about,'p','',m.description);
+   const toggleButton=button(about,'',()=>{if(r.hidden)addWidget(r);else change(r,{hidden:true})});toggleButton.className='';
+   const host=make(card,'div','dw-previews');
+   const previews=offeredSizes(m).map(([size,label])=>{
+    const figure=make(host,'figure'),caption=make(figure,'figcaption');
+    figure.dataset.preview=size;make(caption,'span','',label);
+    const tile=make(figure,'div','dw-tile dw-preview');
+    // A picture of the tile: nothing in it can be used.
+    tile.inert=true;Object.assign(tile.dataset,{size,color:m.color,kind:m.id});
+    make(tile,'span','dw-icon').innerHTML=widgetIcon(m);
+    make(tile,'div','dw-head').textContent=m.title;
+    return {size,tile,caption,body:make(tile,'div','dw-body')};
+   });
+   choices.set(r.id,{toggle:toggleButton,previews});
+   drawChoice(r);
+  }
+ }
+ function openGallery(){
+  options.hidden=false;toggle.setAttribute('aria-expanded','true');
+  fillGallery();stage.append(addTile);place();
+ }
+ function closeGallery(){
+  options.hidden=true;toggle.setAttribute('aria-expanded','false');
+  options.replaceChildren();choices.clear();addTile.remove();place();toggle.focus();
+ }
+ // Where `+ Add` goes: a free place on a side that moves nothing, else under everything.
+ function addSpot(space,tiles,greeting,result){
+  for(const side of ['left','right']){
+   const next=window.viLayout.pack({...space,greeting,tiles:[...tiles,{id:'+add',size:'small',side}]}),spot=next.tiles.at(-1);
+   // On a narrow screen the tiles are stacked on two columns: it takes the next place.
+   if(space.width<700)return spot;
+   // An empty side gets its column even if Vi, hidden by the gallery, would have to shrink.
+   const empty=tiles.every(t=>t.side!==side);
+   const still=(empty||next.vi.width===result.vi.width)&&result.tiles.every((t,i)=>t.x===next.tiles[i].x&&t.y===next.tiles[i].y);
+   if(next.fits&&still&&spot.y+spot.height<=space.height)return {...spot,side};
+  }
+  return {x:0,y:result.contentHeight+12,width:Math.min(220,space.width),height:60};
  }
  for(const r of rows){
-  const card=r.card=document.createElement('article');card.className='daily-widget';card.dataset.widget=r.id;card.dataset.color=r.m.color;card.setAttribute('aria-label',r.m.title);
-  const icon=document.createElement('span');icon.className='dw-icon';icon.title='Drag to move or use Customize';icon.setAttribute('aria-hidden','true');
-  icon.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+window.viDashboard.icons[r.m.icon]+'</svg>';
+  const card=r.card=document.createElement('article');card.className='daily-widget dw-tile';card.dataset.widget=card.dataset.kind=r.id;card.dataset.color=r.m.color;card.setAttribute('aria-label',r.m.title);
+  const icon=document.createElement('span');icon.className='dw-icon';icon.title='Drag to move or use More actions';icon.setAttribute('aria-hidden','true');
+  icon.innerHTML=widgetIcon(r.m);
   const head=document.createElement('h3'),title=button(head,r.m.title,()=>open(r));
   title.className='dw-title';title.setAttribute('aria-label','Open '+r.m.title);title.title='Open '+r.m.title;r.title=title;
   r.body=document.createElement('div');r.body.className='dw-body';r.body.textContent='Loading…';r.view=tileViews[r.id]||={};
@@ -585,15 +663,16 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const r=drag,at=dropAt||target(e);endDrag();
   move(r,at.side,at.before);
  };
- controls();
+ toggle.onclick=()=>options.hidden?openGallery():closeGallery();
  watch();
+ // A gallery left open stays open when the widgets are read again.
+ if(!options.hidden)openGallery();
  placeDashboard=watch;
  observer.observe(main);observer.observe(form);
- function close(){options.hidden=true;toggle.setAttribute('aria-expanded','false')}
- function outside(e){if(!options.contains(e.target)&&!toggle.contains(e.target))close()}
- function escape(e){if(e.key==='Escape'&&!options.hidden){close();toggle.focus()}}
- document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
- return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();clearTimeout(noticeTimer);notice.remove();marker.remove();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
+ // Escape closes what is on top first: a window or a menu, then the gallery.
+ function escape(e){if(e.key==='Escape'&&!options.hidden&&!document.querySelector('dialog[open],:popover-open'))closeGallery()}
+ document.addEventListener('keydown',escape);
+ return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();clearTimeout(noticeTimer);notice.remove();marker.remove();addTile.remove();options.replaceChildren();choices.clear();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
 }
 // The server picks one message per run; a redraw of the Dashboard carries its entrance on.
 // It welcomes the opening only: once another tab has been shown, greetingDone stays set.
@@ -611,8 +690,8 @@ function showGreeting(){
 function sizeGreeting(percent){document.documentElement.style.setProperty('--greeting-scale',percent/100)}
 function dashboard(){
  const portrait=viFx.portrait.slice(viFx.portrait.indexOf("<svg"),viFx.portrait.indexOf("</svg>")+6).replaceAll("vxGradient","dashboardGradient");
- return `<div class="daily-dashboard"><header class="daily-head"><button class="button secondary" id="dashboard-customize" aria-expanded="false" aria-controls="dashboard-options">Customize</button><div id="dashboard-options" class="dashboard-options" hidden></div></header>
- <div class="daily-stage"><section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div><div class="daily-greeting"><h1></h1></div></section></div>
+ return `<div class="daily-dashboard"><header class="daily-head"><button type="button" class="dw-customize" id="dashboard-customize" aria-label="Customize" title="Customize" aria-expanded="false" aria-controls="dashboard-options"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg></button></header>
+ <div class="daily-stage"><section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div><div class="daily-greeting"><h1></h1></div></section><section id="dashboard-options" class="dashboard-gallery" aria-label="Widget gallery" hidden></section></div>
  <div class="daily-bar"><form id="dashboard-compose" class="dashboard-compose">${composerParts.start}<label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea>${composerParts.actions}</form>${composerParts.panels}</div></div>`
 }
 // Reads the widgets again without touching the message bar, where a draft or a recording may be under way.
@@ -622,13 +701,11 @@ function refreshDashboardWidgets(){
  disposeDashboard=mountDashboardWidgets($('.daily-dashboard'),$('#dashboard-options'),$('#dashboard-customize'));
 }
 function bindDashboard(){
- const form=$('#dashboard-compose'),input=$('#dashboard-message'),options=$('#dashboard-options'),toggle=$('#dashboard-customize');
+ const form=$('#dashboard-compose'),input=$('#dashboard-message');
  tileViews={};
  refreshDashboardWidgets();
  showGreeting();
  bindVoiceRecorder();bindComposerKeys();bindAttachments();$('#vi-talk').onclick=beginTalk;
- toggle.onclick=()=>{options.hidden=!options.hidden;toggle.setAttribute('aria-expanded',String(!options.hidden))};
-
  form.onsubmit=async e=>{
   e.preventDefault();const text=input.value.trim();if(!text)return;
   if(state.sending||state.replaying){toast('Finish the current request first.');return}
@@ -646,7 +723,7 @@ function bindDashboard(){
 
 function bindWidgetLibrary(){
  for(const host of document.querySelectorAll('[data-config-widget]')){
-  const id=host.dataset.configWidget;
+  const id=host.dataset.configWidget,m=dashboardModules.find(x=>x.id===id);
   // Each change starts from what is saved, so that one widget's settings never undo another's.
   // False when the Dashboard has no room for the change.
   const update=patch=>{
@@ -665,7 +742,7 @@ function bindWidgetLibrary(){
   const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!row.hidden;
   check.onchange=()=>{if(!update({hidden:!check.checked}))check.checked=false};l.append(check,document.createTextNode(' Show on Dashboard'));host.append(l);
   if(id==='briefing')briefingChoices(host);
-  field('Size',dashboardSizes,row.size,'size');
+  field('Size',offeredSizes(m),row.size,'size');
   field('Position',[['left','Left'],['right','Right'],['below','Under Vi']],row.side,'side');
   field('Refresh',dashboardIntervals,row.interval,'interval',Number);
  }

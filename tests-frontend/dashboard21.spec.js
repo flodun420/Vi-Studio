@@ -6,13 +6,13 @@ test('Dashboard settings and new Assistant conversation',async({page})=>{
  await expect(page.locator('.daily-greeting h1')).toBeVisible();
  await expect(page.locator('.daily-hologram')).toBeVisible();
  await page.locator('#dashboard-customize').click();
- await page.getByRole('checkbox',{name:'Writer',exact:true}).uncheck();
+ await page.getByRole('button',{name:'Remove Writer',exact:true}).click();
  await expect(page.locator('[data-widget=writer]')).toBeHidden();
  await page.reload();
  await page.locator('#dashboard-customize').click();
- await expect(page.getByRole('checkbox',{name:'Writer',exact:true})).not.toBeChecked();
- await page.getByRole('checkbox',{name:'Writer',exact:true}).check();
+ await page.getByRole('button',{name:'Add Writer',exact:true}).click();
  await expect(page.locator('[data-widget=writer]')).toBeVisible();
+ await page.keyboard.press('Escape');
  // Quick Note is Small by default: its title opens the full view, which leads to the note window.
  await page.getByRole('button',{name:'Open Quick Note'}).click();
  await page.getByRole('dialog',{name:'Quick Note'}).getByRole('button',{name:'Quick Note window'}).click();

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {fromMenu} from './dashboard-settings.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -136,11 +137,7 @@ test('Local MP3 library, playback, queue, voice ducking and persistent dock',asy
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'))});
   await page.locator('.nav-item[data-route=dashboard]').click();
   // Daily Briefing is Small by default: its buttons show from Medium up.
-  await page.locator('#dashboard-customize').click();
-  const briefing=page.locator('[data-widget-config=briefing]');
-  await briefing.getByText('Settings',{exact:true}).click();
-  await briefing.getByLabel('Size').selectOption('medium');
-  await page.keyboard.press('Escape');
+  await fromMenu(page,'Daily Briefing','Medium');
   await page.getByRole('button',{name:'Read briefing'}).click();
   await mix(false,.09);
   await page.screenshot({path:'artifacts/music-dashboard.png'});

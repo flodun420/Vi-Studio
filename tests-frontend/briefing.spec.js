@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {inLibrary} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Daily Briefing tile and its full view, on a fixed day: Friday 25 December 2026, 10:00.
@@ -117,11 +118,9 @@ test('The full view chooses the sources, and the tile follows',async({page})=>{
  await page.keyboard.press('Escape');
  await expect(view(page)).toHaveCount(0);
  await expect(title).toBeFocused();
- // Customize shows the same choices, so that a later tick there does not undo this one.
- await page.locator('#dashboard-customize').click();
- const line=page.locator('[data-widget-config=briefing]');
- await line.locator('summary').click();
- await expect(line.getByLabel('Agenda')).not.toBeChecked();
+ // Settings shows the same choices, so that a later tick there does not undo this one.
+ const host=await inLibrary(page,'briefing');
+ await expect(host.getByLabel('Agenda')).not.toBeChecked();
 });
 
 test('With no source chosen, the tile offers to choose one',async({page})=>{
@@ -180,18 +179,14 @@ test('Daily Briefing source choices persist and can all be disabled',async({page
  // Choices are stored by the server, so a previous run must not leak into this one.
  const reset=()=>page.evaluate(()=>{localStorage.removeItem('vi.preferences.unsaved');return fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dashboard_preferences:{briefing_sources:['planner','tasks','writer','game']}})})});
  await reset();await page.reload();
- await page.getByRole('button',{name:'Customize'}).click();
- const line=page.locator('[data-widget-config=briefing]');
- await line.getByText('Settings',{exact:true}).click();
- const choices=line.getByRole('group',{name:'Briefing sources'});
+ const choices=(await inLibrary(page,'briefing')).getByRole('group',{name:'Briefing sources'});
  await expect(choices.getByLabel('Agenda')).toBeChecked();
  for(const box of await choices.getByRole('checkbox').all())await box.uncheck();
  await choices.getByLabel('Weather').check();
  await page.reload();
- await page.getByRole('button',{name:'Customize'}).click();
- await page.locator('[data-widget-config=briefing]').getByText('Settings',{exact:true}).click();
- await expect(page.locator('[data-widget-config=briefing]').getByLabel('Weather')).toBeChecked();
- await expect(page.locator('[data-widget-config=briefing]').getByLabel('Agenda')).not.toBeChecked();
+ const kept=await inLibrary(page,'briefing');
+ await expect(kept.getByLabel('Weather')).toBeChecked();
+ await expect(kept.getByLabel('Agenda')).not.toBeChecked();
  // Another browser starts with the same choices.
  await expect.poll(()=>page.evaluate(async()=>(await (await fetch('/api/settings')).json()).dashboard_preferences.briefing_sources)).toEqual(['weather']);
  await page.evaluate(()=>localStorage.clear());await page.reload();

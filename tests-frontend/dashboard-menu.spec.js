@@ -144,14 +144,6 @@ test('A change that would leave Vi no room is refused and changes nothing',async
  await expect(tile(page,'planner')).toHaveAttribute('data-size','medium');
  await expect(more(page,'Planner')).toBeFocused();
  expect(await stored(page)).toEqual(before);
- // The Customize panel refuses it too and shows the size that stays.
- await page.locator('#dashboard-customize').click();
- const line=page.locator('.dw-line[data-widget-config=planner]');
- await line.locator('summary').click();
- await line.getByLabel('Size').selectOption({label:'Large'});
- await expect(line.getByLabel('Size')).toHaveValue('medium');
- expect(await stored(page)).toEqual(before);
- await page.keyboard.press('Escape');
  // So does Settings → Widget library.
  await page.locator('#vi-settings').click();
  await page.locator('summary',{hasText:/^Widget library$/}).click();

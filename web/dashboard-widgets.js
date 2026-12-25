@@ -29,6 +29,19 @@
  const list=[];
  const words=(value,most)=>typeof value==='string'&&value.trim()!==''&&value.length<=most;
  const some=(value,from)=>Array.isArray(value)&&new Set(value).size===value.length&&value.every(v=>from(v));
+ // Content is made of functions of what was read, or of the blocks themselves: a record of data only.
+ const written=content=>Object.values(content).some(Array.isArray);
+ function contentFault(d){
+  const missing='Content is missing for a size.';
+  if(!d.content||typeof d.content!=='object')return missing;
+  if(!written(d.content))return d.sizes.some(size=>typeof d.content[size]!=='function')?missing:'';
+  if(d.sizes.some(size=>!Array.isArray(d.content[size])))return missing;
+  for(const [view,blocks] of Object.entries(d.content)){
+   if(view!=='full'&&!sizes.includes(view))return 'Unknown content.';
+   try{window.viBlocks.check(blocks,d.actions)}catch(e){return e.message}
+  }
+  return '';
+ }
  // Why a record is refused, or ''.
  function fault(d){
   if(!d||typeof d!=='object'||Array.isArray(d))return 'Not a widget record.';
@@ -43,14 +56,15 @@
   if(!Number.isInteger(d.interval)||d.interval<0||d.interval>86400)return 'Invalid refresh interval.';
   if(!some(d.actions,v=>Object.hasOwn(actions,v)&&d.permissions.includes(actions[v])))return 'Unknown or forbidden action.';
   if(!d.actions.includes(d.full))return 'The full view must be one of the actions.';
-  if(!d.content||d.sizes.some(size=>typeof d.content[size]!=='function'))return 'Content is missing for a size.';
-  return '';
+  return contentFault(d);
  }
  // A refused record changes nothing for the others.
  function register(definition){
   const error=fault(definition);
   if(error)return {ok:false,error};
-  list.push(Object.freeze({...definition}));return {ok:true};
+  // Blocks are copied, so that they cannot be changed once checked.
+  const content=written(definition.content)?JSON.parse(JSON.stringify(definition.content)):definition.content;
+  list.push(Object.freeze({...definition,content}));return {ok:true};
  }
 
  const at=day=>new Date(day+'T12:00');
@@ -68,7 +82,17 @@
   return day<today||e.all_day?name:name+' '+e.occurrence_start.slice(11);
  }
  const newEvent=day=>({label:'+ Event',action:'new-event',value:day,primary:true});
+ // The Monday the month's grid starts on.
+ const gridStart=month=>shift(month+'-01',-((at(month+'-01').getDay()+6)%7));
+ const event=(title,day,from,to)=>({title,occurrence_start:day+'T'+from,occurrence_end:to?day+'T'+to:shift(day,1)+'T00:00',all_day:!to});
  const planner={
+  // A browsed month has no next events, and only the Large tile reads the days before today.
+  ready:(data,size)=>size==='large'?data.grid:data.month===data.today.slice(0,7),
+  example(now){
+   const today=now.slice(0,10),month=today.slice(0,7),start=gridStart(month);
+   const events=[event('Team day',today,'00:00'),event('Dentist',shift(today,1),'14:00','15:00'),event('Lunch with Sam',shift(today,3),'12:30','13:30')];
+   return {events,now,today,start,end:shift(start,42),month,day:today,grid:true};
+  },
   small(data){
    const next=upcoming(data)[0];
    // The tile is narrow: for an event of today, its time says enough.
@@ -108,6 +132,18 @@
  const newTask={label:'+ Task',action:'new-task',primary:true};
  const openTasks={label:'Open tasks',action:'open-tasks'};
  const tasks={
+  ready(data,size){
+   if(size==='small')return !!data.summary;
+   if(!data.items)return false;
+   if(size==='medium')return !data.items.slice(0,3).some(t=>t.done);
+   // `All` also lists the completed tasks, unless the open ones already fill the tile.
+   return data.filter!=='all'||data.status==='all'||data.items.length>=5;
+  },
+  example(now){
+   const today=now.slice(0,10);
+   const items=['Water the plants','Reply to Sam','Book the train','Renew the library card'].map((title,i)=>({id:'example'+i,title,due:shift(today,i*2),done:false}));
+   return {summary:{open:4,due:1},items,more:false,today,filter:'all',status:'all'};
+  },
   small:data=>text(data.summary.open?data.summary.open+' open · '+data.summary.due+' due':'No open tasks'),
   medium(data){
    const next=data.items.slice(0,3);
@@ -152,7 +188,14 @@
  }
  const noPlace='Set your location to see the forecast.';
  const setPlace=buttons({label:'Set location',action:'open-weather',primary:true});
+ const later=(now,count)=>{const d=new Date(now);d.setHours(d.getHours()+count,0);return iso(d)+'T'+String(d.getHours()).padStart(2,'0')+':00'};
  const weather={
+  example(now){
+   const next=Array.from({length:7},(_,i)=>shift(now.slice(0,10),i)),ahead=Array.from({length:24},(_,i)=>later(now,i+1));
+   return {place:{name:'Example town'},now,current:{time:now,temperature_2m:12,weather_code:1},
+    daily:{time:next,temperature_2m_max:[14,13,11,12,15,16,14],temperature_2m_min:[7,6,5,5,8,9,7],precipitation_probability_max:[10,40,70,20,0,0,30],weather_code:[1,3,61,3,0,0,51]},
+    hourly:{time:ahead,temperature_2m:ahead.map((_,i)=>12-i%6),weather_code:ahead.map(()=>1),precipitation_probability:ahead.map(()=>10)}};
+  },
   small:d=>text(d.place?degrees(d.current.temperature_2m)+' · '+sky(d.current.weather_code)[1]:'Set your location'),
   medium:d=>d.place?[nowValue(d),todayStats(d)]:[...text(noPlace),setPlace],
   large(d){
@@ -179,6 +222,12 @@
   return [briefingRows((d.lines||[]).slice(0,count)),buttons(readButton(d),...extra)];
  }
  const briefing={
+  // The narrow tile reads the next event, the others one line per source.
+  ready:(data,size)=>size==='small'?!!data.agenda:!data.chosen||(!!data.lines&&data.lines.length>=Math.min(data.chosen,size==='large'?6:3)),
+  example(now){
+   const lines=[['Agenda','1 today · 14:00 Dentist'],['Tasks','4 open · 1 due'],['Writer','3 saved documents'],['Game Master','1 saved campaign']].map(([title,text])=>({title,text}));
+   return {chosen:lines.length,lines,agenda:planner.example(now),reading:'idle'};
+  },
   // While it reads, the narrow tile gives its one line to the button that stops it.
   small:d=>d.reading!=='idle'?[buttons(readButton(d))]:d.agenda?planner.small(d.agenda):text('—'),
   medium:d=>sourced(d,3,[]),
@@ -196,6 +245,7 @@
   return [...text(doc.words.toLocaleString('en-GB')+' of '+counted(doc.goal,'word')),{type:'progress',value:doc.words,max:doc.goal,label:'Word goal'}];
  }
  const writer={
+  example:()=>({docs:[{id:'example0',title:'The lighthouse, chapter 2',words:1240,goal:2000},{id:'example1',title:'Letter to Sam',words:310,goal:0},{id:'example2',title:'Recipe notes',words:95,goal:0}]}),
   small:d=>text(d.docs.length?d.docs[0].title+' · '+counted(d.docs[0].words,'word'):'No documents yet'),
   medium(d){
    const last=d.docs[0];
@@ -213,6 +263,8 @@
  const turn=c=>'Turn '+c.turns;
  const scene=(c,lines)=>c.scene?[{type:'text',text:c.scene,clamp:lines}]:[];
  const game={
+  example:()=>({campaigns:[{id:'example0',name:'The Sunken Keep',character:'Wren',hp:14,hpMax:20,location:'Flooded hall',turns:12,scene:'The water is still. Somewhere below, a bell rings once.'},
+   {id:'example1',name:'Desert Road',character:'Ilo',hp:9,hpMax:9,location:'Caravan camp',turns:3,scene:''}]}),
   small:d=>text(d.campaigns.length?d.campaigns[0].name+' · '+turn(d.campaigns[0]):'No campaigns yet'),
   medium(d){
    const c=d.campaigns[0];
@@ -244,6 +296,11 @@
   return {type:'bars',label:'Walk minutes this week',items:days.map(day=>({label:weekday(day),value:Math.round(d.entries.filter(e=>e.kind==='walk'&&!e.started&&e.moment.startsWith(day)).reduce((sum,e)=>sum+e.value,0)/60)}))};
  }
  const loulou={
+  example(now){
+   const today=now.slice(0,10);
+   const entries=[20,35,25,40,30,45,25].map((walked,i)=>({kind:'walk',moment:shift(today,i-6)+'T08:00',value:walked*60,started:null}));
+   return {walks:2,totals:{walk:2700,meal:180},entries,reminders:[{moment:shift(today,12)+'T10:00',note:'Vaccine booster'}],active:null,now,today};
+  },
   small:d=>text((d.active?'Walking · ':'')+walks(d)),
   medium:d=>[{type:'value',value:minutes(d.totals.walk),label:d.active?'Walk in progress':'Walked today'},{type:'text',text:vet(d),clamp:2},buttons(walkButton(d))],
   large:d=>[
@@ -261,6 +318,8 @@
   return [{type:'list',label:'Latest notes',items:data.notes.slice(0,count).map(n=>({title:n.title,open:'open-note',value:n.id}))}];
  }
  const note={
+  ready:(data,size)=>size!=='large'||!!data.notes,
+  example:()=>({notes:['Gift ideas','A name for the boat','Call the garage'].map((title,i)=>({id:'example'+i,title}))}),
   small:()=>text('Capture an idea'),
   medium:()=>[draft,buttons(save)],
   large:d=>[draft,buttons(save),...notes(d,3)],

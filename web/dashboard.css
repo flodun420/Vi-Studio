@@ -3,9 +3,7 @@
 .daily-dashboard{display:flex;flex-direction:column;gap:10px;max-width:1450px;margin:auto}
 #app #main-content:has(.daily-dashboard){padding-block:12px;scrollbar-gutter:stable;background:radial-gradient(ellipse at 94% 38%,#6b4bd23d,transparent 52%),#090b18}
 .daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;height:34px;z-index:3;pointer-events:none}
-.daily-head button,.daily-head .dashboard-options{pointer-events:auto}
-.dashboard-options{position:absolute;right:0;top:40px;z-index:10;background:#161831;border:1px solid #3a3866;border-radius:12px;padding:12px;box-shadow:0 12px 30px #0008}
-.dashboard-options:not([hidden]){display:grid;gap:8px}.dashboard-options label{display:flex;align-items:center;gap:8px}
+.daily-head button{pointer-events:auto}
 .dashboard-link{padding:0;border:0;background:none;color:#b7aaff;font-size:12px}.dashboard-link:hover{text-decoration:underline}
 .daily-stage{position:relative}
 .dw-moving .daily-stage{outline:1px dashed var(--dw-violet);border-radius:24px}
@@ -25,38 +23,39 @@
 @media(prefers-reduced-motion:reduce){.daily-greeting h1:not(:empty){animation:none}}
 
 /* Tiles: Small is a bar, Medium and Large are cards. */
-.daily-widget{position:absolute;box-sizing:border-box;overflow:hidden;display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:16px;border:1px solid var(--dw-line);border-radius:24px;background:var(--dw-tile);color:var(--dw-text);font-size:15px;cursor:pointer}
+.daily-widget{position:absolute;cursor:pointer}
+.dw-tile{box-sizing:border-box;overflow:hidden;display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:16px;border:1px solid var(--dw-line);border-radius:24px;background:var(--dw-tile);color:var(--dw-text);font-size:15px}
 .daily-widget[hidden]{display:none}
 .daily-widget:hover,.daily-widget:focus-within{border-color:var(--dw-violet)}
-.daily-widget button:focus-visible,.widget-dialog :focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
-.daily-widget .dw-icon{grid-area:1/1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ffffff14;color:var(--dw-violet);cursor:grab}
-.daily-widget h3{grid-area:1/2;align-self:center;min-width:0;margin:0;font-size:13px}
-.daily-widget .dw-title{display:block;max-width:100%;padding:0;border:0;background:none;color:var(--dw-text);font-weight:600;text-align:left;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.daily-widget .dw-body{grid-area:2/1/auto/-1;min-width:0;min-height:0;overflow:hidden;color:var(--dw-soft);line-height:1.4;overflow-wrap:anywhere}
-.daily-widget .dw-actions{grid-area:3/1/auto/-1;display:flex;flex-wrap:wrap;gap:8px}
-.daily-widget .dw-actions:not(:has(button:not([hidden]))){display:none}
-.daily-widget:not([data-size=small]):not(:has(.dw-actions button:not([hidden]))) .dw-body{grid-row:2/span 2}
-.daily-widget :is(.dw-actions,.dw-buttons) button,.widget-dialog button{min-height:30px;padding:4px 12px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px;text-decoration:none}
-.daily-widget :is(.dw-actions,.dw-buttons) button:hover,.widget-dialog button:hover{filter:brightness(1.2)}
-.daily-widget[data-size=large]{font-size:17px;padding:22px}
-.daily-widget[data-size=small]{grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;gap:1px 10px;padding:8px 14px;border-radius:20px;font-size:12px}
-.daily-widget[data-size=small] .dw-icon{grid-area:1/1/span 2;align-self:center}
-.daily-widget[data-size=small] .dw-body{grid-area:2/2;white-space:nowrap}
-.daily-widget[data-size=small] .dw-body p{overflow:hidden;text-overflow:ellipsis}
-.daily-widget[data-size=small] .dw-actions{grid-area:1/3/span 2;align-self:center}
-.daily-widget[data-size=small] .dw-actions button:not([data-retry]){display:none}
-.daily-widget[data-size=small] .dw-buttons button{min-height:22px;padding:1px 12px}
-.daily-widget[data-state=error] .dw-body{color:var(--dw-warn)}
-.daily-widget[data-widget=weather],.daily-widget[data-widget=game]{--dw-soft:#e3eafb;--dw-action:#0000004d;--dw-violet:#fff}
-.daily-widget[data-widget=weather]{background:linear-gradient(155deg,#1f4a86,#2b609c)}
-.daily-widget[data-widget=weather][data-sky=cloudy]{background:linear-gradient(155deg,#343f58,#4b5872)}
-.daily-widget[data-widget=weather][data-sky=rain]{background:linear-gradient(155deg,#1d3147,#31485f)}
-.daily-widget[data-widget=weather][data-sky=snow]{background:linear-gradient(155deg,#35506e,#47617f)}
-.daily-widget[data-widget=game]{background:linear-gradient(155deg,#3a2262,#64305f)}
-.daily-widget[data-color=orange] .dw-icon{color:#ffb86b}
-.daily-widget[data-color=green] .dw-icon{color:#7fe0a8}
-.daily-widget[data-color=blue] .dw-icon{color:#8fc0ff}
-.daily-widget[data-color=pink] .dw-icon{color:#ff9fcf}
+.dw-tile button:focus-visible,.widget-dialog :focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
+.dw-tile .dw-icon{grid-area:1/1;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ffffff14;color:var(--dw-violet);cursor:grab}
+.dw-tile :is(h3,.dw-head){grid-area:1/2;align-self:center;min-width:0;margin:0;font-size:13px}
+.dw-tile .dw-title{display:block;max-width:100%;padding:0;border:0;background:none;color:var(--dw-text);font-weight:600;text-align:left;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dw-tile .dw-body{grid-area:2/1/auto/-1;min-width:0;min-height:0;overflow:hidden;color:var(--dw-soft);line-height:1.4;overflow-wrap:anywhere}
+.dw-tile .dw-actions{grid-area:3/1/auto/-1;display:flex;flex-wrap:wrap;gap:8px}
+.dw-tile .dw-actions:not(:has(button:not([hidden]))){display:none}
+.dw-tile:not([data-size=small]):not(:has(.dw-actions button:not([hidden]))) .dw-body{grid-row:2/span 2}
+.dw-tile :is(.dw-actions,.dw-buttons) button,.widget-dialog button{min-height:30px;padding:4px 12px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px;text-decoration:none}
+.dw-tile :is(.dw-actions,.dw-buttons) button:hover,.widget-dialog button:hover{filter:brightness(1.2)}
+.dw-tile[data-size=large]{font-size:17px;padding:22px}
+.dw-tile[data-size=small]{grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;gap:1px 10px;padding:8px 14px;border-radius:20px;font-size:12px}
+.dw-tile[data-size=small] .dw-icon{grid-area:1/1/span 2;align-self:center}
+.dw-tile[data-size=small] .dw-body{grid-area:2/2;white-space:nowrap}
+.dw-tile[data-size=small] .dw-body p{overflow:hidden;text-overflow:ellipsis}
+.dw-tile[data-size=small] .dw-actions{grid-area:1/3/span 2;align-self:center}
+.dw-tile[data-size=small] .dw-actions button:not([data-retry]){display:none}
+.dw-tile[data-size=small] .dw-buttons button{min-height:22px;padding:1px 12px}
+.dw-tile[data-state=error] .dw-body{color:var(--dw-warn)}
+.dw-tile[data-kind=weather],.dw-tile[data-kind=game]{--dw-soft:#e3eafb;--dw-action:#0000004d;--dw-violet:#fff}
+.dw-tile[data-kind=weather]{background:linear-gradient(155deg,#1f4a86,#2b609c)}
+.dw-tile[data-kind=weather][data-sky=cloudy]{background:linear-gradient(155deg,#343f58,#4b5872)}
+.dw-tile[data-kind=weather][data-sky=rain]{background:linear-gradient(155deg,#1d3147,#31485f)}
+.dw-tile[data-kind=weather][data-sky=snow]{background:linear-gradient(155deg,#35506e,#47617f)}
+.dw-tile[data-kind=game]{background:linear-gradient(155deg,#3a2262,#64305f)}
+.dw-tile[data-color=orange] .dw-icon{color:#ffb86b}
+.dw-tile[data-color=green] .dw-icon{color:#7fe0a8}
+.dw-tile[data-color=blue] .dw-icon{color:#8fc0ff}
+.dw-tile[data-color=pink] .dw-icon{color:#ff9fcf}
 
 /* The blocks of widget-blocks.js, inside a tile. */
 .dw-blocks{display:flex;flex-direction:column;gap:6px;min-width:0;height:100%}
@@ -68,7 +67,7 @@
 .dw-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--dw-text)}
 .dw-lead,.dw-detail{flex:none;font-size:11px}
 .dw-done .dw-name{text-decoration:line-through;color:var(--dw-soft)}
-.daily-widget[data-size=large] .dw-rows{gap:6px;font-size:14px}
+.dw-tile[data-size=large] .dw-rows{gap:6px;font-size:14px}
 .dw-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
 .dw-tabs{display:flex;flex-wrap:wrap;gap:4px}
 .dw-tabs button{padding:3px 12px;border:1px solid var(--dw-line);border-radius:999px;background:none;color:var(--dw-soft);font-size:12px}
@@ -103,10 +102,10 @@
 .dw-forecast li{flex:1;min-width:0}
 .dw-forecast strong{color:var(--dw-text);font-weight:600}
 .dw-forecast small{font-size:11px;line-height:1.25}
-.daily-widget[data-widget=weather][data-size=large] .dw-blocks{gap:10px}
-.daily-widget[data-widget=weather][data-size=medium] .dw-value span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.daily-widget[data-widget=briefing] .dw-lead,.widget-dialog[aria-labelledby] .dw-lead{color:var(--dw-violet)}
-.daily-widget[data-widget=briefing][data-size=large] .dw-rows li,.widget-dialog .dw-rows li{align-items:baseline;white-space:normal}
+.dw-tile[data-kind=weather][data-size=large] .dw-blocks{gap:10px}
+.dw-tile[data-kind=weather][data-size=medium] .dw-value span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dw-tile[data-kind=briefing] .dw-lead,.widget-dialog[aria-labelledby] .dw-lead{color:var(--dw-violet)}
+.dw-tile[data-kind=briefing][data-size=large] .dw-rows li,.widget-dialog .dw-rows li{align-items:baseline;white-space:normal}
 
 /* The full view of Weather and Daily Briefing. */
 .widget-dialog{box-sizing:border-box;width:min(1140px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:20px 24px;border:1px solid #3a3866;border-radius:24px;background:#12132a;color:var(--dw-soft);font-size:15px;box-shadow:0 12px 50px #0008}
@@ -131,18 +130,18 @@
 .dw-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 /* A line is shown whole or not at all, never squeezed. */
 .dw-blocks>:is(.dw-text,.dw-value,.dw-stats){flex:none}
-.daily-widget:is([data-widget=game],[data-widget=loulou])[data-size=medium] .dw-blocks{gap:4px;font-size:13px}
-.daily-widget:is([data-widget=game],[data-widget=loulou])[data-size=medium] p{line-height:1.35}
+.dw-tile:is([data-kind=game],[data-kind=loulou])[data-size=medium] .dw-blocks{gap:4px;font-size:13px}
+.dw-tile:is([data-kind=game],[data-kind=loulou])[data-size=medium] p{line-height:1.35}
 .dw-rows .dw-open{padding:0;border:0;border-radius:0;background:none;color:var(--dw-text);font:inherit;text-align:left;cursor:pointer}
 .dw-open:hover{text-decoration:underline}
-.daily-widget[data-widget=game] .dw-rows .dw-name{color:var(--dw-text)}
-.daily-widget:is([data-widget=writer],[data-widget=game]) .dw-blocks>.dw-text:first-child{color:var(--dw-text);font-size:15px;font-weight:600}
-.daily-widget[data-widget=writer] .dw-blocks>ul{margin-top:2px}
-.daily-widget[data-widget=loulou][data-size=medium] .dw-value strong{font-size:30px}
-.daily-widget[data-widget=loulou][data-size=medium] .dw-value span{display:block}
-.daily-widget[data-widget=note] .dw-field{font-size:0;line-height:0}
-.daily-widget .dw-field textarea{height:80px;font-size:13px;line-height:1.35}
-.daily-widget[data-size=large] .dw-field textarea{height:110px;font-size:14px}
+.dw-tile[data-kind=game] .dw-rows .dw-name{color:var(--dw-text)}
+.dw-tile:is([data-kind=writer],[data-kind=game]) .dw-blocks>.dw-text:first-child{color:var(--dw-text);font-size:15px;font-weight:600}
+.dw-tile[data-kind=writer] .dw-blocks>ul{margin-top:2px}
+.dw-tile[data-kind=loulou][data-size=medium] .dw-value strong{font-size:30px}
+.dw-tile[data-kind=loulou][data-size=medium] .dw-value span{display:block}
+.dw-tile[data-kind=note] .dw-field{font-size:0;line-height:0}
+.dw-tile .dw-field textarea{height:80px;font-size:13px;line-height:1.35}
+.dw-tile[data-size=large] .dw-field textarea{height:110px;font-size:14px}
 .widget-dialog .dw-field textarea{height:140px;font-size:15px}
 
 /* The `…` button of a tile, out of sight until the pointer or the focus is on the tile. */
@@ -152,7 +151,7 @@
 @media(hover:none){.daily-widget .dw-more{opacity:1}}
 .daily-widget[data-size=small]{padding-right:44px}
 .daily-widget[data-size=small] h3{padding-right:0}
-.daily-widget[data-size=small] .dw-more{top:50%;transform:translateY(-50%)}
+.dw-tile[data-size=small] .dw-more{top:50%;transform:translateY(-50%)}
 .dw-menu{position:fixed;inset:auto;box-sizing:border-box;margin:0;width:200px;max-height:calc(100dvh - 12px);overflow:auto;padding:6px;border:1px solid #3a3866;border-radius:14px;background:#161831;color:#f2f1fb;box-shadow:0 12px 30px #0008}
 .dw-menu p{margin:6px 8px 2px;color:#c3c2de;font-size:11px}
 .dw-menu .dw-item{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border:0;border-radius:8px;background:none;color:inherit;font-size:13px;text-align:left;text-decoration:none}
@@ -183,13 +182,26 @@
 /* It lies over the foot of the stage, between the two sides, so that nothing moves while recording. */
 .daily-bar>#voice-panel{position:absolute;z-index:4;bottom:12px;left:var(--zone-left,0);right:var(--zone-right,0);box-sizing:border-box;max-height:60dvh;margin:0}
 
-/* The Customize panel. */
-#dashboard-options{width:min(360px,88vw);max-height:65dvh;overflow:auto;gap:12px}
-.dw-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #293b4b;padding-bottom:8px}
-.dw-line>label{flex:1;font-size:13px}
-.dw-line details{width:100%;font-size:12px;color:#a6bacf}
-.dw-line summary{cursor:pointer}
-.dw-line select{min-width:0;flex:1;padding:5px}
-.dw-line details label{margin:8px 0}
-.dw-line button:disabled{opacity:.35;cursor:default}
-.dw-line details button{margin-right:15px}
+/* The Customize icon and the gallery it opens, between the two sides so that the tiles stay in sight. */
+.dw-customize{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:#ffffff14;color:var(--dw-text)}
+.dw-customize:hover,.dw-customize[aria-expanded=true]{background:var(--dw-action)}
+.dashboard-gallery{position:absolute;top:0;z-index:3;box-sizing:border-box;min-height:300px;overflow:auto;padding:0 16px 16px;border:1px solid #3a3866;border-radius:24px;background:#12132a;color:var(--dw-soft);font-size:13px;box-shadow:0 12px 30px #0008}
+.dashboard-gallery>header{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 0 10px;background:#12132a}
+.dashboard-gallery h2{flex:1;margin:0;color:var(--dw-text);font-size:18px}
+.dashboard-gallery>header button,.dw-about button{min-height:30px;padding:4px 14px;border:0;border-radius:999px;background:var(--dw-action);color:var(--dw-text);font-size:12px}
+.dashboard-gallery>header button:hover,.dw-about button:hover{filter:brightness(1.2)}
+.dashboard-gallery button:focus-visible,.dw-add:focus-visible,.dw-customize:focus-visible{outline:2px solid var(--dw-violet);outline-offset:2px}
+.dw-choice{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding:14px 0;border-top:1px solid var(--dw-line)}
+.dw-about{flex:1 1 150px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.dw-about h3{margin:0;color:var(--dw-text);font-size:15px}
+.dw-about p{margin:0}
+.dw-previews{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}
+.dw-previews figure{margin:0}
+.dw-previews figcaption{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:11px}
+.dw-example{color:var(--dw-warn)}
+.dw-preview{position:relative;zoom:.7}
+.dw-preview[data-size=small]{width:220px;height:60px}
+.dw-preview[data-size=medium]{width:220px;height:204px}
+.dw-preview[data-size=large]{width:452px;height:420px}
+.dw-add{position:absolute;box-sizing:border-box;padding:0;border:2px dashed var(--dw-violet);border-radius:20px;background:#b7aaff14;color:var(--dw-violet);font-size:14px;cursor:pointer}
+.dw-add:hover{background:#b7aaff2b}
