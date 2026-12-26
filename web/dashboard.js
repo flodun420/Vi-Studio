@@ -1,5 +1,11 @@
 // The Dashboard: its widgets, the greeting, the page itself and Settings → Widget library.
 let disposeDashboard;
+// The widgets whose full view is a page of its own, shown in a frame of the same origin that fills the window.
+// Such a page says `<id>:changed`, `<id>:close` and `<id>:settings`; a new widget takes its place only if Vi keeps its size.
+const framedPages={
+ games:{page:'/games.html',start:'',settings:()=>openGamesSettings()},
+ culture:{page:'/culture.html',start:'#collection',settings:()=>openCultureSettings()}
+};
 // The records of dashboard-widgets.js, in the display order of the default layout.
 const dashboardModules=window.viDashboard.list;
 const dashboardSizes=[['small','Small'],['medium','Medium'],['large','Large']];
@@ -243,10 +249,10 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   placedFor=key;place();
  }
  const observer=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(watch)});
- const placed=isPlaced('games');
+ const newcomers=Object.keys(framedPages).filter(id=>!isPlaced(id));
  rows=loadDashboardRows(area()).map(row=>({...row,m:modules.find(m=>m.id===row.id)}));
  const save=()=>saveDashboardRows(rows);
- if(!placed){placeNewcomer();save()}
+ if(newcomers.length){placeNewcomers(newcomers);save()}
  function stop(r){clearTimeout(r.timer);r.request?.abort();r.request=null}
  // Only a change is drawn again, and the focus comes back to what it was on.
  function paint(host,blocks,r,home){
@@ -300,7 +306,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const data=r.id==='briefing'?{...r.data,reading:briefingReading}:r.data;
   paint(r.body,blocksOf(r.m,r.size,data),r,r.title);
   // A record of data without a full view shows its largest size.
-  // The games window holds its own page, not blocks.
+  // The window of a framed page holds that page, not blocks.
   if(r.window&&!r.window.frame)paint(r.window.content,blocksOf(r.m,'full',data)||blocksOf(r.m,offeredSizes(r.m).at(-1)[0],data),r,r.window.shut);
   r.card.dataset.sky=r.m.content.tone?.(data)||'';
  }
@@ -554,34 +560,37 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   document.body.append(dialog);dialog.showModal();
   if(r.id==='weather')placeForm(extra,r);
   if(r.id==='briefing')briefingChoices(extra,()=>refresh(r));
-  if(r.id==='games')gamesPage(dialog,content,at);
+  if(Object.hasOwn(framedPages,r.id))framePage(r,at);
   draw(r);
   if(r.id==='note')content.querySelector('textarea')?.focus();
   // Daily Briefing and Quick Note read more for their full view than their tile shows.
   if(!r.data||r.id==='briefing'||r.id==='note')refresh(r);
  }
- // My Games is a page of its own, shown in a frame of the same origin that fills the window.
- function gamesPage(dialog,content,at){
-  const frame=openView.window.frame=document.createElement('iframe');
-  dialog.classList.add('games-dialog');frame.title=openView.m.title;frame.src='/games.html'+at;
+ function framePage(r,at){
+  const {dialog,content}=r.window,frame=r.window.frame=document.createElement('iframe'),{page,start}=framedPages[r.id];
+  dialog.classList.add('page-dialog',r.id+'-dialog');frame.title=r.m.title;frame.src=page+(at||start);
   // The focus goes into the page, so that Escape is heard there.
   frame.onload=()=>frame.focus();
   content.replaceChildren(frame);
  }
- // What the games page says from its frame; whatever else posts a message is not it.
- function fromGames(e){
+ // What a framed page says; whatever else posts a message is not it.
+ function fromPage(e){
   const r=openView;
   if(!r?.window?.frame||e.origin!==location.origin||e.source!==r.window.frame.contentWindow)return;
-  if(e.data?.type==='games:changed'){r.view.random=false;refresh(r)}
-  else if(e.data?.type==='games:close')r.window.dialog.close();
-  else if(e.data?.type==='games:settings'){r.window.dialog.close();openGamesSettings()}
+  if(e.data?.type===r.id+':changed'){r.view.random=false;refresh(r)}
+  else if(e.data?.type===r.id+':close')r.window.dialog.close();
+  else if(e.data?.type===r.id+':settings'){r.window.dialog.close();framedPages[r.id].settings()}
  }
- window.addEventListener('message',fromGames);
+ window.addEventListener('message',fromPage);
  // A widget newer than the saved layout takes the first side where Vi keeps its size, else waits in Customize.
  // It opens no second column either: Vi would shrink once a taller window lets the others fold back.
- function placeNewcomer(){
-  const r=rows.find(x=>x.id==='games');
-  if(!r)return;
+ function placeNewcomers(ids){
+  const found=ids.map(id=>rows.find(x=>x.id===id)).filter(Boolean);
+  // Those still to be placed take no room: each is placed beside the widgets already there.
+  for(const r of found)r.hidden=true;
+  for(const r of found)placeNewcomer(r);
+ }
+ function placeNewcomer(r){
   const space=area(),pack=list=>window.viLayout.pack({...space,tiles:list.filter(x=>!x.hidden)});
   const without=pack(rows.filter(x=>x!==r)).vi.width;
   const fits=side=>{
@@ -657,7 +666,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(!await confirmAction('Restore defaults?','Every widget returns to its default place, size and refresh. Your notes and data are not changed.')||dead)return;
   rows.sort((a,b)=>modules.indexOf(a.m)-modules.indexOf(b.m));
   for(const r of rows)Object.assign(r,{hidden:false,side:r.m.defaultSide,size:r.m.defaultSize,interval:r.m.interval});
-  placeNewcomer();
+  placeNewcomers(Object.keys(framedPages));
   for(const r of rows){stage.append(r.card);stop(r);r.life.setOpen(false);sync(r)}
   place();save();
  }
@@ -748,7 +757,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  // Escape closes what is on top first: a window or a menu, then the gallery.
  function escape(e){if(e.key==='Escape'&&!options.hidden&&!document.querySelector('dialog[open],:popover-open'))closeGallery()}
  document.addEventListener('keydown',escape);
- return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();window.removeEventListener('message',fromGames);clearTimeout(noticeTimer);notice.remove();marker.remove();addTile.remove();options.replaceChildren();choices.clear();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
+ return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();window.removeEventListener('message',fromPage);clearTimeout(noticeTimer);notice.remove();marker.remove();addTile.remove();options.replaceChildren();choices.clear();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
 }
 // The server picks one message per run; a redraw of the Dashboard carries its entrance on.
 // It welcomes the opening only: once another tab has been shown, greetingDone stays set.

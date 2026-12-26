@@ -177,3 +177,17 @@ test('A cover takes a file name of the server only, never an address',async({pag
   expect(await page.evaluate(b=>globalThis.refusal(b),covers(item)),JSON.stringify(item)).not.toBe('');
  for(const ext of ['jpg','png','webp'])expect(await page.evaluate(b=>globalThis.refusal(b),covers({file:'0123456789abcdef0123.'+ext}))).toBe('');
 });
+
+test('A cover can come from Culture Corn, and from nowhere else',async({page})=>{
+ await page.route('**/api/*/cover/*',route=>route.fulfill({status:204}));
+ const item={file:'0123456789abcdef0123.jpg',title:'Dune',action:'act'};
+ const source=()=>page.locator('#bench img').getAttribute('src');
+ await draw(page,[{type:'covers',from:'culture',items:[item]}]);
+ expect(await source()).toBe('/api/culture/cover/0123456789abcdef0123.jpg');
+ for(const block of [{type:'covers',items:[item]},{type:'covers',from:'games',items:[item]}]){
+  await draw(page,[block]);
+  expect(await source()).toBe('/api/games/cover/0123456789abcdef0123.jpg');
+ }
+ for(const from of ['x','','api/games',null,5,['culture']])
+  expect(await page.evaluate(b=>globalThis.refusal(b),[{type:'covers',from,items:[item]}]),JSON.stringify(from)).not.toBe('');
+});

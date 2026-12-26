@@ -11,7 +11,7 @@
  const day=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
  const month=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v);
  const optional=check=>v=>v===undefined||check(v);
- // A file name the server gives to a game cover: a block never carries an address of its own.
+ // A file name the server gives to a cover: a block never carries an address of its own.
  const coverFile=v=>typeof v==='string'&&/^[0-9a-f]{20}\.(jpg|png|webp)$/.test(v);
  const many=check=>v=>Array.isArray(v)&&v.length<=MANY&&v.every(check);
  // Exactly these fields: an unknown one is as wrong as a bad value.
@@ -24,7 +24,7 @@
    progress:{value:number,max:positive,label:text},
    list:{label:optional(text),items:many(record({title:text,lead:optional(text),detail:optional(text),done:optional(flag),check:optional(action),open:optional(action),value:optional(text)}))},
    stats:{items:many(record({value:text,label:text}))},
-   covers:{label:optional(text),items:many(record({file:optional(coverFile),title:text,action,value:optional(text)}))},
+   covers:{label:optional(text),from:optional(v=>v==='games'||v==='culture'),items:many(record({file:optional(coverFile),title:text,action,value:optional(text)}))},
    bars:{label:text,items:many(record({label:text,value:number}))},
    month:{month,selected:day,today:day,marks:many(day),previous:action,next:action,pick:action},
    forecast:{label:text,items:many(record({label:text,value:text,detail:optional(text)}))},
@@ -106,7 +106,7 @@
     const cover=button(line,'',values.join(':'),()=>context.run(...values));
     cover.setAttribute('aria-label',item.title);cover.title=item.title;
     if(!item.file){cover.append(element('span','',item.title));return}
-    const picture=element('img');picture.src='/api/games/cover/'+item.file;picture.alt='';cover.append(picture);
+    const picture=element('img');picture.src='/api/'+(b.from||'games')+'/cover/'+item.file;picture.alt='';cover.append(picture);
    });
    node.className='dw-covers';return node;
   },

@@ -170,11 +170,11 @@
 .dw-tile[data-kind=games][data-size=large] .dw-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center}
 .dw-tile[data-kind=games][data-size=large] .dw-covers button{width:80px;max-width:100%;height:120px;font-size:12px}
 
-/* The games page fills its window below the header. */
-.widget-dialog.games-dialog[open]{display:flex;flex-direction:column;height:90vh;padding:0;overflow:hidden}
-.games-dialog header{margin:0;padding:12px 20px}
-.games-dialog header+div{flex:1;min-height:0}
-.games-dialog iframe{display:block;width:100%;height:100%;border:0}
+/* A framed page fills its window below the header. */
+.widget-dialog.page-dialog[open]{display:flex;flex-direction:column;height:90vh;padding:0;overflow:hidden}
+.page-dialog header{margin:0;padding:12px 20px}
+.page-dialog header+div{flex:1;min-height:0}
+.page-dialog iframe{display:block;width:100%;height:100%;border:0}
 .widget-dialog .briefing-choices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;border:1px solid #3a3866;border-radius:14px}
 
 /* Writer, Game Master, LouLou and Quick Note. */
