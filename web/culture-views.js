@@ -90,6 +90,65 @@ function nextView(){
   rove($("#upnext"));
 }
 
+/* ---------- timeline ---------- */
+// Finished once: said so by its status or by a date. Without a date it goes to No date, never to this year.
+const finished = w => w.status === "done" || w.finished !== "";
+let axis = "finished";
+
+function timelineView(){
+  const past = axis === "finished", mine = past ? inKind().filter(finished) : inKind();
+  const yearOf = w => past ? finishedYear(w) : String(w.year || "");
+  // The first type at the foot of each column, in the order of the legend.
+  const order = w => Object.keys(KIND).indexOf(w.kind), stack = list => list.sort((a, b) => order(b) - order(a) || cmp(a.title, b.title));
+  const years = [...new Set(mine.map(yearOf).filter(Boolean))].sort();
+  const columns = years.map(y => [y, stack(mine.filter(w => yearOf(w) === y))]), undated = stack(mine.filter(w => !yearOf(w)));
+  shown = [...columns.flatMap(c => c[1]), ...undated];
+  const block = w => `<button class="block ${w.status === "todo" ? "todo" : ""}" style="${kindColor(w.kind)}" data-id="${esc(w.id)}" tabindex="-1" aria-label="${label(w)}"></button>`;
+  // A year without anything takes no column: the gap says that time passed.
+  const column = ([y, list], i) => `<div class="col${i && y - years[i-1] > 1 ? " jump" : ""}" data-year="${esc(y)}"><div class="top">${list.length}</div>${list.map(block).join("")}<div class="lab">${esc(y)}</div></div>`;
+  const best = [...columns].sort((a, b) => b[1].length - a[1].length || cmp(b[0], a[0]))[0];
+  $("#th").textContent = best ? past ? `${best[0]}, your biggest year: ${plural(best[1].length)} finished` : `${best[0]}, the most common release year: ${plural(best[1].length)}`
+    : mine.length ? "No dated work yet" : past ? "Nothing finished yet" : "No work yet";
+  $$("#axis button").forEach(b => b.setAttribute("aria-pressed", b.dataset.axis === axis));
+  const legend = Object.entries(KIND).filter(([k]) => mine.some(w => w.kind === k)).map(([k, x]) => `<span><i style="${kindColor(k)}"></i>${x.many}</span>`).join("");
+  $("#tl").innerHTML = mine.length ? `<div data-rove>${years.length ? `<div class="colsbox"><div class="cols">${columns.map(column).join("")}</div></div>` : ""}
+    ${undated.length ? `<div class="undated" data-year="none"><h2>No date <span class="mute">${plural(undated.length)}</span></h2><div>${undated.map(block).join("")}</div></div>` : ""}</div><div class="key">${legend}</div>` : "";
+  $("#tl").hidden = !mine.length;
+  rove($("#tl"));
+}
+
+/* ---------- stats ---------- */
+// A section without data is left out, never filled with zeros.
+function statsView(){
+  const all = inKind(), done = all.filter(finished);
+  const part = (title, body, width = "w4") => `<section class="${width}"><h2>${title}</h2>${body}</section>`;
+  // Rows: [name, how many, color]. The number is written beside each bar.
+  const bars = rows => { const most = Math.max(...rows.map(r => r[1]));
+    return rows.map(([name, n, color = ""]) => `<div class="line" style="${color}"><span>${esc(name)}</span><span class="track" aria-hidden="true"><i style="width:${n / most * 100}%"></i></span><span class="v">${num(n)}</span></div>`).join(""); };
+  const figure = (value, unit, note) => `<p class="figure"><b>${value}</b> ${unit}</p><p class="mute">${note}</p>`;
+  const sum = (list, of) => list.reduce((n, w) => n + of(w), 0);
+  const kinds = Object.entries(KIND).map(([k, x]) => [x.many, done.filter(w => w.kind === k).length, kindColor(k)]).filter(r => r[1]);
+  const years = [...new Set(done.map(finishedYear).filter(Boolean))].sort().map(y => [y, done.filter(w => finishedYear(w) === y).length]);
+  const undated = done.filter(w => !w.finished).length;
+  if (undated) years.push(["No date", undated]);
+  const rated = all.filter(w => w.rating !== null);
+  const watched = all.filter(w => w.kind === "film" && w.times > 0), timed = watched.filter(w => w.fields.runtime);
+  const books = done.filter(w => w.kind === "book"), paged = books.filter(w => w.fields.pages);
+  const formats = {};
+  all.forEach(w => w.owned.forEach(f => formats[f] = (formats[f] || 0) + 1));
+  const owned = all.filter(isOwned).length;
+  const hours = sum(timed, w => w.fields.runtime * w.times) / 60, pages = sum(paged, w => w.fields.pages);
+  const sections = [
+    kinds.length && part("Finished by type", bars(kinds), "w5"),
+    years.length && part("Finished per year", bars(years), "w7"),
+    rated.length && part("Average rating", figure(num(sum(rated, w => w.rating) / rated.length), "out of 10", `From ${plural(rated.length, "rated work")}.`)),
+    timed.length && part("Hours of film watched", figure(num(Math.round(hours * 10) / 10), hours === 1 ? "hour" : "hours", `Based on ${timed.length} of ${plural(watched.length, "film")}.`)),
+    paged.length && part("Pages read", figure(num(pages), pages === 1 ? "page" : "pages", `Based on ${paged.length} of ${plural(books.length, "book")}.`)),
+    owned && part("Formats owned", `<p class="mute">Owned ${owned} of ${all.length}</p>${Object.keys(formats).length ? bars(Object.entries(formats).sort((a, b) => b[1] - a[1] || cmp(a[0], b[0]))) : ""}`, "w12")
+  ].filter(Boolean).join("");
+  $("#figures").innerHTML = sections ? `<div class="report">${sections}</div>` : '<div class="none"><p>No figures yet. Finish, rate or own a work and they show here.</p></div>';
+}
+
 /* ---------- events ---------- */
 function bindViews(){
   const now = $("#v-progress"), next = $("#v-next");
@@ -119,6 +178,11 @@ function bindViews(){
     else if (key === "remove") act(b, {op:"next", id, remove:true}, "Removed from up next");
     else if (key === "reload") act(b);
   });
+  $("#axis").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    axis = b.dataset.axis; timelineView();
+  });
+
   let dragged = "";
   const turnUnder = e => e.target.closest?.("#upnext .turn");
   next.addEventListener("dragstart", e => {

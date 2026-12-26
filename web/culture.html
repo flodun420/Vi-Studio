@@ -18,6 +18,8 @@
     <a href="#collection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h4v16H3zM9 7h4v13H9zM15.5 5.2l3.8-1 4 15.4-3.8 1z"/></svg>Collection</a>
     <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8l6 4-6 4z"/></svg>In progress</a>
     <a href="#next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v3H3zM3 11h12v3H3zM3 17h8v3H3zM17 11l5 4-5 4z"/></svg>Up next</a>
+    <a href="#timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h4v6H3zM10 8h4v12h-4zM17 3h4v17h-4z"/></svg>Timeline</a>
+    <a href="#stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3a9 9 0 1 0 9.9 10H11zM14 2v8h8a8.5 8.5 0 0 0-8-8z"/></svg>Stats</a>
   </nav>
   <button class="btn go" id="add">Add</button>
 </header>
@@ -49,6 +51,18 @@
     <h1 tabindex="-1">Up next</h1>
     <div class="say"></div>
     <div id="upnext"></div>
+  </section>
+
+  <section id="v-timeline" hidden>
+    <h1 id="th" tabindex="-1">Timeline</h1>
+    <p class="lead">Every block is a work. Hover to read its name, click to open its card.</p>
+    <div class="tools"><div class="seg" id="axis" role="group" aria-label="Axis"><button data-axis="finished">Year I finished it</button><button data-axis="year">Release year</button></div></div>
+    <div id="tl"></div>
+  </section>
+
+  <section id="v-stats" hidden>
+    <h1 tabindex="-1">Stats</h1>
+    <div id="figures"></div>
   </section>
 </main>
 

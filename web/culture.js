@@ -160,7 +160,7 @@ document.addEventListener("keydown", e => {
 
 /* ---------- navigation ---------- */
 // A view: its address, which is also the end of the id of its section, and the function that draws it.
-const VIEWS = {collection, progress:progressView, next:nextView};
+const VIEWS = {collection, progress:progressView, next:nextView, timeline:timelineView, stats:statsView};
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "collection";
 function render(){
   if (!ready) return;

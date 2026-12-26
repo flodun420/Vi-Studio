@@ -260,3 +260,120 @@ test.describe('Up next',()=>{
   await expect(dialog(page).getByRole('button',{name:/up next/})).toHaveCount(0);
  });
 });
+
+test.describe('Timeline',()=>{
+ const column=(page,year)=>view(page,'timeline').locator(`[data-year="${year}"]`);
+ const blocks=(page,year)=>column(page,year).locator('[data-id]').evaluateAll(all=>all.map(n=>Number(n.dataset.id)).sort((a,b)=>a-b));
+ const years=page=>view(page,'timeline').locator('[data-year]').evaluateAll(all=>all.map(n=>n.dataset.year));
+ // A full date in the year another work gives as a year, and a title alone, as a pasted list leaves them.
+ const dated=()=>[...works(),work(12,'film','Alien',{year:1979,status:'done',finished:'2012-05-03',times:1}),work(13,'book','A bare title',{status:'done',times:1})];
+
+ test('By year finished: a year and a date of it are together, and no date is never this year',async({page})=>{
+  await open(page,{hash:'#timeline',...server({all:dated()})});
+  await expect(tabs(page,'Timeline')).toHaveAttribute('aria-current','page');
+  expect(await years(page)).toEqual(['2012','2021','none']);
+  expect(await blocks(page,'2012')).toEqual([5,12]);
+  expect(await blocks(page,'2021')).toEqual([1]);
+  expect(await blocks(page,'none')).toEqual([10,13]);
+  await expect(column(page,'none')).toContainText('No date');
+  await expect(view(page,'timeline').getByRole('heading',{level:1})).toHaveText('2012, your biggest year: 2 works finished');
+  expect((await ids(page,'timeline')).length).toBe(5);
+ });
+
+ test('By release year, with the works to discover, and No date for those without one',async({page})=>{
+  await open(page,{hash:'#timeline',...server({all:dated()})});
+  await view(page,'timeline').getByRole('button',{name:'Release year'}).click();
+  await expect(view(page,'timeline').getByRole('button',{name:'Release year'})).toHaveAttribute('aria-pressed','true');
+  expect(await years(page)).toEqual(['1965','1979','1982','1995','1999','2001','2005','2012','2020','2021','2022','none']);
+  expect(await blocks(page,'2022')).toEqual([4,7]);
+  expect(await blocks(page,'none')).toEqual([13]);
+  await expect(column(page,'1965').locator('[data-id]')).toHaveClass(/todo/);
+  await expect(view(page,'timeline').getByRole('heading',{level:1})).toHaveText('2022, the most common release year: 2 works');
+ });
+
+ test('A block opens its card, and a saved date moves it without a reload',async({page})=>{
+  let all=dated(),loads=0;
+  await open(page,{hash:'#timeline',get:()=>{loads++;return {json:library({works:all})}},post:body=>{
+   all=all.map(w=>w.id===body.id?{...w,...body.work,rev:2}:w);return {json:{...library({works:all}),id:body.id}};
+  }});
+  await column(page,'none').getByRole('button',{name:'Akira, Comic, 1982'}).click();
+  await expect(dialog(page).getByLabel('Title',{exact:true})).toHaveValue('Akira');
+  await dialog(page).getByLabel('Finished',{exact:true}).fill('2019');
+  await dialog(page).getByRole('button',{name:'Save'}).click();
+  await expect(column(page,'2019').locator('[data-id]')).toHaveCount(1);
+  expect(await blocks(page,'none')).toEqual([13]);
+  await page.keyboard.press('Escape');
+  await expect(column(page,'2019').getByRole('button')).toBeFocused();
+  expect(loads).toBe(1);
+ });
+
+ test('The type filter applies, the arrows go through the blocks, and nothing finished says so',async({page})=>{
+  await open(page,{hash:'#timeline',...server({all:dated()})});
+  await kind(page,'Films').click();
+  expect(await ids(page,'timeline')).toEqual([12,1]);
+  await view(page,'timeline').locator('[data-id]').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(view(page,'timeline').locator('[data-id]').nth(1)).toBeFocused();
+  await kind(page,'Comics').click();
+  expect(await years(page)).toEqual(['none']);
+  await kind(page,'All').click();
+  expect(await years(page)).toEqual(['2012','2021','none']);
+ });
+
+ test('Nothing finished says so',async({page})=>{
+  await open(page,{hash:'#timeline',get:()=>({json:library({works:works().filter(w=>w.status!=='done')})})});
+  await expect(view(page,'timeline').getByRole('heading',{level:1})).toHaveText('Nothing finished yet');
+  await expect(view(page,'timeline').locator('[data-year]')).toHaveCount(0);
+ });
+});
+
+test.describe('Stats',()=>{
+ const section=(page,name)=>view(page,'stats').locator('section').filter({has:page.getByRole('heading',{name})});
+ const rows=(page,name)=>section(page,name).locator('.line').evaluateAll(all=>all.map(n=>[n.firstElementChild.textContent,n.lastElementChild.textContent]));
+ const titles=page=>view(page,'stats').getByRole('heading',{level:2}).allTextContents();
+ const counted=()=>[
+  work(1,'film','Seen twice',{status:'done',finished:'2021-10-01',rating:8,times:2,owned:['Blu-ray'],fields:{runtime:150}}),
+  work(2,'film','No runtime',{status:'done',finished:'2012',rating:9,times:1,owned:['Blu-ray','DVD']}),
+  work(3,'film','Not seen',{fields:{runtime:100}}),
+  work(4,'series','Seasons on the shelf',{status:'done',finished:'2012-05-03',times:1,parts:[{number:1,title:'',episodes:8,rating:null,owned:true}]}),
+  work(5,'book','No date',{status:'done',rating:6,times:1,owned:['Paperback','EPUB'],fields:{pages:1300}}),
+  work(6,'book','No pages',{status:'done',finished:'2021',times:1}),
+  work(7,'book','Being read',{status:'doing',fields:{pages:500,page:200}}),
+  work(8,'comic','A bare title',{status:'done',times:1})];
+
+ test('Finished by type and by year, rating, hours, pages and formats',async({page})=>{
+  await open(page,{hash:'#stats',...server({all:counted()})});
+  await expect(tabs(page,'Stats')).toHaveAttribute('aria-current','page');
+  expect(await titles(page)).toEqual(['Finished by type','Finished per year','Average rating','Hours of film watched','Pages read','Formats owned']);
+  expect(await rows(page,'Finished by type')).toEqual([['Films','2'],['Series','1'],['Books','2'],['Comics','1']]);
+  expect(await rows(page,'Finished per year')).toEqual([['2012','2'],['2021','2'],['No date','2']]);
+  // Eight, nine and six: the unrated ones are left out.
+  await expect(section(page,'Average rating')).toContainText('7.67 out of 10');
+  await expect(section(page,'Average rating')).toContainText('From 3 rated works.');
+  await expect(section(page,'Hours of film watched')).toContainText('5 hours');
+  await expect(section(page,'Hours of film watched')).toContainText('Based on 1 of 2 films.');
+  await expect(section(page,'Pages read')).toContainText('1,300 pages');
+  await expect(section(page,'Pages read')).toContainText('Based on 1 of 2 books.');
+  expect(await rows(page,'Formats owned')).toEqual([['Blu-ray','2'],['DVD','1'],['EPUB','1'],['Paperback','1']]);
+  await expect(section(page,'Formats owned')).toContainText('Owned 4 of 8');
+ });
+
+ test('The type filter applies, and a section without data is left out',async({page})=>{
+  await open(page,{hash:'#stats',...server({all:counted()})});
+  await kind(page,'Books').click();
+  expect(await titles(page)).toEqual(['Finished by type','Finished per year','Average rating','Pages read','Formats owned']);
+  expect(await rows(page,'Finished by type')).toEqual([['Books','2']]);
+  await expect(section(page,'Average rating')).toContainText('6 out of 10');
+  await expect(section(page,'Average rating')).toContainText('From 1 rated work.');
+  await expect(section(page,'Formats owned')).toContainText('Owned 1 of 3');
+  await kind(page,'Comics').click();
+  expect(await titles(page)).toEqual(['Finished by type','Finished per year']);
+  expect(await rows(page,'Finished per year')).toEqual([['No date','1']]);
+ });
+
+ test('No figure at all says so',async({page})=>{
+  await open(page,{hash:'#stats',get:()=>({json:library({works:[work(1,'film','To see')]})})});
+  await expect(view(page,'stats')).toContainText('No figures yet.');
+  await expect(view(page,'stats').locator('section')).toHaveCount(0);
+ });
+});
