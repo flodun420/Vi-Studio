@@ -1,5 +1,12 @@
 // The Dashboard: its widgets, the greeting, the page itself and Settings → Widget library.
 let disposeDashboard;
+// The widgets whose full view is a page of its own, shown in a frame of the same origin that fills the window.
+// Such a page says `<id>:changed`, `<id>:close` and `<id>:settings`; a new widget takes its place only if Vi keeps its size.
+// A page that `asks` may hold unsaved typing: it is sent `<id>:leave` before its window closes.
+const framedPages={
+ games:{page:'/games.html',start:'',settings:()=>openGamesSettings()},
+ culture:{page:'/culture.html',start:'#collection',settings:()=>openCultureSettings(),asks:true}
+};
 // The records of dashboard-widgets.js, in the display order of the default layout.
 const dashboardModules=window.viDashboard.list;
 const dashboardSizes=[['small','Small'],['medium','Medium'],['large','Large']];
@@ -157,6 +164,12 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    if(!data.configured)return data;
    r.view.drawn=r.m.content.draw(data.games,r.view.drawn);
    return {...data,drawn:r.view.drawn,random:!!r.view.random,year:+louNow().slice(0,4)};
+  },
+  // So is the drawn work, and the work in progress that Other turned to.
+  culture:async(signal,r)=>{
+   const {works,queue}=await api('/api/culture',{signal});
+   r.view.drawn=r.m.content.draw(works,r.view.drawn);
+   return {works,queue,drawn:r.view.drawn,random:!!r.view.random,shown:r.view.shown};
   }
  };
  // Writer's documents, the latest first, without the binned ones and the imported files.
@@ -243,10 +256,10 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   placedFor=key;place();
  }
  const observer=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(watch)});
- const placed=isPlaced('games');
+ const newcomers=Object.keys(framedPages).filter(id=>!isPlaced(id));
  rows=loadDashboardRows(area()).map(row=>({...row,m:modules.find(m=>m.id===row.id)}));
  const save=()=>saveDashboardRows(rows);
- if(!placed){placeNewcomer();save()}
+ if(newcomers.length){placeNewcomers(newcomers);save()}
  function stop(r){clearTimeout(r.timer);r.request?.abort();r.request=null}
  // Only a change is drawn again, and the focus comes back to what it was on.
  function paint(host,blocks,r,home){
@@ -300,7 +313,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const data=r.id==='briefing'?{...r.data,reading:briefingReading}:r.data;
   paint(r.body,blocksOf(r.m,r.size,data),r,r.title);
   // A record of data without a full view shows its largest size.
-  // The games window holds its own page, not blocks.
+  // The window of a framed page holds that page, not blocks.
   if(r.window&&!r.window.frame)paint(r.window.content,blocksOf(r.m,'full',data)||blocksOf(r.m,offeredSizes(r.m).at(-1)[0],data),r,r.window.shut);
   r.card.dataset.sky=r.m.content.tone?.(data)||'';
  }
@@ -320,8 +333,8 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    r.card.dataset.state='ready';r.retry.hidden=true;
   }catch(e){
    if(job.signal.aborted)return;
-   // Only My Games says why: its page cannot be unlocked from the tile.
-   r.error=r.id==='games'?e:null;
+   // My Games and Culture Corn say why: their page cannot be unlocked from the tile.
+   r.error=Object.hasOwn(framedPages,r.id)?e:null;
    r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
    if(r.window&&!r.window.frame){paint(r.window.content,failed(),r,r.window.shut);r.window.retry.hidden=false}
   }
@@ -341,6 +354,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   catch(e){toast(e.message)}
   finally{r.busy=false}
   return refresh(r);
+ }
+ // A change made from the tile. It stays busy until the tile shows it, so that a second press changes nothing.
+ async function changeWork(r,body){
+  if(r.busy)return;
+  r.busy=true;
+  try{await api('/api/culture',{method:'POST',body:JSON.stringify(body)})}
+  catch(e){toast(e.message)}
+  try{await refresh(r)}finally{r.busy=false}
  }
  // What a button, a box or a filter inside a tile asks for.
  async function act(r,action,value,checked){
@@ -370,6 +391,22 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(action==='games-settings')return openGamesSettings();
   if(action==='open-game')return openWindow(r,'#game/'+encodeURIComponent(value));
   if(action==='add-game')return openWindow(r,'#add');
+  if(action==='open-work')return openWindow(r,'#work/'+encodeURIComponent(value));
+  if(action==='add-work')return openWindow(r,'#add');
+  if(action==='step-work')return changeWork(r,{op:'step',id:value});
+  if(action==='finish-work')return changeWork(r,{op:'status',id:value,status:'done'});
+  if(action==='queue-work')return changeWork(r,{op:'next',id:value});
+  if(action==='draw-work'){
+   // From the work in progress it shows the drawn one; on it, it draws another.
+   r.view.drawn=r.m.content.draw(r.data.works,r.data.drawn,r.m.content.showsDrawn(r.data));r.view.random=true;
+   r.data={...r.data,drawn:r.view.drawn,random:true};return draw(r);
+  }
+  if(action==='other-work'){
+   // From the drawn work it comes back; else it turns to the next one in progress.
+   if(r.m.content.showsDrawn(r.data))r.view.random=false;
+   else r.view.shown=r.m.content.after(r.data.works,r.data.shown);
+   r.data={...r.data,random:!!r.view.random,shown:r.view.shown};return draw(r);
+  }
   if(action==='draw-game'){
    // Drawing from the chosen next game gives another one than it.
    const next=!r.view.random&&r.data.games.find(g=>g.row===r.data.next);
@@ -533,6 +570,15 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   host.append(form);
   if(!saved)inputs.name.focus();
  }
+ // A page that asks answers `<id>:close`, or `<id>:asking` once its question is on screen.
+ // The window is never stuck: a page not loaded, or that has not taken the request, is closed.
+ function leaveWindow(r){
+  const view=r.window;
+  if(!framedPages[r.id]?.asks||!view.loaded){view.dialog.close();return}
+  clearTimeout(view.unheard);
+  view.unheard=setTimeout(()=>view.dialog.close(),700);
+  view.frame.contentWindow.postMessage({type:r.id+':leave'},location.origin);
+ }
  // A large window like the Planner's. Escape or Close gives the focus back to what opened it.
  function openWindow(r,at=''){
   if(openView)return;
@@ -541,47 +587,58 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const head=document.createElement('header'),title=document.createElement('h2');
   title.id='widget-dialog-title';title.textContent=r.m.title;dialog.setAttribute('aria-labelledby',title.id);
   head.append(title);
-  const shut=button(head,'Close',()=>dialog.close());shut.className='';
+  const shut=button(head,'Close',()=>leaveWindow(r));shut.className='';
   const content=document.createElement('div');content.textContent='Loading…';
   dialog.append(head,content);
   const retry=button(dialog,'Retry',()=>refresh(r));retry.className='';retry.hidden=true;
   const extra=document.createElement('div');dialog.append(extra);
   r.window={dialog,content,retry,shut};openView=r;
   dialog.onclose=()=>{
-   r.window=null;openView=null;dialog.remove();
+   clearTimeout(r.window?.unheard);r.window=null;openView=null;dialog.remove();
    if(!dead)(from?.isConnected&&from!==document.body?from:r.title).focus();
   };
   document.body.append(dialog);dialog.showModal();
   if(r.id==='weather')placeForm(extra,r);
   if(r.id==='briefing')briefingChoices(extra,()=>refresh(r));
-  if(r.id==='games')gamesPage(dialog,content,at);
+  if(Object.hasOwn(framedPages,r.id))framePage(r,at);
   draw(r);
   if(r.id==='note')content.querySelector('textarea')?.focus();
   // Daily Briefing and Quick Note read more for their full view than their tile shows.
   if(!r.data||r.id==='briefing'||r.id==='note')refresh(r);
  }
- // My Games is a page of its own, shown in a frame of the same origin that fills the window.
- function gamesPage(dialog,content,at){
-  const frame=openView.window.frame=document.createElement('iframe');
-  dialog.classList.add('games-dialog');frame.title=openView.m.title;frame.src='/games.html'+at;
+ function framePage(r,at){
+  const {dialog,content}=r.window,frame=r.window.frame=document.createElement('iframe'),{page,start}=framedPages[r.id];
+  dialog.classList.add('page-dialog',r.id+'-dialog');frame.title=r.m.title;frame.src=page+(at||start);
   // The focus goes into the page, so that Escape is heard there.
-  frame.onload=()=>frame.focus();
+  const view=r.window;
+  frame.onload=()=>{view.loaded=true;frame.focus()};
+  // Escape on the header asks like Close. It is stopped at the key: a `cancel` cannot always be refused.
+  if(framedPages[r.id].asks){
+   dialog.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();leaveWindow(r)}};
+   dialog.oncancel=e=>{e.preventDefault();leaveWindow(r)};
+  }
   content.replaceChildren(frame);
  }
- // What the games page says from its frame; whatever else posts a message is not it.
- function fromGames(e){
+ // What a framed page says; whatever else posts a message is not it.
+ function fromPage(e){
   const r=openView;
   if(!r?.window?.frame||e.origin!==location.origin||e.source!==r.window.frame.contentWindow)return;
-  if(e.data?.type==='games:changed'){r.view.random=false;refresh(r)}
-  else if(e.data?.type==='games:close')r.window.dialog.close();
-  else if(e.data?.type==='games:settings'){r.window.dialog.close();openGamesSettings()}
+  // The question shows in the page: the window stays, and the keyboard goes to it.
+  if(e.data?.type===r.id+':asking'){clearTimeout(r.window.unheard);r.window.frame.focus()}
+  else if(e.data?.type===r.id+':changed'){r.view.random=false;refresh(r)}
+  else if(e.data?.type===r.id+':close')r.window.dialog.close();
+  else if(e.data?.type===r.id+':settings'){r.window.dialog.close();framedPages[r.id].settings()}
  }
- window.addEventListener('message',fromGames);
+ window.addEventListener('message',fromPage);
  // A widget newer than the saved layout takes the first side where Vi keeps its size, else waits in Customize.
  // It opens no second column either: Vi would shrink once a taller window lets the others fold back.
- function placeNewcomer(){
-  const r=rows.find(x=>x.id==='games');
-  if(!r)return;
+ function placeNewcomers(ids){
+  const found=ids.map(id=>rows.find(x=>x.id===id)).filter(Boolean);
+  // Those still to be placed take no room: each is placed beside the widgets already there.
+  for(const r of found)r.hidden=true;
+  for(const r of found)placeNewcomer(r);
+ }
+ function placeNewcomer(r){
   const space=area(),pack=list=>window.viLayout.pack({...space,tiles:list.filter(x=>!x.hidden)});
   const without=pack(rows.filter(x=>x!==r)).vi.width;
   const fits=side=>{
@@ -599,7 +656,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  // What the title, an empty part of the tile and its own button do: the full view.
  async function open(r,action=r.m.full){
   try{
-   if(['open-weather','open-briefing','open-notes','open-games'].includes(action))return openWindow(r);
+   if(['open-weather','open-briefing','open-notes','open-games','open-culture'].includes(action))return openWindow(r);
    if(action==='open-loulou'){louOpen(()=>refresh(r));return}
    if(action==='open-planner'||action==='open-tasks'){openPlanner(action==='open-tasks'?'tasks':'calendar');return}
    if(!r.m.permissions.includes(action==='/note'?'note':'navigate')||!['/go writer','/go assistant','/go game-master','/note'].includes(action))throw Error();
@@ -657,7 +714,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(!await confirmAction('Restore defaults?','Every widget returns to its default place, size and refresh. Your notes and data are not changed.')||dead)return;
   rows.sort((a,b)=>modules.indexOf(a.m)-modules.indexOf(b.m));
   for(const r of rows)Object.assign(r,{hidden:false,side:r.m.defaultSide,size:r.m.defaultSize,interval:r.m.interval});
-  placeNewcomer();
+  placeNewcomers(Object.keys(framedPages));
   for(const r of rows){stage.append(r.card);stop(r);r.life.setOpen(false);sync(r)}
   place();save();
  }
@@ -748,7 +805,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  // Escape closes what is on top first: a window or a menu, then the gallery.
  function escape(e){if(e.key==='Escape'&&!options.hidden&&!document.querySelector('dialog[open],:popover-open'))closeGallery()}
  document.addEventListener('keydown',escape);
- return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();window.removeEventListener('message',fromGames);clearTimeout(noticeTimer);notice.remove();marker.remove();addTile.remove();options.replaceChildren();choices.clear();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
+ return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();window.removeEventListener('message',fromPage);clearTimeout(noticeTimer);notice.remove();marker.remove();addTile.remove();options.replaceChildren();choices.clear();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
 }
 // The server picks one message per run; a redraw of the Dashboard carries its entrance on.
 // It welcomes the opening only: once another tab has been shown, greetingDone stays set.

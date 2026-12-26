@@ -134,7 +134,7 @@ test('A widget record is checked before it joins the others',async({page})=>{
   expect(answer.ok,name).toBe(false);
   expect(answer.error,name).toEqual(expect.any(String));
  }
- expect(result.before).toEqual(['weather','writer','loulou','briefing','planner','tasks','game','note','games']);
+ expect(result.before).toEqual(['weather','writer','loulou','briefing','planner','tasks','game','note','games','culture']);
  expect(result.untouched).toEqual(result.before);
  expect(result.accepted).toEqual({ok:true});
  expect(result.again.ok).toBe(false);
@@ -176,4 +176,18 @@ test('A cover takes a file name of the server only, never an address',async({pag
  for(const item of [...bad.map(file=>({file})),{src:'/x.png'},{action:'other'},{title:5}])
   expect(await page.evaluate(b=>globalThis.refusal(b),covers(item)),JSON.stringify(item)).not.toBe('');
  for(const ext of ['jpg','png','webp'])expect(await page.evaluate(b=>globalThis.refusal(b),covers({file:'0123456789abcdef0123.'+ext}))).toBe('');
+});
+
+test('A cover can come from Culture Corn, and from nowhere else',async({page})=>{
+ await page.route('**/api/*/cover/*',route=>route.fulfill({status:204}));
+ const item={file:'0123456789abcdef0123.jpg',title:'Dune',action:'act'};
+ const source=()=>page.locator('#bench img').getAttribute('src');
+ await draw(page,[{type:'covers',from:'culture',items:[item]}]);
+ expect(await source()).toBe('/api/culture/cover/0123456789abcdef0123.jpg');
+ for(const block of [{type:'covers',items:[item]},{type:'covers',from:'games',items:[item]}]){
+  await draw(page,[block]);
+  expect(await source()).toBe('/api/games/cover/0123456789abcdef0123.jpg');
+ }
+ for(const from of ['x','','api/games',null,5,['culture']])
+  expect(await page.evaluate(b=>globalThis.refusal(b),[{type:'covers',from,items:[item]}]),JSON.stringify(from)).not.toBe('');
 });

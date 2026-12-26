@@ -31,9 +31,10 @@ test.afterEach(async({page})=>{
 
 test('The widgets are tiles around Vi, at their default sizes',async({page})=>{
  await openHome(page);
- await expect(page.locator('.daily-widget')).toHaveCount(9);
- // Both columns are full here: My Games waits in Customize.
+ await expect(page.locator('.daily-widget')).toHaveCount(10);
+ // Both columns are full here: My Games and Culture Corn wait in Customize.
  await expect(tile(page,'games')).toBeHidden();
+ await expect(tile(page,'culture')).toBeHidden();
  await expect(tile(page,'writer')).toHaveAttribute('data-state','ready');
  await expect.poll(()=>width(page)).toBe(810);
  const placed=await boxes(page);

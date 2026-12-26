@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games
+    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
     from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
     from .game_master import game_master_call, gm_claude_catalog
@@ -31,7 +31,7 @@ try:
     from .web_search import enrich_sources, public_page, us_summary, vi_web_search, web_followup
     from .writer import writer_call
 except ImportError:
-    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games
+    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
     from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
     from game_master import game_master_call, gm_claude_catalog
@@ -556,13 +556,14 @@ class StudioState:
                     if core:
                         core["sources"] = list(vi_context.SOURCES)
                         db.execute("UPDATE settings SET value=? WHERE key='vi_core'", (json.dumps(core),))
-                # My Games came later: add it to a Vi Core that is already on, once.
-                if db.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('vi_read_games','1')").rowcount:
-                    row = db.execute("SELECT value FROM settings WHERE key='vi_core'").fetchone()
-                    core = vi_context.stored(row[0], vi_context.core_settings, None) if row else None
-                    if core and core["enabled"] and "games" not in core["sources"]:
-                        core["sources"].append("games")
-                        db.execute("UPDATE settings SET value=? WHERE key='vi_core'", (json.dumps(core),))
+                # My Games and Culture Corn came later: add each to a Vi Core that is already on, once.
+                for source in ("games", "culture"):
+                    if db.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,'1')", ("vi_read_" + source,)).rowcount:
+                        row = db.execute("SELECT value FROM settings WHERE key='vi_core'").fetchone()
+                        core = vi_context.stored(row[0], vi_context.core_settings, None) if row else None
+                        if core and core["enabled"] and source not in core["sources"]:
+                            core["sources"].append(source)
+                            db.execute("UPDATE settings SET value=? WHERE key='vi_core'", (json.dumps(core),))
             os.chmod(self.db_path, 0o600)
             with self.db_session() as db:
                 stored_mode = db.execute("SELECT value FROM settings WHERE key='credential_storage_mode'").fetchone()
@@ -1702,6 +1703,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.static("games.css", "text/css; charset=utf-8")
         if self.path == "/games.js":
             return self.static("games.js", "text/javascript; charset=utf-8")
+        if self.path == "/culture.html":
+            return self.static("culture.html", "text/html; charset=utf-8")
+        if self.path == "/culture.css":
+            return self.static("culture.css", "text/css; charset=utf-8")
+        if self.path in ("/culture-card.js", "/culture-bulk.js", "/culture-views.js", "/culture.js"):
+            return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")
         if self.path == "/vi-dice.js":
@@ -1747,8 +1754,28 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json_response(200, games.read(self.state))
                 except games.GamesError as exc:
                     raise AppError(exc.status, "games", str(exc)) from exc
+            if self.path == "/api/culture":
+                try:
+                    return self.json_response(200, culture.read(self.state))
+                except culture.CultureError as exc:
+                    raise AppError(exc.status, "culture", str(exc)) from exc
             if self.path.startswith("/api/games/cover/"):
-                return self.game_cover(self.path.removeprefix("/api/games/cover/"))
+                return self.cover(games.cover_image(self.state, self.path.removeprefix("/api/games/cover/")))
+            if self.path == "/api/culture/export.csv":
+                try:
+                    raw = culture.export_csv(self.state)
+                except culture.CultureError as exc:
+                    raise AppError(exc.status, "culture", str(exc)) from exc
+                self.send_response(200)
+                self.send_header("Content-Type","text/csv; charset=utf-8")
+                self.send_header("Content-Disposition","attachment; filename=Culture-Corn.csv")
+                self.send_header("Cache-Control","no-store")
+                self.send_header("Content-Length",str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if self.path.startswith("/api/culture/cover/"):
+                return self.cover(culture_pictures.image(self.state, self.path.removeprefix("/api/culture/cover/")))
             if self.path == "/api/planner/export.ics":
                 raw = planner.export_calendar(self.state)
                 self.send_response(200)
@@ -1905,6 +1932,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json_response(200, games.change(self.state, data))
                 except games.GamesError as exc:
                     raise AppError(exc.status, "games", str(exc)) from exc
+            if self.path == "/api/culture":
+                try:
+                    return self.json_response(200, culture.change(self.state, data))
+                except culture.CultureError as exc:
+                    raise AppError(exc.status, "culture", str(exc)) from exc
             if self.path == "/api/music":
                 try:
                     return self.json_response(200,self.state.music.change(data))
@@ -2041,6 +2073,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}:[A-Za-z0-9_-]{8,128}", str(data.get("secret", "")).strip()):
                     raise AppError(400, "key_format", "Check the IGDB client ID and client secret.")
                 return self.save_credential("igdb", data)
+            if self.path in ("/api/credentials/omdb", "/api/credentials/comicvine"):
+                name, rule = ("omdb", "{6,64}") if self.path.endswith("omdb") else ("comicvine", "{20,64}")
+                secret = data.get("secret") if isinstance(data, dict) else None
+                if not isinstance(secret, str) or not re.fullmatch("[0-9A-Za-z]" + rule, secret.strip()):
+                    raise AppError(400, "key_format", "Check the %s key." % ("OMDb" if name == "omdb" else "Comic Vine"))
+                return self.save_credential(name, data)
             if self.path == "/api/credentials/openwebui":
                 return self.save_credential("open-webui", data)
             if self.path == "/api/credentials/bridge":
@@ -2086,6 +2124,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.clear_credential("anthropic")
         if self.path == "/api/credentials/igdb":
             return self.clear_credential("igdb")
+        if self.path in ("/api/credentials/omdb", "/api/credentials/comicvine"):
+            return self.clear_credential(self.path.rpartition("/")[2])
         if self.path == "/api/credentials/openwebui":
             return self.clear_credential("open-webui")
         if self.path == "/api/credentials/bridge":
@@ -2566,8 +2606,7 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError,ConnectionError):
                 return
 
-    def game_cover(self, name: str) -> None:
-        found = games.cover_image(self.state, name)
+    def cover(self, found: tuple[bytes, str] | None) -> None:
         if not found:
             return self.json_response(404, {"error": {"code": "not_found", "message": "Not found."}})
         body, content_type = found
@@ -2592,8 +2631,8 @@ class Handler(BaseHTTPRequestHandler):
         if filename == "index.html":
             self.send_header("Set-Cookie", self.server.browser_session.cookie())
             self.send_header("X-Frame-Options", "DENY")
-        if filename == "games.html":
-            self.send_header("X-Frame-Options", "SAMEORIGIN")   # Vi Studio shows it in its own window
+        if filename in ("games.html", "culture.html"):
+            self.send_header("X-Frame-Options", "SAMEORIGIN")   # Vi Studio shows them in its own window
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))

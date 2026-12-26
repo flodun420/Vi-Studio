@@ -35,7 +35,7 @@ export default [
     files: ["web/dashboard.js"],
     languageOptions: {
       globals: { briefingReset: "writable", ...shared([
-        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts openGamesSettings",
+        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts openGamesSettings openCultureSettings",
         "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
         "viTypedCommand createChat renderMessages sendMessage placeDrawer confirmAction"
       ].join(" ")) }
@@ -69,6 +69,23 @@ export default [
   {
     files: ["web/games.js"],
     languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history") }
+  },
+  // So is Culture Corn. Its files share one scope: culture.js, loaded last, holds the helpers and the data.
+  {
+    files: ["web/culture.js"],
+    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history box hash kindColor sheet dirty leave shut turn openWork openFind closeFind bindCard bulkDirty leaveBulk shutBulk bindBulk pagesDirty pageTyped typed progressView nextView timelineView statsView drawView bindViews") }
+  },
+  {
+    files: ["web/culture-card.js"],
+    languageOptions: { sourceType: "script", globals: shared("structuredClone $ $$ esc num fold option by KIND works queue today choices keys shown pref keep ask send apply tell morph toast tip") }
+  },
+  {
+    files: ["web/culture-bulk.js"],
+    languageOptions: { sourceType: "script", globals: shared("$ esc num plural fold option KIND choices pref ask apply tell tip already blank payload toggles remote say finding closeFind") }
+  },
+  {
+    files: ["web/culture-views.js"],
+    languageOptions: { sourceType: "script", globals: shared("addEventListener $ $$ esc num plural cmp option calm KIND works queue choices pref shown inKind isOwned finishedYear by view label called card rove send toast sheet box kindColor") }
   },
   {
     files: ["web/game-master.js"],

@@ -1,0 +1,136 @@
+/* Culture Corn: what it adds to the stylesheet of My Games, which is loaded first. */
+:root{--k-film:#e263a6;--k-series:#3f8cf3;--k-book:#d98a12;--k-comic:#35a45c}
+textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
+
+/* A second line under each title: the year tells two works of the same name apart. */
+.card .cap small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.card .cap>span{display:block}
+.card .cap b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.box .st{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.box img{background:var(--deep)}      /* a transparent picture hides the drawn cover too */
+.pre{display:flex;gap:8px;align-items:center;color:var(--mute);font-weight:600}.pre .field{color:var(--ink);font-weight:400}
+.box:has(.bn) .st{max-width:calc(100% - 58px)}
+.tbl td{overflow-wrap:anywhere}
+.tbl .open{overflow-wrap:anywhere}
+
+@media(max-width:720px){#kinds{margin-inline:0;padding-inline:0}}
+
+/* six views in the bar: without their pictures on a narrow window, and scrolled when even that is too wide */
+@media(min-width:721px) and (max-width:1100px){
+  .bar{gap:12px;padding:0 16px}
+  nav{min-width:0;overflow-x:auto;padding:5px}
+  nav a{flex:none;padding:0 10px}
+  nav svg{display:none}
+}
+@media(max-width:720px){nav a{line-height:1.15;text-align:center}}
+main>section>h1:not(.sr){margin-bottom:18px}
+
+/* in progress: one line per work */
+.lines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.now{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px 20px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px}
+.now .say{grid-column:1/-1}
+.what{display:flex;gap:14px;align-items:center;min-width:0;text-align:left;border-radius:8px}
+.what>span{min-width:0;overflow-wrap:anywhere}
+.what b{display:block;font-weight:650}
+.what small{display:block;color:var(--mute);font-size:13px}
+.what .box{width:52px;box-shadow:inset 4px 0 #0003}
+.what .bt,.what .bn{display:none}
+.meter small{display:block;font-size:13px}
+progress{appearance:none;display:block;width:100%;height:10px;border:0;border-radius:5px;overflow:hidden;background:var(--wall)}
+progress::-webkit-progress-bar{background:var(--wall)}
+progress::-webkit-progress-value{background:var(--c)}
+progress::-moz-progress-bar{background:var(--c)}
+.do{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.paged{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.paged label{font-weight:650;font-size:14px}
+.paged .field{width:84px}
+@media(max-width:900px){.now{grid-template-columns:minmax(0,1fr)}.do,.paged{justify-content:flex-start}}
+
+/* timeline: the block columns of games.css, one per year, and apart the works without a date */
+#tl{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px}
+.cols{padding-top:2px}
+.col{flex:0 0 38px}
+.col.jump{margin-left:14px}
+.undated{margin-top:22px}
+.undated h2{font-size:18px;margin-bottom:10px}.undated h2 span{font-size:14px;font-weight:400}
+.undated>div{display:flex;flex-wrap:wrap;gap:4px}
+.undated .block{width:34px}
+
+/* stats: the sections of games.css */
+.report .w4{grid-column:span 4}.report .w12{grid-column:1/-1}
+.report h2{margin-bottom:14px}
+.figure b{font-size:44px;line-height:1.1;font-weight:850;font-stretch:70%}
+@media(max-width:900px){.report .w4{grid-column:1/-1}}
+@media(max-width:720px){#tl{padding:16px}}
+
+/* what's next?: the reel of games.css */
+.draw .do{justify-content:center;margin-top:14px}
+#won h2{overflow-wrap:anywhere}
+
+/* up next: the queue of games.css, with a way out under each cover */
+#upnext .turn .out{align-self:center;font-size:14px;padding:4px 12px}
+#upnext .box .bt{padding-top:42px}      /* under the number of its place */
+#upnext .box .st{display:none}          /* everything here is still to discover */
+@media(max-width:720px){#upnext .covers{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}}
+
+/* the card */
+#dlg{width:min(760px,100vw)}
+.seg.wrap{flex-wrap:wrap;border-radius:20px;align-self:start}
+.sort{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--mute)}
+.sort:before{content:"";width:9px;height:20px;border-radius:2px;background:var(--c)}
+.place{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.place .f{flex:0 1 128px}
+.hero .side>.btn{align-self:start}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.hint{font-size:14px;margin-top:-12px}
+.cardnote{background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:18px}
+.part{display:grid;grid-template-columns:64px 1fr 84px 82px 52px 36px;gap:8px;align-items:center;padding:4px 0}
+.part.heads{font-size:13px;color:var(--mute);padding:6px 0 0}
+.part .field{min-width:0;width:100%}
+.part input[type=checkbox]{width:20px;height:20px;justify-self:center;accent-color:var(--violet)}
+.part .mv{width:36px;height:36px;border-radius:999px;color:var(--mute)}.part .mv:hover{background:var(--raise);color:var(--ink)}
+.k-comic .part{grid-template-columns:64px 1fr 82px 52px 36px}
+#addpart{margin-top:8px}
+.df .err{flex-basis:100%}
+#chg{margin-top:12px;font-size:14px}
+.pick{border-radius:16px}
+
+/* looking a work up */
+.dh h2{padding-left:4px}
+.ask{display:flex;gap:8px}.ask .field{flex:1;min-width:0}
+.say:empty{display:none}
+.say{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pick .say{margin-bottom:12px}
+.thumb{display:block;flex:none;width:64px;aspect-ratio:2/3;border-radius:4px;background:var(--wall);overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.hit{display:flex;gap:16px;align-items:center;width:100%;text-align:left;padding:10px;border-radius:14px;line-height:1.45}
+.hit:hover{background:var(--raise)}
+.hit>span:last-child{min-width:0;overflow-wrap:anywhere}
+.hit em{display:block;font-style:normal;font-weight:650;font-size:14px;color:var(--violet)}
+.found .thumb{width:100%;margin-bottom:5px}.found button:hover .thumb{outline:3px solid var(--violet)}.found button:hover img{outline:0}
+.pick .link{cursor:pointer}
+
+/* a pasted list */
+#bulk{width:min(760px,100vw)}
+#fpaste{margin-left:auto}#fpaste~.x{margin-left:0}
+#blist{width:100%}
+#bfind{align-self:start}
+.prog{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.prog:not(:has(>:not([hidden],:empty))){display:none}
+#brows{list-style:none;margin:0;padding:0}
+#brows:empty{display:none}
+#brows>li{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1.4fr) 116px;gap:8px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#brows input{width:20px;height:20px;accent-color:var(--violet)}
+.typed b{display:block;font-weight:650}
+.match em{display:block;font-style:normal;font-weight:650;font-size:14px;color:var(--violet)}
+.match .err{display:block}
+.acts{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+.alts{grid-column:2/-1;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+
+@media(max-width:720px){
+  #brows>li{grid-template-columns:20px minmax(0,1fr)}
+  .match,.acts,.alts{grid-column:2}.acts{justify-content:flex-start}.acts:not(:has(button)){display:none}
+  .three{grid-template-columns:1fr 1fr}
+  .part{grid-template-columns:48px 1fr 60px 70px 32px 32px;gap:5px}.k-comic .part{grid-template-columns:48px 1fr 70px 32px 32px}
+  .part .field{padding-inline:6px}
+}

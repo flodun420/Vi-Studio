@@ -10,11 +10,12 @@
   tasks:'<path d="m3 6 2 2 3-3M3 17l2 2 3-3M12 7h9M12 18h9"/>',
   game:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
   note:'<path d="M5 3h14v12l-6 6H5zM19 15h-6v6M8 8h8M8 12h5"/>',
-  games:'<path d="M7 6h10a5 5 0 0 1 5 5l.3 4.6a2.7 2.7 0 0 1-4.8 1.9L15.5 15h-7l-2 2.500a2.7 2.7 0 0 1-4.8-1.9L2 11a5 5 0 0 1 5-5zM8 9v4m-2-2h4m5.500-1h.01M18 12.500h.01"/>'
+  games:'<path d="M7 6h10a5 5 0 0 1 5 5l.3 4.6a2.7 2.7 0 0 1-4.8 1.9L15.5 15h-7l-2 2.500a2.7 2.7 0 0 1-4.8-1.9L2 11a5 5 0 0 1 5-5zM8 9v4m-2-2h4m5.500-1h.01M18 12.500h.01"/>',
+  culture:'<path d="M5 11h14l-2 10H7zM10 11l.6 10m3.4-10-.6 10M6 11a3 3 0 0 1 2-5 3 3 0 0 1 5-2 3 3 0 0 1 5 3 2.500 2.500 0 0 1 0 4"/>'
  };
  const colors=['sky','violet','green','orange','blue','plum','pink'];
  const sizes=['small','medium','large'],sides=['left','right','below'];
- const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture','games'];
+ const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture','games','culture'];
  // The closed list of actions, each with the permission it needs.
  const actions={
   'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
@@ -22,6 +23,7 @@
   'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
   'save-note':'capture','open-note':'capture','open-notes':'capture',
   'open-games':'games','open-game':'games','add-game':'games','draw-game':'games','show-next':'games','play-next':'games','games-settings':'games',
+  'open-culture':'culture','open-work':'culture','add-work':'culture','step-work':'culture','finish-work':'culture','other-work':'culture','draw-work':'culture','queue-work':'culture',
   'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
   'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
   '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
@@ -400,6 +402,94 @@
   }
  };
 
+ // Culture Corn. A work has finished once its status says so or it has a date.
+ const toDiscover=w=>w.status==='todo';
+ const isFinished=w=>w.status==='done'||!!w.finished;
+ const inProgress=works=>works.filter(w=>w.status==='doing').sort((a,b)=>b.updated-a.updated);
+ // By the date finished, then by the last change; those without a date come after.
+ const lastFinished=works=>works.filter(w=>isFinished(w)&&w.status!=='doing').sort((a,b)=>b.finished.localeCompare(a.finished)||b.updated-a.updated);
+ const workById=(works,id)=>works.find(w=>w.id===id);
+ // A row whose title opens the card of the work.
+ const titled=(label,w,extra)=>({type:'list',label,items:[{title:w.title,open:'open-work',value:w.id,...extra}]});
+ const addWork={label:'Add',action:'add-work',primary:true};
+ const workCover=w=>({file:w.cover||undefined,title:w.title,action:'open-work',value:w.id});
+ const shelf=(label,works)=>({type:'covers',label,from:'culture',items:works.map(workCover)});
+ const workKinds={film:['Film','Films'],series:['Series','Series'],book:['Book','Books'],comic:['Comic','Comics']};
+ // The one thing to do with a work in progress; none at the end of a series or comic that still runs.
+ function nextStep(w){
+  if(w.step)return {label:w.step,action:'step-work',value:w.id};
+  if(w.kind==='book')return {label:'Update page',action:'open-work',value:w.id};
+  if(w.kind!=='film'&&w.fields.airing==='Running')return null;
+  return {label:'Mark finished',action:'finish-work',value:w.id};
+ }
+ const culture={
+  // While the collection is empty, the gallery shows an example.
+  ready:data=>data.works.length>0,
+  example(now){
+   const one=(id,kind,title,status,extra={})=>({id,kind,title,status,year:null,cover:'',rating:null,finished:'',progress:'',step:'',updated:0,fields:{},...extra});
+   return {queue:['d'],drawn:'d',works:[
+    one('a','series','Severance','doing',{year:2022,progress:'S2 E4',step:'+1 episode',updated:2}),
+    one('b','book','Piranesi','doing',{year:2020,progress:'p. 120 of 272',updated:1}),
+    one('c','film','Dune','done',{year:2021,rating:9,finished:now.slice(0,4)}),
+    one('d','comic','Akira','todo',{year:1982})]};
+  },
+  // The drawn work stays while it is to discover; drawing again takes another one, if there is one.
+  draw(works,drawn,again){
+   const pool=works.filter(toDiscover);
+   if(!again&&pool.some(w=>w.id===drawn))return drawn;
+   const others=pool.filter(w=>w.id!==drawn),from=others.length?others:pool;
+   return from.length?from[Math.floor(Math.random()*from.length)].id:'';
+  },
+  // Medium shows the drawn work on request, and when nothing is in progress.
+  showsDrawn:data=>!data.works.some(w=>w.status==='doing')||(data.random&&data.works.some(toDiscover)),
+  // The work in progress after this one, going round.
+  after(works,id){
+   const list=inProgress(works);
+   return list[(Math.max(0,list.findIndex(w=>w.id===id))+1)%list.length]?.id;
+  },
+  medium(data){
+   const doing=inProgress(data.works),left=data.works.some(toDiscover);
+   if(!culture.showsDrawn(data)){
+    const now=doing.find(w=>w.id===data.shown)||doing[0],step=nextStep(now);
+    const said=[now.progress,step?'':'Up to date'].filter(Boolean).join(' · ');
+    return [shelf('In progress',[now]),titled('In progress',now),...(said?text(said):[]),
+     buttons(...[step&&{...step,primary:true},doing.length>1&&{label:'Other',action:'other-work'},left&&{label:'Draw',action:'draw-work'}].filter(Boolean))];
+   }
+   const drawn=workById(data.works,data.drawn);
+   if(!drawn)return [...text('Nothing to discover yet.'),buttons(addWork)];
+   // Its place in the queue, if it has one.
+   const place=data.queue.indexOf(drawn.id);
+   return [shelf('Drawn work',[drawn]),titled('Drawn work',drawn,{lead:place<0?undefined:place?`#${place+1} ·`:'Next ·'}),
+    ...text([workKinds[drawn.kind][0],drawn.year].filter(Boolean).join(' · ')),
+    buttons({label:'Draw again',action:'draw-work',primary:true},
+     ...(place<0?[{label:'Up next',action:'queue-work',value:drawn.id}]:[]),
+     ...(doing.length?[{label:'In progress',action:'other-work'}]:[]))];
+  },
+  large(data){
+   const done=data.works.filter(isFinished),doing=inProgress(data.works);
+   const first=doing.length?['In progress',doing]:['Up next',data.queue.map(id=>workById(data.works,id)).filter(Boolean)];
+   const shelves=[first,['Last finished',lastFinished(data.works)]].filter(([,list])=>list.length);
+   // Two shelves of two pictures; alone, a shelf holds four.
+   const most=shelves.length>1?2:4;
+   return [
+    {type:'stats',items:Object.entries(workKinds).map(([kind,[,label]])=>({value:tally(done.filter(w=>w.kind===kind).length),label}))},
+    ...(shelves.length?shelves.flatMap(([label,list])=>[...text(label),shelf(label,list.slice(0,most))]):text('What you watch and read shows here.')),
+    buttons(addWork)
+   ];
+  },
+  small(data){
+   const [now]=inProgress(data.works);
+   if(now)return [titled('In progress',now,now.progress?{detail:'· '+now.progress}:{})];
+   const next=workById(data.works,data.queue[0]);
+   if(next)return [titled('Up next',next,{lead:'Next ·'})];
+   const [last]=lastFinished(data.works);
+   if(last)return [titled('Last finished',last,last.rating===null?{}:{detail:'· '+last.rating+'/10'})];
+   const left=data.works.filter(toDiscover).length;
+   if(left)return text(tally(left)+' to discover');
+   return [...text(data.works.length?'Nothing to discover':'Add your first work'),buttons(addWork)];
+  }
+ };
+
  // In the display order of the default layout.
  for(const definition of [
   {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
@@ -410,7 +500,8 @@
   {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
   {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']},
-  {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','show-next','play-next','games-settings'],permissions:['games']}
+  {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','show-next','play-next','games-settings'],permissions:['games']},
+  {id:'culture',title:'Culture Corn',description:'Films, series, books and comics: what you are on and what comes next.',icon:'culture',color:'orange',defaultSize:'small',defaultSide:'right',source:'culture',interval:0,content:culture,full:'open-culture',actions:['open-culture','open-work','add-work','step-work','finish-work','other-work','draw-work','queue-work'],permissions:['culture']}
  ])register({sizes:[...sizes],...definition});
 
  window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});

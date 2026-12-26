@@ -14,12 +14,12 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 if __package__:
-    from . import games as my_games, gm_store, loulou, planner
+    from . import culture, games as my_games, gm_store, loulou, planner
 else:
-    import games as my_games, gm_store, loulou, planner
+    import culture, games as my_games, gm_store, loulou, planner
 
 SOURCES = {"planner": "Planner", "weather": "Weather", "loulou": "LouLou", "writer": "Writer", "game": "Game Master",
-           "chats": "Conversations", "music": "Music", "games": "Games"}
+           "chats": "Conversations", "music": "Music", "games": "Games", "culture": "Culture Corn"}
 # How much of one document, campaign or conversation is read: small local models hold less.
 ROOM, CLOUD_ROOM = 8_000, 60_000
 # Writer detail keys that describe the file or its layout, not what the user wrote.
@@ -32,6 +32,18 @@ REPLY_LANGUAGE = ("Always reply in English, even when the user writes in French 
 # Small local models follow the language of the last message, so the rule is repeated there. Never stored.
 REPLY_REMINDER = "\n\n[Reply in English, unless this message asks you to write or translate text in another language.]"
 MINE = r"(?:my|our|mon|ma|mes|notre|nos)"
+# French questions about Culture Corn, in the words plain() leaves: no accent, no capital letter.
+FR_WORKS = r"(?:films?|series?|livres?|bds?|bandes? dessinees?|mangas?|comics?)"
+FR_SEEN = r"(?:vu|lu|regarde|fini|termine)e?s?"
+FR_ASK = r"(?:est.ce que )?"
+FR_HAVE = r"(?:(?:n')?ai.je|" + FR_ASK + r"(?:j'ai|je n'ai))"
+FR_NOW = (r"(?:" + FR_ASK + r"je (?:regarde|lis|suis (?:en ce moment|actuellement)|suis(?= ?(?:$|[?!.,])))|(?:suis.je|je suis) en train de (?:regarder|lire|suivre))\b"
+          r"(?! ici\b)")
+# "Regarder" is also to look at: "que dois-je regarder dans les logs" is not about a film.
+FR_ELSEWHERE = r"(?! (?:pour|avant|si|quand|comme)\b|[^?!.,;]* (?:dans|sur (?:ce|cette|ces|le|les|mon)) )"
+FR_NEXT = (r"(?:\b(?:que|qu.?est.ce que|" + FR_WORKS + r") " + FR_ASK + r"(?:(?:devrais|dois|puis|peux|pourrais).je|je (?:devrais|dois|peux|pourrais)) (?:regarder|lire)"
+           r"|\bquel(?:le)?s? " + FR_WORKS + r" (?:regarder|lire|voir)|(?:^|[?!.,;:] ?)que (?:regarder|lire)"
+           r"|\bje (?:regarde|lis) quoi|\bqu.?est.ce que je (?:regarde|lis) (?:ce soir|ensuite|apres))\b" + FR_ELSEWHERE)
 QUESTIONS = {
     "briefing": r"\bbriefing\b|\b(?:my|ma) (?:day|journee)\b|\bwhat do i have (?:today|planned)\b|\bqu.?est.ce que j.?ai (?:aujourd|de prevu|a faire)|\bqu.?ai.je (?:aujourd|de prevu)",
     "planner": r"\b(?:planner|agenda|calendar|calendrier)\b|" + MINE + r" (?:\w+ )?(?:schedule|planning|tasks?|taches?|to.?dos?|appointments?|meetings?|events?|rendez.?vous|reunions?|evenements?)\b|\brappels?\b.*\baujourd|\bmy reminders\b",
@@ -46,12 +58,29 @@ QUESTIONS = {
     "games": r"\b" + MINE + r" (?:\w+ )?(?:games|jeux)\b|\b(?:games? (?:collection|library|backlog)|backlog of games|collection de jeux|ludotheque)\b"
              r"|\bgames (?:have|did) i\b|\bjeux (?:que )?j.?ai\b|\b(?:next game|prochain jeu)\b"
              r"|\bwhat (?:should|can|could) i play\b|\bwhat to play\b|\ba quoi (?:je |est.ce que je )?(?:joue|jouer|vais jouer)\b|\bquoi jouer\b",
+    # Plurals only for "my": "my book" or "my film" is something the user writes. "Ma BD" is also a database.
+    "culture": r"\b" + MINE + r" (?:\w+ )?(?:films|movies|tv shows|(?<!time )series(?! (?:of|de tests?)\b)|books|comics|mangas?|livres|watch ?list|reading list)\b"
+               r"|\b(?:mes|nos) (?:\w+ )?(?:bds?|bandes dessinees)\b"
+               r"|\b(?:which|what) (?:films?|movies?|series|tv shows?|books?|comics?|mangas?) (?:do i (?:still )?(?:own|have)"
+               r"|did i (?:watch|read|see|rate|finish|drop)|have i (?:not )?(?:watched|read|seen|rated|finished|dropped)"
+               r"|am i (?:watching|reading|following)|i own|(?:should|can|could) i (?:watch|read))\b"
+               r"|\bwhat (?:should|can|could) i (?:watch(?! out\b)|read)\b|\bwhat to (?:watch|read)\b|\bquoi (?:regarder|lire)\b"
+               r"|\bquel(?:le)?s? " + FR_WORKS + r" (?:" + FR_ASK + r"je possede\b|" + FR_NOW
+               + r"|" + FR_HAVE + r"(?: (?:pas|deja|encore|jamais))* (?:" + FR_SEEN + r"|(?:note|abandonne)e?s?|a (?:regarder|lire|voir)|en (?:dvd|blu|vhs|4k|poche|epub|pdf))\b"
+               r"|" + FR_HAVE + r"(?= ?(?:$|[?!.,])))"
+               r"|" + FR_NEXT,
 }
 # Which games of the collection a question asks for. "Not finished" is read before "finished".
 TO_PLAY = (r"\bto (?:play|finish)\b|(?:\bnot|n't) (?:i )?(?:yet )?(?:finish(?:ed)?|completed?|played)\b|\b(?:should|can|could) i play\b|\bbacklog\b"
            r"|\ba quoi\b|\bquoi jouer\b|\ba (?:faire|finir)\b|\bpas (?:encore )?(?:fini|termine|joue)")
 FINISHED = r"\b(?:finish(?:ed)?|completed|finis?|termines?)\b"
 GAME_STATUS = {"done": "finished", "todo": "to play", "free": "no story"}
+# What a question about Culture Corn asks for. Each kind also answers to its verb when no kind is named.
+WORK_KINDS = {"film": r"\b(?:films?|movies?)\b", "series": r"\b(?:series?|tv shows?)\b",
+              "book": r"\b(?:books?|livres?)\b", "comic": r"\b(?:comics?|mangas?|bds?|bandes? dessinees?)\b"}
+WORK_VERBS = ((r"\b(?:watch(?:ing|ed)?|watch ?list|regarder?)\b", ("film", "series")),
+              (r"\b(?:read(?:ing)?|reading list|unread|lire|lis)\b", ("book", "comic")))
+WORK_STATUS = {"todo": "to discover", "doing": "in progress", "done": "finished", "dropped": "dropped"}
 CONDITIONS = ((0, "clear"), (3, "partly cloudy or overcast"), (48, "fog"), (57, "drizzle"), (67, "rain"), (77, "snow"),
               (82, "rain showers"), (86, "snow showers"), (99, "thunderstorm"))
 
@@ -254,6 +283,31 @@ def mentions(question, name):
     """True when the question holds this name as whole words."""
     name = re.sub(r"\W+", " ", plain(name or "")).strip()
     return len(name) >= 3 and " " + name + " " in " " + re.sub(r"\W+", " ", plain(question)) + " "
+
+
+def clearly_named(question, name):
+    """For a name the question mentions: written as a name, or too long to be there by chance.
+
+    Many titles are common words: You, Lost, Her, What If. They count as names in quotes, or with a capital
+    letter that does not just open the sentence.
+    """
+    words = re.sub(r"\W+", " ", plain(name)).split()
+    if len(words) > 2:
+        return True
+    question = unicodedata.normalize("NFC", question)
+    for quoted in re.findall(r"[\"“«]([^\"“”«»]+)[\"”»]|(?<!\w)['‘]([^'‘’]+)['’](?!\w)", question):
+        if re.sub(r"\W+", " ", plain("".join(quoted))).split() == words:
+            return True
+    if question == question.upper():
+        return False
+    typed = [(m[0], plain(m[0]), m.start()) for m in re.finditer(r"\w+", question)]
+    for i in range(len(typed) - len(words) + 1):
+        found = typed[i:i + len(words)]
+        if [word for _, word, _ in found] == words and any(
+                text[0].isupper() and word != "i" and not re.search(r"(?:^|[.!?…\n])[\s\"'“‘«(*-]*$", question[:start])
+                for text, word, start in found):
+            return True
+    return False
 
 
 def named(rows, question, key):
@@ -537,12 +591,107 @@ def read_games(state, question, room, chat):
     return "\n".join(kept) or "No game matches."
 
 
+def is_finished(work):
+    """As the Dashboard tile counts it: marked finished, or finished once."""
+    return work["status"] == "done" or bool(work["finished"])
+
+
+def asked_works(works, question):
+    """The works of the kinds, status and ownership a question asks for. All of them when it asks for nothing."""
+    text = re.sub(r"blu[ -]?ray", "blu-ray", plain(question)).replace("4k blu-ray", "blu-ray 4k")
+    wanted = []
+    # The longest first, so that "Blu-ray 4K" is never also read as "Blu-ray".
+    for name in sorted({f for formats in culture.FORMATS.values() for f in formats}, key=len, reverse=True):
+        found = r"\b" + re.escape(name.casefold()) + r"s?\b"
+        if re.search(found, text):
+            wanted.append(name)
+            text = re.sub(found, "books" if name == "Pocket book" else " ", text)
+    text = text.replace("comic books", "comics")
+    kinds = [kind for kind, pattern in WORK_KINDS.items() if re.search(pattern, text)]
+    kinds = kinds or [kind for pattern, both in WORK_VERBS if re.search(pattern, text) for kind in both]
+    works = [w for w in works if not kinds or w["kind"] in kinds]
+    if "manga" in text:     # a comic of another type is not one; a comic without a type may be
+        works = [w for w in works if w["kind"] != "comic" or w["fields"]["type"] in ("Manga", "")]
+    if re.search(r"\bunread\b|\bunwatched\b|(?:\bnot|n't) (?:i )?(?:yet )?(?:finish(?:ed)?|completed?|watched|read|seen|started)\b"
+                 r"|\b(?:pas (?:encore )?|jamais )(?:" + FR_SEEN + r"|commencee?s?)\b", text):
+        works = [w for w in works if w["status"] in ("todo", "doing") and not is_finished(w)]
+    elif re.search(r"\b(?:what|which)(?: (?:films?|movies?|series|tv shows?|books?|comics?|mangas?))? (?:should|can|could) i (?:watch|read)\b|\bwhat to (?:watch|read)\b|\bquoi (?:regarder|lire)\b|" + FR_NEXT, text):
+        works = [w for w in works if w["status"] in ("todo", "doing")]
+    elif re.search(r"\bto (?:watch|read|see|discover)\b|\bwatch ?list\b|\breading list\b|\ba (?:regarder|lire|voir|decouvrir)\b", text):
+        works = [w for w in works if w["status"] == "todo"]
+    elif re.search(r"\b(?:am i|i am|i'm) (?:currently )?(?:watching|reading|following)\b|\bin progress\b|\bcurrently\b|\ben cours\b"
+                   r"|\b" + FR_WORKS + " " + FR_NOW, text):
+        works = [w for w in works if w["status"] == "doing"]
+    elif re.search(r"\bdrop(?:ped)?\b|\babandon", text):
+        works = [w for w in works if w["status"] == "dropped"]
+    elif re.search(r"\b(?:finish(?:ed)?|completed|watched|have i (?:read|seen)|did i (?:read|watch|see)|i(?:'ve| have) read)\b"
+                   r"|(?<!point de )\b(?:(?:vu|lu|fini|termine)e?s?|" + FR_HAVE + r"(?: deja)? regardee?s?)\b", text):
+        works = [w for w in works if is_finished(w)]
+    if wanted:
+        return [w for w in works if set(wanted) & set(w["owned"])]
+    if re.search(r"\bown(?:ed)?\b|\bpossede", text):
+        return [w for w in works if w["owned"] or any(p["owned"] for p in w["parts"])]
+    return works
+
+
+def work_owned(work):
+    """Whole formats, else the seasons or volumes owned: a part is never a format of the whole."""
+    if work["owned"]:
+        return "owned: " + ", ".join(work["owned"])
+    numbers = [str(p["number"]) for p in work["parts"] if p["owned"]]
+    if not numbers:
+        return ""
+    noun = "season" if work["kind"] == "series" else work["fields"]["unit"].lower()
+    return f"owned in part: {noun}{'s' if len(numbers) > 1 else ''} {', '.join(numbers)}"
+
+
+def work_line(work):
+    """One line, whatever was typed or looked up. The kind and year tell two works of one title apart."""
+    kind = work["kind"] + (f", {work['year']}" if work["year"] else "")
+    states = [WORK_STATUS[work["status"]]]
+    if work["finished"] and work["status"] == "done":
+        states[0] += " " + work["finished"]
+    elif work["finished"]:
+        states.append(f"finished before ({work['finished']})")
+    if work["progress"] and work["status"] != "done":
+        states.append(work["progress"])
+    if work["rating"] is not None:
+        states.append(f"rated {work['rating']}/10")
+    if work_owned(work):
+        states.append(work_owned(work))
+    line = f"{clip(work['title'], 120)} ({kind}): {', '.join(states)}"
+    by = clip(work["fields"].get(culture.EXPORT_BY[work["kind"]]) or work["fields"].get("artist"), 80)
+    review = clip(work["review"], 300)
+    if by:
+        line += f". By {by}"
+    return line + (f". Review: {review}" if review else "")
+
+
+def read_culture(state, question, room, chat):
+    """The works clearly named in the question, else those it asks for by kind, status and ownership."""
+    works = culture.collection(state)["works"]
+    if not works:
+        return "The Culture Corn collection is empty."
+    found = [w for w in works if mentions(question, w["title"])]
+    sure = [w for w in found if clearly_named(question, w["title"])]
+    unsure = [w for w in found if w not in sure]
+    # A title that may be a common word comes first, but never instead of what the question asks for.
+    chosen = sure + unsure + ([] if sure else [w for w in asked_works(works, question) if w not in unsure])
+    lines = [work_line(w) for w in chosen]
+    kept = fitting(lines, room)
+    if len(kept) < len(lines):
+        kept = fitting(lines, room - 60)        # keeps space for the sentence below
+        kept.append(f"{len(lines) - len(kept)} more work(s) not listed for lack of room.")
+    return "\n".join(kept) or "No work matches."
+
+
 def read_simple(reader):
     return lambda state, question, room, chat: reader(state, question)
 
 
 READERS = {"planner": read_simple(read_planner), "weather": read_simple(read_weather), "loulou": read_simple(read_loulou),
-           "writer": read_writer, "game": read_game, "chats": read_chats, "music": read_music, "games": read_games}
+           "writer": read_writer, "game": read_game, "chats": read_chats, "music": read_music, "games": read_games,
+           "culture": read_culture}
 
 
 def gather(state, sources, question="", roomy=False, chat=""):
@@ -604,12 +753,43 @@ def overview_games(state, chat):
     return line + (f" Next: {names([titles[row] for row in data['queue']], 5)}." if data["queue"] else "")
 
 
+def overview_culture(state, chat):
+    """Counts by kind, the works in progress, latest first, and the start of the queue: as the tile says."""
+    data = culture.collection(state)
+    works = data["works"]
+    if not works:
+        return ""
+    count = Counter(w["kind"] for w in works)
+    nouns = {"film": ("film", "films"), "series": ("series", "series"), "book": ("book", "books"), "comic": ("comic", "comics")}
+    kinds = ", ".join(f"{count[kind]} {nouns[kind][count[kind] > 1]}" for kind in culture.KINDS if count[kind])
+    titles = Counter(w["title"].casefold() for w in works)
+
+    def label(work, progress=""):
+        twin = titles[work["title"].casefold()] > 1
+        about = [work["kind"], str(work["year"] or "")] if twin else []
+        about = ", ".join(filter(None, about + [progress]))
+        return (clip(work["title"], 60) or "Untitled") + (f" ({about})" if about else "")
+
+    def join(labels):
+        return "; ".join(labels[:5]) + ("; …" if len(labels) > 5 else "")
+
+    line = f"{len(works)} {'work' if len(works) == 1 else 'works'}: {kinds}."
+    doing = sorted((w for w in works if w["status"] == "doing"), key=lambda w: w["updated"], reverse=True)
+    if doing:
+        line += f" In progress: {join([label(w, w['progress']) for w in doing])}."
+    if data["queue"]:
+        by_id = {w["id"]: w for w in works}
+        line += f" Up next: {join([label(by_id[key]) for key in data['queue']])}."
+    return line
+
+
 OVERVIEWS = {
     "planner": overview_planner, "weather": overview_weather,
     "loulou": lambda state, chat: f"{loulou.read(state, str(date.today()))['walks']} walk(s) today",
     "writer": overview_writer,
     "game": lambda state, chat: listed(len(campaigns(state)), "campaign(s)", [g.get("name") for g in campaigns(state)]),
     "chats": overview_chats, "music": overview_music, "games": overview_games,
+    "culture": overview_culture,
 }
 
 
