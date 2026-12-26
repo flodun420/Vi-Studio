@@ -354,6 +354,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   finally{r.busy=false}
   return refresh(r);
  }
+ // A change made from the tile. It stays busy until the tile shows it, so that a second press changes nothing.
+ async function changeWork(r,body){
+  if(r.busy)return;
+  r.busy=true;
+  try{await api('/api/culture',{method:'POST',body:JSON.stringify(body)})}
+  catch(e){toast(e.message)}
+  try{await refresh(r)}finally{r.busy=false}
+ }
  // What a button, a box or a filter inside a tile asks for.
  async function act(r,action,value,checked){
   if(!r.m.actions.includes(action))return;
@@ -384,6 +392,20 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(action==='add-game')return openWindow(r,'#add');
   if(action==='open-work')return openWindow(r,'#work/'+encodeURIComponent(value));
   if(action==='add-work')return openWindow(r,'#add');
+  if(action==='step-work')return changeWork(r,{op:'step',id:value});
+  if(action==='finish-work')return changeWork(r,{op:'status',id:value,status:'done'});
+  if(action==='queue-work')return changeWork(r,{op:'next',id:value});
+  if(action==='draw-work'){
+   // From the work in progress it shows the drawn one; on it, it draws another.
+   r.view.drawn=r.m.content.draw(r.data.works,r.data.drawn,r.m.content.showsDrawn(r.data));r.view.random=true;
+   r.data={...r.data,drawn:r.view.drawn,random:true};return draw(r);
+  }
+  if(action==='other-work'){
+   // From the drawn work it comes back; else it turns to the next one in progress.
+   if(r.m.content.showsDrawn(r.data))r.view.random=false;
+   else r.view.shown=r.m.content.after(r.data.works,r.data.shown);
+   r.data={...r.data,random:!!r.view.random,shown:r.view.shown};return draw(r);
+  }
   if(action==='draw-game'){
    // Drawing from the chosen next game gives another one than it.
    const next=!r.view.random&&r.data.games.find(g=>g.row===r.data.next);

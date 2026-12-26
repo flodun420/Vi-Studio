@@ -412,6 +412,16 @@
  // A row whose title opens the card of the work.
  const titled=(label,w,extra)=>({type:'list',label,items:[{title:w.title,open:'open-work',value:w.id,...extra}]});
  const addWork={label:'Add',action:'add-work',primary:true};
+ const workCover=w=>({file:w.cover||undefined,title:w.title,action:'open-work',value:w.id});
+ const shelf=(label,works)=>({type:'covers',label,from:'culture',items:works.map(workCover)});
+ const workKinds={film:['Film','Films'],series:['Series','Series'],book:['Book','Books'],comic:['Comic','Comics']};
+ // The one thing to do with a work in progress; none at the end of a series or comic that still runs.
+ function nextStep(w){
+  if(w.step)return {label:w.step,action:'step-work',value:w.id};
+  if(w.kind==='book')return {label:'Update page',action:'open-work',value:w.id};
+  if(w.kind!=='film'&&w.fields.airing==='Running')return null;
+  return {label:'Mark finished',action:'finish-work',value:w.id};
+ }
  const culture={
   // While the collection is empty, the gallery shows an example.
   ready:data=>data.works.length>0,
@@ -430,6 +440,43 @@
    const others=pool.filter(w=>w.id!==drawn),from=others.length?others:pool;
    return from.length?from[Math.floor(Math.random()*from.length)].id:'';
   },
+  // Medium shows the drawn work on request, and when nothing is in progress.
+  showsDrawn:data=>!data.works.some(w=>w.status==='doing')||(data.random&&data.works.some(toDiscover)),
+  // The work in progress after this one, going round.
+  after(works,id){
+   const list=inProgress(works);
+   return list[(Math.max(0,list.findIndex(w=>w.id===id))+1)%list.length]?.id;
+  },
+  medium(data){
+   const doing=inProgress(data.works),left=data.works.some(toDiscover);
+   if(!culture.showsDrawn(data)){
+    const now=doing.find(w=>w.id===data.shown)||doing[0],step=nextStep(now);
+    const said=[now.progress,step?'':'Up to date'].filter(Boolean).join(' · ');
+    return [shelf('In progress',[now]),titled('In progress',now),...(said?text(said):[]),
+     buttons(...[step&&{...step,primary:true},doing.length>1&&{label:'Other',action:'other-work'},left&&{label:'Draw',action:'draw-work'}].filter(Boolean))];
+   }
+   const drawn=workById(data.works,data.drawn);
+   if(!drawn)return [...text('Nothing to discover yet.'),buttons(addWork)];
+   // Its place in the queue, if it has one.
+   const place=data.queue.indexOf(drawn.id);
+   return [shelf('Drawn work',[drawn]),titled('Drawn work',drawn,{lead:place<0?undefined:place?`#${place+1} ·`:'Next ·'}),
+    ...text([workKinds[drawn.kind][0],drawn.year].filter(Boolean).join(' · ')),
+    buttons({label:'Draw again',action:'draw-work',primary:true},
+     ...(place<0?[{label:'Up next',action:'queue-work',value:drawn.id}]:[]),
+     ...(doing.length?[{label:'In progress',action:'other-work'}]:[]))];
+  },
+  large(data){
+   const done=data.works.filter(isFinished),doing=inProgress(data.works);
+   const first=doing.length?['In progress',doing]:['Up next',data.queue.map(id=>workById(data.works,id)).filter(Boolean)];
+   const shelves=[first,['Last finished',lastFinished(data.works)]].filter(([,list])=>list.length);
+   // Two shelves of two pictures; alone, a shelf holds four.
+   const most=shelves.length>1?2:4;
+   return [
+    {type:'stats',items:Object.entries(workKinds).map(([kind,[,label]])=>({value:tally(done.filter(w=>w.kind===kind).length),label}))},
+    ...(shelves.length?shelves.flatMap(([label,list])=>[...text(label),shelf(label,list.slice(0,most))]):text('What you watch and read shows here.')),
+    buttons(addWork)
+   ];
+  },
   small(data){
    const [now]=inProgress(data.works);
    if(now)return [titled('In progress',now,now.progress?{detail:'· '+now.progress}:{})];
@@ -442,7 +489,6 @@
    return [...text(data.works.length?'Nothing to discover':'Add your first work'),buttons(addWork)];
   }
  };
- culture.medium=culture.large=culture.small;
 
  // In the display order of the default layout.
  for(const definition of [

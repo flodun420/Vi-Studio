@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
-import {fromGallery,openHome} from './dashboard-settings.js';
+import {fromGallery,fromMenu,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
-import {COVER,PIXEL,library,work} from './culture-data.js';
+import {COVER,LOCKED,PIXEL,library,refuse,work} from './culture-data.js';
 /* global tell */
 
 // The Culture Corn widget on the Dashboard, with /api/culture answered by the test.
@@ -225,3 +225,255 @@ test('A saved layout with My Games keeps every tile where it was: only the newco
  expect(await places(page)).toEqual(before);
  expect(await stored(page)).toMatchObject({size:'small',hidden:false});
 });
+
+// Medium and Large.
+const covers=page=>body(page).locator('.dw-covers button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label')));
+const name=page=>body(page).locator('.dw-open');
+const said=page=>body(page).locator('.dw-text');
+const press=(page,label)=>body(page).getByRole('button',{name:label,exact:true}).click();
+const buttons=page=>body(page).locator('.dw-buttons button').allTextContents();
+// Nothing is cut: the body does not scroll, and every part is inside it.
+async function whole(page){
+ await expect(tile(page)).toHaveAttribute('data-state','ready');
+ expect(await body(page).evaluate(n=>[n.scrollHeight-n.clientHeight,n.scrollWidth-n.clientWidth])).toEqual([0,0]);
+ expect(await body(page).evaluate(n=>{const box=n.getBoundingClientRect();return [...n.querySelectorAll('button,p,li,dl')].filter(x=>{const r=x.getBoundingClientRect();return r.bottom>box.bottom+.5||r.right>box.right+.5}).map(x=>x.textContent||x.className)})).toEqual([]);
+}
+const readable=async page=>expect((await contrasts(page,'[data-widget=culture] *')).filter(x=>x.ratio<4.5)).toEqual([]);
+// A server that keeps the works and the queue, and applies what the tile sends.
+function keeper(list,queue=[]){
+ const state={works:list,queue};
+ const answer=()=>only(state.works,{queue:state.queue});
+ return {get:answer,post:sent=>{
+  const w=state.works.find(x=>x.id===sent.id);
+  if(sent.op==='step')Object.assign(w,{updated:w.updated+1000,progress:'S2 E5'});
+  if(sent.op==='status')Object.assign(w,{status:sent.status,step:'',updated:w.updated+1000});
+  if(sent.op==='next')state.queue=[...state.queue,sent.id];
+  return answer();
+ }};
+}
+const piranesi=(extra={})=>work(9,'book','Piranesi',{status:'doing',updated:50,progress:'p. 120 of 272',fields:{page:120,pages:272},...extra});
+const dune=(extra={})=>work(1,'film','Dune',{year:2021,status:'todo',...extra});
+const akira=(extra={})=>work(10,'comic','Akira',{year:1982,status:'todo',...extra});
+
+test('Medium shows the work in progress with its picture, its progress and the next step',async({page})=>{
+ await sized(page,'medium',keeper([severance({cover:COVER}),dune()]));
+ await expect(name(page)).toHaveText('Severance');
+ await expect(said(page)).toHaveText('S2 E4');
+ await expect(body(page).locator('.dw-covers img')).toHaveAttribute('src','/api/culture/cover/'+COVER);
+ expect(await covers(page)).toEqual(['Severance']);
+ expect(await buttons(page)).toEqual(['+1 episode','Draw']);
+ await whole(page);
+ await readable(page);
+});
+
+test('+1 episode sends the step of that work and draws the tile again; a busy tile ignores a second press',async({page})=>{
+ const server=keeper([severance()]);
+ let release;const held=new Promise(done=>{release=done});
+ const posts=await sized(page,'medium',{get:server.get,post:async sent=>{await held;return server.post(sent)}});
+ await press(page,'+1 episode');
+ await press(page,'+1 episode');
+ release();
+ await expect(said(page)).toHaveText('S2 E5');
+ expect(posts).toEqual([{op:'step',id:severance().id}]);
+});
+
+test('A refused step says why and keeps the tile',async({page})=>{
+ await sized(page,'medium',{get:()=>only([severance()]),post:()=>({status:409,json:{error:{code:'culture',message:'The last known episode is already reached.'}}})});
+ await press(page,'+1 episode');
+ await expect(page.locator('#toast')).toContainText('The last known episode is already reached.');
+ await expect(said(page)).toHaveText('S2 E4');
+ await expect(body(page).getByRole('button',{name:'+1 episode'})).toBeVisible();
+});
+
+test('A film, and a series or comic at its end that no longer runs, are marked finished',async({page})=>{
+ const posts=await sized(page,'medium',keeper([
+  heat({updated:300}),
+  severance({step:'',progress:'S2 E10',fields:{season:2,episode:10,airing:'Ended'}}),
+  akira({status:'doing',updated:100,progress:'Vol. 6',fields:{airing:''}})]));
+ await expect(name(page)).toHaveText('Heat');
+ await expect(said(page)).toHaveCount(0);
+ await press(page,'Mark finished');
+ await expect(name(page)).toHaveText('Severance');
+ expect(posts).toEqual([{op:'status',id:heat().id,status:'done'}]);
+ await expect(body(page).getByRole('button',{name:'Mark finished'})).toBeVisible();
+ await press(page,'Other');
+ await expect(name(page)).toHaveText('Akira');
+ await expect(body(page).getByRole('button',{name:'Mark finished'})).toBeVisible();
+});
+
+test('At the end of a running series or comic there is nothing to press: it is up to date',async({page})=>{
+ await sized(page,'medium',{get:()=>only([severance({step:'',progress:'S2 E10',fields:{airing:'Running'}})])});
+ await expect(said(page)).toHaveText('S2 E10 · Up to date');
+ expect(await buttons(page)).toEqual([]);
+ await whole(page);
+});
+
+test('A comic takes its own step, and a book has its page updated in the window',async({page})=>{
+ await sized(page,'medium',{get:()=>only([akira({status:'doing',updated:200,step:'+1 volume',progress:'Vol. 2'}),piranesi()])});
+ await expect(body(page).getByRole('button',{name:'+1 volume'})).toBeVisible();
+ await press(page,'Other');
+ await expect(said(page)).toHaveText('p. 120 of 272');
+ await press(page,'Update page');
+ await expect(frame(page).locator('#dlg #i-title')).toHaveValue('Piranesi');
+});
+
+test('Other goes round the works in progress',async({page})=>{
+ await sized(page,'medium',{get:()=>only([severance(),heat(),piranesi()])});
+ const seen=[];
+ for(let i=0;i<4;i++){seen.push(await name(page).textContent());await press(page,'Other')}
+ expect(seen).toEqual(['Severance','Heat','Piranesi','Severance']);
+});
+
+test('Draw shows a work to discover, which only Draw again changes, and In progress comes back',async({page})=>{
+ await sized(page,'medium',{get:()=>only([severance(),dune(),akira()])});
+ await press(page,'Draw');
+ await expect(name(page)).toHaveText(/^(Dune|Akira)$/);
+ const first=await name(page).textContent();
+ await expect(said(page)).toHaveText(first==='Dune'?'Film · 2021':'Comic · 1982');
+ expect(await buttons(page)).toEqual(['Draw again','Up next','In progress']);
+ await whole(page);
+ // Another reading keeps it.
+ await fromMenu(page,'Culture Corn','Refresh now');
+ await expect(name(page)).toHaveText(first);
+ let last=first;
+ for(let i=0;i<4;i++){
+  await press(page,'Draw again');
+  await expect(name(page)).toHaveText(last==='Dune'?'Akira':'Dune');
+  last=await name(page).textContent();
+ }
+ await press(page,'In progress');
+ await expect(name(page)).toHaveText('Severance');
+ await press(page,'Draw');
+ await expect(name(page)).toHaveText(last);
+});
+
+test('With nothing in progress, Medium draws a work, and Up next puts it in the queue',async({page})=>{
+ const posts=await sized(page,'medium',keeper([dune()]));
+ await expect(name(page)).toHaveText('Dune');
+ expect(await buttons(page)).toEqual(['Draw again','Up next']);
+ await expect(body(page).locator('.dw-lead')).toHaveCount(0);
+ await press(page,'Up next');
+ await expect(body(page).locator('.dw-lead')).toHaveText(/^Next ·/);
+ await expect(body(page).getByRole('button',{name:'Up next'})).toHaveCount(0);
+ expect(posts).toEqual([{op:'next',id:dune().id}]);
+ await whole(page);
+});
+
+test('A queued work drawn in second place says so',async({page})=>{
+ await sized(page,'medium',{get:()=>only([dune()],{queue:[akira().id,dune().id]})});
+ await expect(body(page).locator('.dw-lead')).toHaveText(/^#2 ·/);
+});
+
+test('With nothing in progress and nothing to discover, Medium says so and offers Add',async({page})=>{
+ await sized(page,'medium',{get:()=>only([work(1,'film','Dune',{status:'done'})])});
+ await expect(said(page)).toHaveText('Nothing to discover yet.');
+ expect(await buttons(page)).toEqual(['Add']);
+ await whole(page);
+ await press(page,'Add');
+ await expect(frame(page).locator('#find')).toBeVisible();
+});
+
+test('A cover and a title of Medium open the card',async({page})=>{
+ await sized(page,'medium',{get:()=>only([severance()])});
+ for(const open of [body(page).locator('.dw-covers button'),name(page)]){
+  await open.click();
+  await expect(frame(page).locator('#dlg #i-title')).toHaveValue('Severance');
+  await dialog(page).getByRole('button',{name:'Close'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+ }
+});
+
+const finishedOnes=()=>[
+ work(21,'film','Old film',{status:'done',finished:'2012'}),
+ work(22,'film','Recent film',{status:'done',finished:'2026-12-01'}),
+ work(23,'series','A series',{status:'done',updated:5}),
+ work(24,'book','A book',{status:'done',finished:'2020-01-01',cover:COVER}),
+ work(25,'comic','A comic',{status:'todo',finished:'2019'}),
+ work(26,'film','Never',{status:'dropped'})];
+const figures=page=>body(page).locator('.dw-stats div');
+
+test('Large counts what is finished by type and shows two shelves of two pictures',async({page})=>{
+ await sized(page,'large',{get:()=>only([severance({cover:COVER}),heat(),piranesi(),...finishedOnes()])});
+ await expect(figures(page)).toHaveText(['Films2','Series1','Books1','Comics1']);
+ await expect(body(page)).toContainText('In progress');
+ await expect(body(page)).toContainText('Last finished');
+ expect(await covers(page)).toEqual(['Severance','Heat','Recent film','A book']);
+ await whole(page);
+ await readable(page);
+});
+
+test('With nothing in progress the first shelf is Up next; a shelf on its own holds four',async({page})=>{
+ let answer=only([dune(),akira(),...finishedOnes()],{queue:[akira().id,dune().id]});
+ await sized(page,'large',{get:()=>answer});
+ await expect(body(page)).toContainText('Up next');
+ expect(await covers(page)).toEqual(['Akira','Dune','Recent film','A book']);
+ // Without a finished one the queue has the room of four; without a queue the finished ones do.
+ answer=only([severance(),heat(),piranesi(),akira({status:'doing',updated:1}),dune({status:'doing',updated:0})]);
+ await page.reload();
+ await expect(body(page).getByRole('button',{name:'Piranesi',exact:true})).toBeVisible();
+ await expect(body(page)).not.toContainText('Last finished');
+ expect(await covers(page)).toEqual(['Severance','Heat','Piranesi','Akira']);
+ await whole(page);
+ answer=only([dune(),...finishedOnes()]);
+ await page.reload();
+ await expect(body(page).getByRole('button',{name:'Old film',exact:true})).toBeVisible();
+ await expect(body(page)).not.toContainText('Up next');
+ expect(await covers(page)).toEqual(['Recent film','A book','A comic','Old film']);
+ await whole(page);
+});
+
+test('A cover of Large opens its card, and Add opens the search; an empty collection counts zero',async({page})=>{
+ let answer=only([severance()]);
+ await sized(page,'large',{get:()=>answer});
+ await body(page).getByRole('button',{name:'Severance',exact:true}).click();
+ await expect(frame(page).locator('#dlg #i-title')).toHaveValue('Severance');
+ await dialog(page).getByRole('button',{name:'Close'}).click();
+ await press(page,'Add');
+ await expect(frame(page).locator('#find')).toBeVisible();
+ await dialog(page).getByRole('button',{name:'Close'}).click();
+ answer=only([]);
+ await page.reload();
+ await expect(figures(page)).toHaveText(['Films0','Series0','Books0','Comics0']);
+ await expect(body(page).locator('.dw-covers')).toHaveCount(0);
+ await expect(body(page)).toContainText('What you watch and read shows here.');
+ await whole(page);
+});
+
+// The longest words the server accepts, without a year, a cover or a date.
+const ENDLESS=(LONG+' ').repeat(4).slice(0,300);
+const longest=()=>[
+ severance({title:ENDLESS,progress:'S99 E999',step:'+1 episode'}),
+ heat({title:ENDLESS}),
+ dune({title:ENDLESS,year:null}),
+ work(23,'series',ENDLESS,{status:'done'}),
+ work(24,'book',ENDLESS,{status:'done'})];
+for(const size of ['small','medium','large']){
+ test('The '+size+' tile holds the longest titles, with a title alone and no date',async({page})=>{
+  await wide(page);
+  await sized(page,size,{get:()=>only(longest(),{queue:[dune().id]})});
+  await expect(body(page).locator('.dw-blocks')).toBeVisible();
+  if(size!=='small')await whole(page);
+  else expect(await body(page).evaluate(n=>n.scrollHeight-n.clientHeight)).toBe(0);
+  if(size==='medium'){await press(page,'Draw');await whole(page)}
+ });
+}
+
+for(const size of ['small','medium','large']){
+ test(size+' shows loading, then why it failed, with Retry, and a locked vault says to unlock it',async({page})=>{
+  let answer=refuse(500,'Something broke.'),release;
+  const held=new Promise(done=>{release=done});
+  await page.route('**/api/culture',async route=>{await held;await route.fulfill(answer)});
+  await seed(page,[{id:'culture',size,side:'right',hidden:false}]);
+  await openHome(page);
+  await expect(body(page)).toHaveText('Loading…');
+  release();
+  await expect(body(page)).toHaveText(size==='small'?'Unavailable':'Data unavailable.');
+  answer=LOCKED;
+  await tile(page).getByRole('button',{name:'Retry'}).click();
+  await expect(body(page)).toHaveText(size==='small'?'Unlock your vault':'Unlock your Vi Studio vault first.');
+  answer=only([severance()]);
+  await tile(page).getByRole('button',{name:'Retry'}).click();
+  await expect(body(page).locator('.dw-blocks')).toBeVisible();
+  await expect(tile(page).getByRole('button',{name:'Retry'})).toBeHidden();
+ });
+}
