@@ -104,7 +104,9 @@ A **work**, as `/api/culture` gives it:
 - [x] 5. Add a list
   - For step 6: works added from a list are often `done` with `finished` empty (and `times` 1), sometimes with a title alone (no year, cover or person): Timeline and Stats must take both as they are. `.dev-data/manual` holds examples.
   - For step 6 and 7: `web/culture.js` asks `bulkDirty()` beside `dirty()` before leaving (address, reload, Escape); the window's `Close` button (step 7) must ask for both.
-- [ ] 6. Tracking views
+- [x] 6. Tracking views
+  - For step 7: `#next` opens Up next; the five views are in `web/culture-views.js` and redraw through `apply()`, so a change the Dashboard makes while the window is open is not seen until the page changes something itself.
+  - For step 7: the window's `Close` button must ask for `pagesDirty()` (a page typed in In progress and not saved) beside `dirty()` and `bulkDirty()`.
 - [ ] 7. Dashboard widget
 - [ ] 8. Vi reads
 - [ ] 9. Final check

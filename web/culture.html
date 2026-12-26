@@ -20,6 +20,7 @@
     <a href="#next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v3H3zM3 11h12v3H3zM3 17h8v3H3zM17 11l5 4-5 4z"/></svg>Up next</a>
     <a href="#timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h4v6H3zM10 8h4v12h-4zM17 3h4v17h-4z"/></svg>Timeline</a>
     <a href="#stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3a9 9 0 1 0 9.9 10H11zM14 2v8h8a8.5 8.5 0 0 0-8-8z"/></svg>Stats</a>
+    <a href="#draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 3h16v18H4zM8 6.500a1.700 1.700 0 1 0 .01 0zM12 10.300a1.700 1.700 0 1 0 .01 0zM16 14.100a1.700 1.700 0 1 0 .01 0z"/></svg>What's next?</a>
   </nav>
   <button class="btn go" id="add">Add</button>
 </header>
@@ -63,6 +64,22 @@
   <section id="v-stats" hidden>
     <h1 tabindex="-1">Stats</h1>
     <div id="figures"></div>
+  </section>
+
+  <section id="v-draw" hidden>
+    <div class="draw">
+      <h1 tabindex="-1">What's next?</h1>
+      <p class="mute" id="dcount" role="status"></p>
+      <div class="tools">
+        <select class="field" id="dgenre" aria-label="Genre"></select>
+        <label class="pre">Owned <select class="field" id="downed"><option value="">Any</option><option value="yes">Owned</option><option value="no">Not owned</option></select></label>
+        <label class="pre" id="dlong">Longest runtime <select class="field" id="druntime"><option value="">Any</option><option value="90">90 min</option><option value="120">2 h</option><option value="150">2 h 30</option></select></label>
+        <button class="btn go" id="pull">Draw a work</button>
+      </div>
+      <div class="say"></div>
+      <div class="reel" id="reel"><div class="strip" id="strip"></div><span class="pin" aria-hidden="true"></span></div>
+      <div id="won" aria-live="polite"></div>
+    </div>
   </section>
 </main>
 

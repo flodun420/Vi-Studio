@@ -63,8 +63,15 @@ progress::-moz-progress-bar{background:var(--c)}
 @media(max-width:900px){.report .w4{grid-column:1/-1}}
 @media(max-width:720px){#tl{padding:16px}}
 
+/* what's next?: the reel of games.css */
+.draw .do{justify-content:center;margin-top:14px}
+#won h2{overflow-wrap:anywhere}
+
 /* up next: the queue of games.css, with a way out under each cover */
 #upnext .turn .out{align-self:center;font-size:14px;padding:4px 12px}
+#upnext .box .bt{padding-top:42px}      /* under the number of its place */
+#upnext .box .st{display:none}          /* everything here is still to discover */
+@media(max-width:720px){#upnext .covers{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}}
 
 /* the card */
 #dlg{width:min(760px,100vw)}

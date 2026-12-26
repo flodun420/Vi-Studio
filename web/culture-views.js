@@ -53,10 +53,11 @@ function reached(w){
 }
 const pageTyped = w => typed[w.id]?.rev === w.rev ? typed[w.id].text : String(w.fields.page);
 function actions(w){
-  const name = `<span class="sr">, ${esc(called(w))}</span>`;
-  const finish = `<button class="btn" data-key="finish">Mark finished${name}</button>`;
-  if (w.kind === "book") return `<form class="paged" novalidate><label for="pg-${esc(w.id)}">Page<span class="sr"> of ${esc(called(w))}</span></label><input class="field" id="pg-${esc(w.id)}" data-key="page" inputmode="numeric" autocomplete="off" value="${esc(pageTyped(w))}"><button class="btn go" data-key="save">Save page${name}</button></form>${finish}`;
-  if (w.step) return `<button class="btn go" data-key="plus">${esc(w.step)}${name}</button>`;
+  // A button says which work it is for: an attribute, so that screen readers get the name in one piece.
+  const named = text => `aria-label="${esc(`${text}, ${called(w)}`)}"`;
+  const finish = `<button class="btn" data-key="finish" ${named("Mark finished")}>Mark finished</button>`;
+  if (w.kind === "book") return `<form class="paged" novalidate><label for="pg-${esc(w.id)}">Page<span class="sr"> of ${esc(called(w))}</span></label><input class="field" id="pg-${esc(w.id)}" data-key="page" inputmode="numeric" autocomplete="off" value="${esc(pageTyped(w))}"><button class="btn go" data-key="save" ${named("Save page")}>Save page</button></form>${finish}`;
+  if (w.step) return `<button class="btn go" data-key="plus" ${named(w.step)}>${esc(w.step)}</button>`;
   return w.fields.airing === "Running" ? '<span class="mute">Up to date</span>' : finish;
 }
 function nowLine(w){
@@ -84,8 +85,8 @@ function nextView(){
   shown = queue.map(id => works.find(w => w.id === id)).filter(w => w && (!pref.kind || w.kind === pref.kind));
   $("#v-next .say").innerHTML = "";
   // Each arrow holds the place its work would take in the whole queue: the one of its neighbour on screen.
-  const arrow = (w, other, key, mark) => `<button class="btn" data-key="${key}" data-at="${other ? queue.indexOf(other.id) : ""}"${other ? "" : " disabled"}><span aria-hidden="true">${mark}</span><span class="sr">Move ${esc(called(w))} ${key}</span></button>`;
-  const turnOf = (w, i) => `<div class="turn" draggable="true" data-line="${esc(w.id)}" data-turn="${queue.indexOf(w.id) + 1}">${card(w)}<div class="moves">${arrow(w, shown[i-1], "earlier", "←")}${arrow(w, shown[i+1], "later", "→")}</div><button class="btn out" data-key="remove">Remove<span class="sr"> ${esc(called(w))} from up next</span></button></div>`;
+  const arrow = (w, other, key, mark) => `<button class="btn" data-key="${key}" data-at="${other ? queue.indexOf(other.id) : ""}"${other ? "" : " disabled"} aria-label="Move ${esc(called(w))} ${key}">${mark}</button>`;
+  const turnOf = (w, i) => `<div class="turn" draggable="true" data-line="${esc(w.id)}" data-turn="${queue.indexOf(w.id) + 1}">${card(w)}<div class="moves">${arrow(w, shown[i-1], "earlier", "←")}${arrow(w, shown[i+1], "later", "→")}</div><button class="btn out" data-key="remove" aria-label="Remove ${esc(called(w))} from up next">Remove</button></div>`;
   $("#upnext").innerHTML = shown.length ? `<div data-rove><div class="covers queue">${shown.map(turnOf).join("")}</div></div>` : '<div class="none"><p>Nothing up next. Add works from their card.</p></div>';
   rove($("#upnext"));
 }
@@ -149,6 +150,92 @@ function statsView(){
   $("#figures").innerHTML = sections ? `<div class="report">${sections}</div>` : '<div class="none"><p>No figures yet. Finish, rate or own a work and they show here.</p></div>';
 }
 
+/* ---------- what's next? ---------- */
+// won: the work drawn last, never drawn twice in a row. drawnWith: the filters it was drawn with, "" once they
+// change and it is no longer shown. draws: a number that a newer draw or a reset makes out of date.
+let won = "", drawnWith = "", spinning = false, draws = 0;
+const pick = {genre:"", owned:"", runtime:""};
+// One box of the reel and its gap; where the strip stands when a box is under the pointer.
+const STEP = 198, under = i => -(i * STEP + 90);
+// A longest runtime is only asked of films.
+const longest = () => pref.kind === "film" ? Number(pick.runtime) : 0;
+const filters = () => JSON.stringify([pref.kind, pick.genre, pick.owned, longest()]);
+const pool = () => inKind().filter(w => w.status === "todo" && (!pick.genre || w.genres.includes(pick.genre))
+  && (!pick.owned || (pick.owned === "yes") === isOwned(w)) && (!longest() || (w.fields.runtime && w.fields.runtime <= longest())));
+
+function drawn(w){
+  const start = w.status !== "todo" ? `<span class="mute">${esc(choices.statuses[w.status])}</span>`
+    : `<button class="btn" data-key="start">Start now</button>${queue.includes(w.id) ? '<span class="mute">Already up next</span>' : '<button class="btn" data-key="queue">Add to up next</button>'}`;
+  return `<h2>${esc(w.title)}</h2><p class="mute">${esc([KIND[w.kind].one, w.year, by(w), w.genres.join(", ")].filter(Boolean).join(" · "))}</p>
+    <div class="do" data-line="${esc(w.id)}"><button class="btn go" data-id="${esc(w.id)}" data-key="open" data-notip>Open</button>${start}</div>`;
+}
+function drawView(){
+  // The genres still to discover, and the one chosen for as long as a work of this type has it: starting the
+  // work drawn must not change the filters under it.
+  const chosen = inKind().some(w => w.genres.includes(pick.genre)) ? [pick.genre] : [];
+  const genres = [...new Set([...inKind().filter(w => w.status === "todo").flatMap(w => w.genres), ...chosen])].sort(cmp);
+  if (!genres.includes(pick.genre)) pick.genre = "";
+  $("#dgenre").innerHTML = [["", "All genres"], ...genres.map(g => [g])].map(o => option(...o)).join("");
+  $("#dgenre").value = pick.genre;
+  $("#dlong").hidden = pref.kind !== "film";
+  shown = pool();
+  const kept = drawnWith === filters() && works.find(w => w.id === won), strip = $("#strip");
+  if (!kept) {      // nothing drawn with these filters: a still sample of what can come out
+    drawnWith = ""; draws++; spinning = false; $("#reel").classList.remove("spinning");
+    strip.getAnimations().forEach(a => a.cancel());
+    const sample = [...shown].sort(() => Math.random() - .5).slice(0, 7);
+    strip.innerHTML = sample.map(w => box(w)).join("");
+    strip.style.transform = `translateX(${under(Math.floor(sample.length / 2))}px)`;
+  }
+  $("#reel").hidden = !kept && !shown.length;
+  const count = shown.length ? `${plural(shown.length)} to discover` : "Nothing to discover with these filters.";
+  if ($("#dcount").textContent !== count) $("#dcount").textContent = count;
+  $("#pull").disabled = spinning || !shown.length;
+  $("#pull").textContent = kept ? "Draw another" : "Draw a work";
+  $("#v-draw .say").innerHTML = "";
+  $("#won").innerHTML = kept && !spinning ? drawn(kept) : "";
+}
+// While the reel turns, lights the box passing under the pointer and makes the pointer tick.
+function tick(strip, mine){
+  let lit = null;
+  const frame = () => {
+    if (!spinning || mine !== draws) return lit?.classList.remove("under");
+    const x = new window.DOMMatrixReadOnly(getComputedStyle(strip).transform).m41;
+    const passing = strip.children[Math.round((-x - 90) / STEP)];
+    if (passing && passing !== lit) {
+      lit?.classList.remove("under"); passing.classList.add("under"); lit = passing;
+      $(".pin", $("#reel")).animate([{rotate:"-16deg"}, {rotate:"0deg"}], 90);
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+async function pull(){
+  const p = pool(); if (!p.length || spinning) return;
+  const from = p.length > 1 ? p.filter(w => w.id !== won) : p, next = from[Math.floor(Math.random() * from.length)];
+  won = next.id; drawnWith = filters(); spinning = true;
+  const mine = ++draws, reel = $("#reel"), strip = $("#strip");
+  $("#pull").disabled = true; $("#won").innerHTML = "";
+  const n = 60, at = n - 4, seq = Array.from({length:n}, (_, i) => i === at ? next : p[Math.floor(Math.random() * p.length)]);
+  strip.getAnimations().forEach(a => a.cancel());
+  strip.innerHTML = seq.map(w => box(w)).join("");
+  $$("img", strip).forEach(i => i.loading = "eager");           // a lazy cover would arrive after it has passed
+  const to = `translateX(${under(at)}px)`; strip.style.transform = to;
+  if (!calm.matches) {
+    // A fast start, a long slowing down, then a little past the work and back onto it.
+    const ms = 5600, roll = strip.animate([
+      {transform:`translateX(${under(3)}px)`, easing:"cubic-bezier(.15,.55,.2,1)"},
+      {transform:`translateX(${under(at) - 56}px)`, offset:.9, easing:"ease-in-out"},
+      {transform:to}], {duration:ms});
+    reel.classList.add("spinning"); tick(strip, mine);
+    await Promise.race([new Promise(r => setTimeout(r, ms + 600)), roll.finished.catch(() => {})]);
+  }
+  if (mine !== draws) return;
+  reel.classList.remove("spinning"); spinning = false;
+  strip.children[at]?.classList.add("win");
+  if (view() === "draw") drawView();       // elsewhere, the result is written when the view comes back
+}
+
 /* ---------- events ---------- */
 function bindViews(){
   const now = $("#v-progress"), next = $("#v-next");
@@ -181,6 +268,16 @@ function bindViews(){
   $("#axis").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     axis = b.dataset.axis; timelineView();
+  });
+
+  const draw = $("#v-draw");
+  for (const [id, key] of [["dgenre", "genre"], ["downed", "owned"], ["druntime", "runtime"]]) $("#" + id).onchange = e => { pick[key] = e.target.value; drawView(); };
+  draw.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; const key = b.dataset.key, id = workOf(b)?.id;
+    if (b.id === "pull") pull();
+    else if (key === "start") act(b, {op:"status", id, status:"doing"}, "Started");
+    else if (key === "queue") act(b, {op:"next", id}, "Added to up next");
+    else if (key === "reload") act(b);
   });
 
   let dragged = "";

@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {STALE,idOf,library,openCulture as open,refuse,sent,work,works} from './culture-data.js';
+import {contrasts} from './contrast.js';
+import {COVER,STALE,idOf,library,openCulture as open,refuse,sent,work,works} from './culture-data.js';
 
 // The five views of the Culture Corn window, with /api/culture answered by the test (see culture-data.js).
 let errors;
@@ -185,6 +186,21 @@ test.describe('Up next',()=>{
   await page.keyboard.press('Enter');
   await expect.poll(()=>ids(page,'next')).toEqual([8,6,2]);
   expect(posts).toEqual([{op:'next',id:idOf(6),at:1},{op:'next',id:idOf(6),at:0},{op:'next',id:idOf(6),at:1}]);
+ });
+
+ test('The place in the queue does not hide the title of a drawn cover',async({page})=>{
+  await open(page,{hash:'#next',...server({queue:queue(8,2)})});
+  const title=await item(page,8).locator('.bt b').boundingBox(),badge=await item(page,8).evaluate(n=>{
+   const s=window.getComputedStyle(n,'::after'),r=n.getBoundingClientRect();return {bottom:r.top+parseFloat(s.top)+parseFloat(s.height)};
+  });
+  expect(title.y).toBeGreaterThanOrEqual(badge.bottom);
+ });
+
+ test('On a narrow window the covers stay large enough to read, without the ribbon they all share',async({page})=>{
+  await page.setViewportSize({width:700,height:900});
+  await open(page,{hash:'#next',...server({queue:queue(8,2,6)})});
+  expect((await item(page,8).boundingBox()).width).toBeGreaterThanOrEqual(130);
+  await expect(item(page,8).locator('.st')).toBeHidden();
  });
 
  test('Dragging moves a work to the place it is dropped on',async({page})=>{
@@ -375,5 +391,231 @@ test.describe('Stats',()=>{
   await open(page,{hash:'#stats',get:()=>({json:library({works:[work(1,'film','To see')]})})});
   await expect(view(page,'stats')).toContainText('No figures yet.');
   await expect(view(page,'stats').locator('section')).toHaveCount(0);
+ });
+});
+
+test.describe("What's next?",()=>{
+ const AWK='Say "Yes" #1 <b>100%</b>';
+ // To discover: two films (one of 117 minutes), a series and an owned book; no other work has that status.
+ const more=()=>[...works(),work(12,'film','Alien',{year:1979,genres:['Science fiction'],fields:{runtime:117}})];
+ const won=page=>view(page,'draw').locator('#won');
+ const pull=page=>view(page,'draw').getByRole('button',{name:/^Draw/});
+ const select=(page,name)=>view(page,'draw').getByRole('combobox',{name});
+ // Draws many times and gives the titles that came out, in order.
+ async function draws(page,times){
+  const out=[];
+  for(let i=0;i<times;i++){await pull(page).click();out.push(await won(page).getByRole('heading').textContent())}
+  return out;
+ }
+ const seen=async(page,times=24)=>[...new Set(await draws(page,times))].sort();
+ const still=async(page,options)=>{await page.emulateMedia({reducedMotion:'reduce'});return open(page,{hash:'#draw',...options})};
+
+ test('The draw takes only works to discover',async({page})=>{
+  await still(page,server({all:more()}));
+  await expect(tabs(page,"What's next?")).toHaveAttribute('aria-current','page');
+  await expect(view(page,'draw')).toContainText('4 works to discover');
+  expect(await seen(page,30)).toEqual(['Alien','Dune',AWK,'The Office']);
+ });
+
+ test('Type, genre and ownership narrow the draw',async({page})=>{
+  await still(page,server({all:more()}));
+  await select(page,'Genre').selectOption('Comedy');
+  expect(await seen(page)).toEqual([AWK,'The Office']);
+  await select(page,'Genre').selectOption('');
+  await select(page,'Owned').selectOption({label:'Owned'});
+  expect(await seen(page,3)).toEqual(['Dune']);
+  await select(page,'Owned').selectOption({label:'Not owned'});
+  expect(await seen(page)).toEqual(['Alien',AWK,'The Office']);
+  await kind(page,'Series').click();
+  expect(await seen(page,3)).toEqual(['The Office']);
+  await expect(won(page)).toContainText('The Office');
+  // What was drawn for other choices does not stay.
+  await kind(page,'Books').click();
+  await expect(won(page)).toBeEmpty();
+ });
+
+ test('The longest runtime is for films only, and leaves out a film without one',async({page})=>{
+  await still(page,server({all:more()}));
+  await expect(select(page,'Longest runtime')).toHaveCount(0);
+  await kind(page,'Films').click();
+  expect(await select(page,'Longest runtime').locator('option').allTextContents()).toEqual(['Any','90 min','2 h','2 h 30']);
+  await select(page,'Longest runtime').selectOption({label:'2 h'});
+  await expect(view(page,'draw')).toContainText('1 work to discover');
+  expect(await seen(page,3)).toEqual(['Alien']);
+  await select(page,'Longest runtime').selectOption({label:'90 min'});
+  await expect(view(page,'draw')).toContainText('Nothing to discover with these filters.');
+  await expect(pull(page)).toBeDisabled();
+  await expect(won(page)).toBeEmpty();
+  await kind(page,'All').click();
+  await expect(view(page,'draw')).toContainText('4 works to discover');
+ });
+
+ test('The same work is not drawn twice in a row',async({page})=>{
+  await still(page,server({all:more()}));
+  await select(page,'Genre').selectOption('Comedy');
+  const out=await draws(page,8);
+  out.slice(1).forEach((title,i)=>expect(title,out.join(', ')).not.toBe(out[i]));
+ });
+
+ test('Open, Start now and Add to up next',async({page})=>{
+  const posts=await still(page,server({all:more(),queue:[]}));
+  await kind(page,'Series').click();
+  await pull(page).click();
+  await won(page).getByRole('button',{name:'Open'}).click();
+  await expect(dialog(page).getByLabel('Title',{exact:true})).toHaveValue('The Office');
+  await page.keyboard.press('Escape');
+  await expect(won(page).getByRole('button',{name:'Open'})).toBeFocused();
+  await won(page).getByRole('button',{name:'Add to up next'}).focus();await page.keyboard.press('Enter');
+  await expect(won(page)).toContainText('Already up next');
+  await expect(won(page).getByRole('button',{name:'Open'})).toBeFocused();
+  await won(page).getByRole('button',{name:'Start now'}).click();
+  await expect(won(page)).toContainText('In progress');
+  await expect(won(page).getByRole('button',{name:'Start now'})).toHaveCount(0);
+  await expect(view(page,'draw')).toContainText('Nothing to discover with these filters.');
+  expect(posts).toEqual([{op:'next',id:idOf(6)},{op:'status',id:idOf(6),status:'doing'}]);
+ });
+
+ test('Starting the only work of a genre keeps the genre and the result',async({page})=>{
+  await still(page,server({all:[...works(),work(12,'film','Alien',{genres:['Horror']})]}));
+  await select(page,'Genre').selectOption('Horror');
+  await pull(page).click();
+  await won(page).getByRole('button',{name:'Start now'}).click();
+  await expect(won(page)).toContainText('In progress');
+  await expect(select(page,'Genre')).toHaveValue('Horror');
+  await expect(view(page,'draw')).toContainText('Nothing to discover with these filters.');
+ });
+
+ test('A refused start says why and keeps the result',async({page})=>{
+  const mock=server({all:more()});
+  await still(page,{get:mock.get,post:()=>refuse(404,'This work no longer exists.')});
+  await pull(page).click();
+  const title=await won(page).getByRole('heading').textContent();
+  await won(page).getByRole('button',{name:'Start now'}).click();
+  await expect(view(page,'draw').getByRole('alert')).toContainText('This work no longer exists.');
+  await expect(won(page).getByRole('heading')).toHaveText(title);
+  expect(mock.state.loads).toBe(1);
+ });
+
+ test('The reel turns, and with reduced motion the result shows at once',async({page})=>{
+  await open(page,{hash:'#draw',...server({all:more()})});
+  await pull(page).click();
+  await expect(view(page,'draw').locator('.reel')).toHaveClass(/spinning/);
+  await expect(pull(page)).toBeDisabled();
+  await expect(won(page).getByRole('heading')).toHaveCount(0);
+  await expect(won(page).getByRole('heading')).toBeVisible({timeout:9000});
+  await expect(view(page,'draw').locator('.reel')).not.toHaveClass(/spinning/);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await pull(page).click();
+  await expect(won(page).getByRole('heading')).toBeVisible({timeout:500});
+  await expect(view(page,'draw').locator('.reel')).not.toHaveClass(/spinning/);
+ });
+
+ test('A filter changed while the reel turns stops it',async({page})=>{
+  await open(page,{hash:'#draw',...server({all:more()})});
+  await pull(page).click();
+  await kind(page,'Books').click();
+  await expect(view(page,'draw').locator('.reel')).not.toHaveClass(/spinning/);
+  await expect(pull(page)).toBeEnabled();
+  await page.waitForTimeout(6500);
+  await expect(won(page)).toBeEmpty();
+ });
+});
+
+test.describe('Look and access of the views',()=>{
+ const NAMES=['In progress','Up next','Timeline','Stats',"What's next?"];
+ const LONG='Supercalifragilisticexpialidocious'.repeat(3);
+ // Something in every view: long titles, many years, a work without date, a queue of each type.
+ const full=()=>{
+  const all=[...works(),work(12,'film',LONG,{year:1979,status:'done',rating:7,times:1,fields:{runtime:117}}),
+   work(13,'book',LONG,{status:'doing',fields:{pages:300}}),work(14,'comic','A bare title',{status:'done',times:1}),
+   work(15,'series',LONG,{year:2019,status:'doing',step:'+1 episode'}),work(16,'film','Alien',{year:1979,cover:COVER,fields:{runtime:117}})];
+  for(let y=1900;y<1990;y+=3)all.push(work(y,'book',`Old book ${y}`,{year:y,status:'done',finished:String(y),times:1,owned:['Hardcover']}));
+  return server({all,queue:[2,16,8,6].map(idOf)});
+ };
+ // Goes through the five views, with their messages and a drawn work, and calls check(where) on each state.
+ async function tour(page,check){
+  for(const name of NAMES){
+   await tabs(page,name).click();await expect(tabs(page,name)).toHaveAttribute('aria-current','page');
+   await check(name);
+  }
+  await view(page,'draw').getByRole('button',{name:/^Draw/}).click();
+  await expect(view(page,'draw').locator('#won h2')).toBeVisible();
+  await check('drawn');
+  await tabs(page,'Timeline').click();await view(page,'timeline').getByRole('button',{name:'Release year'}).click();
+  await check('release years');
+  await tabs(page,'In progress').click();
+  await view(page,'progress').getByLabel('Page of Piranesi').fill('999');
+  await view(page,'progress').getByRole('button',{name:'Save page, Piranesi'}).click();
+  await check('refused page');
+  await view(page,'progress').getByLabel('Page of Piranesi').fill('120');
+ }
+ const start=async(page,options={})=>{await page.emulateMedia({reducedMotion:'reduce'});return open(page,{hash:'#progress',...full(),...options})};
+
+ test('Text keeps a contrast of 4.5',async({page})=>{
+  await start(page);
+  const low=[];
+  await tour(page,async where=>{for(const x of await contrasts(page,'body *'))if(x.ratio<4.5)low.push(where+' | '+x.text+' | '+x.ratio.toFixed(2))});
+  expect([...new Set(low)]).toEqual([]);
+ });
+
+ test('Nothing on screen or in the names is in French',async({page})=>{
+  await start(page);
+  const french=/[àâçèêëîïôûùœ«»]|\b(jeux?|mes|tous|tout|afficher|fermer|ajouter|chercher|enregistrer|annuler|supprimer|titre|livres?|aucune?|sans|avec|une?|des|les|sur|terminer?)\b/i;
+  const found=[];
+  await tour(page,async where=>{
+   const texts=await page.evaluate(()=>[document.body.innerText,...[...document.querySelectorAll('[aria-label],[title],[placeholder],option,.sr')].flatMap(n=>[n.getAttribute('aria-label'),n.getAttribute('title'),n.getAttribute('placeholder'),n.textContent])].filter(Boolean));
+   found.push(...texts.filter(t=>french.test(t)).map(t=>where+' | '+t.slice(0,60)));
+  });
+  expect(found).toEqual([]);
+ });
+
+ for(const width of [375,700,800,1000])test(`Nothing goes past the sides at ${width} px wide`,async({page})=>{
+  await page.setViewportSize({width,height:800});
+  await start(page);
+  const wide=[];
+  // The page itself, and whatever sticks out of it without being in a box that scrolls or clips.
+  await tour(page,async where=>wide.push(...await page.evaluate(where=>{
+   const root=document.documentElement,out=root.scrollWidth>root.clientWidth+1?[where+' | page '+root.scrollWidth+' > '+root.clientWidth]:[];
+   const clipped=n=>{for(let p=n.parentElement;p&&p!==document.body;p=p.parentElement)if(window.getComputedStyle(p).overflowX!=='visible')return true;return false};
+   return out.concat([...document.querySelectorAll('header *, main *')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().right>root.clientWidth+1&&!clipped(n)).map(n=>where+' | '+(n.getAttribute('class')||n.tagName)).slice(0,3));
+  },where)));
+  expect([...new Set(wide)]).toEqual([]);
+ });
+
+ test('No transition or animation is left with reduced motion',async({page})=>{
+  await start(page);
+  const moving=[];
+  await tour(page,async where=>moving.push(...await page.evaluate(where=>[...document.querySelectorAll('*')].filter(n=>[null,'::before'].some(pseudo=>{
+   const s=window.getComputedStyle(n,pseudo);return s.transitionDuration.split(', ').some(v=>parseFloat(v))||s.animationName!=='none';
+  })).map(n=>where+' | '+(n.id||n.getAttribute('class')||n.tagName)),where)));
+  expect(moving).toEqual([]);
+ });
+
+ test('The five views work with the keyboard only',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const posts=await open(page,server({queue:[2,8].map(idOf)}));
+  await expect(page.locator('#out .card')).toHaveCount(11);
+  const press=async(...all)=>{for(const key of all)await page.keyboard.press(key)};
+  const tabTo=async target=>{for(let i=0;i<80;i++){if(await target.evaluate(n=>n===document.activeElement))return;await press('Tab')}throw new Error('Not reached with Tab')};
+  const go=async name=>{await tabs(page,name).focus();await press('Enter');await expect(tabs(page,name)).toHaveAttribute('aria-current','page')};
+  await go('In progress');
+  await tabTo(view(page,'progress').getByRole('button',{name:'+1 episode, Severance'}));await press('Enter');
+  await expect.poll(()=>posts.length).toBe(1);
+  await go('Up next');
+  await tabTo(view(page,'next').getByRole('button',{name:/^Move .* later$/}).first());await press('Space');
+  await expect.poll(()=>ids(page,'next')).toEqual([8,2]);
+  await go('Timeline');
+  await tabTo(view(page,'timeline').getByRole('button',{name:'Release year'}));await press('Enter');
+  await expect(view(page,'timeline').getByRole('button',{name:'Release year'})).toHaveAttribute('aria-pressed','true');
+  // One tab stop for the whole chart, then the arrows.
+  await tabTo(view(page,'timeline').locator('[data-id]').first());await press('ArrowRight','Enter');
+  await expect(dialog(page)).toBeVisible();await press('Escape');
+  await expect(view(page,'timeline').locator('[data-id]').nth(1)).toBeFocused();
+  await go('Stats');
+  await expect(view(page,'stats').getByRole('heading',{level:1})).toBeVisible();
+  await go("What's next?");
+  await tabTo(view(page,'draw').getByRole('button',{name:/^Draw/}));await press('Enter');
+  await tabTo(view(page,'draw').getByRole('button',{name:'Open'}));await press('Enter');
+  await expect(dialog(page)).toBeVisible();
  });
 });
