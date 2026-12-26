@@ -89,7 +89,9 @@ A **work**, as `/api/culture` gives it:
 
 ## Progress
 
-- [ ] 1. Library
+- [x] 1. Library
+  - For step 2: `change` runs each entry of `OPERATIONS` inside `BEGIN IMMEDIATE`, so lookups must be handled before that transaction (a slow site must not lock the database); `keys` is still to add to `read`.
+  - For step 2: `clean` refuses, never trims: cut looked-up text to 300 characters (names, titles), 60 (a genre) and 4,000 (summary), number seasons and volumes from 1 (no season 0), and give `None` for an unknown episode count.
 - [ ] 2. Online sources
 - [ ] 3. Settings and export
 - [ ] 4. Window and cards
