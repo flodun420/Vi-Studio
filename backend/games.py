@@ -32,6 +32,7 @@ FIELDS = ["title", "progression", "year", "note", "completion", "difficulty", "g
 NUMERIC = {"year", "note", "completion", "lore"}
 FOOTER_TITLES = {"Game", "Title"}
 KEEP_BACKUPS = 30
+KEEP_RATED = 20
 LOCK = threading.Lock()
 COVER_OPS = ("cover_search", "cover_auto", "cover_set", "cover_upload")
 key = game_covers.key
@@ -217,6 +218,7 @@ class Book:
         self.renumber()
         for col, field in zip(COLS, FIELDS):
             self.set_cell(row, col, field, game[field])
+        return int(row.getAttribute("r"))
 
     def delete(self, number):
         self.data.removeChild(self.find(number))
@@ -362,14 +364,84 @@ def _paths(state):
     return Path(rows["games_file"]), Path(rows["games_folder"])
 
 
-def _payload(file, folder):
+def _key_of(game):
+    return key(game["title"], game["year"])
+
+
+def _first_by_key(games):
+    """Two lines can share a title and a year: the first one is the game the key names."""
+    found = {}
+    for game in games:
+        found.setdefault(_key_of(game), game)
+    return found
+
+
+def _save_settings(state, values):
+    with state.db_session() as db:
+        for name, value in values.items():
+            db.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                       (name, value))
+
+
+def _memory(state):
+    """(key of the next game or "", keys of the last rated games, newest first). The spreadsheet has no dates."""
+    with state.db_session() as db:
+        rows = dict(db.execute("SELECT key,value FROM settings WHERE key IN ('games_next','games_rated')").fetchall())
+    return rows.get("games_next", ""), json.loads(rows.get("games_rated", "[]"))
+
+
+def _rating(game):
+    """The rating as clean() writes it, so that "8,5" in the sheet is not a new rating."""
+    note = game["note"] if game else ""
+    try:
+        return "%g" % float(note.replace(",", "."))
+    except ValueError:
+        return note
+
+
+def _remember(state, old, new):
+    """Carries one saved change into both memories. old is None for an add, new for a delete."""
+    was, now = (_key_of(g) if g else None for g in (old, new))
+    wanted, rated = _memory(state)
+    if wanted == was:
+        wanted = now if new and status(new) == "todo" else ""
+    rated = [now if k == was else k for k in rated]
+    if new and _rating(new) != _rating(old):
+        rated = [k for k in rated if k != now]
+        if new["note"]:
+            rated.insert(0, now)
+            if wanted == now:
+                wanted = ""
+    rated = list(dict.fromkeys(k for k in rated if k))[:KEEP_RATED]
+    _save_settings(state, {"games_next": wanted or "", "games_rated": json.dumps(rated)})
+
+
+def _choose_next(state, book, row):
+    if row is None:
+        chosen = ""
+    else:
+        book.find(row)          # refuses a row that is not a game
+        game = next(g for g in book.games() if str(g["row"]) == str(row))
+        if status(game) != "todo":
+            raise GamesError("Only a game you still have to play can be next.")
+        chosen = _key_of(game)
+    _save_settings(state, {"games_next": chosen})
+
+
+def _payload(state, file, folder):
     _check_paths(file, folder)
     book = _open(file)
     games, covers = book.games(), game_covers.read_index(folder)
     for game in games:
-        game["cover"] = covers.get(key(game["title"], game["year"]), {}).get("file", "")
+        game["cover"] = covers.get(_key_of(game), {}).get("file", "")
+    # A game changed outside Vi Studio is simply not found, or no longer qualifies.
+    first = _first_by_key(games)
+    wanted, rated = _memory(state)
+    chosen = first.get(wanted)
     return {"configured": True, "games": games, "version": book.version, "file": str(file),
-            "categories": _read_categories(folder), "next": None, "rated": []}
+            "categories": _read_categories(folder),
+            "next": chosen["row"] if chosen and status(chosen) == "todo" else None,
+            "rated": [first[k]["row"] for k in rated if k in first and first[k]["note"]]}
 
 
 def _save_paths(state, data):
@@ -378,11 +450,8 @@ def _save_paths(state, data):
         raise GamesError("Choose an existing .xlsx file, with its full path.")
     if not folder.is_absolute() or not folder.is_dir():
         raise GamesError("Choose an existing games folder, with its full path.")
-    payload = _payload(file, folder)        # an unreadable workbook is not saved
-    with state.db_session() as db:
-        for name, path in (("games_file", file), ("games_folder", folder)):
-            db.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                       (name, str(path)))
+    payload = _payload(state, file, folder)        # an unreadable workbook is not saved
+    _save_settings(state, {"games_file": str(file), "games_folder": str(folder)})
     return payload
 
 
@@ -432,14 +501,14 @@ def cover_image(state, name):
 def read(state):
     with LOCK:
         paths = _paths(state)
-        return _payload(*paths) if paths else {"configured": False}
+        return _payload(state, *paths) if paths else {"configured": False}
 
 
 def change(state, data):
     op = data.get("op") if isinstance(data, dict) else None
     if op in COVER_OPS:
         return _cover(state, data)
-    if op not in ("paths", "add", "update", "delete", "categories"):
+    if op not in ("paths", "add", "update", "delete", "categories", "next"):
         raise GamesError("Unknown action.", 400)
     with LOCK:
         if op == "paths":
@@ -451,27 +520,38 @@ def change(state, data):
         _check_paths(file, folder)
         if op == "categories":
             _write_categories(folder, data.get("categories"))
-            return _payload(file, folder)
+            return _payload(state, file, folder)
         book = _open(file)
         if data.get("version") != book.version:
             raise GamesError("The games file changed since it was loaded. Reload the list and try again.")
-        renamed = None
+        if op == "next":
+            _choose_next(state, book, data.get("row"))
+            return _payload(state, file, folder)
+        games = book.games()
+        old = next((g for g in games if str(g["row"]) == str(data.get("row"))), None)
+        new = None
         if op == "add":
-            book.add(clean(data.get("game")))
+            new = clean(data.get("game"))
+            old, row = None, book.add(new)
         elif op == "update":
-            game = clean(data.get("game"))
-            before = next((g for g in book.games() if str(g["row"]) == str(data.get("row"))), None)
-            book.update(data.get("row"), game)     # refuses a row that is not a game
-            renamed = [key(g["title"], g["year"]) for g in (before, game)]
+            new, row = clean(data.get("game")), data.get("row")
+            book.update(row, new)                  # refuses a row that is not a game
         else:
             book.delete(data.get("row"))
+        # Only the first of two twins carries the memories.
+        if old:
+            mine = _first_by_key(games)[_key_of(old)] is old
+        else:
+            mine = str(_first_by_key(book.games())[_key_of(new)]["row"]) == str(row)
         try:
             book.save(state.data_dir / "games-backups")
         except OSError:
             raise GamesError("The games file could not be saved. Check that its disk is connected and writable.") from None
-        if renamed:
+        if mine:
+            _remember(state, old, new)
+        if old and new:
             try:
-                game_covers.move(folder, *renamed)
+                game_covers.move(folder, _key_of(old), _key_of(new))
             except OSError:
                 pass  # the game is saved; only its cover is not found any more
-        return _payload(file, folder)
+        return _payload(state, file, folder)

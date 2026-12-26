@@ -258,6 +258,155 @@ class WriteTests(Setup):
             games.change(self.state, ["add"])
 
 
+class MemoryTests(Setup):
+    """The next game to play and the last rated ones, kept in SQLite as Title|Year keys."""
+
+    def setUp(self):
+        super().setUp()
+        self.configure()
+
+    def pick(self, title):
+        row = None if title is None else self.game(title)["row"]
+        return self.change(op="next", version=games.read(self.state)["version"], row=row)
+
+    def add(self, **game):
+        return self.change(op="add", version=games.read(self.state)["version"], game=game)
+
+    def remove(self, title):
+        return self.change(op="delete", version=games.read(self.state)["version"], row=self.game(title)["row"])
+
+    def titles(self, data=None):
+        """(next title, rated titles) as the tile would show them."""
+        data = data or games.read(self.state)
+        by_row = {g["row"]: g["title"] for g in data["games"]}
+        return by_row.get(data["next"]), [by_row[row] for row in data["rated"]]
+
+    def outside(self, *rows):
+        """The spreadsheet rewritten by the phone app or a spreadsheet program."""
+        make_workbook(self.file, list(rows))
+
+    def test_next_is_chosen_replaced_and_cleared(self):
+        before = self.file.read_bytes()
+        data = self.pick("Celeste")
+        self.assertEqual((data["next"], self.titles(data)[0]), (3, "Celeste"))
+        self.add(title="Doom", year="1993")
+        self.assertEqual(self.titles()[0], "Celeste")          # it follows the game, not the row
+        self.assertEqual(self.titles(self.pick("Doom"))[0], "Doom")
+        self.assertIsNone(self.pick(None)["next"])
+        make_workbook(self.file, ROWS)
+        before = self.file.read_bytes()
+        self.pick("Celeste")
+        self.assertEqual(self.file.read_bytes(), before)       # choosing writes nothing in the spreadsheet
+        self.assertEqual(games.read(StudioState(self.root / "data"))["next"], 3)
+
+    def test_only_a_game_to_play_can_be_next(self):
+        version = games.read(self.state)["version"]
+        for row in (2, 5):                                      # finished, no story
+            self.refused("Only a game you still have to play can be next.", op="next", version=version, row=row)
+        self.refused("not found", op="next", version=version, row=99)
+        self.refused("Reload", op="next", version="0", row=3)
+        self.assertIsNone(games.read(self.state)["next"])
+
+    def test_a_rating_puts_the_game_first_in_rated(self):
+        self.assertEqual(self.titles()[1], [])                  # ratings already in the file are not dated
+        self.edit("Celeste", note="9")
+        self.add(title="Doom", note="7")
+        self.add(title="Zelda")
+        self.assertEqual(self.titles()[1], ["Doom", "Celeste"])
+        self.edit("Celeste", note="10")
+        self.assertEqual(self.titles()[1], ["Celeste", "Doom"])
+        self.edit("Doom", studio="id Software")                 # the rating did not change
+        self.assertEqual(self.titles()[1], ["Celeste", "Doom"])
+
+    def test_the_same_rating_written_another_way_is_not_a_change(self):
+        self.outside(dict(title="Celeste", year="2018", note="8,5"))
+        self.edit("Celeste", studio="Maddy Makes Games")        # saved back as 8.5
+        self.assertEqual(self.titles()[1], [])
+        self.edit("Celeste", note="9")
+        self.assertEqual(self.titles()[1], ["Celeste"])
+
+    def test_an_erased_rating_leaves_rated(self):
+        self.edit("Celeste", note="9")
+        self.assertEqual(self.titles()[1], ["Celeste"])
+        self.edit("Celeste", note="")
+        self.assertEqual(self.titles()[1], [])
+
+    def test_a_rating_erased_outside_is_not_shown(self):
+        self.edit("Celeste", note="9")
+        self.assertEqual(self.titles()[1], ["Celeste"])
+        self.outside(dict(title="Celeste", year="2018"))
+        self.assertEqual(self.titles()[1], [])
+
+    def test_rated_keeps_twenty_games(self):
+        for number in range(22):
+            self.add(title="Game %02d" % number, note="5")
+        self.assertEqual(self.titles()[1], ["Game %02d" % n for n in range(21, 1, -1)])
+
+    def test_a_rated_next_game_is_forgotten(self):
+        self.pick("Celeste")
+        self.edit("Celeste", note="9")
+        self.assertIsNone(games.read(self.state)["next"])
+        self.edit("Celeste", note="")
+        self.assertIsNone(games.read(self.state)["next"])       # forgotten, not just hidden
+
+    def test_a_next_game_that_is_no_longer_to_play_is_forgotten(self):
+        for field, value in (("completion", "2026"), ("progression", "NO STORY")):
+            with self.subTest(field):
+                self.pick("Celeste")
+                self.edit("Celeste", **{field: value})
+                self.edit("Celeste", **{field: ""})
+                self.assertIsNone(games.read(self.state)["next"])
+
+    def test_a_renamed_game_is_followed(self):
+        self.edit("Celeste", note="9")
+        self.pick("Celeste")
+        data = self.edit("Celeste", title="Celeste 64", year="2024")
+        self.assertEqual(self.titles(data), ("Celeste 64", ["Celeste 64"]))
+
+    def test_a_deleted_game_is_forgotten(self):
+        self.edit("Celeste", note="9")
+        self.pick("Celeste")
+        self.assertEqual(self.titles(self.remove("Celeste")), (None, []))
+        self.add(title="Celeste", year="2018", note="")
+        self.assertEqual(self.titles(), (None, []))
+
+    def test_next_finished_outside_is_not_shown(self):
+        self.pick("Celeste")
+        self.outside(dict(title="Celeste", year="2018", completion="2026"))
+        self.assertIsNone(games.read(self.state)["next"])
+        self.outside(dict(title="Celeste (Remastered)", year="2018"))
+        self.assertIsNone(games.read(self.state)["next"])       # renamed outside
+        self.outside(dict(title="Alan Wake", year="2010"))
+        self.assertIsNone(games.read(self.state)["next"])       # deleted outside
+
+    def test_duplicate_title_year(self):
+        twin = dict(title="Celeste", year="2018")
+        self.outside(twin, twin)
+        row = games.read(self.state)["games"][1]["row"]
+        data = self.change(op="next", version=games.read(self.state)["version"], row=row)
+        self.assertEqual(data["next"], 2)
+        data = self.edit("Celeste", note="9")                   # edits the first one
+        self.assertEqual((data["next"], data["rated"]), (None, [2]))
+        self.outside(dict(twin, completion="2026"), twin)
+        self.assertEqual(games.read(self.state)["next"], None)
+        self.change(op="next", version=games.read(self.state)["version"], row=3)
+        self.assertIsNone(games.read(self.state)["next"])       # the key names the first one, which is finished
+
+    def test_changing_the_second_twin_leaves_the_first_alone(self):
+        twin = dict(title="Celeste", year="2018")
+        self.outside(twin, twin)
+        self.pick("Celeste")
+        second = games.read(self.state)["games"][1]
+        data = self.change(op="update", version=games.read(self.state)["version"], row=3,
+                           game={**second, "title": "Other", "note": "4"})
+        self.assertEqual((data["next"], data["rated"]), (2, []))
+        self.outside(twin, twin)
+        data = self.change(op="delete", version=games.read(self.state)["version"], row=3)
+        self.assertEqual(data["next"], 2)
+        data = self.add(title="Celeste", year="2018", note="3")  # lands after the first
+        self.assertEqual((data["next"], data["rated"]), (2, []))
+
+
 class CategoryTests(Setup):
     def test_default_categories_are_english(self):
         self.assertEqual(

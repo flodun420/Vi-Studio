@@ -175,7 +175,9 @@ Copier d'abord `GAMES.xlsx` à la main, redémarrer Vi Studio, renseigner Settin
 - [x] 2. Jaquettes
   - Suite : étape 3. `key` vient de `game_covers` (toujours accessible par `games.key`) ; un renommage déplace déjà la jaquette dans `games.change`.
   - Pour l'étape 4 : les `op` `cover_*` répondent `{"items"}` ou `{"cover"}` comme la page d'origine, pas la forme de `read` ; la source Wikipédia s'appelle `Wikipedia`.
-- [ ] 3. Prochain jeu et dernier noté
+- [x] 3. Prochain jeu et dernier noté
+  - Suite : étape 4. `next` et `rated` sont des numéros de ligne (la page en tire la clé `titre|année` pour `#game/`) ; `op:'next'` attend aussi la `version` et répond comme `read`.
+  - Refus de `op:'next'` : `Only a game you still have to play can be next.` (409). `rated` ne garde que les jeux qui ont encore une note.
 - [ ] 4. Page en anglais
 - [ ] 5. Style
 - [ ] 6. Settings, fenêtre, Small
