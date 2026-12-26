@@ -105,6 +105,7 @@ function drawCard(){
     <div class="f"><span>Status</span><div class="seg wrap" id="s-status" role="group" aria-label="Status">${toggles("st", Object.entries(choices.statuses), v => d.status === v)}</div></div>
     ${d.kind === "film" ? "" : `<div class="place">${OWN[d.kind].filter(inTop).map(f => own(f, d)).join("")}${w && w.step ? `<button type="button" class="btn go" id="plus">${esc(w.step)}</button>` : ""}</div>`}
     ${site ? `<button type="button" class="btn" id="refresh">Update from ${esc(site)}</button>` : ""}
+    ${w && w.status === "todo" ? `<button type="button" class="btn" id="tonext">${queue.includes(w.id) ? "Remove from up next" : "Add to up next"}</button>` : ""}
     <div class="f"><label for="i-rating">Rating out of 10</label><div class="note"><output id="no"></output><input type="range" id="i-rating" min="0" max="10" step="0.5" value="${d.rating ?? 0}"></div><div class="quick"><button type="button" class="link" id="unrate">No rating</button></div></div>
   </div></div>
   <div class="pick" id="pick" hidden></div>
@@ -130,6 +131,7 @@ function paint(){
   if (c.dataset.drawn !== JSON.stringify([d.title, d.year, d.rating, d.cover, by(d)])) { c.innerHTML = cover; c.dataset.drawn = JSON.stringify([d.title, d.year, d.rating, d.cover, by(d)]); }
   $("#no").textContent = d.rating === null ? "Not rated" : num(d.rating); $("#no").className = d.rating === null ? "off" : "";
   $("#unrate").hidden = d.rating === null;
+  if ($("#tonext")) $("#tonext").hidden = d.status !== "todo";      // only a work to discover can be queued
   $("#noown").textContent = d.owned.length ? "" : d.parts.some(p => p.owned) ? "Owned in part" : "Not owned";
   $$("[data-st]").forEach(b => b.setAttribute("aria-pressed", b.dataset.st === d.status));
   $$("[data-own]").forEach(b => b.setAttribute("aria-pressed", d.owned.includes(b.dataset.own)));
@@ -148,7 +150,7 @@ function foot(error = "", settings = false){
   const html = (why ? `<p class="err" role="alert">${esc(why)}</p>${settings ? b("settings", "Open Settings") : ""}` : "") + line;
   // Never recreate an identical button: the click in progress would be lost.
   if (html !== footHtml) $("#df").innerHTML = footHtml = html;
-  for (const x of $$("#plus, #refresh")) x.disabled = !!s.busy;
+  for (const x of $$("#plus, #refresh, #tonext")) x.disabled = !!s.busy;
 }
 // Puts the focus back when a redrawn or disabled button took it away.
 function refocus(id){
@@ -242,6 +244,12 @@ async function advance(op){
   follow(s.base, id);
   if (op === "refresh" && !s.stale) toast(s.work.rev === rev ? `Nothing new on ${s.work.source}` : `Updated from ${s.work.source}`);
 }
+async function toggleNext(){
+  const s = sheet, out = queue.includes(s.work.id);
+  if (!await change({op:"next", id:s.work.id, ...(out ? {remove:true} : {})})) return;
+  follow(s.base, "tonext");
+  toast(out ? "Removed from up next" : "Added to up next");
+}
 async function reload(){
   const s = sheet, {data, error} = await ask();
   if (sheet !== s) return;
@@ -314,6 +322,7 @@ function bindCard(){
     else if (s.settings !== undefined) tell("culture:settings");
     else if (t.id === "plus") advance("step");
     else if (t.id === "refresh") advance("refresh");
+    else if (t.id === "tonext") toggleNext();
     else if (t.id === "unrate") { d.rating = null; $("#i-rating").value = 0; changed(); $("#i-rating").focus(); }
     else if (t.id === "addpart") { d.parts.push({number:Math.max(0, ...d.parts.map(p => Number(p.number) || 0)) + 1, title:"", episodes:null, rating:null, owned:false}); drawParts(`#p-${d.parts.length - 1}-title`); }
     else if (s.unpart) { d.parts.splice(s.unpart, 1); drawParts("#addpart"); }

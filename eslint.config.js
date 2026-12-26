@@ -73,15 +73,19 @@ export default [
   // So is Culture Corn. Its files share one scope: culture.js, loaded last, holds the helpers and the data.
   {
     files: ["web/culture.js"],
-    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history box hash kindColor sheet dirty leave shut turn openWork openFind closeFind bindCard bulkDirty leaveBulk shutBulk bindBulk") }
+    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history box hash kindColor sheet dirty leave shut turn openWork openFind closeFind bindCard bulkDirty leaveBulk shutBulk bindBulk progressView nextView bindViews") }
   },
   {
     files: ["web/culture-card.js"],
-    languageOptions: { sourceType: "script", globals: shared("structuredClone $ $$ esc num fold option by KIND works today choices keys shown pref keep ask send apply tell morph toast tip") }
+    languageOptions: { sourceType: "script", globals: shared("structuredClone $ $$ esc num fold option by KIND works queue today choices keys shown pref keep ask send apply tell morph toast tip") }
   },
   {
     files: ["web/culture-bulk.js"],
     languageOptions: { sourceType: "script", globals: shared("$ esc num plural fold option KIND choices pref ask apply tell tip already blank payload toggles remote say finding closeFind") }
+  },
+  {
+    files: ["web/culture-views.js"],
+    languageOptions: { sourceType: "script", globals: shared("addEventListener $ $$ esc num plural KIND works queue pref shown inKind called card rove send toast sheet box kindColor") }
   },
   {
     files: ["web/game-master.js"],

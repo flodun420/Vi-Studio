@@ -160,7 +160,7 @@ document.addEventListener("keydown", e => {
 
 /* ---------- navigation ---------- */
 // A view: its address, which is also the end of the id of its section, and the function that draws it.
-const VIEWS = {collection};
+const VIEWS = {collection, progress:progressView, next:nextView};
 const view = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "collection";
 function render(){
   if (!ready) return;
@@ -233,4 +233,5 @@ for (const id of ["status","genre","owned"]) $("#" + id).onchange = e => { F[id]
 $("#group").onchange = e => { pref.group = e.target.value; keep(); morph(null, collection); };
 bindCard();
 bindBulk();
+bindViews();
 load();
