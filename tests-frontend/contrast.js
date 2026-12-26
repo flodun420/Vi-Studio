@@ -1,7 +1,8 @@
 // Contrast of every text of the matching nodes against all the colors that can be behind it.
 export function contrasts(page,selector='.daily-widget *'){
  return page.evaluate(selector=>{
-  const read=text=>(text.match(/rgba?\([^)]*\)/g)||[]).map(c=>{const [r,g,b,a=1]=c.match(/[\d.]+/g).map(Number);return {r,g,b,a}});
+  // color-mix() computes to color(srgb r g b), with channels from 0 to 1.
+  const read=text=>(text.match(/(?:rgba?\(|color\(srgb )[^)]*\)/g)||[]).map(c=>{const k=c.startsWith('color')?255:1,[r,g,b,a=1]=c.match(/[\d.]+/g).map(Number);return {r:r*k,g:g*k,b:b*k,a}});
   const over=(top,under)=>({r:top.r*top.a+under.r*(1-top.a),g:top.g*top.a+under.g*(1-top.a),b:top.b*top.a+under.b*(1-top.a),a:1});
   const light=c=>{const [r,g,b]=[c.r,c.g,c.b].map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
   const ratio=(a,b)=>{const [hi,lo]=[light(a),light(b)].sort((x,y)=>y-x);return (hi+.05)/(lo+.05)};

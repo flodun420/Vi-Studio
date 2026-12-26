@@ -11,6 +11,8 @@
  const day=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
  const month=v=>typeof v==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(v);
  const optional=check=>v=>v===undefined||check(v);
+ // A file name the server gives to a game cover: a block never carries an address of its own.
+ const coverFile=v=>typeof v==='string'&&/^[0-9a-f]{20}\.(jpg|png|webp)$/.test(v);
  const many=check=>v=>Array.isArray(v)&&v.length<=MANY&&v.every(check);
  // Exactly these fields: an unknown one is as wrong as a bad value.
  const record=fields=>v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>Object.hasOwn(fields,k))&&Object.entries(fields).every(([k,check])=>check(v[k]));
@@ -22,6 +24,7 @@
    progress:{value:number,max:positive,label:text},
    list:{label:optional(text),items:many(record({title:text,lead:optional(text),detail:optional(text),done:optional(flag),check:optional(action),open:optional(action),value:optional(text)}))},
    stats:{items:many(record({value:text,label:text}))},
+   covers:{label:optional(text),items:many(record({file:optional(coverFile),title:text,action,value:optional(text)}))},
    bars:{label:text,items:many(record({label:text,value:number}))},
    month:{month,selected:day,today:day,marks:many(day),previous:action,next:action,pick:action},
    forecast:{label:text,items:many(record({label:text,value:text,detail:optional(text)}))},
@@ -95,6 +98,17 @@
    const node=element('dl','dw-stats');
    for(const item of b.items){const pair=element('div');pair.append(element('dt','',item.label),element('dd','',item.value));node.append(pair)}
    return node;
+  },
+  covers(b,context){
+   const node=listOf(b.label,b.items,(line,item)=>{
+    const values=item.value===undefined?[item.action]:[item.action,item.value];
+    // Without a picture, the cover is the title.
+    const cover=button(line,'',values.join(':'),()=>context.run(...values));
+    cover.setAttribute('aria-label',item.title);cover.title=item.title;
+    if(!item.file){cover.append(element('span','',item.title));return}
+    const picture=element('img');picture.src='/api/games/cover/'+item.file;picture.alt='';cover.append(picture);
+   });
+   node.className='dw-covers';return node;
   },
   bars(b){
    const top=Math.max(1,...b.items.map(i=>i.value));

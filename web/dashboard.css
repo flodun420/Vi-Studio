@@ -60,6 +60,14 @@
 .dw-tile[data-color=blue] .dw-icon{color:#8fc0ff}
 .dw-tile[data-color=pink] .dw-icon{color:#ff9fcf}
 
+/* My Games without a file: the button sits beside the title, the words keep their own line. */
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons){column-gap:3px;padding-left:8px;padding-right:34px}
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) :is(.dw-body,.dw-blocks){display:contents}
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) :is(h3,.dw-head){grid-area:1/2}
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) p{grid-area:2/2/auto/span 2;font-size:11px}
+.dw-tile[data-kind=games][data-size=small] .dw-buttons{grid-area:1/3;align-self:center;margin:0}
+.dw-tile[data-kind=games][data-size=small] .dw-buttons button{padding-inline:6px}
+
 /* The blocks of widget-blocks.js, inside a tile. */
 .dw-blocks{display:flex;flex-direction:column;gap:6px;min-width:0;height:100%}
 .dw-blocks p,.dw-blocks dl,.dw-blocks dd,.dw-blocks ul{margin:0;padding:0}
@@ -131,6 +139,42 @@
 .wd-place p{flex-basis:100%;margin:0;font-size:13px}
 .wd-place .wd-error{color:var(--dw-warn)}
 .widget-dialog input[type=checkbox]{accent-color:var(--dw-violet)}
+/* The covers of My Games: a picture, or the title, each a button. */
+.dw-covers{display:flex;flex:none;gap:8px;list-style:none}
+.dw-covers button{box-sizing:border-box;display:grid;place-items:center;width:56px;height:84px;overflow:hidden;padding:4px;border:0;border-radius:6px;background:#ffffff14;color:var(--dw-text);font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.dw-covers button:has(img){padding:0}
+.dw-covers span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.dw-covers img{display:block;width:100%;height:100%;object-fit:cover}
+.dw-covers button:hover{filter:brightness(1.2)}
+/* Medium: the cover on the left, its title and platform beside it, the buttons under both. */
+.dw-tile[data-kind=games][data-size=medium] .dw-blocks:has(.dw-covers){display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:4px 10px}
+.dw-tile[data-kind=games][data-size=medium] .dw-covers{grid-area:1/1/span 2}
+.dw-tile[data-kind=games][data-size=medium] .dw-covers+ul{grid-area:1/2}
+.dw-tile[data-kind=games][data-size=medium] .dw-text{grid-area:2/2;align-self:start;font-size:12px}
+.dw-tile[data-kind=games][data-size=medium] .dw-buttons{grid-area:3/1/auto/-1}
+/* Three buttons take two lines: they and the cover get smaller. */
+.dw-tile[data-kind=games][data-size=medium] .dw-blocks:has(.dw-buttons button:nth-child(3)) .dw-covers button{width:48px;height:72px}
+.dw-tile[data-kind=games][data-size=medium] .dw-buttons:has(button:nth-child(3)){gap:4px}
+.dw-tile[data-kind=games][data-size=medium] .dw-buttons:has(button:nth-child(3)) button{min-height:22px;padding:1px 10px;font-size:11px}
+.dw-tile[data-kind=games][data-size=medium] .dw-rows li{align-items:flex-start;white-space:normal}
+.dw-tile[data-kind=games][data-size=medium] .dw-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;font-weight:600}
+/* Large: four covers across the tile. */
+.dw-tile[data-kind=games][data-size=large] .dw-bars{height:76px}
+/* Next games and last finished ones side by side, two covers each. */
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto auto 1fr}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>*{grid-column:1/-1;min-width:0}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-text{grid-row:3;grid-column:1}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-covers{grid-row:4;grid-column:1;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-covers~:is(.dw-text,.dw-covers){grid-column:2}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-buttons{grid-row:5;align-self:end;justify-self:start}
+.dw-tile[data-kind=games][data-size=large] .dw-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center}
+.dw-tile[data-kind=games][data-size=large] .dw-covers button{width:80px;max-width:100%;height:120px;font-size:12px}
+
+/* The games page fills its window below the header. */
+.widget-dialog.games-dialog[open]{display:flex;flex-direction:column;height:90vh;padding:0;overflow:hidden}
+.games-dialog header{margin:0;padding:12px 20px}
+.games-dialog header+div{flex:1;min-height:0}
+.games-dialog iframe{display:block;width:100%;height:100%;border:0}
 .widget-dialog .briefing-choices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;border:1px solid #3a3866;border-radius:14px}
 
 /* Writer, Game Master, LouLou and Quick Note. */

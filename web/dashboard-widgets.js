@@ -1,4 +1,4 @@
-// The record of each of the eight widgets, and register(), which checks any record before it is added.
+// The record of each widget, and register(), which checks any record before it is added.
 (()=>{
  'use strict';
  const icons={
@@ -9,17 +9,19 @@
   planner:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/>',
   tasks:'<path d="m3 6 2 2 3-3M3 17l2 2 3-3M12 7h9M12 18h9"/>',
   game:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
-  note:'<path d="M5 3h14v12l-6 6H5zM19 15h-6v6M8 8h8M8 12h5"/>'
+  note:'<path d="M5 3h14v12l-6 6H5zM19 15h-6v6M8 8h8M8 12h5"/>',
+  games:'<path d="M7 6h10a5 5 0 0 1 5 5l.3 4.6a2.7 2.7 0 0 1-4.8 1.9L15.5 15h-7l-2 2.500a2.7 2.7 0 0 1-4.8-1.9L2 11a5 5 0 0 1 5-5zM8 9v4m-2-2h4m5.500-1h.01M18 12.500h.01"/>'
  };
  const colors=['sky','violet','green','orange','blue','plum','pink'];
  const sizes=['small','medium','large'],sides=['left','right','below'];
- const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture'];
+ const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture','games'];
  // The closed list of actions, each with the permission it needs.
  const actions={
   'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
   'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou',
   'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
   'save-note':'capture','open-note':'capture','open-notes':'capture',
+  'open-games':'games','open-game':'games','add-game':'games','draw-game':'games','show-next':'games','play-next':'games','games-settings':'games',
   'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
   'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
   '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
@@ -330,6 +332,74 @@
   full:d=>[draft,buttons(save,{label:'Quick Note window',action:'/note'}),...notes(d,20)]
  };
 
+ // The same three states as the games page and the server: finished, without a story, else to play.
+ const finished=g=>/^\d{4}$/.test(g.completion);
+ const toPlay=g=>!finished(g)&&g.completion!=='NO STORY'&&g.progression!=='NO STORY';
+ // As the games page and the server name a game: its row moves when another is added.
+ const gameKey=g=>g.title.trim()+'|'+g.year.trim();
+ const gameAt=(data,row)=>data.games.find(g=>g.row===row);
+ const gameCover=g=>({file:g.cover||undefined,title:g.title,action:'open-game',value:gameKey(g)});
+ const chooseGames=()=>[...text('Choose your games file'),buttons({label:'Settings',action:'games-settings',primary:true})];
+ const tally=n=>n.toLocaleString('en-GB');
+ const myGames={
+  // Until a games file is chosen, the gallery shows an example.
+  ready:data=>data.configured,
+  example(now){
+   const year=+now.slice(0,4),one=(row,title,completion='')=>({row,title,year:'',cover:'',platform:'PC',note:'',completion,progression:''});
+   return {configured:true,next:2,queue:[],finished:[4,5,6,7],rated:[],year,drawn:'Hades|',
+    games:[one(2,'Hollow Knight'),one(3,'Hades'),one(4,'Celeste',String(year)),one(5,'Portal',String(year-1)),one(6,'Limbo',String(year-2)),one(7,'Journey',String(year-4))]};
+  },
+  key:gameKey,
+  // The drawn game stays while it is to play; drawing again takes another one, if there is one.
+  draw(games,drawn,again){
+   const pool=games.filter(toPlay);
+   if(!again&&pool.some(g=>gameKey(g)===drawn))return drawn;
+   const others=pool.filter(g=>gameKey(g)!==drawn),from=others.length?others:pool;
+   return from.length?gameKey(from[Math.floor(Math.random()*from.length)]):'';
+  },
+  small(data){
+   if(!data.configured)return chooseGames();
+   const next=gameAt(data,data.next),last=gameAt(data,data.rated[0]);
+   if(next)return [{type:'list',label:'Next game',items:[{lead:'Next ·',title:next.title}]}];
+   if(last)return line('Last rated game',last.title,last.note+'/10');
+   return text(tally(data.games.filter(toPlay).length)+' to play');
+  },
+  medium(data){
+   if(!data.configured)return chooseGames();
+   // The chosen next game, until another one is drawn on request.
+   const next=gameAt(data,data.next);
+   const game=(!data.random&&next)||data.games.find(g=>toPlay(g)&&gameKey(g)===data.drawn);
+   if(!game)return text('Nothing left to play.');
+   // Its place in the queue, if it has one.
+   const key=gameKey(game),place=data.queue.map(row=>gameAt(data,row)).findIndex(g=>!!g&&gameKey(g)===key);
+   const chosen=place>=0||(!!next&&gameKey(next)===key);
+   return [
+    {type:'covers',items:[gameCover(game)]},
+    {type:'list',label:'Drawn game',items:[{lead:!chosen?undefined:place>0?`#${place+1} ·`:'Next ·',title:game.title,open:'open-game',value:key}]},
+    ...(game.platform?[{type:'text',text:game.platform,clamp:1}]:[]),
+    buttons({label:next&&!data.random?'Draw a game':'Draw again',action:'draw-game',primary:true},
+     ...(chosen?[]:[{label:'Play next',action:'play-next',value:key}]),
+     ...(next&&data.random&&gameKey(next)!==key?[{label:'My next game',action:'show-next'}]:[]))
+   ];
+  },
+  large(data){
+   if(!data.configured)return chooseGames();
+   const done=data.games.filter(finished),open=data.games.filter(toPlay).length;
+   const years=Array.from({length:10},(_,i)=>String(data.year-9+i));
+   // The next games and the last finished ones, in the order Vi Studio saw them finished:
+   // the spreadsheet only has years. Two of each when there are both.
+   const both=data.queue.length&&data.finished.length?2:4;
+   const shelf=(label,rows)=>rows.length?[{type:'text',text:label},{type:'covers',label,items:rows.map(row=>gameAt(data,row)).filter(Boolean).slice(0,both).map(gameCover)}]:[];
+   const shelves=[...shelf('Next up',data.queue),...shelf('Last finished',data.finished)];
+   return [
+    {type:'stats',items:[{value:tally(done.length),label:'Finished'},{value:tally(open),label:'To play'},{value:tally(data.games.length-done.length-open),label:'No story'}]},
+    {type:'bars',label:'Games finished per year',items:years.map(year=>({label:year,value:done.filter(g=>g.completion===year).length}))},
+    ...(shelves.length?shelves:text('Games you finish from now on show here.')),
+    buttons({label:'Add game',action:'add-game',primary:true})
+   ];
+  }
+ };
+
  // In the display order of the default layout.
  for(const definition of [
   {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
@@ -339,7 +409,8 @@
   {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
   {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
-  {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']}
+  {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']},
+  {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','show-next','play-next','games-settings'],permissions:['games']}
  ])register({sizes:[...sizes],...definition});
 
  window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Games</title>
+<meta name="theme-color" content="#060607">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23e5484d' d='M4 5h7v22H4z'/%3E%3Cpath fill='%23ffc64a' d='M12 8h7v19h-7z'/%3E%3Cpath fill='%233f8cf3' d='M20 3h8v24h-8z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/games.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand cond">My Games</div>
+  <nav aria-label="Navigation">
+    <a href="#collection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h4v16H3zM9 7h4v13H9zM15.5 5.2l3.8-1 4 15.4-3.8 1z"/></svg>Collection</a>
+    <a href="#timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h4v6H3zM10 8h4v12h-4zM17 3h4v17h-4z"/></svg>Timeline</a>
+    <a href="#stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3a9 9 0 1 0 9.9 10H11zM14 2v8h8a8.5 8.5 0 0 0-8-8z"/></svg>Stats</a>
+    <a href="#play"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 3h16v18H4zM8 6.500a1.700 1.700 0 1 0 .01 0zM12 10.300a1.700 1.700 0 1 0 .01 0zM16 14.100a1.700 1.700 0 1 0 .01 0z"/></svg>What to play?</a>
+  </nav>
+  <button class="btn go" id="add">Add game</button>
+</header>
+
+<main>
+  <div id="fatal" class="none" hidden></div>
+
+  <section id="v-collection" hidden>
+    <h1 class="sr">Collection</h1>
+    <div class="tools">
+      <input class="field" id="q" type="search" placeholder="Search a title, a studio… (press /)" aria-label="Search the collection">
+      <div class="seg" id="status" role="group" aria-label="Status"></div>
+      <select class="field" id="platform" aria-label="Platform"></select>
+      <select class="field" id="group" aria-label="Grouping"></select>
+      <div class="seg" id="mode" role="group" aria-label="View"><button data-mode="covers">Covers</button><button data-mode="shelf">Shelf</button><button data-mode="list">List</button></div>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Categories"></div>
+    <div class="sum"><span id="count" aria-live="polite"></span><button class="link" id="reset">Show all</button></div>
+    <div id="out"></div>
+  </section>
+
+  <section id="v-timeline" hidden>
+    <h1 id="fh"></h1>
+    <p class="lead">Every block is a game. Hover to read its name, click to open its details.</p>
+    <div class="tools"><div class="seg" id="axis" role="group" aria-label="Axis"><button data-axis="completion">Year I finished it</button><button data-axis="year">Release year</button></div></div>
+    <div id="fc"></div>
+  </section>
+
+  <section id="v-stats" hidden></section>
+
+  <section id="v-play" hidden>
+    <div class="draw">
+      <h1 id="ph"></h1>
+      <div class="tools">
+        <select class="field" id="pf" aria-label="Category"></select>
+        <select class="field" id="pp" aria-label="Platform"></select>
+        <button class="btn go" id="pull">Draw a game</button>
+      </div>
+      <div class="reel"><div class="strip" id="strip"></div><span class="pin" aria-hidden="true"></span></div>
+      <div id="won" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dt">
+  <div class="dh"><button class="btn" id="prev" aria-label="Previous game">Previous</button><button class="btn" id="next" aria-label="Next game">Next</button><button class="btn x" id="close">Close</button></div>
+  <div class="db" id="db"></div>
+  <div class="df" id="df"></div>
+</dialog>
+<dialog id="cats" aria-labelledby="ct">
+  <div class="dh"><h2 id="ct">Categories</h2><button class="btn x" id="cclose">Close</button></div>
+  <div class="db" id="cb"></div>
+  <div class="df" id="cfoot"></div>
+</dialog>
+<div id="tip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<datalist id="dl-genre"></datalist><datalist id="dl-platform"></datalist><datalist id="dl-studio"></datalist>
+
+<script src="/games.js"></script>
+</body>
+</html>

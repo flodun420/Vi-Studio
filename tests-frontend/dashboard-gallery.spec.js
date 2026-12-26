@@ -4,7 +4,7 @@ import {contrasts} from './contrast.js';
 
 // The widget gallery behind the Customize icon, and the place kept for the Builder's widgets.
 const REFUSED='Not enough room. Make another widget smaller or hide it.';
-const TITLES=['Weather','Writer','LouLou Tracker','Daily Briefing','Planner','Tasks','Game Master','Quick Note'];
+const TITLES=['Weather','Writer','LouLou Tracker','Daily Briefing','Planner','Tasks','Game Master','Quick Note','My Games'];
 const tile=(page,id)=>page.locator('[data-widget='+id+']');
 const customize=page=>page.getByRole('button',{name:'Customize',exact:true});
 const gallery=page=>page.getByRole('region',{name:'Widget gallery'});
@@ -64,7 +64,9 @@ test('Customize is an icon that opens the gallery, and the + Add tile lasts as l
  await expect(addTile(page)).toHaveText('+ Add');
  await expect(gallery(page).locator('[data-gallery] h3')).toHaveText(TITLES);
  await expect(choice(page,'writer')).toContainText('Your documents and where you left them.');
- for(const title of TITLES)await expect(gallery(page).getByRole('button',{name:'Remove '+title,exact:true})).toHaveText('Remove');
+ // My Games finds no room at this size: it is the one to add.
+ for(const title of TITLES.slice(0,-1))await expect(gallery(page).getByRole('button',{name:'Remove '+title,exact:true})).toHaveText('Remove');
+ await expect(gallery(page).getByRole('button',{name:'Add My Games',exact:true})).toHaveText('Add');
  for(const [size,width,height] of [['small',220,60],['medium',220,204],['large',452,420]]){
   const shown=preview(page,'writer',size);
   await expect(shown.locator('figcaption')).toContainText(size[0].toUpperCase()+size.slice(1));
@@ -105,7 +107,8 @@ test('The gallery lies over Vi: the tiles and + Add stay in sight and usable',as
  await expect(gallery(page)).toBeVisible();
  await addTile(page).click();
  await expect(gallery(page)).toBeVisible();
- await expect(gallery(page).locator('[data-gallery] button').first()).toBeFocused();
+ // It leads to the first widget that is not on the Dashboard.
+ await expect(gallery(page).getByRole('button',{name:'Add My Games',exact:true})).toBeFocused();
  expect((await contrasts(page,'.dashboard-gallery > *,.dashboard-gallery .dw-choice>:not(figure) *,.dashboard-gallery figcaption *,.dashboard-gallery figcaption,.dw-add')).filter(x=>x.ratio<4.5)).toEqual([]);
 });
 
@@ -312,7 +315,7 @@ test('A data record that carries code, markup or a forbidden action is refused',
   'a bad full view':{...BUILT,content:{...BUILT.content,full:[{type:'unknown'}]}}
  };
  for(const [name,record] of Object.entries(bad))expect((await register(page,record)).ok,name).toBe(false);
- await expect(page.locator('.daily-widget')).toHaveCount(8);
+ await expect(page.locator('.daily-widget')).toHaveCount(9);
  await expect(tile(page,'writer')).toHaveAttribute('data-state','ready');
 });
 

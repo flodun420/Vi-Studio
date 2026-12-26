@@ -276,6 +276,36 @@ function backupCard(){
  api('/api/settings').then(s=>{line.textContent=s.last_backup?'Last backup: '+s.last_backup:'No daily backup yet.'}).catch(e=>{line.textContent=e.message});
  return card;
 }
+// The spreadsheet and folder of My Games; the IGDB keys for covers go to the credential store.
+function gamesCard(){
+ const card=document.createElement('section');card.className='card games-card';
+ card.innerHTML='<h2>Games</h2><p>The spreadsheet of your collection and the folder holding its covers. Both stay where they are.</p><p>The covers folder is your Mes Jeux app folder, the one holding “jaquettes” and “categories.json”, not the folder where games are installed.</p><form novalidate><label class="field">Excel file<input class="text-input" name="file" autocomplete="off" placeholder="/path/to/GAMES.xlsx"></label><label class="field">Covers folder<input class="text-input" name="folder" autocomplete="off" placeholder="/path/to/mes-jeux"></label><label class="field">IGDB client ID<input class="text-input" name="ident" autocomplete="off" placeholder="Optional"></label><label class="field">IGDB client secret<input class="text-input" name="secret" type="password" autocomplete="off" placeholder="Optional"></label><p>With IGDB keys, more covers are found. They are saved in your credential store.</p><button class="button primary">Save games settings</button> <button class="button secondary" type="button">Remove IGDB keys</button><p role="status"></p></form>';
+ const form=card.querySelector('form'),[save,remove]=form.querySelectorAll('button'),status=form.querySelector('[role=status]'),fields=form.elements;
+ api('/api/settings').then(s=>{fields.file.value||=s.games_file||'';fields.folder.value||=s.games_folder||''}).catch(e=>{status.textContent=e.message});
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const [file,folder,ident,secret]=['file','folder','ident','secret'].map(name=>fields[name].value.trim());
+  if(!ident!==!secret){status.textContent='Enter both the IGDB client ID and the client secret.';return}
+  save.disabled=true;status.textContent='Saving…';
+  try{
+   const {games}=await api('/api/games',{method:'POST',body:JSON.stringify({op:'paths',file,folder})});
+   if(ident){await api('/api/credentials/igdb',{method:'POST',body:JSON.stringify({secret:ident+':'+secret})});fields.ident.value=fields.secret.value=''}
+   status.textContent='Saved. '+games.length+(games.length===1?' game':' games')+' found.';
+  }catch(x){status.textContent=x.message}finally{save.disabled=false}
+ };
+ remove.onclick=async()=>{
+  if(!await confirmAction('Remove IGDB keys?','Remove them from the selected credential store?'))return;
+  try{await api('/api/credentials/igdb',{method:'DELETE'});status.textContent='IGDB keys removed.'}catch(e){status.textContent=e.message}
+ };
+ return card;
+}
+// Where the My Games tile and its page send to: the Games card, ready to type in.
+function openGamesSettings(){
+ try{sessionStorage.setItem('vi-settings-tab','3')}catch{}
+ $('.nav-item[data-route="settings"]').click();
+ const card=$('.games-card');
+ card.closest('details').open=true;card.querySelector('input').focus();
+}
 // Every Settings card is a closed <details>; its heading becomes the line that opens it.
 function foldCard(card){
  if(card.matches('details')){card.classList.add('settings-fold');return card}
@@ -347,7 +377,7 @@ function organizeSettingsTabs(){
    panel.append(grid);
   }
   if(i===1)panel.append(behaviourCard(),personalCard(),greetingsCard());
-  if(i===3)panel.append(remindersCard(),backupCard());
+  if(i===3)panel.append(remindersCard(),backupCard(),gamesCard());
   tabs.push(tab);panels.push(panel);nav.append(tab);shell.append(panel);
  });
  function select(i,focus=false){

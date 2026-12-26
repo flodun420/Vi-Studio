@@ -145,7 +145,7 @@ class EncryptedCredentialVault:
                 key = derive_key(salt)
                 plaintext = AESGCM(key).decrypt(nonce, ciphertext, self.AAD)
                 entries = json.loads(plaintext.decode("utf-8"))
-                if not isinstance(entries, dict) or any(k not in ("open-webui", "vi-bridge", "serper", "anthropic") or not isinstance(v, str) for k, v in entries.items()):
+                if not isinstance(entries, dict) or any(k not in ("open-webui", "vi-bridge", "serper", "anthropic", "igdb") or not isinstance(v, str) for k, v in entries.items()):
                     raise ValueError("invalid credential records")
             except AppError:
                 raise
@@ -166,7 +166,7 @@ class EncryptedCredentialVault:
             return self._entries.get(service)  # type: ignore[union-attr]
 
     def put(self, service: str, secret: str) -> None:
-        if service not in ("open-webui", "vi-bridge", "serper", "anthropic"):
+        if service not in ("open-webui", "vi-bridge", "serper", "anthropic", "igdb"):
             raise AppError(400, "invalid_credential_service", "Unknown credential service.")
         if not self.unlocked:
             raise AppError(423, "vault_locked", "Create or unlock the encrypted local vault in Settings before saving credentials.")

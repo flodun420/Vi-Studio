@@ -35,7 +35,7 @@ export default [
     files: ["web/dashboard.js"],
     languageOptions: {
       globals: { briefingReset: "writable", ...shared([
-        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts",
+        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts openGamesSettings",
         "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
         "viTypedCommand createChat renderMessages sendMessage placeDrawer confirmAction"
       ].join(" ")) }
@@ -64,6 +64,11 @@ export default [
         noteGuard: "readonly", quickFolder: "writable"
       }
     }
+  },
+  // The games page is a page of its own, in a frame.
+  {
+    files: ["web/games.js"],
+    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history") }
   },
   {
     files: ["web/game-master.js"],

@@ -230,7 +230,7 @@ class Behaviour(base.Core):
         self.assertEqual(self.files()["personal"], [{"name": "keep.txt", "size": 15000}])
 
     # Everything in Vi Studio
-    EVERY = ["planner", "weather", "loulou", "writer", "game", "chats", "music"]
+    EVERY = ["planner", "weather", "loulou", "writer", "game", "chats", "music", "games"]
 
     def studio(self):
         self.fill()

@@ -4,6 +4,7 @@ Nothing here writes, and nothing here decides whether a model may see a summary:
 stream_chat shares one with a model proven to run on this computer, or with a cloud model for the sources
 the user allowed to it.
 """
+from collections import Counter
 from datetime import date, datetime, timedelta
 import json
 import math
@@ -13,12 +14,12 @@ from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 if __package__:
-    from . import gm_store, loulou, planner
+    from . import games as my_games, gm_store, loulou, planner
 else:
-    import gm_store, loulou, planner
+    import games as my_games, gm_store, loulou, planner
 
 SOURCES = {"planner": "Planner", "weather": "Weather", "loulou": "LouLou", "writer": "Writer", "game": "Game Master",
-           "chats": "Conversations", "music": "Music"}
+           "chats": "Conversations", "music": "Music", "games": "Games"}
 # How much of one document, campaign or conversation is read: small local models hold less.
 ROOM, CLOUD_ROOM = 8_000, 60_000
 # Writer detail keys that describe the file or its layout, not what the user wrote.
@@ -42,7 +43,15 @@ QUESTIONS = {
              r"|\bwe (?:talked|discussed|spoke|said)\b|\b(?:on|nous) (?:a|avait|avons|avions) (?:\w+ )?(?:parle|discute|dit)\b",
     "music": r"\b" + MINE + r" (?:\w+ )?(?:music|musique|songs?|chansons?|playlists?|albums?|morceaux|artists?|artistes?)\b"
              r"|\bmusic library\b|\bwhat (?:music|songs)\b|\bquelle musique\b",
+    "games": r"\b" + MINE + r" (?:\w+ )?(?:games|jeux)\b|\b(?:games? (?:collection|library|backlog)|backlog of games|collection de jeux|ludotheque)\b"
+             r"|\bgames (?:have|did) i\b|\bjeux (?:que )?j.?ai\b|\b(?:next game|prochain jeu)\b"
+             r"|\bwhat (?:should|can|could) i play\b|\bwhat to play\b|\ba quoi (?:je |est.ce que je )?(?:joue|jouer|vais jouer)\b|\bquoi jouer\b",
 }
+# Which games of the collection a question asks for. "Not finished" is read before "finished".
+TO_PLAY = (r"\bto (?:play|finish)\b|(?:\bnot|n't) (?:i )?(?:yet )?(?:finish(?:ed)?|completed?|played)\b|\b(?:should|can|could) i play\b|\bbacklog\b"
+           r"|\ba quoi\b|\bquoi jouer\b|\ba (?:faire|finir)\b|\bpas (?:encore )?(?:fini|termine|joue)")
+FINISHED = r"\b(?:finish(?:ed)?|completed|finis?|termines?)\b"
+GAME_STATUS = {"done": "finished", "todo": "to play", "free": "no story"}
 CONDITIONS = ((0, "clear"), (3, "partly cloudy or overcast"), (48, "fog"), (57, "drizzle"), (67, "rain"), (77, "snow"),
               (82, "rain showers"), (86, "snow showers"), (99, "thunderstorm"))
 
@@ -504,12 +513,36 @@ def read_music(state, question, room, chat):
     return "\n".join([f"{len(tracks)} tracks."] + fitting(lines, room))
 
 
+def game_line(game):
+    year = f" ({clip(game['year'], 10)})" if game["year"] else ""
+    rating = f", rated {game['note']}/10" if game["note"] else ""
+    return f"{clip(game['title'], 120)}{year}: {GAME_STATUS[my_games.status(game)]}{rating}"
+
+
+def read_games(state, question, room, chat):
+    """The games named in the question, else those of the status it asks for, else the whole collection."""
+    data = my_games.read(state)
+    if not data["configured"]:
+        return "No games file is chosen. It can be set in Settings, Games."
+    chosen = [g for g in data["games"] if mentions(question, g["title"])]
+    if not chosen:
+        text = plain(question)
+        wanted = "todo" if re.search(TO_PLAY, text) else "done" if re.search(FINISHED, text) else None
+        chosen = [g for g in data["games"] if wanted in (None, my_games.status(g))]
+    lines = [game_line(g) for g in chosen]
+    kept = fitting(lines, room)
+    if len(kept) < len(lines):
+        kept = fitting(lines, room - 60)        # keeps space for the sentence below
+        kept.append(f"{len(lines) - len(kept)} more game(s) not listed for lack of room.")
+    return "\n".join(kept) or "No game matches."
+
+
 def read_simple(reader):
     return lambda state, question, room, chat: reader(state, question)
 
 
 READERS = {"planner": read_simple(read_planner), "weather": read_simple(read_weather), "loulou": read_simple(read_loulou),
-           "writer": read_writer, "game": read_game, "chats": read_chats, "music": read_music}
+           "writer": read_writer, "game": read_game, "chats": read_chats, "music": read_music, "games": read_games}
 
 
 def gather(state, sources, question="", roomy=False, chat=""):
@@ -561,12 +594,22 @@ def overview_music(state, chat):
     return f"{len(tracks)} track(s). " + listed(len(playlists), "playlist(s)", list(playlists))
 
 
+def overview_games(state, chat):
+    data = my_games.read(state)
+    if not data["configured"]:
+        return ""
+    count = Counter(my_games.status(g) for g in data["games"])
+    line = f"{len(data['games'])} games: {count['done']} finished, {count['todo']} to play, {count['free']} without story."
+    titles = {g["row"]: g["title"] for g in data["games"]}
+    return line + (f" Next: {names([titles[row] for row in data['queue']], 5)}." if data["queue"] else "")
+
+
 OVERVIEWS = {
     "planner": overview_planner, "weather": overview_weather,
     "loulou": lambda state, chat: f"{loulou.read(state, str(date.today()))['walks']} walk(s) today",
     "writer": overview_writer,
     "game": lambda state, chat: listed(len(campaigns(state)), "campaign(s)", [g.get("name") for g in campaigns(state)]),
-    "chats": overview_chats, "music": overview_music,
+    "chats": overview_chats, "music": overview_music, "games": overview_games,
 }
 
 
