@@ -98,7 +98,9 @@ A **work**, as `/api/culture` gives it:
 - [x] 3. Settings and export
   - For step 4: `openCultureSettings()` is in `web/app.js` but nothing calls it yet; the window's Settings button must call it, as My Games does through its `games:settings` message.
   - For step 4: the export is `GET /api/culture/export.csv` (file `Culture-Corn.csv`), sorted by type then title, with the header written without spaces after the commas and the status words of the spec.
-- [ ] 4. Window and cards
+- [x] 4. Window and cards
+  - For step 5: `send` tells the Dashboard after every change; for one message at the end of a list, call `ask(body)` for each work, then `apply(data)` and `tell('culture:changed')` once. `readQuery` (title and year), `already`, `payload` and `toggles` are in `web/culture-card.js`.
+  - For step 5: load `culture-bulk.js` before `culture.js`; it only defines functions, with its events bound in one that `culture.js` calls at its end, like `bindCard()`. The page has a Content-Security-Policy: no inline script or `onclick` in the HTML.
 - [ ] 5. Add a list
 - [ ] 6. Tracking views
 - [ ] 7. Dashboard widget

@@ -6,9 +6,10 @@ textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
 .card .cap small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
 .card .cap>span{display:block}
 .card .cap b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.box .st{max-width:calc(100% - 58px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.box .st{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .box img{background:var(--deep)}      /* a transparent picture hides the drawn cover too */
 .pre{display:flex;gap:8px;align-items:center;color:var(--mute);font-weight:600}.pre .field{color:var(--ink);font-weight:400}
+.box:has(.bn) .st{max-width:calc(100% - 58px)}
 .tbl td{overflow-wrap:anywhere}
 .tbl .open{overflow-wrap:anywhere}
 .spine.dropped{opacity:.75}
@@ -34,6 +35,23 @@ textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
 .k-comic .part{grid-template-columns:64px 1fr 82px 52px 36px}
 #addpart{margin-top:8px}
 .df .err{flex-basis:100%}
+#chg{margin-top:12px;font-size:14px}
+.pick{border-radius:16px}
+
+/* looking a work up */
+.dh h2{padding-left:4px}
+.ask{display:flex;gap:8px}.ask .field{flex:1;min-width:0}
+.say:empty{display:none}
+.say{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pick .say{margin-bottom:12px}
+.thumb{display:block;flex:none;width:64px;aspect-ratio:2/3;border-radius:4px;background:var(--wall);overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.hit{display:flex;gap:16px;align-items:center;width:100%;text-align:left;padding:10px;border-radius:14px;line-height:1.45}
+.hit:hover{background:var(--raise)}
+.hit>span:last-child{min-width:0;overflow-wrap:anywhere}
+.hit em{display:block;font-style:normal;font-weight:650;font-size:14px;color:var(--violet)}
+.found .thumb{width:100%;margin-bottom:5px}.found button:hover .thumb{outline:3px solid var(--violet)}.found button:hover img{outline:0}
+.pick .link{cursor:pointer}
 
 @media(max-width:720px){
   .three{grid-template-columns:1fr 1fr}

@@ -142,6 +142,7 @@ document.addEventListener("keydown", e => {
     else if (!typing && sheet.work && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !$("#prev").hidden) turn(e.key === "ArrowLeft" ? -1 : 1);
     return;
   }
+  if ($("#find").open) { if (e.key === "Escape") { e.preventDefault(); closeFind(); } return; }
   if (e.key === "Escape" && !e.defaultPrevented && !(e.target.type === "search" && e.target.value)) return tell("culture:close");
   const r = e.target.closest?.("[data-rove]");
   if (r && e.key.startsWith("Arrow")) {
@@ -180,12 +181,13 @@ function lists(){
   $("#group").innerHTML = Object.entries(GROUPS).map(([k, g]) => option(k, g[0])).join(""); $("#group").value = pref.group;
 }
 function showAll(){ F = NOFILT(); if (!inKind().length) { pref.kind = ""; keep(); } $("#q").value = ""; lists(); render(); }
-// #work/<id> opens a card over the collection; the other addresses name a view.
+// #add and #work/<id> open the search or a card over the collection; the other addresses name a view.
+const opens = () => location.hash === "#add" || location.hash.startsWith("#work/");
 function route(){
-  const [, id] = location.hash.match(/^#work\/(.*)$/) || [];
-  if (id === undefined) return morph(null, render);
+  if (!opens()) return morph(null, render);
+  const asked = location.hash;
   history.replaceState(null, "", "#collection"); render();
-  openWork(id);
+  asked === "#add" ? openFind() : openWork(asked.slice(6));
 }
 // Nothing to show yet: the reason takes the whole page.
 function blocked(error){
@@ -197,7 +199,7 @@ async function load(){
   blocked(error);
   if (error) return;
   ready = true; apply(data);
-  if (location.hash.startsWith("#work/")) route();
+  if (opens()) route();
 }
 addEventListener("hashchange", e => {
   if (!ready) return;
@@ -207,14 +209,16 @@ addEventListener("hashchange", e => {
     return leave(() => { shut(); location.hash = asked; });
   }
   if (sheet) shut();
+  if ($("#find").open) closeFind();
   tip(); route(); scrollTo(0, 0);
 });
 addEventListener("beforeunload", e => { if (dirty()) e.preventDefault(); });
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("button,tr[data-id]"); if (!t) return; const s = t.dataset;
+  const t = e.target.closest("button,tr[data-id]"); if (!t || t.closest("dialog")) return; const s = t.dataset;
   if (t.id === "retry") load();
+  else if (t.id === "add" || t.id === "first") openFind();
   else if (t.id === "reset" || t.id === "clear") showAll();
   else if (s.kind !== undefined && t.closest("#kinds")) { pref.kind = s.kind; keep(); lists(); render(); $(`#kinds [data-kind="${s.kind}"]`).focus({preventScroll:true}); }
   else if (s.mode) { pref.mode = s.mode; keep(); collection(); }

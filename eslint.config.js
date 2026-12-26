@@ -73,7 +73,7 @@ export default [
   // So is Culture Corn. Its files share one scope: culture.js, loaded last, holds the helpers and the data.
   {
     files: ["web/culture.js"],
-    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history box hash kindColor sheet dirty leave shut turn openWork bindCard") }
+    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history box hash kindColor sheet dirty leave shut turn openWork openFind closeFind bindCard") }
   },
   {
     files: ["web/culture-card.js"],

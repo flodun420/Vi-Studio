@@ -26,7 +26,7 @@ function art(w){
 }
 // The drawn cover is always there, behind the picture: it shows while the picture loads and when it is missing.
 const box = (w, more = "") => `<div class="box" style="${kindColor(w.kind)}">${art(w)}<div class="bt"><b>${esc(w.title || "New " + KIND[w.kind].one.toLowerCase())}</b><span>${esc([by(w), w.year].filter(Boolean).join(", "))}</span></div>${w.cover ? `<img src="/api/culture/cover/${esc(w.cover)}" alt="" loading="lazy" decoding="async">` : ""}${more}${w.rating === null ? "" : `<div class="bn">${num(w.rating)}</div>`}</div>`;
-document.addEventListener("error", e => { if (e.target.matches?.(".box img, #tip img")) e.target.remove(); }, true);
+document.addEventListener("error", e => { if (e.target.matches?.(".box img, #tip img, .thumb img")) e.target.remove(); }, true);
 
 /* ---------- the shape of a card ---------- */
 // The fields of each type: [name, label, what it holds]. "size": a number or nothing; "place": how far, 0 when
@@ -99,7 +99,7 @@ function drawCard(){
   const site = w && w.source && w.source_id && takesParts(w.kind) ? w.source : "", link = /^https:\/\//.test(d.link) ? d.link : "";
   $("#db").innerHTML = `<h2 id="dt" class="sr">${w ? esc(w.title) : `New ${name.toLowerCase()}`}</h2>
   ${note ? `<p class="cardnote" role="status">${esc(note)}</p>` : ""}
-  <div class="hero"><div id="cover">${box(d)}</div><div class="side">
+  <div class="hero"><div><div id="cover">${box(d)}</div><button type="button" class="link" id="chg">Change picture</button></div><div class="side">
     <p class="sort" style="${kindColor(d.kind)}">${name}</p>
     ${input("i-title", "title", "Title", d.title, "word", 'maxlength="300"')}
     <div class="f"><span>Status</span><div class="seg wrap" id="s-status" role="group" aria-label="Status">${toggles("st", Object.entries(choices.statuses), v => d.status === v)}</div></div>
@@ -107,6 +107,7 @@ function drawCard(){
     ${site ? `<button type="button" class="btn" id="refresh">Update from ${esc(site)}</button>` : ""}
     <div class="f"><label for="i-rating">Rating out of 10</label><div class="note"><output id="no"></output><input type="range" id="i-rating" min="0" max="10" step="0.5" value="${d.rating ?? 0}"></div><div class="quick"><button type="button" class="link" id="unrate">No rating</button></div></div>
   </div></div>
+  <div class="pick" id="pick" hidden></div>
   <div class="stack">
     <div class="f"><span>Owned</span><div class="seg wrap" id="s-owned" role="group" aria-label="Owned">${toggles("own", choices.formats[d.kind].map(f => [f, f]), v => d.owned.includes(v))}</div><p class="mute" id="noown"></p></div>
     ${takesParts(d.kind) ? `<fieldset id="parts" class="k-${d.kind}">${partRows(d)}</fieldset>` : ""}
@@ -139,7 +140,7 @@ function foot(error = "", settings = false){
   const s = sheet, off = s.busy ? "disabled" : "", b = (a, text, cls = "") => `<button class="btn ${cls}" id="b-${a}" data-a="${a}" ${off}>${text}</button>`;
   const line = s.ask === "delete" ? `<p>Delete “${esc(s.work.title)}” from your collection?</p>${b("keep", "Keep")}${b("delete", "Delete", "bad")}`
     : s.ask ? `<p>Your changes are not saved.</p>${b("keep", "Keep editing")}${b("drop", "Discard")}${s.stale ? "" : b("save", "Save", "go")}`
-    : s.stale ? `<p class="mute">What you typed stays here until then.</p>${b("reload", "Reload", "go")}`
+    : s.stale ? `<p class="mute">${dirty() ? "What you typed stays here until then." : ""}</p>${b("reload", "Reload", "go")}`
     : !s.work ? `<p class="mute">Not in your collection yet</p>${b("cancel", "Cancel")}${b("save", "Save", "go")}`
     : dirty() ? `<p>Unsaved changes</p>${b("undo", "Undo")}${b("save", "Save", "go")}`
     : `<p class="mute">Everything is saved</p>${b("askdel", "Delete…")}`;
@@ -167,12 +168,14 @@ function openSheet(work, d, note = ""){
   sheet = {work, base:work ? payload(work) : blank(d.kind), d:work ? payload(work) : d, ask:null, stale:"", busy:false, note, proposed:{}};
   drawCard(); $("#db").scrollTop = 0;
 }
+// Once the dialog is there: a hidden one keeps the scrolling of the card before.
+function showSheet(){ $("#dlg").showModal(); $("#db").scrollTop = 0; }
 function openWork(id, el = null){
   const w = works.find(x => x.id === id);
   if (!w) return toast("This work is no longer in your collection.");
-  tip(); morph(el, () => { openSheet(w); $("#dlg").showModal(); $("#close").focus({focusVisible:false}); });
+  tip(); morph(el, () => { openSheet(w); showSheet(); $("#close").focus({focusVisible:false}); });
 }
-function openNew(d, note){ openSheet(null, d, note); $("#dlg").showModal(); (d.title ? $("#close") : $("#i-title")).focus({focusVisible:!d.title}); }
+function openNew(d, note){ openSheet(null, d, note); showSheet(); (d.title ? $("#close") : $("#i-title")).focus({focusVisible:!d.title, preventScroll:true}); }
 
 function leave(then){
   if (!dirty()) return then();
@@ -185,6 +188,7 @@ function shut(id = sheet.work?.id){
   sheet = null; $("#dlg").close();
   const e = id && $$("main section:not([hidden]) [data-id]").find(x => x.dataset.id === id);
   if (e) (e.matches("tr") ? $("button", e) : e).focus({preventScroll:true});
+  else if (id) $("#add").focus({preventScroll:true, focusVisible:false});      // hidden by the filters
 }
 function turn(n){ const i = shown.findIndex(w => w.id === sheet.work?.id); if (i >= 0) leave(() => openSheet(shown[(i + n + shown.length) % shown.length])); }
 
@@ -221,7 +225,7 @@ async function save(){
   if (!s.d.title) { foot("Give this work a title."); return $("#i-title").focus(); }
   const sentWork = structuredClone(s.d), r = await change(s.work ? {op:"save", id:s.work.id, rev:s.work.rev, work:sentWork} : {op:"add", work:sentWork});
   if (!r) return;
-  if (!s.work) { pref.last = s.d.kind; keep(); shut(r.id); closeFind(); }
+  if (!s.work) { pref.last = s.d.kind; keep(); closeFind(); shut(r.id); }
   else if (then && same(s.d, sentWork)) { s.base = s.d; then(); }
   else follow(sentWork);
   toast(`“${sentWork.title}” ${s.work ? "saved" : "added"}`);
@@ -304,7 +308,11 @@ function bindCard(){
   });
   db.addEventListener("click", e => {
     const t = e.target.closest("button"); if (!t) return; const s = t.dataset, {d} = sheet;
-    if (t.id === "plus") advance("step");
+    if (t.id === "chg") openPick();
+    else if (s.pic) keepPicture({url:pictures[s.pic].image || pictures[s.pic].picture});
+    else if (t.id === "nopic") { d.cover = ""; $("#pick").hidden = true; changed(); $("#chg").focus(); }
+    else if (s.settings !== undefined) tell("culture:settings");
+    else if (t.id === "plus") advance("step");
     else if (t.id === "refresh") advance("refresh");
     else if (t.id === "unrate") { d.rating = null; $("#i-rating").value = 0; changed(); $("#i-rating").focus(); }
     else if (t.id === "addpart") { d.parts.push({number:Math.max(0, ...d.parts.map(p => Number(p.number) || 0)) + 1, title:"", episodes:null, rating:null, owned:false}); drawParts(`#p-${d.parts.length - 1}-title`); }
@@ -313,5 +321,111 @@ function bindCard(){
     else if (s.st) setStatus(s.st);
     else if (s.own) { const on = new Set(d.owned); on.has(s.own) ? on.delete(s.own) : on.add(s.own); d.owned = choices.formats[d.kind].filter(f => on.has(f)); changed(); }
   });
+  $("#fclose").onclick = closeFind;
+  $("#find").addEventListener("cancel", e => { e.preventDefault(); closeFind(); });
+  $("#find").addEventListener("pointerdown", e => { if (e.target === e.currentTarget && e.clientX < e.currentTarget.getBoundingClientRect().left) closeFind(); });
+  $("#find").addEventListener("close", () => document.body.append($("#toast")));
+  $("#find").addEventListener("submit", e => { e.preventDefault(); search(); });
+  $("#find").addEventListener("click", e => {
+    const t = e.target.closest("button"); if (!t) return; const s = t.dataset;
+    if (s.type) { finding = s.type; asked++; hits = []; drawFind($("#fq")?.value); $("#fq").focus(); }
+    else if (s.found) choose(hits[s.found]);
+    else if (s.settings !== undefined) tell("culture:settings");
+    else if (t.id === "byhand") { const {query, year} = readQuery($("#fq").value); asked++; say("#fmsg"); openNew({...blank(finding), title:query, year}); }
+  });
 }
-function closeFind(){}
+
+/* ---------- looking a work up ---------- */
+// asked: the number of the last request; an answer to an earlier one is ignored. hits: the results on screen.
+let finding = "", asked = 0, hits = [];
+
+// "Dune (2021)" or "Dune 2021": the year is taken out. "1984", "Room 1408" or "Blade Runner 2049" stay titles.
+function readQuery(text){
+  const t = text.trim(), [, a, y] = t.match(/^(.+?)\s*\((\d{4})\)$/) || [], [, b, z] = t.match(/^(.+?)\s+(\d{4})$/) || [];
+  if (a && y >= 1000 && y <= 2100) return {query:a, year:Number(y)};
+  if (b && z >= 1800 && z <= Number(today.slice(0, 4)) + 2) return {query:b, year:Number(z)};
+  return {query:t, year:null};
+}
+// The same card of the same site, or the same title unless both years are known and differ.
+const already = (kind, hit) => works.some(w => w.kind === kind && ((w.source === hit.source && w.source_id === hit.source_id)
+  || (fold(w.title) === fold(hit.title) && (!w.year || !hit.year || Math.abs(w.year - hit.year) < 2))));
+// A line about the search: what goes on, or why it failed. Status 409 on a lookup is a missing key.
+function say(where, text = "", failed = null){
+  const at = $(where); if (!at) return;
+  at.innerHTML = !text ? "" : failed ? `<p class="err" role="alert">${esc(text)}</p>${failed.status === 409 ? '<button type="button" class="btn" data-settings>Open Settings</button>' : ""}` : `<p class="mute" role="status">${esc(text)}</p>`;
+}
+const remote = (address, cls = "") => `<span class="thumb ${cls}">${/^https:\/\//.test(address) ? `<img src="${esc(address)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>`;
+
+function openFind(){
+  tip(); finding = pref.kind || pref.last; hits = []; asked++;
+  if (!KIND[finding]) finding = "";
+  drawFind(); $("#find").showModal();
+  $(finding ? "#fq" : "[data-type]").focus();
+}
+function closeFind(){ asked++; $("#find").close(); }
+function drawFind(typed = ""){
+  $("#fb").innerHTML = `<div class="stack"><div class="f"><span>What are you adding?</span><div class="seg wrap" role="group" aria-label="Type of work">${toggles("type", Object.entries(KIND).map(([k, x]) => [k, x.one]), v => v === finding)}</div></div>
+  ${finding ? `<form class="f"><label for="fq">Title</label><div class="ask"><input class="field" id="fq" value="${esc(typed)}" maxlength="300" autocomplete="off" placeholder="With its year if you know it: Dune (2021)"><button class="btn go">Search</button></div></form><div class="say" id="fmsg"></div><div id="hits"></div>` : ""}</div>`;
+  $("#ff").innerHTML = finding ? '<p class="mute">Not online, or in a hurry?</p><button class="btn" id="byhand">Write it myself</button>' : '<p class="mute">Choose a type first</p>';
+}
+function drawHits(){
+  $("#hits").innerHTML = hits.map((h, i) => `<button type="button" class="hit" data-found="${i}">${remote(h.picture)}<span><b>${esc(h.title)}</b>${h.year ? ` <span>${esc(h.year)}</span>` : ""}<br>${[h.by, h.detail].filter(Boolean).map(x => `<span class="mute">${esc(x)}</span><br>`).join("")}<small class="mute">${esc(h.source)}</small>${already(finding, h) ? '<em>Already in your collection</em>' : ""}</span></button>`).join("");
+}
+async function search(){
+  const {query, year} = readQuery($("#fq").value), mine = ++asked;
+  hits = []; drawHits();
+  if (!query) return say("#fmsg", "Enter a title to search.", {});
+  say("#fmsg", "Searching…");
+  const r = await send({op:"search", kind:finding, query, year});
+  if (mine !== asked) return;
+  if (r.error) return say("#fmsg", r.error, r);
+  hits = r.items; drawHits();
+  say("#fmsg", hits.length ? "" : "Nothing found. Check the spelling, or write it yourself.");
+}
+async function choose(hit){
+  const mine = ++asked;
+  say("#fmsg", `Opening “${hit.title}”…`);
+  const r = await send({op:"details", kind:finding, source:hit.source, source_id:hit.source_id});
+  if (mine !== asked) return;
+  if (r.error) return say("#fmsg", r.error, r);
+  say("#fmsg"); openNew(r.work, r.warning);       // the results stay below, for another choice
+}
+
+/* ---------- another picture for the open card, kept once the card is saved ---------- */
+let picking = 0, pictures = [];
+function openPick(){
+  const p = $("#pick"), {d} = sheet;
+  if (!p.hidden) { p.hidden = true; picking++; return; }
+  p.hidden = false;
+  p.innerHTML = `<form><input class="field" id="pq" value="${esc(d.title)}" maxlength="300" aria-label="Title to search" autocomplete="off"><button class="btn">Search</button></form><div class="say" id="pmsg"></div><div class="found" id="pics"></div>
+    <div class="quick"><label class="link" id="pl" tabindex="0">Choose an image<input type="file" id="pf" class="sr" tabindex="-1" accept="image/jpeg,image/png,image/webp"></label>${d.cover ? '<button type="button" class="link" id="nopic">Remove picture</button>' : ""}</div>`;
+  $("form", p).onsubmit = e => { e.preventDefault(); findPictures(); };
+  $("#pl").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#pf").click(); } };
+  $("#pf").onchange = e => { const file = e.target.files[0]; if (file) upload(file); };
+  if (d.title.trim()) findPictures();
+}
+async function findPictures(){
+  const s = sheet, mine = ++picking, query = $("#pq").value.trim();
+  $("#pics").innerHTML = "";
+  if (!query) return say("#pmsg", "Enter a title to search.", {});
+  say("#pmsg", "Searching…");
+  const r = await send({op:"search", kind:s.d.kind, query, year:typeof s.d.year === "number" ? s.d.year : null});
+  if (sheet !== s || mine !== picking) return;
+  if (r.error) return say("#pmsg", r.error, r);
+  pictures = r.items;       // not hits: a search may be open below this card
+  const list = pictures.map((h, i) => h.picture || h.image ? `<button type="button" data-pic="${i}">${remote(h.picture || h.image)}<b>${esc(h.title)}</b><br>${esc([h.year, h.source].filter(Boolean).join(", "))}</button>` : "").join("");
+  $("#pics").innerHTML = list; say("#pmsg", list ? "" : "No picture found. Try another title, or choose an image.");
+}
+async function upload(file){
+  if (file.size > 8e6) return say("#pmsg", "This picture is over 8 MB. Choose a smaller one.", {});
+  const url = await new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => done(""); r.readAsDataURL(file); });
+  if (sheet && $("#pmsg")) keepPicture({data:url.split(",")[1] || ""});
+}
+async function keepPicture(from){
+  const s = sheet, mine = ++picking;
+  say("#pmsg", "Getting the picture…");
+  const r = await send({op:"picture", ...from});
+  if (sheet !== s || mine !== picking) return;
+  if (r.error) return say("#pmsg", r.error, r);
+  s.d.cover = r.cover; $("#pick").hidden = true; changed(); $("#chg").focus();
+}
