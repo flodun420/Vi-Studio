@@ -107,6 +107,8 @@ A **work**, as `/api/culture` gives it:
 - [x] 6. Tracking views
   - For step 7: `#next` opens Up next; the five views are in `web/culture-views.js` and redraw through `apply()`, so a change the Dashboard makes while the window is open is not seen until the page changes something itself.
   - For step 7: the window's `Close` button must ask for `pagesDirty()` (a page typed in In progress and not saved) beside `dirty()` and `bulkDirty()`.
-- [ ] 7. Dashboard widget
+- [x] 7. Dashboard widget
+  - For step 8: the tile (`culture` in `web/dashboard-widgets.js`) reads in progress = status `doing`, latest `updated` first; next = first of `queue`; finished = status `done` or a `finished` date. Vi's overview should say the same.
+  - For step 9: the window asks before closing (`culture:leave`, `unlessUnsaved` in `web/culture.js`) for a changed card, pasted rows and typed pages; a list pasted but not yet searched is still dropped without a question, as by the page's own Close. `culture-bulk.spec.js` now presses Discard before Settings. `Save` in that question on a card not yet added adds it and leaves the window open.
 - [ ] 8. Vi reads
 - [ ] 9. Final check
