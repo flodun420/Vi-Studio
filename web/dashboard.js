@@ -163,6 +163,12 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    if(!data.configured)return data;
    r.view.drawn=r.m.content.draw(data.games,r.view.drawn);
    return {...data,drawn:r.view.drawn,random:!!r.view.random,year:+louNow().slice(0,4)};
+  },
+  // So is the drawn work, and the work in progress that Other turned to.
+  culture:async(signal,r)=>{
+   const {works,queue}=await api('/api/culture',{signal});
+   r.view.drawn=r.m.content.draw(works,r.view.drawn);
+   return {works,queue,drawn:r.view.drawn,random:!!r.view.random,shown:r.view.shown};
   }
  };
  // Writer's documents, the latest first, without the binned ones and the imported files.
@@ -326,8 +332,8 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    r.card.dataset.state='ready';r.retry.hidden=true;
   }catch(e){
    if(job.signal.aborted)return;
-   // Only My Games says why: its page cannot be unlocked from the tile.
-   r.error=r.id==='games'?e:null;
+   // My Games and Culture Corn say why: their page cannot be unlocked from the tile.
+   r.error=Object.hasOwn(framedPages,r.id)?e:null;
    r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
    if(r.window&&!r.window.frame){paint(r.window.content,failed(),r,r.window.shut);r.window.retry.hidden=false}
   }
@@ -376,6 +382,8 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(action==='games-settings')return openGamesSettings();
   if(action==='open-game')return openWindow(r,'#game/'+encodeURIComponent(value));
   if(action==='add-game')return openWindow(r,'#add');
+  if(action==='open-work')return openWindow(r,'#work/'+encodeURIComponent(value));
+  if(action==='add-work')return openWindow(r,'#add');
   if(action==='draw-game'){
    // Drawing from the chosen next game gives another one than it.
    const next=!r.view.random&&r.data.games.find(g=>g.row===r.data.next);
@@ -608,7 +616,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  // What the title, an empty part of the tile and its own button do: the full view.
  async function open(r,action=r.m.full){
   try{
-   if(['open-weather','open-briefing','open-notes','open-games'].includes(action))return openWindow(r);
+   if(['open-weather','open-briefing','open-notes','open-games','open-culture'].includes(action))return openWindow(r);
    if(action==='open-loulou'){louOpen(()=>refresh(r));return}
    if(action==='open-planner'||action==='open-tasks'){openPlanner(action==='open-tasks'?'tasks':'calendar');return}
    if(!r.m.permissions.includes(action==='/note'?'note':'navigate')||!['/go writer','/go assistant','/go game-master','/note'].includes(action))throw Error();
