@@ -134,7 +134,7 @@ test('A widget record is checked before it joins the others',async({page})=>{
   expect(answer.ok,name).toBe(false);
   expect(answer.error,name).toEqual(expect.any(String));
  }
- expect(result.before).toEqual(['weather','writer','loulou','briefing','planner','tasks','game','note']);
+ expect(result.before).toEqual(['weather','writer','loulou','briefing','planner','tasks','game','note','games']);
  expect(result.untouched).toEqual(result.before);
  expect(result.accepted).toEqual({ok:true});
  expect(result.again.ok).toBe(false);

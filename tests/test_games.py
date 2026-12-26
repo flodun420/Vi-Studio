@@ -132,6 +132,13 @@ class ReadTests(Setup):
         self.assertEqual(games.read(self.state), {"configured": False})
         self.refused("Choose your games file", op="add", version="1", game={"title": "New"})
 
+    def test_settings_give_back_the_paths_for_the_settings_card(self):
+        read = lambda: (self.state.settings()["games_file"], self.state.settings()["games_folder"])
+        self.assertEqual(read(), ("", ""))
+        self.configure()
+        self.file.unlink()                     # a missing disk still shows what was chosen
+        self.assertEqual(read(), (str(self.file), str(self.folder)))
+
     def test_read_returns_every_field_row_and_cover(self):
         (self.folder / "jaquettes").mkdir()
         (self.folder / "jaquettes" / "index.json").write_text(

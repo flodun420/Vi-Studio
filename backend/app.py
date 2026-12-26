@@ -606,6 +606,8 @@ class StudioState:
             "desktop_action_model": rows.get("desktop_action_model", ""),
             "vi_permissions_initialized": rows.get("vi_permissions_initialized", "0") == "1",
             "watcher_enabled": rows.get("watcher_enabled", "0") == "1",
+            "games_file": rows.get("games_file", ""),
+            "games_folder": rows.get("games_folder", ""),
             "openwebui_credential_saved": openwebui_saved,
             "bridge_credential_saved": bridge_saved,
             "credential_store_available": self.credentials.available(),

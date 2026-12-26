@@ -1,4 +1,4 @@
-// The record of each of the eight widgets, and register(), which checks any record before it is added.
+// The record of each widget, and register(), which checks any record before it is added.
 (()=>{
  'use strict';
  const icons={
@@ -9,17 +9,19 @@
   planner:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4"/>',
   tasks:'<path d="m3 6 2 2 3-3M3 17l2 2 3-3M12 7h9M12 18h9"/>',
   game:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
-  note:'<path d="M5 3h14v12l-6 6H5zM19 15h-6v6M8 8h8M8 12h5"/>'
+  note:'<path d="M5 3h14v12l-6 6H5zM19 15h-6v6M8 8h8M8 12h5"/>',
+  games:'<path d="M7 6h10a5 5 0 0 1 5 5l.3 4.6a2.7 2.7 0 0 1-4.8 1.9L15.5 15h-7l-2 2.500a2.7 2.7 0 0 1-4.8-1.9L2 11a5 5 0 0 1 5-5zM8 9v4m-2-2h4m5.500-1h.01M18 12.500h.01"/>'
  };
  const colors=['sky','violet','green','orange','blue','plum','pink'];
  const sizes=['small','medium','large'],sides=['left','right','below'];
- const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture'];
+ const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture','games'];
  // The closed list of actions, each with the permission it needs.
  const actions={
   'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
   'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou',
   'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
   'save-note':'capture','open-note':'capture','open-notes':'capture',
+  'open-games':'games','open-game':'games','add-game':'games','draw-game':'games','play-next':'games','games-settings':'games',
   'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
   'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
   '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
@@ -330,6 +332,21 @@
   full:d=>[draft,buttons(save,{label:'Quick Note window',action:'/note'}),...notes(d,20)]
  };
 
+ // The same three states as the games page and the server: finished, without a story, else to play.
+ const toPlay=g=>!/^\d{4}$/.test(g.completion)&&g.completion!=='NO STORY'&&g.progression!=='NO STORY';
+ const myGames={
+  // Until a games file is chosen, the gallery shows an example.
+  ready:data=>data.configured,
+  example:()=>({configured:true,next:2,rated:[],games:[{row:2,title:'Hollow Knight',note:'',completion:'',progression:''}]}),
+  small(data){
+   if(!data.configured)return [...text('Choose your games file'),buttons({label:'Settings',action:'games-settings',primary:true})];
+   const at=row=>data.games.find(g=>g.row===row),next=at(data.next),last=at(data.rated[0]);
+   if(next)return [{type:'list',label:'Next game',items:[{lead:'Next ·',title:next.title}]}];
+   if(last)return line('Last rated game',last.title,last.note+'/10');
+   return text(data.games.filter(toPlay).length.toLocaleString('en-GB')+' to play');
+  }
+ };
+
  // In the display order of the default layout.
  for(const definition of [
   {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
@@ -339,7 +356,8 @@
   {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
   {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
-  {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']}
+  {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']},
+  {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',sizes:['small'],defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','games-settings'],permissions:['games']}
  ])register({sizes:[...sizes],...definition});
 
  window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});

@@ -35,7 +35,7 @@ export default [
     files: ["web/dashboard.js"],
     languageOptions: {
       globals: { briefingReset: "writable", ...shared([
-        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts",
+        "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts openGamesSettings",
         "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
         "viTypedCommand createChat renderMessages sendMessage placeDrawer confirmAction"
       ].join(" ")) }

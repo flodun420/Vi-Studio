@@ -60,6 +60,13 @@
 .dw-tile[data-color=blue] .dw-icon{color:#8fc0ff}
 .dw-tile[data-color=pink] .dw-icon{color:#ff9fcf}
 
+/* My Games without a file: the button sits beside the title, the words keep their own line. */
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons){column-gap:6px;padding-left:10px;padding-right:36px}
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) :is(.dw-body,.dw-blocks){display:contents}
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) :is(h3,.dw-head){grid-area:1/2}
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) p{grid-area:2/2/auto/span 2;font-size:11px}
+.dw-tile[data-kind=games][data-size=small] .dw-buttons{grid-area:1/3;align-self:center;margin:0}
+
 /* The blocks of widget-blocks.js, inside a tile. */
 .dw-blocks{display:flex;flex-direction:column;gap:6px;min-width:0;height:100%}
 .dw-blocks p,.dw-blocks dl,.dw-blocks dd,.dw-blocks ul{margin:0;padding:0}
@@ -131,6 +138,11 @@
 .wd-place p{flex-basis:100%;margin:0;font-size:13px}
 .wd-place .wd-error{color:var(--dw-warn)}
 .widget-dialog input[type=checkbox]{accent-color:var(--dw-violet)}
+/* The games page fills its window below the header. */
+.widget-dialog.games-dialog[open]{display:flex;flex-direction:column;height:90vh;padding:0;overflow:hidden}
+.games-dialog header{margin:0;padding:12px 20px}
+.games-dialog header+div{flex:1;min-height:0}
+.games-dialog iframe{display:block;width:100%;height:100%;border:0}
 .widget-dialog .briefing-choices{display:flex;flex-wrap:wrap;gap:8px 18px;margin:20px 0 0;border:1px solid #3a3866;border-radius:14px}
 
 /* Writer, Game Master, LouLou and Quick Note. */

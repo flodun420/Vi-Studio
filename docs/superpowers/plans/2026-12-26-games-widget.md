@@ -184,6 +184,8 @@ Copier d'abord `GAMES.xlsx` à la main, redémarrer Vi Studio, renseigner Settin
 - [x] 5. Style
   - Suite : étape 6. Les couleurs sont dans `:root` de `games.css` (`--violet`, `--action`, `--card`) ; `games.js` n'a pas changé. `contrast.js` lit maintenant les couleurs `color(srgb …)` que donne `color-mix`.
   - La page porte son propre fond (`#090b18`, lueur violette fixe) : dans la fenêtre des widgets, le cadre doit la remplir sans marge.
-- [ ] 6. Settings, fenêtre, Small
+- [x] 6. Settings, fenêtre, Small
+  - Suite : étape 7. La fiche `games` (`dashboard-widgets.js`, `myGames`) n'a que `small` ; `toPlay` y reprend la règle de `status`. Ajouter les actions `open-game`, `add-game`, `draw-game`, `play-next` à la fiche et à `act` ; `gamesPage` doit alors recevoir le `#…` à ouvrir.
+  - À 1440 × 1000 les deux colonnes par défaut sont pleines : le widget arrive caché (`placeNewcomer`), les tests le posent par une disposition enregistrée. `/api/settings` donne `games_file` et `games_folder` (ajout hors liste, pour remplir la carte).
 - [ ] 7. Medium et Large
 - [ ] 8. Vi
