@@ -1706,7 +1706,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static("culture.html", "text/html; charset=utf-8")
         if self.path == "/culture.css":
             return self.static("culture.css", "text/css; charset=utf-8")
-        if self.path in ("/culture-card.js", "/culture.js"):
+        if self.path in ("/culture-card.js", "/culture-bulk.js", "/culture.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")

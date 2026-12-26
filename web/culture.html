@@ -40,7 +40,7 @@
 </main>
 
 <dialog id="find" aria-labelledby="ft">
-  <div class="dh"><h2 id="ft">Add a work</h2><button class="btn x" id="fclose">Close</button></div>
+  <div class="dh"><h2 id="ft">Add a work</h2><button class="btn" id="fpaste">Paste a list</button><button class="btn x" id="fclose">Close</button></div>
   <div class="db" id="fb"></div>
   <div class="df" id="ff"></div>
 </dialog>
@@ -49,10 +49,25 @@
   <div class="db" id="db"></div>
   <div class="df" id="df"></div>
 </dialog>
+<dialog id="bulk" aria-labelledby="bt">
+  <div class="dh"><h2 id="bt">Paste a list</h2><button class="btn x" id="bclose">Close</button></div>
+  <div class="db"><div class="stack">
+    <div class="f"><label for="blist">Titles, one per line</label><textarea class="field" id="blist" rows="6" placeholder="Dune (2021) 8/10" spellcheck="false" aria-describedby="bhelp"></textarea><p class="mute" id="bhelp">The year and the rating are optional. 100 titles at most, all of one type.</p></div>
+    <div class="two"><div class="f"><label for="btype">Type</label><select class="field" id="btype"></select></div><div class="f"><label for="bstatus">Status</label><select class="field" id="bstatus"></select></div></div>
+    <p class="mute" id="bdates" hidden>Finish dates are left empty. You can fill them in on each card.</p>
+    <div class="f"><span>Owned</span><div class="seg wrap" id="bowned" role="group" aria-label="Owned"></div></div>
+    <button class="btn" id="bfind">Find matches</button>
+    <div class="prog"><p class="mute" id="bcount" role="status"></p><button class="btn" id="bstop" hidden>Stop</button><button class="btn" id="brest" hidden>Search the rest</button></div>
+    <div class="say" id="bmsg"></div>
+    <ul id="brows" aria-label="Matches"></ul>
+  </div></div>
+  <div class="df" id="bf" hidden></div>
+</dialog>
 <div id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="/culture-card.js"></script>
+<script src="/culture-bulk.js"></script>
 <script src="/culture.js"></script>
 </body>
 </html>

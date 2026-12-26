@@ -101,7 +101,9 @@ A **work**, as `/api/culture` gives it:
 - [x] 4. Window and cards
   - For step 5: `send` tells the Dashboard after every change; for one message at the end of a list, call `ask(body)` for each work, then `apply(data)` and `tell('culture:changed')` once. `readQuery` (title and year), `already`, `payload` and `toggles` are in `web/culture-card.js`.
   - For step 5: load `culture-bulk.js` before `culture.js`; it only defines functions, with its events bound in one that `culture.js` calls at its end, like `bindCard()`. The page has a Content-Security-Policy: no inline script or `onclick` in the HTML.
-- [ ] 5. Add a list
+- [x] 5. Add a list
+  - For step 6: works added from a list are often `done` with `finished` empty (and `times` 1), sometimes with a title alone (no year, cover or person): Timeline and Stats must take both as they are. `.dev-data/manual` holds examples.
+  - For step 6 and 7: `web/culture.js` asks `bulkDirty()` beside `dirty()` before leaving (address, reload, Escape); the window's `Close` button (step 7) must ask for both.
 - [ ] 6. Tracking views
 - [ ] 7. Dashboard widget
 - [ ] 8. Vi reads

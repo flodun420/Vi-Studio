@@ -143,6 +143,7 @@ document.addEventListener("keydown", e => {
     return;
   }
   if ($("#find").open) { if (e.key === "Escape") { e.preventDefault(); closeFind(); } return; }
+  if ($("#bulk").open) { if (e.key === "Escape") { e.preventDefault(); leaveBulk(); } return; }
   if (e.key === "Escape" && !e.defaultPrevented && !(e.target.type === "search" && e.target.value)) return tell("culture:close");
   const r = e.target.closest?.("[data-rove]");
   if (r && e.key.startsWith("Arrow")) {
@@ -203,16 +204,18 @@ async function load(){
 }
 addEventListener("hashchange", e => {
   if (!ready) return;
-  if (dirty()) {        // the address waits for the answer
+  const [wait, close] = dirty() ? [leave, shut] : bulkDirty() ? [leaveBulk, shutBulk] : [];
+  if (wait) {        // the address waits for the answer
     const asked = location.hash;
     history.replaceState(null, "", e.oldURL);
-    return leave(() => { shut(); location.hash = asked; });
+    return wait(() => { close(); location.hash = asked; });
   }
   if (sheet) shut();
   if ($("#find").open) closeFind();
+  if ($("#bulk").open) shutBulk();
   tip(); route(); scrollTo(0, 0);
 });
-addEventListener("beforeunload", e => { if (dirty()) e.preventDefault(); });
+addEventListener("beforeunload", e => { if (dirty() || bulkDirty()) e.preventDefault(); });
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
@@ -229,4 +232,5 @@ $("#q").oninput = e => { F.q = e.target.value; collection(); };
 for (const id of ["status","genre","owned"]) $("#" + id).onchange = e => { F[id] = e.target.value; collection(); };
 $("#group").onchange = e => { pref.group = e.target.value; keep(); morph(null, collection); };
 bindCard();
+bindBulk();
 load();
