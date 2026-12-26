@@ -23,6 +23,9 @@ test('Vi Core reading is off by default, then source by source',async({page})=>{
  await expect(page.locator('.core-sources').getByLabel('Games',{exact:true})).toBeChecked();
  await page.getByRole('button',{name:'Preview Games',exact:true}).click();
  await expect(page.locator('.core-preview')).toContainText('Games: ');
+ await expect(page.locator('.core-sources').getByLabel('Culture Corn',{exact:true})).toBeChecked();
+ await page.getByRole('button',{name:'Preview Culture Corn',exact:true}).click();
+ await expect(page.locator('.core-preview')).toContainText('Culture Corn: ');
  await page.getByRole('button',{name:'Preview LouLou Tracker'}).click();
  await expect(page.locator('.core-preview')).toContainText('LouLou: Today:');
  await page.screenshot({path:'artifacts/vi-core-reading.png'});

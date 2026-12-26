@@ -110,5 +110,7 @@ A **work**, as `/api/culture` gives it:
 - [x] 7. Dashboard widget
   - For step 8: the tile (`culture` in `web/dashboard-widgets.js`) reads in progress = status `doing`, latest `updated` first; next = first of `queue`; finished = status `done` or a `finished` date. Vi's overview should say the same.
   - For step 9: the window asks before closing (`culture:leave`, `unlessUnsaved` in `web/culture.js`) for a changed card, pasted rows and typed pages; a list pasted but not yet searched is still dropped without a question, as by the page's own Close. `culture-bulk.spec.js` now presses Discard before Settings. `Save` in that question on a card not yet added adds it and leaves the window open.
-- [ ] 8. Vi reads
+- [x] 8. Vi reads
+  - For step 9: Vi reads details only for the phrasings in `QUESTIONS["culture"]` (`my films`, `which series am I watching`, `what should I watch`, `quoi lire`…); a title alone (`what did I think of Dune?`) gives only the overview, as for games. `mes mangas` keeps comics typed Manga or left untyped.
+  - For step 9: no real model was called; try real questions with Flo (local model, then a cloud model with the share box off and on). `vi_context` reads through `culture.collection`, which never touches the credential store.
 - [ ] 9. Final check

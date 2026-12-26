@@ -273,12 +273,18 @@ def _view(row):
             "progress": progress(work), "step": step_label(work)}
 
 
-def read(state):
+def collection(state):
+    """The works and the queue. The credential store is not touched: Vi reads this with every message."""
     with state.db_session() as db:
         schema(db)
         works = [_view(row) for row in db.execute("SELECT * FROM culture_works ORDER BY title COLLATE NOCASE, rowid")]
         queue = [row["id"] for row in _queued(db)]
-    return {"works": works, "queue": queue, "today": date.today().isoformat(), "choices": CHOICES,
+    return {"works": works, "queue": queue, "today": date.today().isoformat()}
+
+
+def read(state):
+    """What the page gets: the collection, its choices and which of the two keys exist."""
+    return {**collection(state), "choices": CHOICES,
             "keys": {name: bool(key) for name, key in _keys(state).items()}}     # never the keys themselves
 
 
