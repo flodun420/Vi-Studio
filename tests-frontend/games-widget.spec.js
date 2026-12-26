@@ -8,7 +8,7 @@ import {Buffer} from 'node:buffer';
 // The My Games widget on the Dashboard, with /api/games answered by the test.
 const game=(row,fields)=>({row,cover:'',title:'',progression:'',year:'',note:'',completion:'',difficulty:'',genre:'',lore:'',studio:'',platform:'',story:'',gameplay:'',ambiance:'',...fields});
 const LONG='The Legend of Heroes: Trails of Cold Steel IV, The End of Saga';
-const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],rated:[],categories:[
+const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],finished:[],rated:[],categories:[
   {id:'aventure',name:'Action and adventure',color:'#3f8cf3',first:false,rest:false,genres:['Adventure']},
   {id:'arcade',name:'Arcade and other',color:'#18a0ad',first:false,rest:true,genres:['Arcade']}],games:[
   game(2,{title:LONG,year:'2020',note:'8',completion:'2021',genre:'Adventure'}),
@@ -279,7 +279,7 @@ test('The Games card shows the saved paths and why a path is refused',async({pag
 const YEAR=new Date().getFullYear();
 const COVER='0123456789abcdef0123.png';
 const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkWF5fDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64');
-const shelf=(extra={})=>library({rated:[2],games:[
+const shelf=(extra={})=>library({rated:[2],finished:[9,6,2,7],games:[
   game(2,{title:LONG,year:'2020',note:'8',completion:String(YEAR-5),genre:'Adventure',platform:'PC',cover:COVER}),
   game(3,{title:'Celeste',year:'2018',genre:'Adventure',platform:'Switch',cover:COVER}),
   game(4,{title:'Hades',year:'2020',genre:'Adventure',platform:'PC'}),
@@ -374,13 +374,13 @@ test('The drawn title and its cover open the game sheet',async({page})=>{
  }
 });
 
-test('The Large tile counts the games, charts ten years and shows four covers, the rated first',async({page})=>{
+test('The Large tile counts the games, charts ten years and shows the four finished last, in that order',async({page})=>{
  await sized(page,'large');
  await expect(body(page).locator('dl div')).toHaveText([/Finished.*6/,/To play.*2/,/No story.*1/]);
  const bars=body(page).locator('.dw-bars li');
  await expect(bars).toHaveCount(10);
  await expect(bars).toHaveText(Array.from({length:10},(_,i)=>new RegExp('^'+(YEAR-9+i)+': '+({0:1,4:1,8:2,9:1}[i]??0)+'$')));
- expect(await names(page)).toEqual([LONG,'Portal','Limbo','Journey']);
+ expect(await names(page)).toEqual(['Journey','Portal',LONG,'Braid']);
  await whole(page);
  expect((await contrasts(page,'[data-widget=games] *')).filter(x=>x.ratio<4.5)).toEqual([]);
 });
@@ -432,11 +432,10 @@ for(const size of ['medium','large']){
 }
 
 // The game chosen with Play next is the one the tiles show.
-const queued=()=>shelf({next:4,queue:[4,3]});
 const press=(page,name)=>body(page).getByRole('button',{name,exact:true}).click();
 
 test('Medium shows the chosen game, draws another on request and comes back to it',async({page})=>{
- await sized(page,'medium',{get:()=>({json:queued()})});
+ await sized(page,'medium',{get:()=>({json:shelf({next:4,queue:[4]})})});
  await expect(drawn(page)).toHaveText('Hades');
  await expect(body(page).locator('.dw-lead')).toHaveText(/^Next ·/);
  expect(await names(page)).toEqual(['Hades']);
@@ -469,7 +468,7 @@ test('A game chosen in the window replaces the drawn one in Medium',async({page}
 });
 
 test('Large shows the games chosen to play next, in order',async({page})=>{
- await sized(page,'large',{get:()=>({json:queued()})});
+ await sized(page,'large',{get:()=>({json:shelf({next:4,queue:[4,3],finished:[]})})});
  await expect(body(page)).toContainText('Next up');
  expect(await names(page)).toEqual(['Hades','Celeste']);
  await whole(page);
@@ -480,4 +479,33 @@ test('Settings says which folder holds the covers',async({page})=>{
  const card=await gamesCard(page);
  await expect(card.getByLabel('Covers folder')).toBeVisible();
  await expect(card).toContainText('not the folder where games are installed');
+});
+
+test('Large shows the games finished last under the next ones, and says how they get there',async({page})=>{
+ let answer=shelf({next:4,queue:[4,3]});
+ await sized(page,'large',{get:()=>({json:answer})});
+ await expect(body(page)).toContainText('Next up');
+ await expect(body(page)).toContainText('Last finished');
+ expect(await names(page)).toEqual(['Hades','Celeste','Journey','Portal']);
+ await whole(page);
+ answer=shelf({finished:[]});
+ await page.reload();
+ await expect(body(page)).toContainText('Games you finish from now on show here.');
+ expect(await names(page)).toEqual([]);
+ await whole(page);
+});
+
+test('A second game sent with Play next takes the second place in Medium',async({page})=>{
+ let queue=[4];
+ const answer=()=>({json:shelf({next:queue[0],queue})});
+ const posts=await sized(page,'medium',{get:answer,post:sent=>{queue=[...queue,sent.row];return answer()}});
+ await press(page,'Draw a game');
+ await expect(drawn(page)).toHaveText('Celeste');
+ await press(page,'Play next');
+ await expect(body(page).locator('.dw-lead')).toHaveText(/^#2 ·/);
+ await expect(drawn(page)).toHaveText('Celeste');
+ await expect(body(page).getByRole('button',{name:'Play next'})).toHaveCount(0);
+ await press(page,'My next game');
+ await expect(drawn(page)).toHaveText('Hades');
+ expect(posts).toEqual([{op:'next',version:'v1',row:3}]);
 });

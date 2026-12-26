@@ -159,6 +159,13 @@
 .dw-tile[data-kind=games][data-size=medium] .dw-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;font-weight:600}
 /* Large: four covers across the tile. */
 .dw-tile[data-kind=games][data-size=large] .dw-bars{height:76px}
+/* Next games and last finished ones side by side, two covers each. */
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto auto 1fr}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>*{grid-column:1/-1;min-width:0}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-text{grid-row:3;grid-column:1}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-covers{grid-row:4;grid-column:1;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-covers~:is(.dw-text,.dw-covers){grid-column:2}
+.dw-tile[data-kind=games][data-size=large] .dw-blocks:has(.dw-covers~.dw-covers)>.dw-buttons{grid-row:5;align-self:end;justify-self:start}
 .dw-tile[data-kind=games][data-size=large] .dw-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center}
 .dw-tile[data-kind=games][data-size=large] .dw-covers button{width:80px;max-width:100%;height:120px;font-size:12px}
 

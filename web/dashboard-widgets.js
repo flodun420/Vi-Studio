@@ -346,7 +346,7 @@
   ready:data=>data.configured,
   example(now){
    const year=+now.slice(0,4),one=(row,title,completion='')=>({row,title,year:'',cover:'',platform:'PC',note:'',completion,progression:''});
-   return {configured:true,next:2,queue:[],rated:[],year,drawn:'Hades|',
+   return {configured:true,next:2,queue:[],finished:[4,5,6,7],rated:[],year,drawn:'Hades|',
     games:[one(2,'Hollow Knight'),one(3,'Hades'),one(4,'Celeste',String(year)),one(5,'Portal',String(year-1)),one(6,'Limbo',String(year-2)),one(7,'Journey',String(year-4))]};
   },
   key:gameKey,
@@ -370,29 +370,31 @@
    const next=gameAt(data,data.next);
    const game=(!data.random&&next)||data.games.find(g=>toPlay(g)&&gameKey(g)===data.drawn);
    if(!game)return text('Nothing left to play.');
-   const key=gameKey(game),chosen=!!next&&gameKey(next)===key;
+   // Its place in the queue, if it has one.
+   const key=gameKey(game),place=data.queue.map(row=>gameAt(data,row)).findIndex(g=>!!g&&gameKey(g)===key);
+   const chosen=place>=0||(!!next&&gameKey(next)===key);
    return [
     {type:'covers',items:[gameCover(game)]},
-    {type:'list',label:'Drawn game',items:[{lead:chosen?'Next ·':undefined,title:game.title,open:'open-game',value:key}]},
+    {type:'list',label:'Drawn game',items:[{lead:!chosen?undefined:place>0?`#${place+1} ·`:'Next ·',title:game.title,open:'open-game',value:key}]},
     ...(game.platform?[{type:'text',text:game.platform,clamp:1}]:[]),
     buttons({label:next&&!data.random?'Draw a game':'Draw again',action:'draw-game',primary:true},
      ...(chosen?[]:[{label:'Play next',action:'play-next',value:key}]),
-     ...(next&&data.random?[{label:'My next game',action:'show-next'}]:[]))
+     ...(next&&data.random&&gameKey(next)!==key?[{label:'My next game',action:'show-next'}]:[]))
    ];
   },
   large(data){
    if(!data.configured)return chooseGames();
    const done=data.games.filter(finished),open=data.games.filter(toPlay).length;
-   const rated=data.rated.map(row=>gameAt(data,row)).filter(Boolean);
-   const latest=[...new Set([...rated,...[...done].sort((a,b)=>b.completion-a.completion)])].slice(0,4);
    const years=Array.from({length:10},(_,i)=>String(data.year-9+i));
-   // The games chosen to play next take the place of the latest ones.
-   const queue=data.queue.map(row=>gameAt(data,row)).filter(Boolean).slice(0,4);
+   // The next games and the last finished ones, in the order Vi Studio saw them finished:
+   // the spreadsheet only has years. Two of each when there are both.
+   const both=data.queue.length&&data.finished.length?2:4;
+   const shelf=(label,rows)=>rows.length?[{type:'text',text:label},{type:'covers',label,items:rows.map(row=>gameAt(data,row)).filter(Boolean).slice(0,both).map(gameCover)}]:[];
+   const shelves=[...shelf('Next up',data.queue),...shelf('Last finished',data.finished)];
    return [
     {type:'stats',items:[{value:tally(done.length),label:'Finished'},{value:tally(open),label:'To play'},{value:tally(data.games.length-done.length-open),label:'No story'}]},
     {type:'bars',label:'Games finished per year',items:years.map(year=>({label:year,value:done.filter(g=>g.completion===year).length}))},
-    ...(queue.length?[{type:'text',text:'Next up'},{type:'covers',label:'Next up',items:queue.map(gameCover)}]
-     :latest.length?[{type:'covers',label:'Latest games',items:latest.map(gameCover)}]:[]),
+    ...(shelves.length?shelves:text('Games you finish from now on show here.')),
     buttons({label:'Add game',action:'add-game',primary:true})
    ];
   }

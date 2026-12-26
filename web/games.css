@@ -131,10 +131,13 @@ button.line:hover{background:var(--raise)}
 .dot i{position:absolute;top:2px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--c)}
 .scale{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
 
-/* the next games, numbered in the order they are to be played */
-.covers.queue{counter-reset:turn}
-.covers.queue .card{counter-increment:turn;position:relative}
-.covers.queue .card::after{content:counter(turn);position:absolute;left:8px;top:8px;min-width:28px;height:28px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:999px;background:var(--action);color:#fff;font-weight:800;font-size:14px}
+/* the next games, numbered in the order they are to be played; dragged or moved with the arrows */
+.covers.queue .turn{position:relative;display:flex;flex-direction:column;gap:8px}
+.covers.queue .turn::after{content:attr(data-turn);position:absolute;left:8px;top:8px;z-index:1;min-width:28px;height:28px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:999px;background:var(--action);color:#fff;font-weight:800;font-size:14px;pointer-events:none}
+.covers.queue .card{align-self:stretch;cursor:grab}
+.moves{display:flex;gap:8px;justify-content:center;margin-top:auto}
+.moves .btn{min-width:44px;padding:4px 12px}
+.moves .btn:disabled{cursor:default}
 
 /* what to play */
 .draw{display:grid;justify-items:center;text-align:center;gap:18px}

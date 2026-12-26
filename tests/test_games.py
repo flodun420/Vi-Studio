@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import tempfile
+from datetime import date
 import unittest
 import zipfile
 from pathlib import Path
@@ -302,16 +303,37 @@ class MemoryTests(Setup):
         return self.change(op="next", version=games.read(self.state)["version"], row=self.game(title)["row"],
                            remove=True)
 
-    def test_play_next_puts_the_game_first_in_the_queue(self):
+    def move(self, title, at):
+        return self.change(op="next", version=games.read(self.state)["version"], row=self.game(title)["row"], at=at)
+
+    def test_play_next_adds_the_game_at_the_end_of_the_queue(self):
         before = self.file.read_bytes()
         data = self.pick("Celeste")
         self.assertEqual((data["next"], self.queued(data)), (3, ["Celeste"]))
         self.assertEqual(self.file.read_bytes(), before)       # choosing writes nothing in the spreadsheet
         self.add(title="Doom", year="1993")
         data = self.pick("Doom")
-        self.assertEqual((self.titles(data)[0], self.queued(data)), ("Doom", ["Doom", "Celeste"]))
-        self.assertEqual(self.queued(self.pick("Celeste")), ["Celeste", "Doom"])     # moved, not twice
+        self.assertEqual((self.titles(data)[0], self.queued(data)), ("Celeste", ["Celeste", "Doom"]))
+        self.assertEqual(self.queued(self.pick("Celeste")), ["Celeste", "Doom"])     # it keeps its place
         self.assertEqual(self.queued(games.read(StudioState(self.root / "data"))), ["Celeste", "Doom"])
+
+    def test_a_game_can_be_moved_in_the_queue(self):
+        self.add(title="Doom", year="1993")
+        self.add(title="Myst", year="1993")
+        for title in ("Celeste", "Doom", "Myst"):
+            self.pick(title)
+        self.assertEqual(self.queued(self.move("Myst", 0)), ["Myst", "Celeste", "Doom"])
+        self.assertEqual(self.queued(self.move("Myst", 1)), ["Celeste", "Myst", "Doom"])
+        self.assertEqual(self.queued(self.move("Celeste", 99)), ["Myst", "Doom", "Celeste"])
+        self.assertEqual(self.queued(self.move("Celeste", -5)), ["Celeste", "Myst", "Doom"])
+
+    def test_a_game_finished_outside_does_not_shift_the_places(self):
+        rows = [dict(title=t, year="1993") for t in ("Doom", "Myst", "Quake")]
+        self.outside(*rows)
+        for title in ("Doom", "Myst", "Quake"):
+            self.pick(title)
+        self.outside(dict(rows[0], completion="2026"), *rows[1:])
+        self.assertEqual(self.queued(self.move("Quake", 0)), ["Quake", "Myst"])
 
     def test_a_game_can_be_taken_out_of_the_queue(self):
         self.add(title="Doom", year="1993")
@@ -327,16 +349,16 @@ class MemoryTests(Setup):
         for title in ("Celeste", "Doom", "Myst"):
             self.pick(title)
         self.edit("Doom", completion="2026")
-        self.assertEqual(self.queued(), ["Myst", "Celeste"])
+        self.assertEqual(self.queued(), ["Celeste", "Myst"])
         self.edit("Myst", title="Myst III")
-        self.assertEqual(self.queued(), ["Myst III", "Celeste"])
+        self.assertEqual(self.queued(), ["Celeste", "Myst III"])
 
     def test_the_single_next_game_saved_before_is_still_read(self):
         with self.state.db_session() as db:
             db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('games_next','Celeste|2018')")
         self.assertEqual(self.queued(), ["Celeste"])
         self.add(title="Doom", year="1993")
-        self.assertEqual(self.queued(self.pick("Doom")), ["Doom", "Celeste"])
+        self.assertEqual(self.queued(self.pick("Doom")), ["Celeste", "Doom"])
 
     def test_only_a_game_to_play_can_be_next(self):
         version = games.read(self.state)["version"]
@@ -444,6 +466,54 @@ class MemoryTests(Setup):
         self.assertEqual(data["next"], 2)
         data = self.add(title="Celeste", year="2018", note="3")  # lands after the first
         self.assertEqual((data["next"], data["rated"]), (2, []))
+
+
+class FinishedTests(Setup):
+    """The order in which games were finished. The spreadsheet only has years, so it starts empty."""
+    pick, add, remove, outside = MemoryTests.pick, MemoryTests.add, MemoryTests.remove, MemoryTests.outside
+    rows = [dict(title="Portal", year="2007", completion="2020"), dict(title="Doom", year="1993"),
+            dict(title="Myst", year="1993"), dict(title="Quake", year="1996")]
+
+    def setUp(self):
+        super().setUp()
+        make_workbook(self.file, self.rows)
+        self.configure()
+
+    def finished(self, data=None):
+        data = data or games.read(self.state)
+        by_row = {g["row"]: g["title"] for g in data["games"]}
+        return [by_row[row] for row in data["finished"]]
+
+    def test_games_finished_before_have_no_order(self):
+        self.assertEqual(self.finished(), [])
+
+    def test_the_game_finished_last_comes_first(self):
+        self.edit("Myst", completion="2026")
+        self.assertEqual(self.finished(self.edit("Doom", completion="2026")), ["Doom", "Myst"])
+        self.assertEqual(self.finished(self.edit("Myst", note="9")), ["Doom", "Myst"])      # not finished again
+        self.assertEqual(self.finished(games.read(StudioState(self.root / "data"))), ["Doom", "Myst"])
+
+    def test_a_game_finished_outside_is_noticed(self):
+        self.edit("Myst", completion="2026")
+        portal, doom, myst, quake = self.rows
+        self.outside(portal, doom, dict(myst, completion="2026"), dict(quake, completion="2026"))
+        self.assertEqual(self.finished(), ["Quake", "Myst"])
+
+    def test_a_finished_game_is_followed_until_it_is_no_longer_finished(self):
+        self.edit("Myst", completion="2026")
+        self.edit("Doom", completion="2026")
+        self.assertEqual(self.finished(self.edit("Doom", title="Doom II")), ["Doom II", "Myst"])
+        self.assertEqual(self.finished(self.edit("Doom II", completion="")), ["Myst"])
+        self.assertEqual(self.finished(self.remove("Myst")), [])
+
+    def test_finishing_and_renaming_in_one_save(self):
+        self.assertEqual(self.finished(self.edit("Doom", title="Doom II", completion="2026")), ["Doom II"])
+
+    def test_a_game_added_as_finished_this_year_is_listed_and_an_older_one_is_not(self):
+        year = str(date.today().year)
+        self.add(title="Hades", year="2020", completion=year)
+        data = self.add(title="Limbo", year="2010", completion="2011")
+        self.assertEqual(self.finished(data), ["Hades"])
 
 
 class CategoryTests(Setup):
@@ -779,7 +849,7 @@ class ViReadingTests(Setup):
         self.assertIn("\n%s Next: Celeste.\n" % counts, self.overview())
         self.change(op="add", version=games.read(self.state)["version"], game={"title": "Doom"})
         self.change(op="next", version=games.read(self.state)["version"], row=self.game("Doom")["row"])
-        self.assertIn("Next: Doom; Celeste.", self.overview())
+        self.assertIn("Next: Celeste; Doom.", self.overview())
 
     def test_every_game_has_its_year_status_and_rating(self):
         self.assertEqual(self.details("What are my games?").splitlines(), [

@@ -337,7 +337,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const game=r.data?.games.find(g=>r.m.content.key(g)===key);
   if(!game||r.busy)return;
   r.busy=true;
-  try{await api('/api/games',{method:'POST',body:JSON.stringify({op:'next',version:r.data.version,row:game.row})});r.view.random=false}
+  try{await api('/api/games',{method:'POST',body:JSON.stringify({op:'next',version:r.data.version,row:game.row})})}
   catch(e){toast(e.message)}
   finally{r.busy=false}
   return refresh(r);

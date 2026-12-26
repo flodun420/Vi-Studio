@@ -14,7 +14,7 @@ import tempfile
 import threading
 import unicodedata
 import zipfile
-from datetime import datetime
+from datetime import date, datetime
 from http.client import HTTPException
 from pathlib import Path
 from xml.dom import minidom
@@ -33,6 +33,7 @@ NUMERIC = {"year", "note", "completion", "lore"}
 FOOTER_TITLES = {"Game", "Title"}
 KEEP_BACKUPS = 30
 KEEP_RATED = 20
+KEEP_FINISHED = 20
 LOCK = threading.Lock()
 COVER_OPS = ("cover_search", "cover_auto", "cover_set", "cover_upload")
 key = game_covers.key
@@ -399,6 +400,30 @@ def _memory(state):
     return _queue(rows.get("games_next", "")), json.loads(rows.get("games_rated", "[]"))
 
 
+def _stored(state, *names):
+    """The JSON lists saved under these names, empty when never saved."""
+    marks = ",".join("?" * len(names))
+    with state.db_session() as db:
+        rows = dict(db.execute(f"SELECT key,value FROM settings WHERE key IN ({marks})", names).fetchall())
+    return [json.loads(rows.get(name, "[]")) for name in names]
+
+
+def _note_finished(state, first):
+    """Keys of the games finished while Vi Studio was watching, the last finished first.
+
+    The spreadsheet only has years: a game counts when it was seen unfinished and is now finished,
+    wherever the change was made.
+    """
+    stored, was_open = _stored(state, "games_finished", "games_open")
+    now_open = sorted(k for k, g in first.items() if status(g) != "done")
+    seen_open, still_open = set(was_open), set(now_open)
+    new = [k for k in first if k in seen_open and k not in still_open and k not in stored]
+    finished = [k for k in new + stored if k not in still_open][:KEEP_FINISHED]
+    if (finished, now_open) != (stored, was_open):
+        _save_settings(state, {"games_finished": json.dumps(finished), "games_open": json.dumps(now_open)})
+    return finished
+
+
 def _rating(game):
     """The rating as clean() writes it, so that "8,5" in the sheet is not a new rating."""
     note = game["note"] if game else ""
@@ -409,7 +434,7 @@ def _rating(game):
 
 
 def _remember(state, old, new):
-    """Carries one saved change into both memories. old is None for an add, new for a delete."""
+    """Carries one saved change into the memories. old is None for an add, new for a delete."""
     was, now = (_key_of(g) if g else None for g in (old, new))
     wanted, rated = _memory(state)
     wanted = [(now if new and status(new) == "todo" else "") if k == was else k for k in wanted]
@@ -419,20 +444,34 @@ def _remember(state, old, new):
         if new["note"]:
             rated.insert(0, now)
             wanted = [k for k in wanted if k != now]
+    finished = [now if k == was else k for k in _stored(state, "games_finished")[0]]
+    # Finished just now: it was not before, or it arrives already finished this year.
+    if new and status(new) == "done" and (status(old) != "done" if old else new["completion"] == str(date.today().year)):
+        finished = [now] + finished
     wanted = list(dict.fromkeys(k for k in wanted if k))
     rated = list(dict.fromkeys(k for k in rated if k))[:KEEP_RATED]
-    _save_settings(state, {"games_next": json.dumps(wanted), "games_rated": json.dumps(rated)})
+    finished = list(dict.fromkeys(k for k in finished if k))[:KEEP_FINISHED]
+    _save_settings(state, {"games_next": json.dumps(wanted), "games_rated": json.dumps(rated),
+                           "games_finished": json.dumps(finished)})
 
 
-def _choose_next(state, book, row, remove):
-    """Puts a game first in the queue, or takes it out."""
+def _choose_next(state, book, row, remove, at):
+    """Adds a game at the end of the queue, moves it to the place at, or takes it out."""
     book.find(row)          # refuses a row that is not a game
-    game = next(g for g in book.games() if str(g["row"]) == str(row))
+    games = book.games()
+    game = next(g for g in games if str(g["row"]) == str(row))
     if not remove and status(game) != "todo":
         raise GamesError("Only a game you still have to play can be next.")
-    chosen = _key_of(game)
-    others = [k for k in _memory(state)[0] if k != chosen]
-    _save_settings(state, {"games_next": json.dumps(others if remove else [chosen] + others)})
+    chosen, first = _key_of(game), _first_by_key(games)
+    # What was finished or removed elsewhere goes, so that a place is the one seen on screen.
+    queue = [k for k in _memory(state)[0] if k in first and status(first[k]) == "todo"]
+    if remove or type(at) is int:
+        queue = [k for k in queue if k != chosen]
+        if not remove:
+            queue.insert(max(0, at), chosen)
+    elif chosen not in queue:
+        queue.append(chosen)
+    _save_settings(state, {"games_next": json.dumps(queue)})
 
 
 def _payload(state, file, folder):
@@ -448,7 +487,8 @@ def _payload(state, file, folder):
     return {"configured": True, "games": games, "version": book.version, "file": str(file),
             "categories": _read_categories(folder),
             "next": queue[0] if queue else None, "queue": queue,
-            "rated": [first[k]["row"] for k in rated if k in first and first[k]["note"]]}
+            "rated": [first[k]["row"] for k in rated if k in first and first[k]["note"]],
+            "finished": [first[k]["row"] for k in _note_finished(state, first) if k in first]}
 
 
 def _save_paths(state, data):
@@ -532,7 +572,7 @@ def change(state, data):
         if data.get("version") != book.version:
             raise GamesError("The games file changed since it was loaded. Reload the list and try again.")
         if op == "next":
-            _choose_next(state, book, data.get("row"), data.get("remove") is True)
+            _choose_next(state, book, data.get("row"), data.get("remove") is True, data.get("at"))
             return _payload(state, file, folder)
         games = book.games()
         old = next((g for g in games if str(g["row"]) == str(data.get("row"))), None)

@@ -96,12 +96,14 @@ function collection(){
     + extra.filter(e => e[1]).map(([k, t]) => `<button class="chip extra" data-drop="${k}" aria-label="Remove the filter ${esc(t)}">${esc(t)} ✕</button>`).join("");
   $("#count").textContent = active ? `${plural(list.length)} of ${games.length}` : plural(list.length) + (pref.mode === "shelf" ? ", pale spine: to play" : "");
   $("#reset").hidden = !active;
-  if (next) $("#count").textContent = `${plural(list.length)}, last chosen first`;
+  if (next) $("#count").textContent = `${plural(list.length)}, in the order you will play them`;
   if (next && !queue.length) { shown = []; $("#out").innerHTML = '<div class="none"><h2>No game is next yet</h2><p class="mute">Open a game still to play and choose Play next.</p></div>'; return; }
   if (!list.length) { shown = []; $("#out").innerHTML = `<div class="none"><h2>No game here</h2><p class="mute">No game matches these filters.</p><button class="btn" data-clear>Show all</button></div>`; return; }
   if (next) {
     shown = list.sort((a, b) => queue.indexOf(a.row) - queue.indexOf(b.row));
-    $("#out").innerHTML = `<div data-rove><div class="covers queue">${shown.map(card).join("")}</div></div>`;
+    // Each arrow holds the place its game would take: the one of its neighbour on screen.
+    const arrow = (g, other, label, mark) => `<button class="btn" data-move="${g.row}|${other ? queue.indexOf(other.row) : ""}" aria-label="Move ${esc(g.title)} ${label}"${other ? "" : " disabled"}>${mark}</button>`;
+    $("#out").innerHTML = `<div data-rove><div class="covers queue">${shown.map((g, i) => `<div class="turn" draggable="true" data-turn="${queue.indexOf(g.row) + 1}">${card(g)}<div class="moves">${arrow(g, shown[i-1], "earlier", "←")}${arrow(g, shown[i+1], "later", "→")}</div></div>`).join("")}</div></div>`;
     rove($("#out")); return;
   }
   if (pref.mode === "list") {
@@ -423,6 +425,31 @@ const tipEl = e => e.target.closest?.("main [data-row]:not([data-notip])");
 document.addEventListener("pointerover", e => { if (e.pointerType !== "touch") tip(tipEl(e)); });
 document.addEventListener("focusin", e => { const el = tipEl(e); tip(el && el.matches(":focus-visible") ? el : null); });
 addEventListener("scroll", () => tip(), {passive:true});
+/* ---------- the order of the next games ---------- */
+async function moveTo(row, at){
+  const err = await send({op:"next", row, at});
+  if (err) toast(err);
+}
+let dragged = null;
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-move]"); if (!b) return;
+  const [row, at] = b.dataset.move.split("|").map(Number), label = b.getAttribute("aria-label");
+  b.disabled = true;
+  await moveTo(row, at);
+  // The same arrow of the same game again, or its other one once the game is at an end.
+  const again = $$("#out [data-move]").filter(x => x.dataset.move.startsWith(row + "|"));
+  (again.find(x => x.getAttribute("aria-label") === label && !x.disabled) || again.find(x => !x.disabled))?.focus();
+});
+document.addEventListener("dragstart", e => { dragged = e.target.closest?.(".turn") || null; if (dragged) e.dataTransfer.effectAllowed = "move"; });
+document.addEventListener("dragend", () => dragged = null);
+document.addEventListener("dragover", e => { if (dragged && e.target.closest?.(".turn")) e.preventDefault(); });
+document.addEventListener("drop", e => {
+  const over = e.target.closest?.(".turn"), from = dragged; dragged = null;
+  if (!from || !over || over === from) return;
+  e.preventDefault();
+  moveTo(Number($("[data-row]", from).dataset.row), Number(over.dataset.turn) - 1);
+});
+
 function rove(root){ $$("[data-rove]", root).forEach(r => { const f = $("[data-row]", r); if (f) f.tabIndex = 0; }); }
 document.addEventListener("keydown", e => {
   const typing = e.target.matches("input:not([type=checkbox]),select");

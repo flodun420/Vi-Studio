@@ -5,7 +5,7 @@ import {contrasts} from './contrast.js';
 // The games page on its own, with /api/games answered by the test.
 const game=(row,fields)=>({row,cover:'',title:'',progression:'',year:'',note:'',completion:'',difficulty:'',genre:'',lore:'',studio:'',platform:'',story:'',gameplay:'',ambiance:'',...fields});
 const AWKWARD='Ni no Kuni: "Revenant" #2 | 100%';
-const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],rated:[2],categories:[
+const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],finished:[],rated:[2],categories:[
   {id:'horreur',name:'Horror',color:'#e5484d',first:true,rest:false,genres:['Horror']},
   {id:'aventure',name:'Action and adventure',color:'#3f8cf3',first:false,rest:false,genres:['Adventure','Action']},
   {id:'arcade',name:'Arcade and other',color:'#18a0ad',first:false,rest:true,genres:['Arcade']}],games:[
@@ -313,7 +313,7 @@ test('Next games lists the chosen games in order, and one can be taken out',asyn
  const posts=await open(page,{get:()=>({json:chosen([6,3])}),post:()=>({json:chosen([3])})});
  await page.getByRole('button',{name:'Next games'}).click();
  expect(await titles(page)).toEqual(['Hades','Celeste']);
- await expect(page.locator('#count')).toHaveText('2 games, last chosen first');
+ await expect(page.locator('#count')).toHaveText('2 games, in the order you will play them');
  await expect(page.getByRole('button',{name:'Shelf'})).toBeHidden();
  await card(page,'Hades').click();
  await dialog(page).getByRole('button',{name:'Remove from next'}).click();
@@ -347,4 +347,43 @@ test('The roulette spins under a pointer and stops on the drawn game',async({pag
  await expect(reel.locator('.box.win')).toContainText(await page.locator('#won h2').textContent());
  const [mark,win]=await Promise.all([pin.boundingBox(),reel.locator('.box.win').boundingBox()]);
  expect(Math.abs(mark.x+mark.width/2-(win.x+win.width/2))).toBeLessThan(2);
+});
+
+test('The next games can be reordered with the arrows and by dragging',async({page})=>{
+ let queue=[3,6];
+ const posts=await open(page,{get:()=>({json:chosen(queue)}),post:({row,at})=>{
+  queue=queue.filter(r=>r!==row);queue.splice(at,0,row);return {json:chosen(queue)};
+ }});
+ await page.getByRole('button',{name:'Next games'}).click();
+ const move=name=>page.getByRole('button',{name,exact:true});
+ expect(await titles(page)).toEqual(['Celeste','Hades']);
+ await expect(move('Move Celeste earlier')).toBeDisabled();
+ await expect(move('Move Hades later')).toBeDisabled();
+ await move('Move Hades earlier').click();
+ await expect.poll(()=>titles(page)).toEqual(['Hades','Celeste']);
+ await expect(move('Move Hades later')).toBeFocused();
+ await card(page,'Celeste').dragTo(card(page,'Hades'));
+ await expect.poll(()=>titles(page)).toEqual(['Celeste','Hades']);
+ expect(posts).toEqual([{op:'next',version:'v1',row:6,at:0},{op:'next',version:'v1',row:3,at:0}]);
+ expect((await contrasts(page,'#out button, #out .turn')).filter(x=>x.ratio<4.5)).toEqual([]);
+});
+
+test('The next games line up, whatever the length of their titles',async({page})=>{
+ const long=library().games.concat(game(6,{title:'Hades and the very long road back to the surface',year:'2020',genre:'Adventure'}));
+ await open(page,{get:()=>({json:library({next:3,queue:[3,6],games:long})})});
+ await page.getByRole('button',{name:'Next games'}).click();
+ const [first,second]=await page.locator('#out .box').evaluateAll(all=>all.map(n=>{const r=n.getBoundingClientRect();return [r.y,r.width,r.height]}));
+ expect(first).toEqual(second);
+});
+
+test('A drag given up is forgotten',async({page})=>{
+ const posts=await open(page,{get:()=>({json:chosen([3,6])})});
+ await page.getByRole('button',{name:'Next games'}).click();
+ await page.evaluate(()=>{
+  const [first,second]=window.document.querySelectorAll('#out .turn'),data=new window.DataTransfer();
+  const fire=(node,type)=>node.dispatchEvent(new window.DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:data}));
+  fire(first,'dragstart');fire(first,'dragend');fire(second,'drop');
+ });
+ await page.waitForTimeout(300);
+ expect(posts).toEqual([]);
 });
