@@ -30,7 +30,7 @@
       <input class="field" id="q" type="search" placeholder="Search a title, a person… (press /)" aria-label="Search the collection">
       <select class="field" id="status" aria-label="Status"></select>
       <select class="field" id="genre" aria-label="Genre"></select>
-      <select class="field" id="owned" aria-label="Owned"></select>
+      <label class="pre">Owned <select class="field" id="owned"></select></label>
       <select class="field" id="group" aria-label="Grouping"></select>
       <div class="seg" id="mode" role="group" aria-label="View"><button data-mode="covers">Covers</button><button data-mode="shelf">Shelf</button><button data-mode="list">List</button></div>
     </div>
@@ -39,6 +39,11 @@
   </section>
 </main>
 
+<dialog id="dlg" aria-labelledby="dt">
+  <div class="dh"><button class="btn" id="prev" aria-label="Previous work">Previous</button><button class="btn" id="next" aria-label="Next work">Next</button><button class="btn x" id="close">Close</button></div>
+  <div class="db" id="db"></div>
+  <div class="df" id="df"></div>
+</dialog>
 <div id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
 

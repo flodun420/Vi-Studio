@@ -136,6 +136,12 @@ document.addEventListener("keydown", e => {
   const typing = e.target.matches("input:not([type=checkbox]),select,textarea");
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   // Escape with nothing open closes the window around the page. In a filled search field it only clears it.
+  if (sheet) {
+    // Stopped here every time: a second Escape in a row would close the dialog without asking.
+    if (e.key === "Escape") { e.preventDefault(); leave(shut); }
+    else if (!typing && sheet.work && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !$("#prev").hidden) turn(e.key === "ArrowLeft" ? -1 : 1);
+    return;
+  }
   if (e.key === "Escape" && !e.defaultPrevented && !(e.target.type === "search" && e.target.value)) return tell("culture:close");
   const r = e.target.closest?.("[data-rove]");
   if (r && e.key.startsWith("Arrow")) {
@@ -174,7 +180,13 @@ function lists(){
   $("#group").innerHTML = Object.entries(GROUPS).map(([k, g]) => option(k, g[0])).join(""); $("#group").value = pref.group;
 }
 function showAll(){ F = NOFILT(); if (!inKind().length) { pref.kind = ""; keep(); } $("#q").value = ""; lists(); render(); }
-function route(){ morph(null, render); }
+// #work/<id> opens a card over the collection; the other addresses name a view.
+function route(){
+  const [, id] = location.hash.match(/^#work\/(.*)$/) || [];
+  if (id === undefined) return morph(null, render);
+  history.replaceState(null, "", "#collection"); render();
+  openWork(id);
+}
 // Nothing to show yet: the reason takes the whole page.
 function blocked(error){
   const f = $("#fatal"); f.hidden = !error; $("#add").hidden = $("nav").hidden = !!error;
@@ -185,8 +197,19 @@ async function load(){
   blocked(error);
   if (error) return;
   ready = true; apply(data);
+  if (location.hash.startsWith("#work/")) route();
 }
-addEventListener("hashchange", () => { if (!ready) return; tip(); route(); scrollTo(0, 0); });
+addEventListener("hashchange", e => {
+  if (!ready) return;
+  if (dirty()) {        // the address waits for the answer
+    const asked = location.hash;
+    history.replaceState(null, "", e.oldURL);
+    return leave(() => { shut(); location.hash = asked; });
+  }
+  if (sheet) shut();
+  tip(); route(); scrollTo(0, 0);
+});
+addEventListener("beforeunload", e => { if (dirty()) e.preventDefault(); });
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
@@ -196,8 +219,10 @@ document.addEventListener("click", e => {
   else if (s.kind !== undefined && t.closest("#kinds")) { pref.kind = s.kind; keep(); lists(); render(); $(`#kinds [data-kind="${s.kind}"]`).focus({preventScroll:true}); }
   else if (s.mode) { pref.mode = s.mode; keep(); collection(); }
   else if (s.sort) { sort = [s.sort, sort[0] === s.sort ? -sort[1] : s.sort === "rating" ? -1 : 1]; collection(); $(`[data-sort=${s.sort}]`).focus(); }
+  else { const r = t.closest("main [data-id]"); if (r) openWork(r.dataset.id, r.matches(".card") ? $(".box", r) : r.matches(".spine") ? r : null); }
 });
 $("#q").oninput = e => { F.q = e.target.value; collection(); };
 for (const id of ["status","genre","owned"]) $("#" + id).onchange = e => { F[id] = e.target.value; collection(); };
 $("#group").onchange = e => { pref.group = e.target.value; keep(); morph(null, collection); };
+bindCard();
 load();

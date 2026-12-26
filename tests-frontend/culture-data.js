@@ -50,7 +50,7 @@ export const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA
 // Opens the page with /api/culture answered by the test. get() answers a load, post(body) a change or a lookup.
 // Returns the bodies posted. Nothing leaves the computer: other hosts are answered here, their requests kept in posts.remote.
 export async function openCulture(page,{hash='',get=()=>({json:library()}),post=()=>({json:library()})}={}){
- const posts=[];posts.remote=[];
+ const posts=[];Object.defineProperty(posts,'remote',{value:[]});
  await page.addInitScript(()=>{globalThis.sent=[];window.addEventListener('message',e=>{if(e.origin===window.location.origin)globalThis.sent.push(e.data.type)})});
  await page.route(url=>url.hostname!=='127.0.0.1',route=>{posts.remote.push(route.request());return route.fulfill({contentType:'image/png',body:PIXEL})});
  await page.route('**/api/culture/cover/**',route=>route.fulfill({contentType:'image/png',body:PIXEL}));
