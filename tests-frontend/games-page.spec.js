@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {contrasts} from './contrast.js';
 /* global Buffer */
 
 // The games page on its own, with /api/games answered by the test.
@@ -241,4 +242,65 @@ test('No French is left on screen',async({page})=>{
  await page.getByRole('button',{name:'Add game'}).click();await check();
  await dialog(page).getByRole('button',{name:'Close'}).click();
  for(const name of ['Timeline','Stats','What to play?']){await page.getByRole('link',{name}).click();await expect(page.getByRole('link',{name})).toHaveAttribute('aria-current','page');await check()}
+});
+
+test('Violet night colors and shapes the page like the Dashboard',async({page})=>{
+ await open(page);
+ const style=(selector,name)=>page.locator(selector).first().evaluate((n,p)=>window.getComputedStyle(n)[p],name);
+ const action='rgb(74, 63, 143)';
+ expect(await style('body','backgroundColor')).toBe('rgb(9, 11, 24)');
+ expect(await style('body','backgroundImage')).toContain('radial-gradient');
+ expect(await style('#add','backgroundColor')).toBe(action);
+ expect(await style('#add','borderTopLeftRadius')).toBe('999px');
+ expect(await style('nav a[aria-current]','backgroundColor')).toBe(action);
+ expect(await style('nav a[aria-current]','borderTopLeftRadius')).toBe('999px');
+ await page.getByRole('button',{name:'Shelf'}).click();
+ expect(await style('#out .shelf','backgroundImage')).not.toContain('rgb(107, 74, 46)');
+ expect(await style('#out .shelf','backgroundImage')).toContain('rgba(183, 170, 255');
+ await page.getByRole('link',{name:'Stats'}).click();
+ expect(await style('#v-stats section','backgroundColor')).toBe('rgba(28, 29, 56, 0.9)');
+ expect(await style('#v-stats section','borderTopColor')).toBe('rgba(143, 134, 208, 0.2)');
+ expect(await style('#v-stats section','borderTopLeftRadius')).toBe('24px');
+ await page.getByRole('link',{name:'What to play?'}).click();
+ expect(await style('#pull','backgroundColor')).toBe(action);
+});
+
+test('Text, buttons and game spines keep a contrast of 4.5',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await open(page);
+ await expect(page.locator('#out .card')).toHaveCount(4);
+ const low=[];
+ const check=async where=>{for(const x of await contrasts(page,'body *'))if(x.ratio<4.5)low.push(where+' | '+x.text+' | '+x.ratio.toFixed(2))};
+ await check('covers');
+ for(const name of ['Shelf','List']){await page.getByRole('button',{name}).click();await check(name)}
+ await page.locator('#out .open').first().click();await check('sheet');
+ await dialog(page).getByRole('button',{name:'Delete…'}).click();await check('delete');
+ await dialog(page).getByRole('button',{name:'Keep'}).click();
+ await dialog(page).getByRole('button',{name:'Close'}).click();
+ await page.getByRole('button',{name:'Edit categories'}).click();
+ await page.locator('[data-toggle=arcade]').click();await check('categories');
+ await page.locator('#cclose').click();
+ for(const name of ['Timeline','Stats','What to play?']){
+  await page.getByRole('link',{name}).click();
+  await expect(page.getByRole('link',{name})).toHaveAttribute('aria-current','page');
+  await check(name);
+ }
+ await page.getByRole('button',{name:'Draw a game'}).click();
+ await expect(page.locator('#won')).toContainText('Celeste');await check('drawn');
+ expect(low).toEqual([]);
+});
+
+test('Reduced motion stops every transition and animation',async({page})=>{
+ await open(page);
+ await expect(page.locator('#out .card')).toHaveCount(4);
+ const moving=()=>page.evaluate(()=>[...document.querySelectorAll('*')].filter(n=>[null,'::before','::backdrop'].some(pseudo=>{
+  const s=window.getComputedStyle(n,pseudo);
+  return s.transitionDuration.split(', ').some(v=>parseFloat(v))||s.animationName!=='none';
+ })).map(n=>n.id||n.getAttribute('class')||n.tagName));
+ // Without the preference something moves: the check below would otherwise prove nothing.
+ expect((await moving()).length).toBeGreaterThan(0);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ for(const name of ['Shelf','List']){await page.getByRole('button',{name}).click();expect(await moving()).toEqual([])}
+ await page.locator('#out .open').first().click();
+ expect(await moving()).toEqual([]);
 });

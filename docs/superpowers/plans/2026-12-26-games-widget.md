@@ -181,7 +181,9 @@ Copier d'abord `GAMES.xlsx` à la main, redémarrer Vi Studio, renseigner Settin
 - [x] 4. Page en anglais
   - Suite : étape 5. `games.css` est le style d'origine (seuls les commentaires sont traduits) ; `games.js` écrit aussi des couleurs (`LCOL`, `SWATCH`, `art`, `legible` avec `#0e0e10`) et quelques styles en ligne.
   - Pour l'étape 6 : donner le focus au cadre à l'ouverture, sinon `Échap` ne part pas de la page. `#add` et `#game/<clé>` redeviennent `#collection` ; un champ de recherche rempli garde `Échap` pour se vider.
-- [ ] 5. Style
+- [x] 5. Style
+  - Suite : étape 6. Les couleurs sont dans `:root` de `games.css` (`--violet`, `--action`, `--card`) ; `games.js` n'a pas changé. `contrast.js` lit maintenant les couleurs `color(srgb …)` que donne `color-mix`.
+  - La page porte son propre fond (`#090b18`, lueur violette fixe) : dans la fenêtre des widgets, le cadre doit la remplir sans marge.
 - [ ] 6. Settings, fenêtre, Small
 - [ ] 7. Medium et Large
 - [ ] 8. Vi
