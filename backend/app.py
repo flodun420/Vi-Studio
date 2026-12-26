@@ -1732,6 +1732,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json_response(200, games.read(self.state))
                 except games.GamesError as exc:
                     raise AppError(exc.status, "games", str(exc)) from exc
+            if self.path.startswith("/api/games/cover/"):
+                return self.game_cover(self.path.removeprefix("/api/games/cover/"))
             if self.path == "/api/planner/export.ics":
                 raw = planner.export_calendar(self.state)
                 self.send_response(200)
@@ -2020,6 +2022,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"sk-ant-[A-Za-z0-9_-]{8,400}", str(data.get("secret", "")).strip()):
                     raise AppError(400, "key_format", "Check the Anthropic API key. It starts with sk-ant-.")
                 return self.save_credential("anthropic", data)
+            if self.path == "/api/credentials/igdb":
+                if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}:[A-Za-z0-9_-]{8,128}", str(data.get("secret", "")).strip()):
+                    raise AppError(400, "key_format", "Check the IGDB client ID and client secret.")
+                return self.save_credential("igdb", data)
             if self.path == "/api/credentials/openwebui":
                 return self.save_credential("open-webui", data)
             if self.path == "/api/credentials/bridge":
@@ -2063,6 +2069,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.clear_credential("serper")
         if self.path == "/api/credentials/anthropic":
             return self.clear_credential("anthropic")
+        if self.path == "/api/credentials/igdb":
+            return self.clear_credential("igdb")
         if self.path == "/api/credentials/openwebui":
             return self.clear_credential("open-webui")
         if self.path == "/api/credentials/bridge":
@@ -2542,6 +2550,21 @@ class Handler(BaseHTTPRequestHandler):
                     length-=len(block)
             except (OSError,ConnectionError):
                 return
+
+    def game_cover(self, name: str) -> None:
+        found = games.cover_image(self.state, name)
+        if not found:
+            return self.json_response(404, {"error": {"code": "not_found", "message": "Not found."}})
+        body, content_type = found
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        # The name is a digest of the image, so it never changes.
+        self.send_header("Cache-Control", "private, max-age=31536000, immutable")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.end_headers()
+        self.wfile.write(body)
 
     def static(self, filename: str, content_type: str) -> None:
         path = (WEB_ROOT / filename).resolve()

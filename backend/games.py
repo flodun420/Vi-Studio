@@ -2,8 +2,9 @@
 
 Only edited cells are rewritten: styles, column widths and the rest of the workbook stay as they are.
 Ported from the separate "Mes Jeux" app. The spreadsheet is the only source of the games; the cover
-images and categories.json stay in that app's folder, which both apps share.
+images (game_covers.py) and categories.json stay in that app's folder, which both apps share.
 """
+import base64
 import collections
 import json
 import os
@@ -14,9 +15,15 @@ import threading
 import unicodedata
 import zipfile
 from datetime import datetime
+from http.client import HTTPException
 from pathlib import Path
 from xml.dom import minidom
 from xml.parsers.expat import ExpatError
+
+if __package__:
+    from . import game_covers
+else:
+    import game_covers
 
 SHEET = "xl/worksheets/sheet1.xml"
 COLS = "ABCDEFGHIJKLM"
@@ -26,6 +33,8 @@ NUMERIC = {"year", "note", "completion", "lore"}
 FOOTER_TITLES = {"Game", "Title"}
 KEEP_BACKUPS = 30
 LOCK = threading.Lock()
+COVER_OPS = ("cover_search", "cover_auto", "cover_set", "cover_upload")
+key = game_covers.key
 
 # "first" wins when a game has several genres. "rest" receives the games no other category takes.
 DEFAULT_CATEGORIES = [
@@ -52,11 +61,6 @@ class GamesError(Exception):
     def __init__(self, message, status=409):
         super().__init__(message)
         self.status = status
-
-
-def key(title, year):
-    """How a game is recognised outside the spreadsheet, where rows move."""
-    return "%s|%s" % (title.strip(), str(year).strip())
 
 
 def status(game):
@@ -333,14 +337,6 @@ def _write_categories(folder, raw):
         raise GamesError("The categories could not be saved in the games folder.") from None
 
 
-def _covers(folder):
-    try:
-        index = json.loads((folder / "jaquettes" / "index.json").read_text("utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return index if isinstance(index, dict) else {}
-
-
 def _check_paths(file, folder):
     """A missing disk is an error: nothing is ever created at a configured path."""
     if not file.is_file():
@@ -369,7 +365,7 @@ def _paths(state):
 def _payload(file, folder):
     _check_paths(file, folder)
     book = _open(file)
-    games, covers = book.games(), _covers(folder)
+    games, covers = book.games(), game_covers.read_index(folder)
     for game in games:
         game["cover"] = covers.get(key(game["title"], game["year"]), {}).get("file", "")
     return {"configured": True, "games": games, "version": book.version, "file": str(file),
@@ -390,6 +386,49 @@ def _save_paths(state, data):
     return payload
 
 
+def _igdb_keys(state):
+    ident, _, secret = (state.credentials.get("igdb") or "").partition(":")
+    return (ident, secret) if ident and secret else None
+
+
+def _cover(state, data):
+    """Covers live next to the spreadsheet, which is not touched here. No LOCK: a site can be slow."""
+    paths = _paths(state)
+    if not paths:
+        raise GamesError("Choose your games file in Settings.")
+    file, folder = paths
+    _check_paths(file, folder)
+    title = str(data.get("title") or "").strip()[:300]
+    year = str(data.get("year") or "").strip()[:20]
+    if not title:
+        raise GamesError("Give the game a title first.")
+    op = data["op"]
+    try:
+        if op == "cover_search":
+            query = str(data.get("query") or "").strip()[:200]
+            return {"items": game_covers.search(folder, title, year, query, _igdb_keys(state))[:12]}
+        if op == "cover_auto":
+            game_covers.auto(folder, title, year, keys=_igdb_keys(state))
+            return {"cover": game_covers.read_index(folder).get(key(title, year), {}).get("file", "")}
+        if op == "cover_set":
+            return {"cover": game_covers.fetch(folder, title, year, data.get("item"), chosen=True)}
+        try:
+            image = base64.b64decode(data.get("data"), validate=True)
+        except (TypeError, ValueError):
+            raise game_covers.CoverError(game_covers.NOT_AN_IMAGE) from None
+        return {"cover": game_covers.store(folder, title, year, image, game_covers.PERSONAL, chosen=True)}
+    except game_covers.CoverError as error:
+        raise GamesError(str(error)) from None
+    except (OSError, HTTPException, ValueError):
+        raise GamesError("The cover site did not answer. Try again in a moment.") from None
+
+
+def cover_image(state, name):
+    """(bytes, content type) of one cover of the games folder, or None."""
+    paths = _paths(state)
+    return game_covers.image(paths[1], name) if paths else None
+
+
 def read(state):
     with LOCK:
         paths = _paths(state)
@@ -398,6 +437,8 @@ def read(state):
 
 def change(state, data):
     op = data.get("op") if isinstance(data, dict) else None
+    if op in COVER_OPS:
+        return _cover(state, data)
     if op not in ("paths", "add", "update", "delete", "categories"):
         raise GamesError("Unknown action.", 400)
     with LOCK:
@@ -414,14 +455,23 @@ def change(state, data):
         book = _open(file)
         if data.get("version") != book.version:
             raise GamesError("The games file changed since it was loaded. Reload the list and try again.")
+        renamed = None
         if op == "add":
             book.add(clean(data.get("game")))
         elif op == "update":
-            book.update(data.get("row"), clean(data.get("game")))
+            game = clean(data.get("game"))
+            before = next((g for g in book.games() if str(g["row"]) == str(data.get("row"))), None)
+            book.update(data.get("row"), game)     # refuses a row that is not a game
+            renamed = [key(g["title"], g["year"]) for g in (before, game)]
         else:
             book.delete(data.get("row"))
         try:
             book.save(state.data_dir / "games-backups")
         except OSError:
             raise GamesError("The games file could not be saved. Check that its disk is connected and writable.") from None
+        if renamed:
+            try:
+                game_covers.move(folder, *renamed)
+            except OSError:
+                pass  # the game is saved; only its cover is not found any more
         return _payload(file, folder)

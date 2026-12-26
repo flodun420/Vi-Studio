@@ -1,15 +1,22 @@
 """My Games: the spreadsheet is read and written on made-up workbooks in temporary folders only."""
+import base64
+import hashlib
 import json
 import os
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qsl, urlsplit
+from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
-from backend import games
+from backend import game_covers, games
 from backend.app import StudioState
+from backend.credentials import CredentialStore
 from tests.test_routes20 import Keys, RouteCase
 
 COLUMNS = "ABCDEFGHIJKLM"
@@ -105,7 +112,7 @@ class Setup(unittest.TestCase):
     def game(self, title):
         return next(g for g in games.read(self.state)["games"] if g["title"] == title)
 
-    def edit(self, title, **fields):
+    def edit(self, title, /, **fields):
         game = self.game(title)
         return self.change(op="update", version=games.read(self.state)["version"], row=game["row"],
                            game={**game, **fields})
@@ -299,6 +306,257 @@ class RouteTests(RouteCase):
         status, reply = self.call("/api/games")
         self.assertEqual((status, reply["error"]["code"]), (409, "games"))
         self.assertEqual(self.call("/api/games", cookie=False)[0], 401)
+
+
+JPEG = b"\xff\xd8\xff" + b"made-up cover"
+PNG = b"\x89PNG\r\n\x1a\n" + b"made-up cover"
+WEBP = b"RIFF\0\0\0\0WEBP" + b"made-up cover"
+
+
+def file_of(data, suffix=".jpg"):
+    return hashlib.sha256(data).hexdigest()[:20] + suffix
+
+
+def b64(data):
+    return base64.b64encode(data).decode()
+
+
+class Sites:
+    """Stands for Steam, GOG, Wikipedia and IGDB: no test ever reaches the network."""
+
+    def __init__(self, name="Alan Wake"):
+        self.name, self.asked, self.posted = name, [], []
+
+    def get(self, url, limit=0):
+        assert not games.LOCK.locked(), "a slow site must not block the games"
+        self.asked.append(url)
+        part = urlsplit(url)
+        if part.path.startswith("/api/storesearch"):
+            return json.dumps({"items": [{"type": "app", "id": 7}]}).encode()
+        if "GetItems" in part.path:
+            return json.dumps({"response": {"store_items": [{
+                "name": self.name, "type": 0, "release": {"original_release_date": 1284000000},
+                "assets": {"library_capsule": "small.jpg", "library_capsule_2x": "big.jpg",
+                           "asset_url_format": "apps/7/${FILENAME}"}}]}}).encode()
+        if part.hostname == "catalog.gog.com":
+            return json.dumps({"products": [{"title": self.name, "releaseDate": "2012.02.16",
+                                             "coverVertical": "https://images.gog-statics.com/a.jpg"}]}).encode()
+        if part.hostname == "en.wikipedia.org":
+            return json.dumps({"query": {"pages": {"1": {
+                "title": self.name, "description": "2010 video game",
+                "thumbnail": {"source": "https://upload.wikimedia.org/a.jpg?x=1"}}}}}).encode()
+        return JPEG
+
+    def post(self, url, data, headers):
+        self.posted.append((url, data, headers))
+        if "twitch" in url:
+            return json.dumps({"access_token": "dummy-token"}).encode()
+        return json.dumps([{"id": 1, "name": self.name, "cover": {"image_id": "co1abc"}}]).encode()
+
+
+class CoverCase(Setup):
+    def setUp(self):
+        super().setUp()
+        self.configure()
+        self.sites = Sites()
+        for name, value in (("get", self.sites.get), ("post", self.sites.post), ("igdb", game_covers.Igdb())):
+            patcher = patch.object(game_covers, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def cover(self, op, **data):
+        return self.change(op=op, **{"title": "Alan Wake", "year": "2010", **data})
+
+    def index(self):
+        return json.loads((self.folder / "jaquettes" / "index.json").read_text("utf-8"))
+
+
+class CoverSearchTests(CoverCase):
+    def test_only_title_and_year_leave(self):
+        items = self.cover("cover_search", studio="Remedy", note="8", platform="PC", game=ROWS[0])["items"]
+        self.assertEqual(sorted(i["source"] for i in items), ["GOG", "Steam", "Wikipedia"])
+        self.assertEqual({urlsplit(u).hostname for u in self.sites.asked},
+                         {"store.steampowered.com", "api.steampowered.com", "catalog.gog.com", "en.wikipedia.org"})
+        sent = [value for url in self.sites.asked for _, value in parse_qsl(urlsplit(url).query)]
+        for private in ("Remedy", "PC", "Good", "Horror", "2012"):
+            self.assertEqual([v for v in sent if v == private or private in v.split()], [], private)
+        self.assertIn("Alan Wake", sent)
+        self.assertIn("Alan Wake 2010 video game", sent)
+        self.assertEqual(self.sites.posted, [])
+
+    def test_igdb_is_asked_only_with_keys_from_the_vault(self):
+        self.state.credentials = Keys()
+        self.state.credentials.saved["igdb"] = "dummyclient1:dummysecret1"
+        items = self.cover("cover_search", studio="Remedy")["items"]
+        self.assertIn("IGDB", [i["source"] for i in items])
+        self.assertEqual({urlsplit(url).hostname for url, _, _ in self.sites.posted}, {"id.twitch.tv", "api.igdb.com"})
+        for url, body, _ in self.sites.posted:
+            if "igdb" in url:
+                self.assertIn("Alan Wake", body)
+                self.assertNotIn("Remedy", body)
+                self.assertNotIn("dummysecret1", body)
+
+    def test_a_typed_query_replaces_the_title(self):
+        self.cover("cover_search", query="Alan Wake Remastered")
+        sent = [value for url in self.sites.asked for _, value in parse_qsl(urlsplit(url).query)]
+        self.assertIn("Alan Wake Remastered", sent)
+        self.assertNotIn("Alan Wake", sent)
+
+    def test_redirect_to_other_host_refused(self):
+        def follow(old, new):
+            return game_covers.SameHosts().redirect_request(Request(old), None, 302, "Found", {}, new)
+
+        for old, new in (("https://images.igdb.com/a.jpg", "https://evil.example/a.jpg"),
+                         ("https://images.igdb.com/a.jpg", "http://images.igdb.com/a.jpg"),
+                         ("https://catalog.gog.com/v1/catalog?query=x", "https://evil.example/?query=x"),
+                         ("https://images.igdb.com/a.jpg", "https://images.igdb.com.evil.example/a.jpg")):
+            with self.subTest(new), self.assertRaises(URLError):
+                follow(old, new)
+        self.assertIsNotNone(follow("https://images.igdb.com/a.jpg", "https://upload.wikimedia.org/a.jpg"))
+        self.assertIsNotNone(follow("https://en.wikipedia.org/w/api.php", "https://en.wikipedia.org/w/index.php"))
+        # The IGDB requests carry the keys: they follow no redirect at all.
+        self.assertIsNone(game_covers.NoRedirect().redirect_request(
+            Request("https://api.igdb.com/v4/games"), None, 302, "Found", {}, "https://api.igdb.com/other"))
+        for url in ("https://evil.example/a.jpg", "http://images.igdb.com/a.jpg", "https://[", 7, None):
+            with self.subTest(url):
+                self.refused("not allowed", op="cover_set", title="Alan Wake", item={"url": url})
+        self.refused("not allowed", op="cover_set", title="Alan Wake",
+                     item={"url": "https://images.igdb.com/a.jpg", "small": "https://evil.example/a.jpg"})
+        self.refused("not allowed", op="cover_set", title="Alan Wake", item="https://images.igdb.com/a.jpg")
+        self.assertEqual(self.sites.asked, [])
+
+
+class CoverStoreTests(CoverCase):
+    def test_upload_rejects_non_image(self):
+        for data in (b"<svg onload=alert(1)>", b"RIFF\0\0\0\0WAVEfmt ", b""):
+            self.refused("JPEG, PNG or WebP", op="cover_upload", title="Alan Wake", data=b64(data))
+        for data in ("not base64!", None, 7):
+            self.refused("JPEG, PNG or WebP", op="cover_upload", title="Alan Wake", data=data)
+        self.refused("larger than 8 MB", op="cover_upload", title="Alan Wake", data=b64(JPEG + bytes(8_000_000)))
+        self.assertFalse((self.folder / "jaquettes").exists())
+
+    def test_upload_keeps_the_image_in_the_folder(self):
+        for data, suffix in ((JPEG, ".jpg"), (PNG, ".png"), (WEBP, ".webp")):
+            name = file_of(data, suffix)
+            self.assertEqual(self.cover("cover_upload", data=b64(data)), {"cover": name})
+            self.assertEqual((self.folder / "jaquettes" / name).read_bytes(), data)
+            self.assertEqual(self.game("Alan Wake")["cover"], name)
+        self.assertEqual(self.index()["Alan Wake|2010"],
+                         {"file": file_of(WEBP, ".webp"), "source": "Image personnelle", "name": "", "score": 1,
+                          "chosen": True})
+
+    def test_a_chosen_proposal_is_downloaded(self):
+        item = {"source": "GOG", "name": "Alan Wake", "url": "https://images.gog-statics.com/a.jpg", "score": .4}
+        self.assertEqual(self.cover("cover_set", item=item), {"cover": file_of(JPEG)})
+        self.assertEqual(self.index()["Alan Wake|2010"],
+                         {"file": file_of(JPEG), "source": "GOG", "name": "Alan Wake", "score": 1, "chosen": True})
+
+    def test_the_small_image_replaces_a_missing_large_one(self):
+        def missing(url, limit=0):
+            if url.endswith("big.jpg"):
+                raise HTTPError(url, 404, "Not Found", {}, None)
+            return JPEG
+
+        with patch.object(game_covers, "get", missing):
+            item = {"url": "https://cdn.steamstatic.com/big.jpg", "small": "https://cdn.steamstatic.com/small.jpg"}
+            self.assertEqual(self.cover("cover_set", item=item), {"cover": file_of(JPEG)})
+
+    def test_a_silent_site_is_reported_in_english(self):
+        with patch.object(game_covers, "get", side_effect=URLError("no network")):
+            self.refused("did not answer", op="cover_set", title="Alan Wake",
+                         item={"url": "https://images.igdb.com/a.jpg"})
+            self.assertEqual(self.cover("cover_search"), {"items": []})
+
+    def test_auto_takes_only_a_sure_match(self):
+        self.assertEqual(self.cover("cover_auto"), {"cover": file_of(JPEG)})
+        self.assertEqual(self.index()["Alan Wake|2010"]["source"], "Steam")
+        self.sites.name = "Something Else Entirely"
+        self.assertEqual(self.cover("cover_auto", title="Celeste", year="2018"), {"cover": ""})
+        self.assertNotIn("Celeste|2018", self.index())
+
+    def test_cover_needs_a_title_and_configured_paths(self):
+        self.refused("title", op="cover_search", title="  ")
+        self.state = StudioState(self.root / "other")
+        self.refused("Choose your games file", op="cover_search", title="Alan Wake")
+
+    def test_renaming_a_game_keeps_its_cover(self):
+        self.cover("cover_upload", title="Hades", year="2020", data=b64(JPEG))
+        data = self.edit("Hades", title="Hades II", year="2025")
+        self.assertEqual(data["games"][2]["cover"], file_of(JPEG))
+        self.assertEqual(list(self.index()), ["Hades II|2025"])
+
+    def test_a_game_is_saved_even_if_its_cover_cannot_follow(self):
+        self.cover("cover_upload", title="Hades", year="2020", data=b64(JPEG))
+        with patch.object(game_covers.os, "replace", side_effect=OSError("read-only")) as replace:
+            with self.assertRaises(OSError):
+                game_covers.move(self.folder, "Hades|2020", "Hades II|2025")
+            self.assertTrue(replace.called)
+        with patch.object(game_covers, "move", side_effect=OSError("read-only")):
+            data = self.edit("Hades", title="Hades II")
+        self.assertEqual(data["games"][2]["title"], "Hades II")
+
+    def test_a_broken_cover_list_is_not_overwritten(self):
+        (self.folder / "jaquettes").mkdir()
+        index = self.folder / "jaquettes" / "index.json"
+        index.write_text("{ half written", "utf-8")
+        self.refused("cover list", op="cover_upload", title="Alan Wake", data=b64(JPEG))
+        self.assertEqual(index.read_text("utf-8"), "{ half written")
+        self.assertEqual(list((self.folder / "jaquettes").iterdir()), [index])
+        self.assertEqual(self.game("Alan Wake")["cover"], "")
+
+
+class CoverRouteTests(RouteCase):
+    def configured(self, credentials=None):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        folder = Path(temp.name)
+        make_workbook(folder / "GAMES.xlsx", ROWS)
+        (folder / "jaquettes").mkdir()
+        (folder / "jaquettes" / file_of(JPEG)).write_bytes(JPEG)
+        (folder / "jaquettes" / "index.json").write_text("{}", "utf-8")
+        self.serve(credentials or Keys())
+        games.change(self.state, {"op": "paths", "file": str(folder / "GAMES.xlsx"), "folder": str(folder)})
+
+    def test_cover_file_name_is_strict(self):
+        self.configured()
+        request = Request(self.url + "/api/games/cover/" + file_of(JPEG), headers={"Cookie": self.cookie})
+        with urlopen(request, timeout=5) as reply:
+            self.assertEqual(reply.read(), JPEG)
+            self.assertEqual((reply.headers["Content-Type"], reply.headers["Cache-Control"],
+                              reply.headers["X-Content-Type-Options"]),
+                             ("image/jpeg", "private, max-age=31536000, immutable", "nosniff"))
+        name = file_of(JPEG)
+        for wrong in ("../jaquettes/" + name, "..%2Fjaquettes%2F" + name, "index.json", "../GAMES.xlsx",
+                      name.replace(".jpg", ".gif"), name.replace(".jpg", ".png"), name.upper(), name + "?x=1", ""):
+            with self.subTest(wrong):
+                self.assertEqual(self.call("/api/games/cover/" + wrong)[0], 404)
+
+    def test_cover_needs_session(self):
+        self.configured()
+        self.assertEqual(self.call("/api/games/cover/" + file_of(JPEG), cookie=False)[0], 401)
+        self.assertEqual(self.call("/api/games", {"op": "cover_search", "title": "A"}, cookie=False)[0], 401)
+
+    def delete(self, path):
+        headers = {"Cookie": self.cookie, "Origin": self.url}
+        with urlopen(Request(self.url + path, headers=headers, method="DELETE"), timeout=5) as reply:
+            return json.loads(reply.read())
+
+    def test_igdb_entry_saved_in_temporary_vault(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "credentials.vault"
+        store = CredentialStore(vault_path=path)
+        store.create_vault("dummy master password")
+        self.configured(store)
+        for wrong in ("", "one-part-only", "dummyclient1:", "dummy client1:dummysecret1"):
+            self.assertEqual(self.call("/api/credentials/igdb", {"secret": wrong})[0], 400)
+        self.assertEqual(self.call("/api/credentials/igdb", {"secret": "dummyclient1:dummysecret1"}),
+                         (200, {"saved": True}))
+        reopened = CredentialStore(vault_path=path)
+        reopened.unlock_vault("dummy master password")
+        self.assertEqual(reopened.get("igdb"), "dummyclient1:dummysecret1")
+        self.assertEqual(self.delete("/api/credentials/igdb"), {"cleared": True})
+        self.assertIsNone(store.get("igdb"))
 
 
 if __name__ == "__main__":
