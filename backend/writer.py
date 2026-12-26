@@ -238,6 +238,12 @@ def writer_call(state,d):
             return json.loads(found[0]) if found else {}
         def put(k,x):
             db.execute('INSERT OR REPLACE INTO writer_details VALUES(?,?)',(k,json.dumps(x,ensure_ascii=False)))
+        # 'sortOrder' belongs to 'reorder': a page or a history entry holding an older copy must not move a scene.
+        def placed(meta,stored):
+            meta=dict(meta)
+            meta.pop('sortOrder',None)
+            if 'sortOrder' in stored:meta['sortOrder']=stored['sortOrder']
+            return meta
         def valid(x):
             x=pack(x)
             if len(json.dumps(x,ensure_ascii=False))>800000:fail('Check document details.')
@@ -781,7 +787,7 @@ def writer_call(state,d):
 
         if op in ('move','copy'):
             if d.get('rev')!=row['rev']:raise AppError(409,'writer_conflict','Updated elsewhere. Reload before transferring.')
-            meta=valid(d.get('meta',unpack(details(key))))
+            meta=placed(valid(d.get('meta',unpack(details(key)))),details(key) if op=='move' else {})
             if op=='copy':
                 key=uuid.uuid4().hex
                 db.execute('INSERT INTO writer_notes VALUES(?,?,?,1,?)',(key,row['title'],row['body'],time.time_ns()))
@@ -805,6 +811,7 @@ def writer_call(state,d):
             else:
                 data=d
                 meta=valid(d.get('meta',unpack(details(key))))
+            meta=placed(meta,meta_before)
             title,body=data['title'],data['body']
             if not isinstance(title,str) or len(title)>160 or not isinstance(body,str) or len(body)>500000:fail('Note too long. Export a copy.')
             now=time.time_ns()

@@ -156,3 +156,36 @@ test('Continue writing opens its document from the whole card, without a label',
  await card.click();
  await expect(page.locator('#notes [aria-label=Title]')).toHaveValue(title);
 });
+
+test('A scene moved while it is open keeps its place',async({page,context})=>{
+ const book='Order '+tag();
+ const project=(await writer(page,{op:'project',name:book,kind:'Novel'})).node;
+ const manuscript=(await writer(page,{op:'catalog'})).nodes.find(n=>n.parent===project&&n.name==='Manuscript').id;
+ const ids={};
+ for(const name of ['A','B','C']){
+  const created=(await writer(page,{op:'new',node:manuscript,title:'Scene '+name,meta:{type:'Scene'}})).note;
+  ids[name]=created.id;
+  await writer(page,{op:'save',id:created.id,rev:created.rev,title:'Scene '+name,body:'Text of '+name+'.',meta:{type:'Scene'},checkpoint:false});
+ }
+ const openScenes=async()=>{
+  await openWriter(page);
+  await page.locator('#writer-navigation [data-wact=projects]').click();
+  await page.locator('#wrows').getByText(book,{exact:true}).click();
+  await expect(page.locator('#notes h1')).toHaveText(book);
+ };
+ await page.reload();await openScenes();
+ await page.locator('#wrows').getByText('Scene C',{exact:true}).click();
+ await expect(page.locator('#wb')).toHaveJSProperty('value','Text of C.');
+ const other=await context.newPage();await other.goto('/');
+ await writer(other,{op:'reorder',node:manuscript,group:'documents',ids:[ids.C,ids.A,ids.B]});
+ await other.close();
+ await page.locator('#wb').press('Control+End');
+ await page.locator('#wb').pressSequentially(' More');
+ await expect(page.locator('#ws')).toHaveAttribute('data-state','saved');
+ await page.reload();await openScenes();
+ await expect(page.locator('#wrows b').filter({hasText:/^Scene [ABC]$/})).toHaveText(['Scene C','Scene A','Scene B']);
+ const download=page.waitForEvent('download');
+ await page.getByRole('combobox',{name:'Export manuscript'}).selectOption('md');
+ const text=await (await (await download).createReadStream()).toArray();
+ expect(Buffer.concat(text).toString().match(/Text of [ABC]/g)).toEqual(['Text of C','Text of A','Text of B']);
+});
