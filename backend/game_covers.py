@@ -347,12 +347,12 @@ def auto(folder, title, year, query="", keys=None):
     return None, items
 
 
-def move(folder, old, new):
-    """Keep the cover when the title or the year changes."""
+def move(folder, old, new, keep=False):
+    """Keep the cover when the title or the year changes. keep: a twin row still has the old ones."""
     with LOCK:
         index = read_index(folder)
         if old != new and old in index:
-            index[new] = index.pop(old)
+            index[new] = index[old] if keep else index.pop(old)
             _write_index(folder, index)
 
 

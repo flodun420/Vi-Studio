@@ -551,7 +551,7 @@ def change(state, data):
             _remember(state, old, new)
         if old and new:
             try:
-                game_covers.move(folder, _key_of(old), _key_of(new))
+                game_covers.move(folder, _key_of(old), _key_of(new), keep=_key_of(old) in _first_by_key(book.games()))
             except OSError:
                 pass  # the game is saved; only its cover is not found any more
         return _payload(state, file, folder)

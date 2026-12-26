@@ -634,6 +634,18 @@ class CoverStoreTests(CoverCase):
         self.assertEqual(data["games"][2]["cover"], file_of(JPEG))
         self.assertEqual(list(self.index()), ["Hades II|2025"])
 
+    def test_renaming_one_of_two_twin_rows_keeps_both_covers(self):
+        for position, title in ((0, "Hades renamed first"), (1, "Hades renamed second")):
+            with self.subTest(renamed=position):
+                make_workbook(self.file, ROWS + [dict(title="Hades", year="2020")])
+                self.cover("cover_upload", title="Hades", year="2020", data=b64(JPEG))
+                data = games.read(self.state)
+                twin = [g for g in data["games"] if g["title"] == "Hades"][position]
+                data = self.change(op="update", version=data["version"], row=twin["row"],
+                                   game={**twin, "title": title})
+                self.assertEqual({(g["title"], g["cover"]) for g in data["games"] if g["title"].startswith("Hades")},
+                                 {("Hades", file_of(JPEG)), (title, file_of(JPEG))})
+
     def test_a_game_is_saved_even_if_its_cover_cannot_follow(self):
         self.cover("cover_upload", title="Hades", year="2020", data=b64(JPEG))
         with patch.object(game_covers.os, "replace", side_effect=OSError("read-only")) as replace:
