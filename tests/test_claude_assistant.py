@@ -103,6 +103,31 @@ class ClaudeAssistant(RouteCase):
         self.assertEqual(tool.call_args.args[:2], ("vi_get_system_report", "{}"))
         self.assertIn("CPU 4%", out)
 
+    def edit(self, model):
+        return writer.writer_call(self.state, {"op": "assistant-edit", "text": "a", "task": "b", "model": model})
+
+    def test_a_rewrite_cut_by_claude_is_refused(self):
+        self.reply = said("Half", stop="max_tokens")
+        with self.assertRaises(app.AppError) as refused:
+            self.edit(HAIKU)
+        self.assertEqual((refused.exception.status, str(refused.exception)), (502, "No complete suggestion. Try a shorter passage."))
+
+    def test_a_rewrite_cut_by_open_webui_is_refused(self):
+        self.reply = json.dumps({"choices": [{"message": {"content": "Half"}, "finish_reason": "length"}]}).encode()
+        with self.assertRaises(app.AppError) as refused:
+            self.edit("vi")
+        self.assertEqual((refused.exception.status, str(refused.exception)), (502, "No complete suggestion. Try a shorter passage."))
+
+    def test_a_finished_rewrite_from_open_webui_is_returned(self):
+        self.reply = json.dumps({"choices": [{"message": {"content": "Whole"}, "finish_reason": "stop"}]}).encode()
+        self.assertEqual(self.edit("vi"), {"text": "Whole"})
+
+    def test_capture_never_keeps_a_cut_answer(self):
+        self.reply = said("Half", stop="max_tokens")
+        with self.assertRaises(app.AppError) as refused:
+            app.ask_capture_model(self.state, HAIKU, [{"role": "user", "content": "x"}])
+        self.assertEqual(str(refused.exception), "The answer was cut short. Try a shorter text.")
+
     def test_writer_edit_and_capture_use_claude(self):
         self.assertEqual(writer.writer_call(self.state, {"op": "assistant-edit", "text": "a", "task": "b", "model": HAIKU}), {"text": "Hello"})
         self.assertEqual(app.ask_capture_model(self.state, HAIKU, [{"role": "user", "content": "x"}]), "Hello")
