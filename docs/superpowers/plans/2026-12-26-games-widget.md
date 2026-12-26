@@ -187,5 +187,7 @@ Copier d'abord `GAMES.xlsx` à la main, redémarrer Vi Studio, renseigner Settin
 - [x] 6. Settings, fenêtre, Small
   - Suite : étape 7. La fiche `games` (`dashboard-widgets.js`, `myGames`) n'a que `small` ; `toPlay` y reprend la règle de `status`. Ajouter les actions `open-game`, `add-game`, `draw-game`, `play-next` à la fiche et à `act` ; `gamesPage` doit alors recevoir le `#…` à ouvrir.
   - À 1440 × 1000 les deux colonnes par défaut sont pleines : le widget arrive caché (`placeNewcomer`), les tests le posent par une disposition enregistrée. `/api/settings` donne `games_file` et `games_folder` (ajout hors liste, pour remplir la carte).
-- [ ] 7. Medium et Large
+- [x] 7. Medium et Large
+  - Suite : étape 8 (Vi). La règle « à faire » et la clé `titre|année` sont côté page dans `dashboard-widgets.js` (`toPlay`, `gameKey`) ; côté serveur, `games.status` et `games.key`.
+  - Ajout au plan : si le jeu tiré est déjà le prochain, Medium affiche `Next ·` et retire `Play next`. Coffre verrouillé : Medium et Large disent `Unlock your Vi Studio vault first.`
 - [ ] 8. Vi

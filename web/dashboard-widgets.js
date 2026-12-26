@@ -333,17 +333,61 @@
  };
 
  // The same three states as the games page and the server: finished, without a story, else to play.
- const toPlay=g=>!/^\d{4}$/.test(g.completion)&&g.completion!=='NO STORY'&&g.progression!=='NO STORY';
+ const finished=g=>/^\d{4}$/.test(g.completion);
+ const toPlay=g=>!finished(g)&&g.completion!=='NO STORY'&&g.progression!=='NO STORY';
+ // As the games page and the server name a game: its row moves when another is added.
+ const gameKey=g=>g.title.trim()+'|'+g.year.trim();
+ const gameAt=(data,row)=>data.games.find(g=>g.row===row);
+ const gameCover=g=>({file:g.cover||undefined,title:g.title,action:'open-game',value:gameKey(g)});
+ const chooseGames=()=>[...text('Choose your games file'),buttons({label:'Settings',action:'games-settings',primary:true})];
+ const tally=n=>n.toLocaleString('en-GB');
  const myGames={
   // Until a games file is chosen, the gallery shows an example.
   ready:data=>data.configured,
-  example:()=>({configured:true,next:2,rated:[],games:[{row:2,title:'Hollow Knight',note:'',completion:'',progression:''}]}),
+  example(now){
+   const year=+now.slice(0,4),one=(row,title,completion='')=>({row,title,year:'',cover:'',platform:'PC',note:'',completion,progression:''});
+   return {configured:true,next:2,rated:[],year,drawn:'Hades|',
+    games:[one(2,'Hollow Knight'),one(3,'Hades'),one(4,'Celeste',String(year)),one(5,'Portal',String(year-1)),one(6,'Limbo',String(year-2)),one(7,'Journey',String(year-4))]};
+  },
+  key:gameKey,
+  // The drawn game stays while it is to play; drawing again takes another one, if there is one.
+  draw(games,drawn,again){
+   const pool=games.filter(toPlay);
+   if(!again&&pool.some(g=>gameKey(g)===drawn))return drawn;
+   const others=pool.filter(g=>gameKey(g)!==drawn),from=others.length?others:pool;
+   return from.length?gameKey(from[Math.floor(Math.random()*from.length)]):'';
+  },
   small(data){
-   if(!data.configured)return [...text('Choose your games file'),buttons({label:'Settings',action:'games-settings',primary:true})];
-   const at=row=>data.games.find(g=>g.row===row),next=at(data.next),last=at(data.rated[0]);
+   if(!data.configured)return chooseGames();
+   const next=gameAt(data,data.next),last=gameAt(data,data.rated[0]);
    if(next)return [{type:'list',label:'Next game',items:[{lead:'Next ·',title:next.title}]}];
    if(last)return line('Last rated game',last.title,last.note+'/10');
-   return text(data.games.filter(toPlay).length.toLocaleString('en-GB')+' to play');
+   return text(tally(data.games.filter(toPlay).length)+' to play');
+  },
+  medium(data){
+   if(!data.configured)return chooseGames();
+   const game=data.games.find(g=>toPlay(g)&&gameKey(g)===data.drawn);
+   if(!game)return text('Nothing left to play.');
+   const next=gameAt(data,data.next),chosen=!!next&&gameKey(next)===data.drawn;
+   return [
+    {type:'covers',items:[gameCover(game)]},
+    {type:'list',label:'Drawn game',items:[{lead:chosen?'Next ·':undefined,title:game.title,open:'open-game',value:data.drawn}]},
+    ...(game.platform?[{type:'text',text:game.platform,clamp:1}]:[]),
+    buttons({label:'Draw again',action:'draw-game',primary:true},...(chosen?[]:[{label:'Play next',action:'play-next',value:data.drawn}]))
+   ];
+  },
+  large(data){
+   if(!data.configured)return chooseGames();
+   const done=data.games.filter(finished),open=data.games.filter(toPlay).length;
+   const rated=data.rated.map(row=>gameAt(data,row)).filter(Boolean);
+   const latest=[...new Set([...rated,...[...done].sort((a,b)=>b.completion-a.completion)])].slice(0,4);
+   const years=Array.from({length:10},(_,i)=>String(data.year-9+i));
+   return [
+    {type:'stats',items:[{value:tally(done.length),label:'Finished'},{value:tally(open),label:'To play'},{value:tally(data.games.length-done.length-open),label:'No story'}]},
+    {type:'bars',label:'Games finished per year',items:years.map(year=>({label:year,value:done.filter(g=>g.completion===year).length}))},
+    ...(latest.length?[{type:'covers',label:'Latest games',items:latest.map(gameCover)}]:[]),
+    buttons({label:'Add game',action:'add-game',primary:true})
+   ];
   }
  };
 
@@ -357,7 +401,7 @@
   {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
   {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']},
-  {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',sizes:['small'],defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','games-settings'],permissions:['games']}
+  {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','play-next','games-settings'],permissions:['games']}
  ])register({sizes:[...sizes],...definition});
 
  window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});

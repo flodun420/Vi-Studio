@@ -154,3 +154,26 @@ test('A list row can open something, and a long text can be held to a few lines'
  expect(await page.evaluate(()=>globalThis.refusal([{type:'list',items:[{title:'x',open:'other'}]}]))).toContain('list');
  expect(await page.evaluate(()=>globalThis.refusal([{type:'text',text:'x',clamp:0}]))).toContain('text');
 });
+
+test('A cover is a button named by its title, with its picture or else the title',async({page})=>{
+ await page.route('**/api/games/cover/*',route=>route.fulfill({status:204}));
+ await draw(page,[{type:'covers',label:'Last games',items:[
+  {file:'0123456789abcdef0123.jpg',title:'Celeste',action:'act',value:'Celeste|2018'},
+  {title:'Hades',action:'act'}
+ ]}]);
+ const list=page.locator('#bench').getByRole('list',{name:'Last games'});
+ await expect(list.getByRole('button',{name:'Celeste',exact:true}).locator('img')).toHaveAttribute('src','/api/games/cover/0123456789abcdef0123.jpg');
+ await expect(list.getByRole('button',{name:'Hades',exact:true})).toHaveText('Hades');
+ await expect(list.locator('img')).toHaveCount(1);
+ await list.getByRole('button',{name:'Celeste',exact:true}).click();
+ await list.getByRole('button',{name:'Hades',exact:true}).click();
+ expect(await ran(page)).toEqual([['act','Celeste|2018'],['act']]);
+});
+
+test('A cover takes a file name of the server only, never an address',async({page})=>{
+ const covers=item=>[{type:'covers',items:[{title:'x',action:'act',...item}]}];
+ const bad=['../secret.jpg','0123456789abcdef0123.svg','0123456789ABCDEF0123.jpg','0123456789abcdef012.jpg','https://x.test/0123456789abcdef0123.jpg','0123456789abcdef0123.jpg?x=1','',5];
+ for(const item of [...bad.map(file=>({file})),{src:'/x.png'},{action:'other'},{title:5}])
+  expect(await page.evaluate(b=>globalThis.refusal(b),covers(item)),JSON.stringify(item)).not.toBe('');
+ for(const ext of ['jpg','png','webp'])expect(await page.evaluate(b=>globalThis.refusal(b),covers({file:'0123456789abcdef0123.'+ext}))).toBe('');
+});

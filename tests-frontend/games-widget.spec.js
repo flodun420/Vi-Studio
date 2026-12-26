@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import {fromGallery,openHome} from './dashboard-settings.js';
 import {unfold} from './unfold.js';
 import {contrasts} from './contrast.js';
+import {Buffer} from 'node:buffer';
 /* global dashboardRoom */
 
 // The My Games widget on the Dashboard, with /api/games answered by the test.
@@ -223,9 +224,12 @@ test('The gallery previews an example until a games file is chosen',async({page}
  await openHome(page);
  await page.locator('#dashboard-customize').click();
  const choice=page.locator('[data-gallery=games]');
- await expect(choice.locator('figure')).toHaveCount(1);
- await expect(choice.locator('figure')).toContainText('Example');
- await expect(choice.locator('.dw-body')).toContainText('Next ·');
+ await expect(choice.locator('figure')).toHaveCount(3);
+ for(const figure of await choice.locator('figure').all())await expect(figure).toContainText('Example');
+ await expect(choice.locator('[data-preview=small] .dw-body')).toContainText('Next ·');
+ await expect(choice.locator('[data-preview=medium] .dw-open')).toBeVisible();
+ await expect(choice.locator('[data-preview=large] .dw-bars li')).toHaveCount(10);
+ await expect(choice.locator('[data-preview=large] .dw-covers li')).toHaveCount(4);
 });
 
 async function gamesCard(page){
@@ -270,3 +274,159 @@ test('The Games card shows the saved paths and why a path is refused',async({pag
  await expect(card.getByRole('status')).toHaveText('Choose an existing .xlsx file, with its full path.');
  expect((await contrasts(page,'.games-card label,.games-card p')).filter(x=>x.ratio<4.5)).toEqual([]);
 });
+
+// Medium and Large.
+const YEAR=new Date().getFullYear();
+const COVER='0123456789abcdef0123.png';
+const PIXEL=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkWF5fDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64');
+const shelf=(extra={})=>library({rated:[2],games:[
+  game(2,{title:LONG,year:'2020',note:'8',completion:String(YEAR-5),genre:'Adventure',platform:'PC',cover:COVER}),
+  game(3,{title:'Celeste',year:'2018',genre:'Adventure',platform:'Switch',cover:COVER}),
+  game(4,{title:'Hades',year:'2020',genre:'Adventure',platform:'PC'}),
+  game(5,{title:'Tetris',year:'1989',progression:'NO STORY',genre:'Arcade'}),
+  game(6,{title:'Portal',year:'2007',completion:String(YEAR),genre:'Adventure'}),
+  game(7,{title:'Braid',year:'2008',completion:String(YEAR-9),genre:'Adventure'}),
+  game(8,{title:'Limbo',year:'2010',completion:String(YEAR-1),genre:'Adventure',cover:COVER}),
+  game(9,{title:'Journey',year:'2012',completion:String(YEAR-1),genre:'Adventure'}),
+  game(10,{title:'Myst',year:'1993',completion:String(YEAR-10),genre:'Adventure'})],...extra});
+async function sized(page,size,answers={get:()=>({json:shelf()})}){
+ await page.route('**/api/games/cover/*',route=>route.fulfill({contentType:'image/png',body:PIXEL}));
+ const posts=await serve(page,answers);
+ await seed(page,[{id:'games',size,side:'right',hidden:false}]);
+ await openHome(page);
+ return posts;
+}
+const drawn=page=>body(page).locator('.dw-open');
+const names=page=>body(page).locator('.dw-covers button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label')));
+// Nothing is cut: the body does not scroll, and every button is inside it.
+async function whole(page){
+ await expect(tile(page)).toHaveAttribute('data-state','ready');
+ expect(await body(page).evaluate(n=>[n.scrollHeight-n.clientHeight,n.scrollWidth-n.clientWidth])).toEqual([0,0]);
+ expect(await body(page).evaluate(n=>{const box=n.getBoundingClientRect();return [...n.querySelectorAll('button,p,li,dl')].filter(x=>{const r=x.getBoundingClientRect();return r.bottom>box.bottom+.5||r.right>box.right+.5}).map(x=>x.textContent||x.className)})).toEqual([]);
+}
+
+test('The Medium tile draws a game to play, with its cover, platform and two buttons',async({page})=>{
+ await sized(page,'medium',{get:()=>({json:shelf({games:shelf().games.filter(g=>g.title!=='Hades')})})});
+ await expect(drawn(page)).toHaveText('Celeste');
+ await expect(body(page).locator('.dw-covers img')).toHaveAttribute('src','/api/games/cover/'+COVER);
+ expect(await names(page)).toEqual(['Celeste']);
+ await expect(body(page).locator('.dw-text')).toHaveText('Switch');
+ await expect(body(page).getByRole('button',{name:'Draw again'})).toBeVisible();
+ await expect(body(page).getByRole('button',{name:'Play next'})).toBeVisible();
+ await whole(page);
+ expect((await contrasts(page,'[data-widget=games] *')).filter(x=>x.ratio<4.5)).toEqual([]);
+});
+
+test('A long title and a long platform are cut inside Medium',async({page})=>{
+ const only=game(2,{title:LONG,year:'2020',platform:'PlayStation 4, Nintendo Switch, PC, Stadia'});
+ await sized(page,'medium',{get:()=>({json:library({next:2,games:[only]})})});
+ await expect(drawn(page)).toHaveText(LONG);
+ expect((await body(page).locator('.dw-text').boundingBox()).height).toBeLessThan(20);
+ // Without a picture the title is the cover: it ends with an ellipsis, never cut through a line.
+ expect(await body(page).locator('.dw-covers button').evaluate(n=>{const inner=n.firstElementChild,box=n.getBoundingClientRect(),r=inner?.getBoundingClientRect();return !!r&&r.top>=box.top&&r.bottom<=box.bottom})).toBe(true);
+ await whole(page);
+});
+
+test('Draw again never gives the same game twice in a row',async({page})=>{
+ await sized(page,'medium');
+ await expect(drawn(page)).toHaveText(/^(Celeste|Hades)$/);
+ let last=await drawn(page).textContent();
+ for(let i=0;i<6;i++){
+  await body(page).getByRole('button',{name:'Draw again'}).click();
+  await expect(drawn(page)).toHaveText(last==='Celeste'?'Hades':'Celeste');
+  last=await drawn(page).textContent();
+ }
+});
+
+test('Play next sends the drawn game, and the tile says it is next',async({page})=>{
+ let next=null;
+ const posts=await sized(page,'medium',{get:()=>({json:shelf({next})}),post:sent=>{next=sent.row;return {json:shelf({next})}}});
+ await expect(drawn(page)).toHaveText(/^(Celeste|Hades)$/);
+ const name=await drawn(page).textContent();
+ await body(page).getByRole('button',{name:'Play next'}).click();
+ await expect(body(page).locator('.dw-lead')).toHaveText(/^Next ·/);
+ await expect(body(page).getByRole('button',{name:'Play next'})).toHaveCount(0);
+ await expect(drawn(page)).toHaveText(name);
+ expect(posts).toEqual([{op:'next',version:'v1',row:name==='Celeste'?3:4}]);
+ await whole(page);
+});
+
+test('A refused Play next says why and keeps the tile',async({page})=>{
+ await sized(page,'medium',{get:()=>({json:shelf()}),post:()=>({status:409,json:{error:{code:'games',message:'Only a game you still have to play can be next.'}}})});
+ await body(page).getByRole('button',{name:'Play next'}).click();
+ await expect(page.locator('#toast')).toContainText('Only a game you still have to play can be next.');
+ await expect(body(page).getByRole('button',{name:'Play next'})).toBeVisible();
+});
+
+test('With nothing left to play, Medium says so',async({page})=>{
+ await sized(page,'medium',{get:()=>({json:shelf({games:shelf().games.filter(g=>g.completion)})})});
+ await expect(body(page)).toHaveText('Nothing left to play.');
+});
+
+test('The drawn title and its cover open the game sheet',async({page})=>{
+ await sized(page,'medium',{get:()=>({json:shelf({games:shelf().games.filter(g=>g.title!=='Hades')})})});
+ for(const open of [drawn(page),body(page).locator('.dw-covers button')]){
+  await open.click();
+  await expect(frame(page).locator('#dlg')).toBeVisible();
+  await expect(frame(page).locator('#dlg [data-f=title]')).toHaveValue('Celeste');
+  await dialog(page).getByRole('button',{name:'Close'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+ }
+});
+
+test('The Large tile counts the games, charts ten years and shows four covers, the rated first',async({page})=>{
+ await sized(page,'large');
+ await expect(body(page).locator('dl div')).toHaveText([/Finished.*6/,/To play.*2/,/No story.*1/]);
+ const bars=body(page).locator('.dw-bars li');
+ await expect(bars).toHaveCount(10);
+ await expect(bars).toHaveText(Array.from({length:10},(_,i)=>new RegExp('^'+(YEAR-9+i)+': '+({0:1,4:1,8:2,9:1}[i]??0)+'$')));
+ expect(await names(page)).toEqual([LONG,'Portal','Limbo','Journey']);
+ await whole(page);
+ expect((await contrasts(page,'[data-widget=games] *')).filter(x=>x.ratio<4.5)).toEqual([]);
+});
+
+test('A cover of Large opens its sheet, and Add game opens the form',async({page})=>{
+ await sized(page,'large');
+ await body(page).getByRole('button',{name:'Portal',exact:true}).click();
+ await expect(frame(page).locator('#dlg [data-f=title]')).toHaveValue('Portal');
+ await dialog(page).getByRole('button',{name:'Close'}).click();
+ await body(page).getByRole('button',{name:'Add game'}).click();
+ await expect(frame(page).locator('#dlg')).toBeVisible();
+ await expect(frame(page).locator('#dlg [data-f=title]')).toHaveValue('');
+});
+
+test('An empty collection fills Large with zeros and Add game',async({page})=>{
+ await sized(page,'large',{get:()=>({json:library({games:[]})})});
+ await expect(body(page).locator('dl dd')).toHaveText(['0','0','0']);
+ await expect(body(page).locator('.dw-covers')).toHaveCount(0);
+ await expect(body(page).getByRole('button',{name:'Add game'})).toBeVisible();
+ await whole(page);
+});
+
+for(const size of ['medium','large']){
+ test('Without a games file, '+size+' asks to choose it like Small',async({page})=>{
+  await sized(page,size,{get:()=>({json:{configured:false}})});
+  await expect(body(page).locator('p')).toHaveText('Choose your games file');
+  await whole(page);
+  await body(page).getByRole('button',{name:'Settings',exact:true}).click();
+  await expect(page.getByLabel('Excel file')).toBeFocused();
+ });
+
+ test(size+' shows loading, then why it failed, with Retry',async({page})=>{
+  let answer={status:409,json:{error:{code:'games',message:'The games file was not found.'}}},release;
+  const held=new Promise(done=>{release=done});
+  await page.route('**/api/games',async route=>{await held;await route.fulfill(answer)});
+  await seed(page,[{id:'games',size,side:'right',hidden:false}]);
+  await openHome(page);
+  await expect(body(page)).toHaveText('Loading…');
+  release();
+  await expect(body(page)).toHaveText('Data unavailable.');
+  answer={status:428,json:{error:{code:'vault_locked',message:'Unlock your Vi Studio vault first.'}}};
+  await tile(page).getByRole('button',{name:'Retry'}).click();
+  await expect(body(page)).toHaveText('Unlock your Vi Studio vault first.');
+  answer={json:shelf()};
+  await tile(page).getByRole('button',{name:'Retry'}).click();
+  await expect(body(page).locator('.dw-blocks')).toBeVisible();
+  await expect(tile(page).getByRole('button',{name:'Retry'})).toBeHidden();
+ });
+}

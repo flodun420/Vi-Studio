@@ -151,7 +151,13 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    const docs=await readCatalog(signal);
    return {notes:docs.filter(d=>!d.node&&d.status==='Active').map(d=>({id:d.id,title:(d.title||'Untitled').slice(0,200)}))};
   },
-  games:signal=>api('/api/games',{signal})
+  // The drawn game is kept with the tile, so that a new read shows the same one.
+  games:async(signal,r)=>{
+   const data=await api('/api/games',{signal});
+   if(!data.configured)return data;
+   r.view.drawn=r.m.content.draw(data.games,r.view.drawn);
+   return {...data,drawn:r.view.drawn,year:+louNow().slice(0,4)};
+  }
  };
  // Writer's documents, the latest first, without the binned ones and the imported files.
  async function readCatalog(signal){
@@ -280,7 +286,10 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    rows.filter(x=>['capture','documents'].includes(x.m.source)).forEach(refresh);
   }catch(e){toast(e.message)}finally{saving=false;for(const field of fields(r))field.readOnly=false}
  }
- const failed=(size,error)=>[{type:'text',text:size!=='small'?'Data unavailable.':error?.code==='vault_locked'?'Unlock your vault':'Unavailable'}];
+ const failed=(size,error)=>{
+  const locked=error?.code==='vault_locked';
+  return [{type:'text',text:size==='small'?(locked?'Unlock your vault':'Unavailable'):locked?'Unlock your Vi Studio vault first.':'Data unavailable.'}];
+ };
  function draw(r){
   if(!r.data){
    // A voice that is running can always be stopped, even from a tile with nothing to show.
@@ -323,6 +332,16 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  // A change in Planner or in Tasks shows in both.
  const refreshPlanner=()=>rows.filter(x=>['planner','tasks','clock'].includes(x.m.source)).forEach(refresh);
  const openPlanner=(tab,draft)=>window.viPlanner.open(api,tab,refreshPlanner,undefined,draft);
+ // The version read with the tile goes back with it: the server refuses a spreadsheet changed since.
+ async function playNext(r,key){
+  const game=r.data?.games.find(g=>r.m.content.key(g)===key);
+  if(!game||r.busy)return;
+  r.busy=true;
+  try{await api('/api/games',{method:'POST',body:JSON.stringify({op:'next',version:r.data.version,row:game.row})})}
+  catch(e){toast(e.message)}
+  finally{r.busy=false}
+  return refresh(r);
+ }
  // What a button, a box or a filter inside a tile asks for.
  async function act(r,action,value,checked){
   if(!r.m.actions.includes(action))return;
@@ -349,6 +368,13 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(action==='add-meal'||action==='add-mood'){louOpen(()=>refresh(r),action.slice(4));return}
   if(action==='save-note')return saveNote(r);
   if(action==='games-settings')return openGamesSettings();
+  if(action==='open-game')return openWindow(r,'#game/'+encodeURIComponent(value));
+  if(action==='add-game')return openWindow(r,'#add');
+  if(action==='draw-game'){
+   r.view.drawn=r.m.content.draw(r.data.games,r.view.drawn,true);
+   r.data={...r.data,drawn:r.view.drawn};return draw(r);
+  }
+  if(action==='play-next')return playNext(r,value);
   // A note or a document opens in its own window, which must not lie under this one.
   if(action==='open-note'){openView?.window?.dialog.close();return window.openPocketDoc(value)}
   if(action==='open-document')return window.viOpenResult({kind:'Document',id:value});
@@ -505,7 +531,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(!saved)inputs.name.focus();
  }
  // A large window like the Planner's. Escape or Close gives the focus back to what opened it.
- function openWindow(r){
+ function openWindow(r,at=''){
   if(openView)return;
   const from=document.activeElement;
   const dialog=document.createElement('dialog');dialog.className='widget-dialog';
@@ -525,16 +551,16 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   document.body.append(dialog);dialog.showModal();
   if(r.id==='weather')placeForm(extra,r);
   if(r.id==='briefing')briefingChoices(extra,()=>refresh(r));
-  if(r.id==='games')gamesPage(dialog,content);
+  if(r.id==='games')gamesPage(dialog,content,at);
   draw(r);
   if(r.id==='note')content.querySelector('textarea')?.focus();
   // Daily Briefing and Quick Note read more for their full view than their tile shows.
   if(!r.data||r.id==='briefing'||r.id==='note')refresh(r);
  }
  // My Games is a page of its own, shown in a frame of the same origin that fills the window.
- function gamesPage(dialog,content){
+ function gamesPage(dialog,content,at){
   const frame=openView.window.frame=document.createElement('iframe');
-  dialog.classList.add('games-dialog');frame.title=openView.m.title;frame.src='/games.html';
+  dialog.classList.add('games-dialog');frame.title=openView.m.title;frame.src='/games.html'+at;
   // The focus goes into the page, so that Escape is heard there.
   frame.onload=()=>frame.focus();
   content.replaceChildren(frame);

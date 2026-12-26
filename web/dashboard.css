@@ -138,6 +138,25 @@
 .wd-place p{flex-basis:100%;margin:0;font-size:13px}
 .wd-place .wd-error{color:var(--dw-warn)}
 .widget-dialog input[type=checkbox]{accent-color:var(--dw-violet)}
+/* The covers of My Games: a picture, or the title, each a button. */
+.dw-covers{display:flex;flex:none;gap:8px;list-style:none}
+.dw-covers button{box-sizing:border-box;display:grid;place-items:center;width:56px;height:84px;overflow:hidden;padding:4px;border:0;border-radius:6px;background:#ffffff14;color:var(--dw-text);font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.dw-covers button:has(img){padding:0}
+.dw-covers span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.dw-covers img{display:block;width:100%;height:100%;object-fit:cover}
+.dw-covers button:hover{filter:brightness(1.2)}
+/* Medium: the cover on the left, its title and platform beside it, the buttons under both. */
+.dw-tile[data-kind=games][data-size=medium] .dw-blocks:has(.dw-covers){display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:4px 10px}
+.dw-tile[data-kind=games][data-size=medium] .dw-covers{grid-area:1/1/span 2}
+.dw-tile[data-kind=games][data-size=medium] .dw-covers+ul{grid-area:1/2}
+.dw-tile[data-kind=games][data-size=medium] .dw-text{grid-area:2/2;align-self:start;font-size:12px}
+.dw-tile[data-kind=games][data-size=medium] .dw-buttons{grid-area:3/1/auto/-1}
+.dw-tile[data-kind=games][data-size=medium] .dw-rows li{align-items:flex-start;white-space:normal}
+.dw-tile[data-kind=games][data-size=medium] .dw-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;font-weight:600}
+/* Large: four covers across the tile. */
+.dw-tile[data-kind=games][data-size=large] .dw-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center}
+.dw-tile[data-kind=games][data-size=large] .dw-covers button{width:80px;max-width:100%;height:120px;font-size:12px}
+
 /* The games page fills its window below the header. */
 .widget-dialog.games-dialog[open]{display:flex;flex-direction:column;height:90vh;padding:0;overflow:hidden}
 .games-dialog header{margin:0;padding:12px 20px}
