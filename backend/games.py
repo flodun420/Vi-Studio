@@ -1,0 +1,427 @@
+"""My Games: the person's GAMES.xlsx, read and written in place.
+
+Only edited cells are rewritten: styles, column widths and the rest of the workbook stay as they are.
+Ported from the separate "Mes Jeux" app. The spreadsheet is the only source of the games; the cover
+images and categories.json stay in that app's folder, which both apps share.
+"""
+import collections
+import json
+import os
+import re
+import shutil
+import tempfile
+import threading
+import unicodedata
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from xml.dom import minidom
+from xml.parsers.expat import ExpatError
+
+SHEET = "xl/worksheets/sheet1.xml"
+COLS = "ABCDEFGHIJKLM"
+FIELDS = ["title", "progression", "year", "note", "completion", "difficulty", "genre",
+          "lore", "studio", "platform", "story", "gameplay", "ambiance"]
+NUMERIC = {"year", "note", "completion", "lore"}
+FOOTER_TITLES = {"Game", "Title"}
+KEEP_BACKUPS = 30
+LOCK = threading.Lock()
+
+# "first" wins when a game has several genres. "rest" receives the games no other category takes.
+DEFAULT_CATEGORIES = [
+    {"id": "aventure", "name": "Action and adventure", "color": "#3f8cf3", "first": False, "rest": False,
+     "genres": ["Adventure", "Aventure", "Action", "Platform"]},
+    {"id": "tir", "name": "Shooter", "color": "#d98a12", "first": False, "rest": False,
+     "genres": ["FPS", "Shooter", "Immersive Sim", "Boomer Shooter", "Tactical Shooter"]},
+    {"id": "arcade", "name": "Arcade and other", "color": "#18a0ad", "first": False, "rest": True,
+     "genres": ["Racing", "Fight", "Arcade", "Indie", "Platformer"]},
+    {"id": "horreur", "name": "Horror", "color": "#e5484d", "first": True, "rest": False,
+     "genres": ["Horror", "Zombi", "Survival", "Survival Horror"]},
+    {"id": "rpg", "name": "RPG", "color": "#9a6bf2", "first": True, "rest": False,
+     "genres": ["RPG", "Action RPG", "JRPG"]},
+    {"id": "strategie", "name": "Strategy and management", "color": "#a99a14", "first": True, "rest": False,
+     "genres": ["Strategy", "Tactical", "Simulator", "Simulation", "Social simulation", "City Building"]},
+    {"id": "recit", "name": "Story and investigation", "color": "#e263a6", "first": True, "rest": False,
+     "genres": ["Point and click", "Narrative", "Detective", "Polar", "Thriller"]},
+    {"id": "monde", "name": "Open world", "color": "#35a45c", "first": True, "rest": False,
+     "genres": ["Open World"]},
+]
+
+
+class GamesError(Exception):
+    def __init__(self, message, status=409):
+        super().__init__(message)
+        self.status = status
+
+
+def key(title, year):
+    """How a game is recognised outside the spreadsheet, where rows move."""
+    return "%s|%s" % (title.strip(), str(year).strip())
+
+
+def status(game):
+    if re.fullmatch("[0-9]{4}", game["completion"]):
+        return "done"
+    if "NO STORY" in (game["completion"], game["progression"]):
+        return "free"
+    return "todo"
+
+
+def _text(node):
+    return "".join(c.data for c in node.childNodes if c.nodeType in (c.TEXT_NODE, c.CDATA_SECTION_NODE))
+
+
+class Book:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.version = str(self.path.stat().st_mtime_ns)
+        with zipfile.ZipFile(self.path) as z:
+            self.dom = minidom.parseString(z.read(SHEET))
+            self.shared = []
+            if "xl/sharedStrings.xml" in z.namelist():
+                for si in minidom.parseString(z.read("xl/sharedStrings.xml")).getElementsByTagName("si"):
+                    self.shared.append("".join(_text(t) for t in si.getElementsByTagName("t")))
+        self.data = self.dom.getElementsByTagName("sheetData")[0]
+
+    def rows(self):
+        return [r for r in self.data.childNodes if r.nodeType == r.ELEMENT_NODE and r.tagName == "row"]
+
+    def cells(self, row):
+        return {re.sub(r"\d", "", c.getAttribute("r")): c for c in row.getElementsByTagName("c")}
+
+    def value(self, cell):
+        if cell is None:
+            return ""
+        kind = cell.getAttribute("t")
+        if kind == "inlineStr":
+            return "".join(_text(t) for t in cell.getElementsByTagName("t"))
+        v = cell.getElementsByTagName("v")
+        if not v:
+            return ""
+        raw = _text(v[0])
+        if kind == "s":
+            return self.shared[int(raw)]
+        if kind in ("", "n") and raw.endswith(".0"):
+            return raw[:-2]
+        return raw
+
+    def game_rows(self):
+        out = []
+        for row in self.rows()[1:]:
+            title = self.value(self.cells(row).get("A")).strip()
+            if title and title not in FOOTER_TITLES:
+                out.append(row)
+        return out
+
+    def games(self):
+        out = []
+        for row in self.game_rows():
+            cells = self.cells(row)
+            game = {f: self.value(cells.get(col)).strip() for col, f in zip(COLS, FIELDS)}
+            game["row"] = int(row.getAttribute("r"))
+            out.append(game)
+        return out
+
+    def style_for(self, col, value):
+        """The colour the sheet already uses for this value in this column."""
+        same = collections.Counter()
+        parity = collections.Counter()
+        empty = collections.Counter()
+        for row in self.game_rows():
+            cell = self.cells(row).get(col)
+            if cell is None:
+                continue
+            current = self.value(cell).strip()
+            style = cell.getAttribute("s")
+            if current == value:
+                same[style] += 1
+            if not current:
+                empty[style] += 1
+            # The Completion column alternates two colours from one year to the next.
+            if col == "E" and current.isdigit() and value.isdigit() and int(current) % 2 == int(value) % 2:
+                parity[style] += 1
+        for counter in (same, parity, empty):
+            if counter:
+                return counter.most_common(1)[0][0]
+        return None
+
+    def set_cell(self, row, col, field, value):
+        cells = self.cells(row)
+        cell = cells.get(col)
+        if cell is None:
+            cell = self.dom.createElement("c")
+            cell.setAttribute("r", col + row.getAttribute("r"))
+            after = next((c for k, c in sorted(cells.items()) if k > col), None)
+            row.insertBefore(cell, after)
+        style = None if field in ("title", "genre", "studio", "platform", "lore", "year") else self.style_for(col, value)
+        while cell.firstChild:
+            cell.removeChild(cell.firstChild)
+        if cell.hasAttribute("t"):
+            cell.removeAttribute("t")
+        if style:
+            cell.setAttribute("s", style)
+        if value == "":
+            return
+        number = value.replace(",", ".") if field in NUMERIC else value
+        if field in NUMERIC and re.fullmatch(r"\d+(\.\d+)?", number):
+            cell.setAttribute("t", "n")
+            v = self.dom.createElement("v")
+            v.appendChild(self.dom.createTextNode(number))
+            cell.appendChild(v)
+        else:
+            cell.setAttribute("t", "inlineStr")
+            si = self.dom.createElement("is")
+            t = self.dom.createElement("t")
+            t.setAttribute("xml:space", "preserve")
+            t.appendChild(self.dom.createTextNode(value))
+            si.appendChild(t)
+            cell.appendChild(si)
+
+    def renumber(self):
+        rows = self.rows()
+        for number, row in enumerate(rows, 1):
+            row.setAttribute("r", str(number))
+            for cell in row.getElementsByTagName("c"):
+                cell.setAttribute("r", re.sub(r"\d+", str(number), cell.getAttribute("r")))
+        for dim in self.dom.getElementsByTagName("dimension"):
+            dim.setAttribute("ref", "A1:%s%d" % (COLS[-1], len(rows)))
+
+    def find(self, number):
+        for row in self.game_rows():
+            if row.getAttribute("r") == str(number):
+                return row
+        raise GamesError("Game not found. Reload the list and try again.")
+
+    def update(self, number, game):
+        row = self.find(number)
+        cells = self.cells(row)
+        for col, field in zip(COLS, FIELDS):
+            if game[field] != self.value(cells.get(col)).strip():
+                self.set_cell(row, col, field, game[field])
+
+    def add(self, game):
+        existing = self.game_rows()
+        if not existing:
+            raise GamesError("The spreadsheet has no game to copy the layout from.")
+        title = game["title"].casefold()
+        # Alphabetical place, otherwise after the last game.
+        before = next((r for r in existing if self.value(self.cells(r)["A"]).strip().casefold() > title), None)
+        if before is None:
+            before = existing[-1].nextSibling
+        row = existing[-1].cloneNode(True)
+        self.data.insertBefore(row, before)
+        self.renumber()
+        for col, field in zip(COLS, FIELDS):
+            self.set_cell(row, col, field, game[field])
+
+    def delete(self, number):
+        self.data.removeChild(self.find(number))
+        self.renumber()
+
+    def save(self, backups):
+        folder = self.path.parent
+        for lock in (folder / (".~lock.%s#" % self.path.name), folder / ("~$" + self.path.name)):
+            if lock.exists():
+                raise GamesError("The file is open in a spreadsheet app. Close it, then try again.")
+        if str(self.path.stat().st_mtime_ns) != self.version:
+            raise GamesError("The games file changed while saving. Reload the list and try again.")
+        backups.mkdir(parents=True, exist_ok=True, mode=0o700)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        shutil.copy2(self.path, backups / ("%s-%s%s" % (self.path.stem, stamp, self.path.suffix)))
+        # Oldest first by the time stamp at the end of the name, whatever the file was called.
+        for old in sorted(backups.iterdir(), key=lambda p: p.name[-27:])[:-KEEP_BACKUPS]:
+            old.unlink()
+        xml = self.dom.toxml(encoding="UTF-8", standalone=True)
+        handle, tmp = tempfile.mkstemp(suffix=".xlsx", dir=folder)
+        os.close(handle)
+        try:
+            with zipfile.ZipFile(self.path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+                for info in src.infolist():
+                    dst.writestr(info, xml if info.filename == SHEET else src.read(info.filename))
+            try:
+                shutil.copymode(self.path, tmp)
+            except OSError:
+                pass  # a disk that does not take Unix permissions
+            os.replace(tmp, self.path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+
+
+def clean(raw):
+    """One game as sent by the page, ready to be written."""
+    if not isinstance(raw, dict):
+        raise GamesError("Give the game a title.")
+    game = {}
+    for field in FIELDS:
+        value = str(raw.get(field, "")).strip()
+        # Characters XML forbids would leave the workbook unreadable.
+        value = re.sub("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "", value)
+        game[field] = value[:300]
+    if not game["title"] or game["title"] in FOOTER_TITLES:
+        raise GamesError("Give the game a title.")
+    if game["note"]:
+        try:
+            note = float(game["note"].replace(",", "."))
+        except ValueError:
+            raise GamesError("The rating must be a number.") from None
+        if not 0 <= note <= 10:
+            raise GamesError("The rating goes from 0 to 10.")
+        game["note"] = "%g" % note
+    return game
+
+
+def _fold(text):
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
+
+
+def _check_categories(raw):
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 30 or not all(isinstance(c, dict) for c in raw):
+        raise GamesError("There must be between 1 and 30 categories.")
+    out, ids, names, taken = [], set(), set(), {}
+    for item in raw:
+        name = " ".join(str(item.get("name", "")).split())[:40]
+        ident, color = str(item.get("id", "")), str(item.get("color", "")).lower()
+        if not name:
+            raise GamesError("Give every category a name.")
+        if _fold(name) in names:
+            raise GamesError("Two categories are called “%s”." % name)
+        if not re.fullmatch(r"[a-z][a-z0-9]{0,23}", ident) or ident in ids or not re.fullmatch(r"#[0-9a-f]{6}", color):
+            raise GamesError("The category “%s” cannot be saved." % name)
+        if not isinstance(item.get("genres"), list):
+            raise GamesError("The category “%s” has no list of genres." % name)
+        ids.add(ident)
+        names.add(_fold(name))
+        genres = []
+        for genre in item["genres"][:200]:
+            genre = " ".join(str(genre).replace(",", " ").split())[:60]
+            if not genre or taken.get(_fold(genre)) == ident:
+                continue
+            if _fold(genre) in taken:
+                raise GamesError("The genre “%s” is in two categories." % genre)
+            taken[_fold(genre)] = ident
+            genres.append(genre)
+        out.append({"id": ident, "name": name, "color": color, "first": bool(item.get("first")),
+                    "rest": bool(item.get("rest")), "genres": genres})
+    if sum(c["rest"] for c in out) != 1:
+        raise GamesError("Exactly one category must receive the other games.")
+    return out
+
+
+def _read_categories(folder):
+    try:
+        return _check_categories(json.loads((folder / "categories.json").read_text("utf-8")))
+    except (OSError, ValueError, GamesError):
+        return DEFAULT_CATEGORIES
+
+
+def _write_categories(folder, raw):
+    checked = _check_categories(raw)
+    file = folder / "categories.json"
+    try:
+        if file.exists():
+            shutil.copy2(file, folder / "categories.ancien.json")   # the name the separate app uses
+        handle, temp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as out:
+                json.dump(checked, out, ensure_ascii=False, indent=1)
+            os.replace(temp, file)
+        finally:
+            if os.path.exists(temp):
+                os.unlink(temp)
+    except OSError:
+        raise GamesError("The categories could not be saved in the games folder.") from None
+
+
+def _covers(folder):
+    try:
+        index = json.loads((folder / "jaquettes" / "index.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return index if isinstance(index, dict) else {}
+
+
+def _check_paths(file, folder):
+    """A missing disk is an error: nothing is ever created at a configured path."""
+    if not file.is_file():
+        raise GamesError("The games file was not found. Check that its disk is connected.")
+    if not folder.is_dir():
+        raise GamesError("The games folder was not found. Check that its disk is connected.")
+
+
+def _open(file):
+    try:
+        return Book(file)
+    except OSError:
+        raise GamesError("The games file cannot be read. Check that its disk is connected.") from None
+    except (zipfile.BadZipFile, ExpatError, KeyError, IndexError, ValueError):
+        raise GamesError("This file is not a readable spreadsheet.") from None
+
+
+def _paths(state):
+    with state.db_session() as db:
+        rows = dict(db.execute("SELECT key,value FROM settings WHERE key IN ('games_file','games_folder')").fetchall())
+    if not rows.get("games_file") or not rows.get("games_folder"):
+        return None
+    return Path(rows["games_file"]), Path(rows["games_folder"])
+
+
+def _payload(file, folder):
+    _check_paths(file, folder)
+    book = _open(file)
+    games, covers = book.games(), _covers(folder)
+    for game in games:
+        game["cover"] = covers.get(key(game["title"], game["year"]), {}).get("file", "")
+    return {"configured": True, "games": games, "version": book.version, "file": str(file),
+            "categories": _read_categories(folder), "next": None, "rated": []}
+
+
+def _save_paths(state, data):
+    file, folder = (Path(str(data.get(name) or "").strip()).expanduser() for name in ("file", "folder"))
+    if not file.is_absolute() or file.suffix.lower() != ".xlsx" or not file.is_file():
+        raise GamesError("Choose an existing .xlsx file, with its full path.")
+    if not folder.is_absolute() or not folder.is_dir():
+        raise GamesError("Choose an existing games folder, with its full path.")
+    payload = _payload(file, folder)        # an unreadable workbook is not saved
+    with state.db_session() as db:
+        for name, path in (("games_file", file), ("games_folder", folder)):
+            db.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                       (name, str(path)))
+    return payload
+
+
+def read(state):
+    with LOCK:
+        paths = _paths(state)
+        return _payload(*paths) if paths else {"configured": False}
+
+
+def change(state, data):
+    op = data.get("op") if isinstance(data, dict) else None
+    if op not in ("paths", "add", "update", "delete", "categories"):
+        raise GamesError("Unknown action.", 400)
+    with LOCK:
+        if op == "paths":
+            return _save_paths(state, data)
+        paths = _paths(state)
+        if not paths:
+            raise GamesError("Choose your games file in Settings.")
+        file, folder = paths
+        _check_paths(file, folder)
+        if op == "categories":
+            _write_categories(folder, data.get("categories"))
+            return _payload(file, folder)
+        book = _open(file)
+        if data.get("version") != book.version:
+            raise GamesError("The games file changed since it was loaded. Reload the list and try again.")
+        if op == "add":
+            book.add(clean(data.get("game")))
+        elif op == "update":
+            book.update(data.get("row"), clean(data.get("game")))
+        else:
+            book.delete(data.get("row"))
+        try:
+            book.save(state.data_dir / "games-backups")
+        except OSError:
+            raise GamesError("The games file could not be saved. Check that its disk is connected and writable.") from None
+        return _payload(file, folder)

@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check
+    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games
     from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
     from .game_master import game_master_call, gm_claude_catalog
@@ -31,7 +31,7 @@ try:
     from .web_search import enrich_sources, public_page, us_summary, vi_web_search, web_followup
     from .writer import writer_call
 except ImportError:
-    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check
+    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games
     from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
     from game_master import game_master_call, gm_claude_catalog
@@ -1727,6 +1727,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json_response(200, planner.read(self.state, params))
                 except planner.PlannerError as exc:
                     raise AppError(400,"planner",str(exc)) from exc
+            if self.path == "/api/games":
+                try:
+                    return self.json_response(200, games.read(self.state))
+                except games.GamesError as exc:
+                    raise AppError(exc.status, "games", str(exc)) from exc
             if self.path == "/api/planner/export.ics":
                 raw = planner.export_calendar(self.state)
                 self.send_response(200)
@@ -1878,6 +1883,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json_response(200,planner.change(self.state,data))
                 except planner.PlannerError as exc:
                     raise AppError(400,"planner",str(exc)) from exc
+            if self.path == "/api/games":
+                try:
+                    return self.json_response(200, games.change(self.state, data))
+                except games.GamesError as exc:
+                    raise AppError(exc.status, "games", str(exc)) from exc
             if self.path == "/api/music":
                 try:
                     return self.json_response(200,self.state.music.change(data))

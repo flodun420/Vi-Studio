@@ -169,7 +169,9 @@ Copier d'abord `GAMES.xlsx` à la main, redémarrer Vi Studio, renseigner Settin
 
 ## Suivi
 
-- [ ] 1. Excel
+- [x] 1. Excel
+  - Suite : étape 2. `games._covers` (lecture seule de `jaquettes/index.json`) est à remplacer par `game_covers.read_index`.
+  - `update` ne déplace pas encore la jaquette d'un jeu renommé : appeler `move` après `book.save` dans `games.change`.
 - [ ] 2. Jaquettes
 - [ ] 3. Prochain jeu et dernier noté
 - [ ] 4. Page en anglais
