@@ -92,7 +92,9 @@ A **work**, as `/api/culture` gives it:
 - [x] 1. Library
   - For step 2: `change` runs each entry of `OPERATIONS` inside `BEGIN IMMEDIATE`, so lookups must be handled before that transaction (a slow site must not lock the database); `keys` is still to add to `read`.
   - For step 2: `clean` refuses, never trims: cut looked-up text to 300 characters (names, titles), 60 (a genre) and 4,000 (summary), number seasons and volumes from 1 (no season 0), and give `None` for an unknown episode count.
-- [ ] 2. Online sources
+- [x] 2. Online sources
+  - For step 3: `keys` in `GET /api/culture` is only `{"omdb": bool, "comicvine": bool}`. A badly formed key gives 400 `Check the OMDb key.` or `Check the Comic Vine key.`; without a usable vault, saving gives 503 with a message to show as it is.
+  - For step 3: OMDb and Comic Vine were never tried with a real key, and a vault holding one is refused by older code: tests use a temporary vault and made-up keys only.
 - [ ] 3. Settings and export
 - [ ] 4. Window and cards
 - [ ] 5. Add a list

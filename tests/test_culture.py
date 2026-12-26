@@ -1,10 +1,14 @@
 """Culture Corn: made-up works in temporary folders only."""
+import json
 import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
+from urllib.request import Request, urlopen
 
 from backend import culture
 from backend.app import StudioState
+from backend.credentials import CredentialStore
 from tests.test_routes20 import Keys, RouteCase
 
 FILM_FIELDS = {"director": "", "cast": "", "runtime": None, "saga": "", "seen": ""}
@@ -389,6 +393,73 @@ class Routes(RouteCase):
         self.assertEqual(self.call("/api/culture", {"op": "add", "work": {"kind": "film", "title": "Made up"}})[0], 428)
         self.assertEqual(self.call("/api/vault/unlock", {"password": password})[0], 200)
         self.assertEqual(self.call("/api/culture")[1]["works"], [])
+
+
+class KeyRoutes(RouteCase):
+    """The two optional keys, in a temporary vault and with made-up values only."""
+    PASSWORD = "dummy master password"
+    OMDB = "dummy0Key1"
+    COMICVINE = "dummyComicVineKey0123456789abcdef"
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "credentials.vault"
+        self.store = CredentialStore(vault_path=self.path)
+        self.store.create_vault(self.PASSWORD)
+        self.store.put("igdb", "dummyclient1:dummysecret1")
+        self.serve(self.store)
+
+    def delete(self, path):
+        headers = {"Cookie": self.cookie, "Origin": self.url}
+        with urlopen(Request(self.url + path, headers=headers, method="DELETE"), timeout=5) as reply:
+            return json.loads(reply.read())
+
+    def keys(self):
+        status, data = self.call("/api/culture")
+        self.assertEqual(status, 200)
+        for secret in (self.OMDB, self.COMICVINE):
+            self.assertNotIn(secret, json.dumps(data))
+        return data["keys"]
+
+    def test_keys_are_saved_survive_a_lock_and_are_removed(self):
+        self.assertEqual(self.keys(), {"omdb": False, "comicvine": False})
+        self.assertEqual(self.call("/api/credentials/omdb", {"secret": f" {self.OMDB} "}), (200, {"saved": True}))
+        self.assertEqual(self.keys(), {"omdb": True, "comicvine": False})
+        self.assertEqual(self.call("/api/credentials/comicvine", {"secret": self.COMICVINE}), (200, {"saved": True}))
+        self.store.lock_vault()
+        self.assertEqual(self.call("/api/culture")[0], 428)
+        self.store.unlock_vault(self.PASSWORD)
+        self.assertEqual(self.keys(), {"omdb": True, "comicvine": True})
+        reopened = CredentialStore(vault_path=self.path)
+        reopened.unlock_vault(self.PASSWORD)
+        self.assertEqual([reopened.get(name) for name in ("omdb", "comicvine", "igdb")],
+                         [self.OMDB, self.COMICVINE, "dummyclient1:dummysecret1"])
+        self.assertEqual(self.delete("/api/credentials/omdb"), {"cleared": True})
+        self.assertEqual(self.keys(), {"omdb": False, "comicvine": True})
+        self.assertEqual(self.delete("/api/credentials/comicvine"), {"cleared": True})
+        self.assertEqual(self.keys(), {"omdb": False, "comicvine": False})
+        self.assertEqual(self.store.get("igdb"), "dummyclient1:dummysecret1")
+
+    def test_wrong_keys_are_refused(self):
+        long = "a" * 65
+        for name, wrong in (("omdb", ("", "abc12", long, "dummy key 1", "dummy&s=1", None, 1234567)),
+                            ("comicvine", ("", "a" * 19, long, "dummy-comic-vine-key-0123", None))):
+            for secret in wrong:
+                with self.subTest(name=name, secret=secret):
+                    status, reply = self.call("/api/credentials/" + name, {"secret": secret})
+                    self.assertEqual((status, reply["error"]["code"]), (400, "key_format"))
+                    if secret:
+                        self.assertNotIn(str(secret), json.dumps(reply))
+            self.assertEqual(self.call("/api/credentials/" + name, ["secret"])[0], 400)
+            self.assertEqual(self.call("/api/credentials/" + name, {"secret": self.OMDB}, cookie=False)[0], 401)
+        self.assertEqual(self.keys(), {"omdb": False, "comicvine": False})
+
+    def test_any_action_answers_with_the_keys_but_never_their_value(self):
+        self.call("/api/credentials/omdb", {"secret": self.OMDB})
+        status, data = self.call("/api/culture", {"op": "add", "work": {"kind": "film", "title": "Made up"}})
+        self.assertEqual((status, data["keys"]), (200, {"omdb": True, "comicvine": False}))
+        self.assertNotIn(self.OMDB, json.dumps(data))
 
 
 if __name__ == "__main__":

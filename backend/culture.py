@@ -1,10 +1,22 @@
-"""Culture Corn: films, series, books and comics kept in Vi Studio's database. No network access."""
+"""Culture Corn: films, series, books and comics kept in Vi Studio's database.
+
+The network is only reached through culture_sources, and never while the database is held.
+"""
+import base64
 import json
 import math
 import re
+import sqlite3
 import time
 import uuid
 from datetime import date
+
+# These two modules import this one back, so each uses the others inside functions only.
+if __package__:
+    from . import culture_pictures, culture_sources
+else:
+    import culture_pictures
+    import culture_sources
 
 KINDS = ("film", "series", "book", "comic")
 STATUSES = ("todo", "doing", "done", "dropped")
@@ -52,7 +64,9 @@ FIELDS = {
               ("publisher", "word", "Publisher"), ("unit", "units", "Counted in"), ("total", "size", "Total"),
               ("reached", "place", "Reached"), ("airing", "airing", "Airing")),
 }
+KEYS = ("omdb", "comicvine")     # optional entries of the vault
 BIGGEST = 100000
+STALE = "This card changed since it was opened. Reload it and try again."
 WORD = 300
 TEXT = 4000
 
@@ -262,7 +276,15 @@ def read(state):
         schema(db)
         works = [_view(row) for row in db.execute("SELECT * FROM culture_works ORDER BY title COLLATE NOCASE, rowid")]
         queue = [row["id"] for row in _queued(db)]
-    return {"works": works, "queue": queue, "today": date.today().isoformat(), "choices": CHOICES}
+    return {"works": works, "queue": queue, "today": date.today().isoformat(), "choices": CHOICES,
+            "keys": {name: bool(key) for name, key in _keys(state).items()}}     # never the keys themselves
+
+
+def covers(state):
+    """The names of the pictures in use."""
+    with state.db_session() as db:
+        schema(db)
+        return {json.loads(row["body"])["cover"] for row in db.execute("SELECT body FROM culture_works")}
 
 
 def _load(db, key):
@@ -321,7 +343,7 @@ def _card(db, data):
     """The stored work, only if the card sent back is the latest one."""
     row, work = _load(db, data.get("id"))
     if type(data.get("rev")) is not int or data["rev"] != row["rev"]:
-        raise CultureError("This card changed since it was opened. Reload it and try again.", 409)
+        raise CultureError(STALE, 409)
     return row, work
 
 
@@ -403,15 +425,101 @@ def _next(db, data):
     return row["id"]
 
 
+def _refresh(db, data):
+    """Takes seasons, episode counts, total and airing from what the site just answered, and nothing else."""
+    row, work = _load(db, data.get("id"))
+    found, fields = data["found"], work["fields"]
+    if (work["source"], work["source_id"]) != (found["source"], found["source_id"]):
+        raise CultureError(STALE, 409)
+    before = json.dumps(work)
+    fields["airing"] = found["fields"]["airing"] or fields["airing"]
+    if work["kind"] == "comic" and found["fields"]["total"] and found["fields"]["unit"] == fields["unit"]:
+        fields["total"] = max(fields["total"] or 0, found["fields"]["total"])
+    parts = {part["number"]: part for part in work["parts"]}
+    for part in found["parts"]:
+        mine = parts.setdefault(part["number"], part)
+        mine["episodes"] = part["episodes"] or mine["episodes"]
+    work["parts"] = [parts[number] for number in sorted(parts)][:300]
+    if json.dumps(work) != before:
+        _write(db, row["id"], work)
+    return row["id"]
+
+
 OPERATIONS = {"add": _add, "save": _save, "delete": _delete, "status": _status, "step": _step, "page": _page,
-              "next": _next}
+              "next": _next, "refresh": _refresh}
+
+
+def _keys(state):
+    return {name: state.credentials.get(name) for name in KEYS}
+
+
+def _kind(data):
+    if data.get("kind") not in KINDS:
+        raise CultureError("Choose a film, a series, a book or a comic.")
+    return data["kind"]
+
+
+def _search(state, data):
+    kind, query = _kind(data), _text(data.get("query"), WORD, "Title")
+    if not query:
+        raise CultureError("Enter a title to search.")
+    year = _optional(data.get("year"), 1000, 2100, "Year")
+    return {"items": culture_sources.search(kind, query, year, _keys(state))}
+
+
+def _details(state, data):
+    """A filled card, not saved. Its picture is already kept, so that the page can show it."""
+    kind = _kind(data)
+    raw, address = culture_sources.details(kind, data.get("source"), data.get("source_id"), _keys(state))
+    work, warning = clean(raw, kind), ""
+    if address:
+        try:
+            work["cover"] = culture_pictures.download(state, address)
+        except culture_sources.SourceError:
+            warning = "The picture could not be downloaded."
+    return {"work": work, "warning": warning}
+
+
+def _picture(state, data):
+    if "url" in data:
+        return {"cover": culture_pictures.download(state, data["url"])}
+    try:
+        raw = base64.b64decode(data.get("data") or "", validate=True)
+    except (TypeError, ValueError):
+        raw = b""       # refused as not being a picture
+    return {"cover": culture_pictures.store(state, raw)}
+
+
+def _found(state, data):
+    """The card as its site has it now, for _refresh."""
+    with state.db_session() as db:
+        schema(db)
+        _, work = _load(db, data.get("id"))
+    kind, source = work["kind"], work["source"]
+    if source not in culture_sources.FOR[kind] or not work["source_id"]:
+        raise CultureError("This card was written by hand, so there is no site to update it from.")
+    if kind not in ("series", "comic"):
+        raise CultureError("Only a series or a comic can be updated from its site.")
+    raw, _ = culture_sources.details(kind, source, work["source_id"], _keys(state))
+    return clean(raw, kind)
+
+
+# Answered without changing a work. They may reach a slow site, so they run outside any transaction.
+LOOKUPS = {"search": _search, "details": _details, "picture": _picture}
 
 
 def change(state, data):
     data = _object(data)
     operation = data.get("op")
-    if not isinstance(operation, str) or operation not in OPERATIONS:
+    if not isinstance(operation, str) or operation not in {**OPERATIONS, **LOOKUPS}:
         raise CultureError("Unknown action.")
+    try:
+        if operation in LOOKUPS:
+            return LOOKUPS[operation](state, data)
+        if operation == "refresh":      # the site first, then the change on the card as it is by then
+            data = {**data, "found": _found(state, data)}
+    except culture_sources.SourceError as error:
+        raise CultureError(str(error), error.status) from None
     with state.db_session() as db:
         schema(db)
         db.execute("BEGIN IMMEDIATE")
