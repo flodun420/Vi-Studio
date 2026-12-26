@@ -52,7 +52,7 @@ async function home(page){
 
 test('Without a games file the tile asks to choose it, and Settings opens the Games card',async({page})=>{
  // CI draws in DejaVu Sans, wider than the usual desktop font: the tile must hold that too.
- await page.addInitScript(()=>{const wide=new CSSStyleSheet();wide.replaceSync(':root{font-family:"DejaVu Sans",sans-serif!important}');document.adoptedStyleSheets=[wide]});
+ await page.addInitScript(()=>{const wide=new window.CSSStyleSheet();wide.replaceSync(':root{font-family:"DejaVu Sans",sans-serif!important}');document.adoptedStyleSheets=[wide]});
  await serve(page,{get:()=>({json:{configured:false}})});
  await home(page);
  await expect(body(page)).toContainText('Choose your games file');
