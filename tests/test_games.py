@@ -14,9 +14,10 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
-from backend import game_covers, games
+from backend import game_covers, games, vi_context
 from backend.app import StudioState
 from backend.credentials import CredentialStore
+from tests import test_vi_context as chat
 from tests.test_routes20 import Keys, RouteCase
 
 COLUMNS = "ABCDEFGHIJKLM"
@@ -725,6 +726,120 @@ class CoverRouteTests(RouteCase):
         self.assertEqual(reopened.get("igdb"), "dummyclient1:dummysecret1")
         self.assertEqual(self.delete("/api/credentials/igdb"), {"cleared": True})
         self.assertIsNone(store.get("igdb"))
+
+
+class ViReadingTests(Setup):
+    """What Vi reads: counts on every message, titles and ratings when the question asks."""
+
+    def setUp(self):
+        super().setUp()
+        self.configure()
+
+    def overview(self):
+        return vi_context.overview(self.state, ["games"])
+
+    def details(self, question, room=vi_context.ROOM):
+        return vi_context.READERS["games"](self.state, question, room, "")
+
+    def test_the_overview_counts_the_games_and_names_the_next(self):
+        counts = "Games: 4 games: 2 finished, 1 to play, 1 without story."
+        self.assertIn("\n%s\n" % counts, self.overview())
+        self.change(op="next", version=games.read(self.state)["version"], row=self.game("Celeste")["row"])
+        self.assertIn("\n%s Next: Celeste.\n" % counts, self.overview())
+
+    def test_every_game_has_its_year_status_and_rating(self):
+        self.assertEqual(self.details("What are my games?").splitlines(), [
+            "Alan Wake (2010): finished, rated 8/10", "Celeste (2018): to play",
+            "Hades (2020): finished, rated 6/10", "Tetris (1984): no story"])
+
+    def test_a_named_game_is_read_alone(self):
+        self.assertEqual(self.details("What did I rate Hades, among my games?"), "Hades (2020): finished, rated 6/10")
+
+    def test_only_the_status_asked_for_is_read(self):
+        for question, titles in (("Which of my games do I still have to play?", ["Celeste"]),
+                                 ("Which of my games have I not finished?", ["Celeste"]),
+                                 ("Quels sont mes jeux à faire ?", ["Celeste"]),
+                                 ("Which of my games have I finished?", ["Alan Wake", "Hades"]),
+                                 ("Which of my games did I finish?", ["Alan Wake", "Hades"]),
+                                 ("Which of my games do I still have to finish?", ["Celeste"]),
+                                 ("Which of my games didn't I finish?", ["Celeste"]),
+                                 ("Quels sont mes jeux terminés ?", ["Alan Wake", "Hades"])):
+            with self.subTest(question):
+                self.assertEqual([line.split(" (")[0] for line in self.details(question).splitlines()], titles)
+
+    def test_a_cut_list_says_how_many_games_are_left_out(self):
+        text = self.details("What are my games?", room=120)
+        self.assertLessEqual(len(text), 120)
+        self.assertIn("Alan Wake", text)
+        self.assertNotIn("Tetris", text)
+        self.assertRegex(text, r"\n\d more game\(s\) not listed for lack of room\.$")
+
+    def test_without_a_games_file_there_is_no_line(self):
+        with self.state.db_session() as db:
+            db.execute("DELETE FROM settings WHERE key IN ('games_file','games_folder')")
+        self.assertEqual(self.overview(), "")
+        self.assertEqual(self.details("What are my games?"),
+                         "No games file is chosen. It can be set in Settings, Games.")
+
+    def test_questions_about_the_collection_are_recognised(self):
+        for question in ("What are my games?", "Quels sont mes jeux ?", "How big is my game collection?",
+                         "What is in my backlog of games?", "What should I play tonight?", "À quoi je joue ce soir ?",
+                         "Quel est le prochain jeu ?", "Show my video games",
+                         "Which games have I finished?", "Quels jeux j'ai terminés ?"):
+            with self.subTest(question):
+                self.assertIn("games", vi_context.requested(question))
+        for question in ("Summarize my game", "Let's play a game", "Résume ma partie", "Who won the games in Paris?"):
+            with self.subTest(question):
+                self.assertNotIn("games", vi_context.requested(question))
+
+    def test_an_enabled_vi_core_gets_the_games_once(self):
+        def restart(**core):
+            with self.state.db_session() as db:
+                if core:
+                    db.execute("INSERT OR REPLACE INTO settings VALUES('vi_core',?)", (json.dumps(core),))
+            return StudioState(self.root / "data").settings()["vi_core"]["sources"]
+
+        def forget():
+            with self.state.db_session() as db:
+                db.execute("DELETE FROM settings WHERE key='vi_read_games'")
+
+        forget()
+        self.assertEqual(restart(enabled=False, sources=["planner"]), ["planner"])
+        forget()
+        self.assertEqual(restart(enabled=True, sources=["planner"]), ["planner", "games"])
+        self.assertEqual(restart(enabled=True, sources=["planner"]), ["planner"])
+
+
+class ViChatTests(RouteCase):
+    """The same reading through a real chat request, with simulated local and cloud models."""
+    enable, ask, system = chat.Core.enable, chat.Core.ask, chat.Core.system
+
+    def setUp(self):
+        chat.Core.setUp(self)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        file = Path(temp.name) / "GAMES.xlsx"
+        make_workbook(file, ROWS)
+        games.change(self.state, {"op": "paths", "file": str(file), "folder": temp.name})
+        data = games.read(self.state)
+        celeste = next(g["row"] for g in data["games"] if g["title"] == "Celeste")
+        games.change(self.state, {"op": "next", "version": data["version"], "row": celeste})
+
+    def test_games_are_read_only_with_their_source(self):
+        self.enable(["planner"])
+        self.ask("What are my games?")
+        self.assertNotIn("Celeste", json.dumps(self.sent))
+        self.enable(["games"])
+        self.ask("What are my games?")
+        self.assertIn("Celeste (2018): to play", self.system().split("<studio_data>")[1])
+
+    def test_a_cloud_model_gets_the_games_only_when_shared(self):
+        self.enable(["games"])
+        self.ask("What are my games?", "gemini")
+        self.assertNotIn("Celeste", json.dumps(self.sent))
+        self.call("/api/settings", {"personal_info": {"text": "", "cloud": True}})
+        self.ask("What are my games?", "gemini")
+        self.assertIn("Celeste (2018): to play", self.system())
 
 
 if __name__ == "__main__":

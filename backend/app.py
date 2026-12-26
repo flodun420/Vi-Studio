@@ -556,6 +556,13 @@ class StudioState:
                     if core:
                         core["sources"] = list(vi_context.SOURCES)
                         db.execute("UPDATE settings SET value=? WHERE key='vi_core'", (json.dumps(core),))
+                # My Games came later: add it to a Vi Core that is already on, once.
+                if db.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('vi_read_games','1')").rowcount:
+                    row = db.execute("SELECT value FROM settings WHERE key='vi_core'").fetchone()
+                    core = vi_context.stored(row[0], vi_context.core_settings, None) if row else None
+                    if core and core["enabled"] and "games" not in core["sources"]:
+                        core["sources"].append("games")
+                        db.execute("UPDATE settings SET value=? WHERE key='vi_core'", (json.dumps(core),))
             os.chmod(self.db_path, 0o600)
             with self.db_session() as db:
                 stored_mode = db.execute("SELECT value FROM settings WHERE key='credential_storage_mode'").fetchone()

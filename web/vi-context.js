@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const READ='vi_core.read';
-const sources=[['planner','Planner and tasks'],['weather','Weather'],['loulou','LouLou Tracker'],['writer','Writer'],['game','Game Master'],['chats','Conversations'],['music','Music']];
+const sources=[['planner','Planner and tasks'],['weather','Weather'],['loulou','LouLou Tracker'],['writer','Writer'],['game','Game Master'],['chats','Conversations'],['music','Music'],['games','Games']];
 const local={weather_location:'vi.weather.location',briefing_sources:'vi.briefing.sources.v1'};
 const stored=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
 const post=(api,body)=>api('/api/settings',{method:'POST',body:JSON.stringify(body)});

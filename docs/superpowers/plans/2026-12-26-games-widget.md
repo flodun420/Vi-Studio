@@ -190,4 +190,6 @@ Copier d'abord `GAMES.xlsx` à la main, redémarrer Vi Studio, renseigner Settin
 - [x] 7. Medium et Large
   - Suite : étape 8 (Vi). La règle « à faire » et la clé `titre|année` sont côté page dans `dashboard-widgets.js` (`toPlay`, `gameKey`) ; côté serveur, `games.status` et `games.key`.
   - Ajout au plan : si le jeu tiré est déjà le prochain, Medium affiche `Next ·` et retire `Play next`. Coffre verrouillé : Medium et Large disent `Unlock your Vi Studio vault first.`
-- [ ] 8. Vi
+- [x] 8. Vi
+  - Suite : essai par Flo (ci-dessus). Vi lit les jeux quand la question parle de la collection (« my games », « mes jeux », « what should I play ») ; le titre seul (« Did I finish Hades? ») ne suffit pas.
+  - Ajout au plan : une question sur les jeux « à faire » ou « terminés » ne lit que ceux-là ; une liste coupée dit combien de jeux manquent.
