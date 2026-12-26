@@ -113,4 +113,5 @@ A **work**, as `/api/culture` gives it:
 - [x] 8. Vi reads
   - For step 9: Vi reads details only for the phrasings in `QUESTIONS["culture"]` (`my films`, `which series am I watching`, `what should I watch`, `quoi lire`…); a title alone (`what did I think of Dune?`) gives only the overview, as for games. `mes mangas` keeps comics typed Manga or left untyped.
   - For step 9: no real model was called; try real questions with Flo (local model, then a cloud model with the share box off and on). `vi_context` reads through `culture.collection`, which never touches the credential store.
-- [ ] 9. Final check
+- [x] 9. Final check
+  - Flo used it on real works with a real OMDb key and said that everything works. Not confirmed one by one: Comic Vine with a key, and a question in French to a real model after the last correction. The final name is still to be chosen.
