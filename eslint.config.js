@@ -65,6 +65,11 @@ export default [
       }
     }
   },
+  // The games page is a page of its own, in a frame.
+  {
+    files: ["web/games.js"],
+    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history") }
+  },
   {
     files: ["web/game-master.js"],
     languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }

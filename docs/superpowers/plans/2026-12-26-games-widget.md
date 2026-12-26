@@ -178,7 +178,9 @@ Copier d'abord `GAMES.xlsx` à la main, redémarrer Vi Studio, renseigner Settin
 - [x] 3. Prochain jeu et dernier noté
   - Suite : étape 4. `next` et `rated` sont des numéros de ligne (la page en tire la clé `titre|année` pour `#game/`) ; `op:'next'` attend aussi la `version` et répond comme `read`.
   - Refus de `op:'next'` : `Only a game you still have to play can be next.` (409). `rated` ne garde que les jeux qui ont encore une note.
-- [ ] 4. Page en anglais
+- [x] 4. Page en anglais
+  - Suite : étape 5. `games.css` est le style d'origine (seuls les commentaires sont traduits) ; `games.js` écrit aussi des couleurs (`LCOL`, `SWATCH`, `art`, `legible` avec `#0e0e10`) et quelques styles en ligne.
+  - Pour l'étape 6 : donner le focus au cadre à l'ouverture, sinon `Échap` ne part pas de la page. `#add` et `#game/<clé>` redeviennent `#collection` ; un champ de recherche rempli garde `Échap` pour se vider.
 - [ ] 5. Style
 - [ ] 6. Settings, fenêtre, Small
 - [ ] 7. Medium et Large

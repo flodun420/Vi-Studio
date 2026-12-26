@@ -1687,6 +1687,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
         if self.path in ("/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard-layout.js", "/widget-blocks.js", "/dashboard-widgets.js", "/dashboard.js", "/game-master.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
+        if self.path == "/games.html":
+            return self.static("games.html", "text/html; charset=utf-8")
+        if self.path == "/games.css":
+            return self.static("games.css", "text/css; charset=utf-8")
+        if self.path == "/games.js":
+            return self.static("games.js", "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")
         if self.path == "/vi-dice.js":
@@ -2577,6 +2583,8 @@ class Handler(BaseHTTPRequestHandler):
         if filename == "index.html":
             self.send_header("Set-Cookie", self.server.browser_session.cookie())
             self.send_header("X-Frame-Options", "DENY")
+        if filename == "games.html":
+            self.send_header("X-Frame-Options", "SAMEORIGIN")   # Vi Studio shows it in its own window
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
