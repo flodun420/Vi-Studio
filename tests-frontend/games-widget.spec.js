@@ -8,7 +8,7 @@ import {Buffer} from 'node:buffer';
 // The My Games widget on the Dashboard, with /api/games answered by the test.
 const game=(row,fields)=>({row,cover:'',title:'',progression:'',year:'',note:'',completion:'',difficulty:'',genre:'',lore:'',studio:'',platform:'',story:'',gameplay:'',ambiance:'',...fields});
 const LONG='The Legend of Heroes: Trails of Cold Steel IV, The End of Saga';
-const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,rated:[],categories:[
+const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],rated:[],categories:[
   {id:'aventure',name:'Action and adventure',color:'#3f8cf3',first:false,rest:false,genres:['Adventure']},
   {id:'arcade',name:'Arcade and other',color:'#18a0ad',first:false,rest:true,genres:['Arcade']}],games:[
   game(2,{title:LONG,year:'2020',note:'8',completion:'2021',genre:'Adventure'}),
@@ -245,7 +245,7 @@ test('The Games card saves the paths, then the IGDB keys when both are given',as
  await page.route('**/api/credentials/igdb',route=>{keys.push([route.request().method(),route.request().postDataJSON()]);return route.fulfill({json:{saved:true}})});
  const card=await gamesCard(page),save=card.getByRole('button',{name:'Save games settings'});
  await card.getByLabel('Excel file').fill('/tmp/GAMES.xlsx');
- await card.getByLabel('Games folder').fill('/tmp/games');
+ await card.getByLabel('Covers folder').fill('/tmp/games');
  await save.click();
  await expect(card.getByRole('status')).toHaveText('Saved. 4 games found.');
  expect(posts).toEqual([{op:'paths',file:'/tmp/GAMES.xlsx',folder:'/tmp/games'}]);
@@ -269,7 +269,7 @@ test('The Games card shows the saved paths and why a path is refused',async({pag
  await serve(page,{post:()=>({status:409,json:{error:{code:'games',message:'Choose an existing .xlsx file, with its full path.'}}})});
  const card=await gamesCard(page);
  await expect(card.getByLabel('Excel file')).toHaveValue('/media/x/GAMES.xlsx');
- await expect(card.getByLabel('Games folder')).toHaveValue('/media/x/games');
+ await expect(card.getByLabel('Covers folder')).toHaveValue('/media/x/games');
  await card.getByRole('button',{name:'Save games settings'}).click();
  await expect(card.getByRole('status')).toHaveText('Choose an existing .xlsx file, with its full path.');
  expect((await contrasts(page,'.games-card label,.games-card p')).filter(x=>x.ratio<4.5)).toEqual([]);
@@ -430,3 +430,54 @@ for(const size of ['medium','large']){
   await expect(tile(page).getByRole('button',{name:'Retry'})).toBeHidden();
  });
 }
+
+// The game chosen with Play next is the one the tiles show.
+const queued=()=>shelf({next:4,queue:[4,3]});
+const press=(page,name)=>body(page).getByRole('button',{name,exact:true}).click();
+
+test('Medium shows the chosen game, draws another on request and comes back to it',async({page})=>{
+ await sized(page,'medium',{get:()=>({json:queued()})});
+ await expect(drawn(page)).toHaveText('Hades');
+ await expect(body(page).locator('.dw-lead')).toHaveText(/^Next ·/);
+ expect(await names(page)).toEqual(['Hades']);
+ await expect(body(page).getByRole('button',{name:'Play next'})).toHaveCount(0);
+ await whole(page);
+ await press(page,'Draw a game');
+ await expect(drawn(page)).toHaveText('Celeste');
+ await expect(body(page).locator('.dw-lead')).toHaveCount(0);
+ await expect(body(page).getByRole('button',{name:'Play next'})).toBeVisible();
+ await whole(page);
+ // Three buttons take two lines: they stay under the cover.
+ const [cover,buttons]=await Promise.all(['.dw-covers button','.dw-buttons'].map(part=>body(page).locator(part).boundingBox()));
+ expect(cover.y+cover.height).toBeLessThanOrEqual(buttons.y);
+ await press(page,'My next game');
+ await expect(drawn(page)).toHaveText('Hades');
+ await expect(body(page).locator('.dw-lead')).toHaveText(/^Next ·/);
+});
+
+test('A game chosen in the window replaces the drawn one in Medium',async({page})=>{
+ let queue=[];
+ const answer=()=>({json:shelf({next:queue[0]??null,queue})});
+ await sized(page,'medium',{get:answer,post:sent=>{queue=[sent.row];return answer()}});
+ await press(page,'Draw again');
+ const other=await drawn(page).textContent()==='Celeste'?'Hades':'Celeste';
+ await title(page).click();
+ await frame(page).locator('#out').getByRole('button',{name:other,exact:true}).click();
+ await frame(page).getByRole('button',{name:'Play next'}).click();
+ await expect(drawn(page)).toHaveText(other);
+ await expect(body(page).locator('.dw-lead')).toHaveText(/^Next ·/);
+});
+
+test('Large shows the games chosen to play next, in order',async({page})=>{
+ await sized(page,'large',{get:()=>({json:queued()})});
+ await expect(body(page)).toContainText('Next up');
+ expect(await names(page)).toEqual(['Hades','Celeste']);
+ await whole(page);
+});
+
+test('Settings says which folder holds the covers',async({page})=>{
+ await serve(page);
+ const card=await gamesCard(page);
+ await expect(card.getByLabel('Covers folder')).toBeVisible();
+ await expect(card).toContainText('not the folder where games are installed');
+});

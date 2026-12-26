@@ -131,13 +131,26 @@ button.line:hover{background:var(--raise)}
 .dot i{position:absolute;top:2px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--c)}
 .scale{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
 
+/* the next games, numbered in the order they are to be played */
+.covers.queue{counter-reset:turn}
+.covers.queue .card{counter-increment:turn;position:relative}
+.covers.queue .card::after{content:counter(turn);position:absolute;left:8px;top:8px;min-width:28px;height:28px;padding:0 6px;box-sizing:border-box;display:grid;place-items:center;border-radius:999px;background:var(--action);color:#fff;font-weight:800;font-size:14px}
+
 /* what to play */
 .draw{display:grid;justify-items:center;text-align:center;gap:18px}
 .draw .tools{justify-content:center;margin:0}
-.reel{width:100%;overflow:hidden;position:relative;padding:34px 0;mask-image:linear-gradient(90deg,transparent,#000 22% 78%,transparent)}
+.reel{width:100%;overflow:hidden;position:relative;padding:48px 0;mask-image:linear-gradient(90deg,transparent,#000 22% 78%,transparent)}
 .strip{display:flex;gap:18px;width:max-content;position:relative;left:50%}
 .reel .box{width:180px;opacity:.5;transition:opacity .3s,transform .4s var(--ease)}
-.reel .box.win{opacity:1;transform:scale(1.18)}
+.reel.spinning .box{opacity:.65;transition:opacity .1s,transform .1s}
+.reel .box.under{opacity:1;transform:scale(1.12)}
+.reel .box.win{opacity:1;transform:scale(1.22);box-shadow:0 0 0 3px var(--violet),0 0 36px 6px #b7aaff99;animation:won 1.1s ease-in-out 3}
+@keyframes won{50%{box-shadow:0 0 0 5px var(--violet),0 0 60px 16px #b7aaffcc}}
+/* where the reel stops: a frame behind the middle box and a pointer above and below it */
+.reel::before{content:"";position:absolute;left:50%;top:50%;width:204px;height:294px;translate:-50% -50%;border:2px solid var(--violet);border-radius:12px;background:#b7aaff14}
+.pin,.reel::after{position:absolute;left:50%;translate:-50% 0;z-index:2;border:14px solid transparent;filter:drop-shadow(0 0 8px var(--violet))}
+.pin{top:6px;border-top:24px solid var(--violet);border-bottom:0;transform-origin:50% 0}
+.reel::after{content:"";bottom:6px;border-bottom:24px solid var(--violet);border-top:0}
 
 /* box */
 .box{aspect-ratio:2/3;width:200px;flex:none;border-radius:4px;overflow:hidden;position:relative;background:var(--c);color:var(--dark);box-shadow:inset 7px 0 #0003,0 10px 24px #0006}

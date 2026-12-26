@@ -336,7 +336,7 @@ def _write_categories(folder, raw):
             if os.path.exists(temp):
                 os.unlink(temp)
     except OSError:
-        raise GamesError("The categories could not be saved in the games folder.") from None
+        raise GamesError("The categories could not be saved in the covers folder.") from None
 
 
 def _check_paths(file, folder):
@@ -344,7 +344,7 @@ def _check_paths(file, folder):
     if not file.is_file():
         raise GamesError("The games file was not found. Check that its disk is connected.")
     if not folder.is_dir():
-        raise GamesError("The games folder was not found. Check that its disk is connected.")
+        raise GamesError("The covers folder was not found. Check that its disk is connected.")
 
 
 def _open(file):
@@ -383,11 +383,20 @@ def _save_settings(state, values):
                        (name, value))
 
 
+def _queue(stored):
+    """The next games, the first to play first. A lone key, as saved before the queue, is a queue of one."""
+    try:
+        keys = json.loads(stored)
+    except ValueError:
+        return [stored] if stored else []
+    return keys if isinstance(keys, list) else []
+
+
 def _memory(state):
-    """(key of the next game or "", keys of the last rated games, newest first). The spreadsheet has no dates."""
+    """(keys of the next games, keys of the last rated ones, newest first). The spreadsheet has no dates."""
     with state.db_session() as db:
         rows = dict(db.execute("SELECT key,value FROM settings WHERE key IN ('games_next','games_rated')").fetchall())
-    return rows.get("games_next", ""), json.loads(rows.get("games_rated", "[]"))
+    return _queue(rows.get("games_next", "")), json.loads(rows.get("games_rated", "[]"))
 
 
 def _rating(game):
@@ -403,29 +412,27 @@ def _remember(state, old, new):
     """Carries one saved change into both memories. old is None for an add, new for a delete."""
     was, now = (_key_of(g) if g else None for g in (old, new))
     wanted, rated = _memory(state)
-    if wanted == was:
-        wanted = now if new and status(new) == "todo" else ""
+    wanted = [(now if new and status(new) == "todo" else "") if k == was else k for k in wanted]
     rated = [now if k == was else k for k in rated]
     if new and _rating(new) != _rating(old):
         rated = [k for k in rated if k != now]
         if new["note"]:
             rated.insert(0, now)
-            if wanted == now:
-                wanted = ""
+            wanted = [k for k in wanted if k != now]
+    wanted = list(dict.fromkeys(k for k in wanted if k))
     rated = list(dict.fromkeys(k for k in rated if k))[:KEEP_RATED]
-    _save_settings(state, {"games_next": wanted or "", "games_rated": json.dumps(rated)})
+    _save_settings(state, {"games_next": json.dumps(wanted), "games_rated": json.dumps(rated)})
 
 
-def _choose_next(state, book, row):
-    if row is None:
-        chosen = ""
-    else:
-        book.find(row)          # refuses a row that is not a game
-        game = next(g for g in book.games() if str(g["row"]) == str(row))
-        if status(game) != "todo":
-            raise GamesError("Only a game you still have to play can be next.")
-        chosen = _key_of(game)
-    _save_settings(state, {"games_next": chosen})
+def _choose_next(state, book, row, remove):
+    """Puts a game first in the queue, or takes it out."""
+    book.find(row)          # refuses a row that is not a game
+    game = next(g for g in book.games() if str(g["row"]) == str(row))
+    if not remove and status(game) != "todo":
+        raise GamesError("Only a game you still have to play can be next.")
+    chosen = _key_of(game)
+    others = [k for k in _memory(state)[0] if k != chosen]
+    _save_settings(state, {"games_next": json.dumps(others if remove else [chosen] + others)})
 
 
 def _payload(state, file, folder):
@@ -437,10 +444,10 @@ def _payload(state, file, folder):
     # A game changed outside Vi Studio is simply not found, or no longer qualifies.
     first = _first_by_key(games)
     wanted, rated = _memory(state)
-    chosen = first.get(wanted)
+    queue = [first[k]["row"] for k in wanted if k in first and status(first[k]) == "todo"]
     return {"configured": True, "games": games, "version": book.version, "file": str(file),
             "categories": _read_categories(folder),
-            "next": chosen["row"] if chosen and status(chosen) == "todo" else None,
+            "next": queue[0] if queue else None, "queue": queue,
             "rated": [first[k]["row"] for k in rated if k in first and first[k]["note"]]}
 
 
@@ -449,7 +456,7 @@ def _save_paths(state, data):
     if not file.is_absolute() or file.suffix.lower() != ".xlsx" or not file.is_file():
         raise GamesError("Choose an existing .xlsx file, with its full path.")
     if not folder.is_absolute() or not folder.is_dir():
-        raise GamesError("Choose an existing games folder, with its full path.")
+        raise GamesError("Choose an existing covers folder, with its full path.")
     payload = _payload(state, file, folder)        # an unreadable workbook is not saved
     _save_settings(state, {"games_file": str(file), "games_folder": str(folder)})
     return payload
@@ -493,7 +500,7 @@ def _cover(state, data):
 
 
 def cover_image(state, name):
-    """(bytes, content type) of one cover of the games folder, or None."""
+    """(bytes, content type) of one cover of the covers folder, or None."""
     paths = _paths(state)
     return game_covers.image(paths[1], name) if paths else None
 
@@ -525,7 +532,7 @@ def change(state, data):
         if data.get("version") != book.version:
             raise GamesError("The games file changed since it was loaded. Reload the list and try again.")
         if op == "next":
-            _choose_next(state, book, data.get("row"))
+            _choose_next(state, book, data.get("row"), data.get("remove") is True)
             return _payload(state, file, folder)
         games = book.games()
         old = next((g for g in games if str(g["row"]) == str(data.get("row"))), None)

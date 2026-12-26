@@ -600,8 +600,8 @@ def overview_games(state, chat):
         return ""
     count = Counter(my_games.status(g) for g in data["games"])
     line = f"{len(data['games'])} games: {count['done']} finished, {count['todo']} to play, {count['free']} without story."
-    chosen = next((g for g in data["games"] if g["row"] == data["next"]), None)
-    return line + (f" Next: {clip(chosen['title'], 120)}." if chosen else "")
+    titles = {g["row"]: g["title"] for g in data["games"]}
+    return line + (f" Next: {names([titles[row] for row in data['queue']], 5)}." if data["queue"] else "")
 
 
 OVERVIEWS = {

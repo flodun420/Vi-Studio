@@ -156,7 +156,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    const data=await api('/api/games',{signal});
    if(!data.configured)return data;
    r.view.drawn=r.m.content.draw(data.games,r.view.drawn);
-   return {...data,drawn:r.view.drawn,year:+louNow().slice(0,4)};
+   return {...data,drawn:r.view.drawn,random:!!r.view.random,year:+louNow().slice(0,4)};
   }
  };
  // Writer's documents, the latest first, without the binned ones and the imported files.
@@ -337,7 +337,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const game=r.data?.games.find(g=>r.m.content.key(g)===key);
   if(!game||r.busy)return;
   r.busy=true;
-  try{await api('/api/games',{method:'POST',body:JSON.stringify({op:'next',version:r.data.version,row:game.row})})}
+  try{await api('/api/games',{method:'POST',body:JSON.stringify({op:'next',version:r.data.version,row:game.row})});r.view.random=false}
   catch(e){toast(e.message)}
   finally{r.busy=false}
   return refresh(r);
@@ -371,9 +371,12 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(action==='open-game')return openWindow(r,'#game/'+encodeURIComponent(value));
   if(action==='add-game')return openWindow(r,'#add');
   if(action==='draw-game'){
-   r.view.drawn=r.m.content.draw(r.data.games,r.view.drawn,true);
-   r.data={...r.data,drawn:r.view.drawn};return draw(r);
+   // Drawing from the chosen next game gives another one than it.
+   const next=!r.view.random&&r.data.games.find(g=>g.row===r.data.next);
+   r.view.drawn=r.m.content.draw(r.data.games,next?r.m.content.key(next):r.view.drawn,true);r.view.random=true;
+   r.data={...r.data,drawn:r.view.drawn,random:true};return draw(r);
   }
+  if(action==='show-next'){r.view.random=false;r.data={...r.data,random:false};return draw(r)}
   if(action==='play-next')return playNext(r,value);
   // A note or a document opens in its own window, which must not lie under this one.
   if(action==='open-note'){openView?.window?.dialog.close();return window.openPocketDoc(value)}
@@ -569,7 +572,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  function fromGames(e){
   const r=openView;
   if(!r?.window?.frame||e.origin!==location.origin||e.source!==r.window.frame.contentWindow)return;
-  if(e.data?.type==='games:changed')refresh(r);
+  if(e.data?.type==='games:changed'){r.view.random=false;refresh(r)}
   else if(e.data?.type==='games:close')r.window.dialog.close();
   else if(e.data?.type==='games:settings'){r.window.dialog.close();openGamesSettings()}
  }

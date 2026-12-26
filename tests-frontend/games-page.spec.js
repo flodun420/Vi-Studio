@@ -5,7 +5,7 @@ import {contrasts} from './contrast.js';
 // The games page on its own, with /api/games answered by the test.
 const game=(row,fields)=>({row,cover:'',title:'',progression:'',year:'',note:'',completion:'',difficulty:'',genre:'',lore:'',studio:'',platform:'',story:'',gameplay:'',ambiance:'',...fields});
 const AWKWARD='Ni no Kuni: "Revenant" #2 | 100%';
-const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,rated:[2],categories:[
+const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],rated:[2],categories:[
   {id:'horreur',name:'Horror',color:'#e5484d',first:true,rest:false,genres:['Horror']},
   {id:'aventure',name:'Action and adventure',color:'#3f8cf3',first:false,rest:false,genres:['Adventure','Action']},
   {id:'arcade',name:'Arcade and other',color:'#18a0ad',first:false,rest:true,genres:['Arcade']}],games:[
@@ -99,13 +99,13 @@ test('Saving, deleting and undoing send the row and the latest version',async({p
 });
 
 test('Play next is offered for a game still to play, and can be taken back',async({page})=>{
- const posts=await open(page,{post:body=>({json:library({next:body.row})})});
+ const posts=await open(page,{post:body=>({json:library(body.remove?{}:{next:body.row,queue:[body.row]})})});
  await card(page,'Celeste').click();
  await dialog(page).getByRole('button',{name:'Play next'}).click();
  await expect(dialog(page).getByRole('button',{name:'Remove from next'})).toBeFocused();
  await dialog(page).getByRole('button',{name:'Remove from next'}).click();
  await expect(dialog(page).getByRole('button',{name:'Play next'})).toBeVisible();
- expect(posts).toEqual([{op:'next',version:'v1',row:3},{op:'next',version:'v1',row:null}]);
+ expect(posts).toEqual([{op:'next',version:'v1',row:3},{op:'next',version:'v1',row:3,remove:true}]);
  expect(await sent(page)).toEqual(['games:changed','games:changed']);
  await dialog(page).getByRole('button',{name:'Close'}).click();
  await card(page,'Alan Wake').click();
@@ -303,4 +303,48 @@ test('Reduced motion stops every transition and animation',async({page})=>{
  for(const name of ['Shelf','List']){await page.getByRole('button',{name}).click();expect(await moving()).toEqual([])}
  await page.locator('#out .open').first().click();
  expect(await moving()).toEqual([]);
+});
+
+// Two games still to play, the last chosen first.
+const chosen=queue=>library({next:queue[0]??null,queue,games:[...library().games,game(6,{title:'Hades',year:'2020',genre:'Adventure'})]});
+const titles=page=>page.locator('#out .card').evaluateAll(all=>all.map(c=>c.getAttribute('aria-label')));
+
+test('Next games lists the chosen games in order, and one can be taken out',async({page})=>{
+ const posts=await open(page,{get:()=>({json:chosen([6,3])}),post:()=>({json:chosen([3])})});
+ await page.getByRole('button',{name:'Next games'}).click();
+ expect(await titles(page)).toEqual(['Hades','Celeste']);
+ await expect(page.locator('#count')).toHaveText('2 games, last chosen first');
+ await expect(page.getByRole('button',{name:'Shelf'})).toBeHidden();
+ await card(page,'Hades').click();
+ await dialog(page).getByRole('button',{name:'Remove from next'}).click();
+ await dialog(page).getByRole('button',{name:'Close'}).click();
+ expect(await titles(page)).toEqual(['Celeste']);
+ expect(posts).toEqual([{op:'next',version:'v1',row:6,remove:true}]);
+ await page.getByRole('button',{name:'All',exact:true}).click();
+ await expect(page.locator('#out .card')).toHaveCount(5);
+ await expect(page.getByRole('button',{name:'Shelf'})).toBeVisible();
+});
+
+test('Next games says how to fill it when nothing is chosen',async({page})=>{
+ await open(page);
+ await page.getByRole('button',{name:'Next games'}).click();
+ await expect(page.locator('#out')).toContainText('No game is next yet');
+ await expect(page.locator('#out')).toContainText('choose Play next');
+});
+
+test('The roulette spins under a pointer and stops on the drawn game',async({page})=>{
+ await open(page,{hash:'#play',get:()=>({json:chosen([])})});
+ const reel=page.locator('.reel'),pin=reel.locator('.pin');
+ await expect(pin).toBeVisible();
+ const started=Date.now();
+ await page.getByRole('button',{name:'Draw a game'}).click();
+ await expect(reel).toHaveClass(/spinning/);
+ // The box under the pointer lights up as the strip goes by.
+ await expect(reel.locator('.box.under')).toHaveCount(1);
+ await expect(page.locator('#won h2')).toBeVisible({timeout:12000});
+ expect(Date.now()-started).toBeGreaterThan(4500);
+ await expect(reel).not.toHaveClass(/spinning/);
+ await expect(reel.locator('.box.win')).toContainText(await page.locator('#won h2').textContent());
+ const [mark,win]=await Promise.all([pin.boundingBox(),reel.locator('.box.win').boundingBox()]);
+ expect(Math.abs(mark.x+mark.width/2-(win.x+win.width/2))).toBeLessThan(2);
 });

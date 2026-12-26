@@ -151,9 +151,14 @@
 .dw-tile[data-kind=games][data-size=medium] .dw-covers+ul{grid-area:1/2}
 .dw-tile[data-kind=games][data-size=medium] .dw-text{grid-area:2/2;align-self:start;font-size:12px}
 .dw-tile[data-kind=games][data-size=medium] .dw-buttons{grid-area:3/1/auto/-1}
+/* Three buttons take two lines: they and the cover get smaller. */
+.dw-tile[data-kind=games][data-size=medium] .dw-blocks:has(.dw-buttons button:nth-child(3)) .dw-covers button{width:48px;height:72px}
+.dw-tile[data-kind=games][data-size=medium] .dw-buttons:has(button:nth-child(3)){gap:4px}
+.dw-tile[data-kind=games][data-size=medium] .dw-buttons:has(button:nth-child(3)) button{min-height:22px;padding:1px 10px;font-size:11px}
 .dw-tile[data-kind=games][data-size=medium] .dw-rows li{align-items:flex-start;white-space:normal}
 .dw-tile[data-kind=games][data-size=medium] .dw-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;font-weight:600}
 /* Large: four covers across the tile. */
+.dw-tile[data-kind=games][data-size=large] .dw-bars{height:76px}
 .dw-tile[data-kind=games][data-size=large] .dw-covers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center}
 .dw-tile[data-kind=games][data-size=large] .dw-covers button{width:80px;max-width:100%;height:120px;font-size:12px}
 

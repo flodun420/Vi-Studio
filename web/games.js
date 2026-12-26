@@ -25,7 +25,7 @@ const num = n => (+n).toLocaleString("en-GB", {maximumFractionDigits:2});
 const plural = (n, w = "game") => `${n} ${w}${n === 1 ? "" : "s"}`;
 const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const status = g => isYear(g.completion) ? "done" : (g.completion === "NO STORY" || g.progression === "NO STORY") ? "free" : "todo";
-const STATUS = {"":"All", done:"Finished", todo:"To play", free:"No story"};
+const STATUS = {"":"All", done:"Finished", todo:"To play", free:"No story", next:"Next games"};
 const family = g => sortInto(CATS, HOME, g.genre);
 const cv = g => `--c:var(--k-${family(g)})`;
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -35,7 +35,7 @@ const keyOf = g => `${g.title.trim()}|${g.year.trim()}`;
 // Says what happened to the window around this page, which is Vi Studio on the same origin.
 const tell = type => window.parent.postMessage({type}, location.origin);
 
-let games = [], version = "", shown = [], upNext = null, ready = false;
+let games = [], version = "", shown = [], queue = [], ready = false;
 const NOFILT = () => ({q:"", status:"", platform:"", fams:[], studio:"", note:"", level:null});
 let F = NOFILT(), sort = ["title", 1], axis = "completion";
 let pref = {mode:"covers", group:"genre"};
@@ -73,7 +73,7 @@ const cmp = (a, b) => typeof a === "number" && typeof b === "number" ? a - b : S
 function filtered(){
   const q = fold(F.q.trim());
   return games.filter(g => (!q || fold([g.title,g.studio,g.genre,g.platform,g.year,g.lore].join(" ")).includes(q))
-    && (!F.status || status(g) === F.status) && (!F.platform || split(g.platform).includes(F.platform))
+    && (!F.status || (F.status === "next" ? queue.includes(g.row) : status(g) === F.status)) && (!F.platform || split(g.platform).includes(F.platform))
     && (!F.studio || g.studio === F.studio) && (!F.note || g.note === F.note)
     && (!F.level || g[F.level[0]] === F.level[1]) && (!F.fams.length || F.fams.includes(family(g))));
 }
@@ -85,7 +85,10 @@ function collection(){
   const list = filtered(), active = F.q || F.status || F.platform || F.fams.length || F.studio || F.note || F.level;
   $("#status").innerHTML = Object.entries(STATUS).map(([k, t]) => `<button data-status="${k}" aria-pressed="${F.status === k}">${t}</button>`).join("");
   $$("#mode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === pref.mode));
-  $("#group").hidden = pref.mode === "list";
+  // The next games have their own order: no grouping and no other view.
+  const next = F.status === "next";
+  $("#mode").hidden = next;
+  $("#group").hidden = next || pref.mode === "list";
   const fams = F.fams; F.fams = []; const base = filtered(); F.fams = fams;
   const extra = [["studio", F.studio], ["note", F.note && "Rating " + num(F.note)], ["level", F.level && `${{story:"Story",gameplay:"Gameplay",ambiance:"Atmosphere"}[F.level[0]]}: ${nice(F.level[1])}`]];
   $("#chips").innerHTML = FAMS.map(k => `<button class="chip" style="--c:var(--k-${k})" data-fam="${k}" aria-pressed="${fams.includes(k)}">${esc(FAM[k][0])} ${base.filter(g => family(g) === k).length}</button>`).join("")
@@ -93,7 +96,14 @@ function collection(){
     + extra.filter(e => e[1]).map(([k, t]) => `<button class="chip extra" data-drop="${k}" aria-label="Remove the filter ${esc(t)}">${esc(t)} ✕</button>`).join("");
   $("#count").textContent = active ? `${plural(list.length)} of ${games.length}` : plural(list.length) + (pref.mode === "shelf" ? ", pale spine: to play" : "");
   $("#reset").hidden = !active;
+  if (next) $("#count").textContent = `${plural(list.length)}, last chosen first`;
+  if (next && !queue.length) { shown = []; $("#out").innerHTML = '<div class="none"><h2>No game is next yet</h2><p class="mute">Open a game still to play and choose Play next.</p></div>'; return; }
   if (!list.length) { shown = []; $("#out").innerHTML = `<div class="none"><h2>No game here</h2><p class="mute">No game matches these filters.</p><button class="btn" data-clear>Show all</button></div>`; return; }
+  if (next) {
+    shown = list.sort((a, b) => queue.indexOf(a.row) - queue.indexOf(b.row));
+    $("#out").innerHTML = `<div data-rove><div class="covers queue">${shown.map(card).join("")}</div></div>`;
+    rove($("#out")); return;
+  }
   if (pref.mode === "list") {
     const [k, d] = sort;
     shown = list.sort((a, b) => (!a[k] - !b[k]) || d * cmp(a[k], b[k]) || cmp(a.title, b.title));
@@ -147,6 +157,8 @@ function stats(){
 
 /* ---------- what to play ---------- */
 let winner = null, spinning = false;
+// One box of the reel and its gap; where the strip stands when a box is under the pointer.
+const STEP = 198, under = i => -(i * STEP + 90);
 const pool = () => games.filter(g => status(g) === "todo" && (!$("#pf").value || family(g) === $("#pf").value) && (!$("#pp").value || split(g.platform).includes($("#pp").value)));
 function playView(){
   const p = pool(); shown = p; winner = null; $("#won").innerHTML = "";
@@ -154,16 +166,42 @@ function playView(){
   $("#pull").disabled = !p.length;
   const s = $("#strip"); s.style.transform = "none"; s.getAnimations().forEach(a => a.cancel());
   const sample = [...p].sort(() => Math.random() - .5).slice(0, 7);
-  s.innerHTML = sample.map(g => box(g)).join(""); s.style.transform = `translateX(${-(Math.floor(sample.length / 2) * 198 + 90)}px)`;
+  s.innerHTML = sample.map(g => box(g)).join(""); s.style.transform = `translateX(${under(Math.floor(sample.length / 2))}px)`;
+}
+// While the reel turns, lights the box passing under the pointer and makes the pointer tick.
+function follow(strip){
+  let lit = null;
+  const frame = () => {
+    if (!spinning) return lit?.classList.remove("under");
+    const x = new window.DOMMatrixReadOnly(getComputedStyle(strip).transform).m41;
+    const passing = strip.children[Math.round((-x - 90) / STEP)];
+    if (passing && passing !== lit) {
+      lit?.classList.remove("under"); passing.classList.add("under"); lit = passing;
+      $(".reel .pin").animate([{rotate:"-16deg"}, {rotate:"0deg"}], 90);
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 async function pull(){
   const p = pool(); if (!p.length || spinning) return;
   spinning = true; $("#pull").disabled = true; $("#won").innerHTML = "";
   let next; do next = p[Math.floor(Math.random() * p.length)]; while (p.length > 1 && winner && next.row === winner.row); winner = next;
-  const n = 26, at = n - 4, seq = Array.from({length:n}, (_, i) => i === at ? next : p[Math.floor(Math.random() * p.length)]);
+  const n = 60, at = n - 4, seq = Array.from({length:n}, (_, i) => i === at ? next : p[Math.floor(Math.random() * p.length)]);
   const s = $("#strip"); s.innerHTML = seq.map(g => box(g)).join("");
-  const from = `translateX(${-(3 * 198 + 90)}px)`, to = `translateX(${-(at * 198 + 90)}px)`; s.style.transform = to;
-  if (!calm.matches) await Promise.race([new Promise(r => setTimeout(r, 3200)), s.animate([{transform:from}, {transform:to}], {duration:2600, easing:"cubic-bezier(.12,.75,.15,1)"}).finished.catch(() => {})]);
+  $$("img", s).forEach(i => i.loading = "eager");           // a lazy cover would arrive after it has passed
+  const to = `translateX(${under(at)}px)`; s.style.transform = to;
+  if (!calm.matches) {
+    // A fast start, a long slowing down, then a little past the game and back onto it.
+    const reel = $(".reel"), ms = 5600;
+    const roll = s.animate([
+      {transform:`translateX(${under(3)}px)`, easing:"cubic-bezier(.15,.55,.2,1)"},
+      {transform:`translateX(${under(at) - 56}px)`, offset:.9, easing:"ease-in-out"},
+      {transform:to}], {duration:ms});
+    reel.classList.add("spinning"); follow(s);
+    await Promise.race([new Promise(r => setTimeout(r, ms + 600)), roll.finished.catch(() => {})]);
+    reel.classList.remove("spinning");
+  }
   spinning = false; $("#pull").disabled = false; $("#pull").textContent = "Draw another game";
   if (!s.children[at]) return;
   s.children[at].classList.add("win");
@@ -240,7 +278,7 @@ async function api(body){
   catch { return {error:"Vi Studio is not responding. Restart it, then try again: your entry is still here."}; }
   return r.ok ? {data} : {error:data.error?.message || "The request failed."};
 }
-function apply(data){ games = data.games; version = data.version; upNext = data.next; setCats(data.categories); lists(); render(); }
+function apply(data){ games = data.games; version = data.version; queue = data.queue; setCats(data.categories); lists(); render(); }
 async function send(body){
   $$("#df button").forEach(b => b.disabled = true);
   const {data, error} = await api({...body, version});
@@ -251,17 +289,18 @@ async function send(body){
     if (orig) orig = games.find(g => g.title === orig.title) || orig;
     return "The spreadsheet was changed elsewhere. I reloaded the latest version: check it, then save again.";
   }
-  // Choosing the next game changes nothing in the spreadsheet: the screen behind stays as it is.
-  if (body.op === "next") upNext = data.next; else apply(data);
+  // Choosing a next game changes nothing in the spreadsheet: only the list of next games is redrawn.
+  if (body.op !== "next") apply(data);
+  else { queue = data.queue; if (F.status === "next") render(); }
   tell("games:changed");
   return "";
 }
-const isUpNext = g => { const n = games.find(x => x.row === upNext); return !!n && keyOf(n) === keyOf(g); };
+const isUpNext = g => games.some(n => queue.includes(n.row) && keyOf(n) === keyOf(g));
 const upNextLabel = () => isUpNext(orig) ? "Remove from next" : "Play next";
 async function playNext(button){
   const g = orig;
   button.disabled = true;
-  const err = await send({op:"next", row:isUpNext(g) ? null : g.row});
+  const err = await send({op:"next", row:g.row, ...(isUpNext(g) && {remove:true})});
   if (!orig || orig.row !== g.row || !button.isConnected) return;
   button.disabled = false; button.textContent = upNextLabel(); button.focus(); foot(err);
 }

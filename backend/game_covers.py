@@ -308,7 +308,7 @@ def store(folder, title, year, data, source, name="", score=1, chosen=False):
             (_images(folder) / filename).write_bytes(data)
             _write_index(folder, index)
         except OSError:
-            raise CoverError("The cover could not be saved in the games folder.") from None
+            raise CoverError("The cover could not be saved in the covers folder.") from None
     return filename
 
 
