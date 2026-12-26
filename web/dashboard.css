@@ -61,11 +61,12 @@
 .dw-tile[data-color=pink] .dw-icon{color:#ff9fcf}
 
 /* My Games without a file: the button sits beside the title, the words keep their own line. */
-.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons){column-gap:6px;padding-left:10px;padding-right:36px}
+.dw-tile[data-kind=games][data-size=small]:has(.dw-buttons){column-gap:3px;padding-left:8px;padding-right:34px}
 .dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) :is(.dw-body,.dw-blocks){display:contents}
 .dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) :is(h3,.dw-head){grid-area:1/2}
 .dw-tile[data-kind=games][data-size=small]:has(.dw-buttons) p{grid-area:2/2/auto/span 2;font-size:11px}
 .dw-tile[data-kind=games][data-size=small] .dw-buttons{grid-area:1/3;align-self:center;margin:0}
+.dw-tile[data-kind=games][data-size=small] .dw-buttons button{padding-inline:6px}
 
 /* The blocks of widget-blocks.js, inside a tile. */
 .dw-blocks{display:flex;flex-direction:column;gap:6px;min-width:0;height:100%}
