@@ -224,6 +224,8 @@ test.describe('Matches',()=>{
   const posts=await searched(page,'Sicario\nRan',{'search Sicario':()=>refuse(409,'Add your free OMDb key in Settings to look up films. You can still fill in the card yourself.')});
   await expect(bulk(page).getByRole('alert')).toContainText('Add your free OMDb key');
   await bulk(page).getByRole('button',{name:'Open Settings'}).click();
+  // The pasted lines are not added: leaving for Settings asks first.
+  await bulk(page).getByRole('button',{name:'Discard'}).click();
   await expect.poll(()=>sent(page)).toContain('culture:settings');
   expect(ops(posts,'search')).toHaveLength(1);
  });

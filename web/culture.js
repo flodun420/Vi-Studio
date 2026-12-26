@@ -9,7 +9,9 @@ const fold = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toL
 const cmp = (a, b) => typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "en", {numeric:true});
 const option = (value, text = value) => `<option value="${esc(value)}">${esc(text)}</option>`;
 // Says what happened to the window around this page, which is Vi Studio on the same origin.
-const tell = type => window.parent.postMessage({type}, location.origin);
+const post = type => window.parent.postMessage({type}, location.origin);
+// Leaving for Settings closes that window: it first asks about what was typed, as its Close does.
+const tell = type => type === "culture:settings" ? unlessUnsaved(() => post(type)) : post(type);
 
 /* ---------- data ---------- */
 const KIND = {film:{one:"Film", many:"Films", by:"director"}, series:{one:"Series", many:"Series", by:"creator"},
@@ -134,7 +136,8 @@ addEventListener("scroll", () => tip(), {passive:true});
 function rove(root){ $$("[data-rove]", root).forEach(r => { const f = $("[data-id]", r); if (f) f.tabIndex = 0; }); }
 document.addEventListener("keydown", e => {
   const typing = e.target.matches("input:not([type=checkbox]),select,textarea");
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // The question about typed pages closes itself on Escape, which keeps them.
+  if (e.ctrlKey || e.metaKey || e.altKey || $("#unsaved")?.open) return;
   // Escape with nothing open closes the window around the page. In a filled search field it only clears it.
   if (sheet) {
     // Stopped here every time: a second Escape in a row would close the dialog without asking.
@@ -216,6 +219,40 @@ addEventListener("hashchange", e => {
   tip(); route(); scrollTo(0, 0);
 });
 addEventListener("beforeunload", e => { if (dirty() || bulkDirty()) e.preventDefault(); });
+
+/* ---------- leaving the window ---------- */
+// Pages typed in In progress have no question of their own, as the card and the pasted list do: this is theirs.
+function leavePages(drop){
+  let d = $("#unsaved");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "unsaved"; d.setAttribute("aria-labelledby", "ut");
+    d.style.cssText = "margin:auto;height:fit-content;width:min(420px,92vw);border:1px solid var(--line);border-radius:20px";
+    d.innerHTML = '<div class="db"><h2 id="ut">Your changes are not saved.</h2><p class="mute"></p></div><div class="df"><button class="btn go" id="ukeep">Keep editing</button><button class="btn" id="udrop">Discard</button></div>';
+    document.body.append(d);
+  }
+  $("p", d).textContent = `Page typed in In progress: ${works.filter(w => w.kind === "book" && pageTyped(w) !== String(w.fields.page)).map(called).join(", ")}`;
+  d.onclick = e => { if (e.target.id === "ukeep") d.close(); else if (e.target.id === "udrop") { d.close(); drop(); } };
+  if (!d.open) d.showModal();
+  $("#ukeep").focus();
+}
+function dropPages(){
+  for (const id in typed) delete typed[id];
+  if (view() === "progress") progressView();
+}
+// Runs `then` once nothing typed would be lost. Until then the page asks, and tells its window that it does.
+function unlessUnsaved(then){
+  const again = () => unlessUnsaved(then);
+  if (dirty()) leave(() => { shut(); again(); });
+  else if (bulkDirty()) leaveBulk(() => { shutBulk(); again(); });
+  else if (pagesDirty()) leavePages(() => { dropPages(); again(); });
+  else return then();
+  post("culture:asking");
+}
+// The window asks before it closes; whatever else posts this is not it.
+addEventListener("message", e => {
+  if (e.source !== window.parent || e.origin !== location.origin || e.data?.type !== "culture:leave") return;
+  unlessUnsaved(() => post("culture:close"));
+});
 
 /* ---------- events ---------- */
 document.addEventListener("click", e => {

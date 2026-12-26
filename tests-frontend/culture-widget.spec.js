@@ -477,3 +477,119 @@ for(const size of ['small','medium','large']){
   await expect(tile(page).getByRole('button',{name:'Retry'})).toBeHidden();
  });
 }
+
+// Nothing typed in the window is lost without a question.
+const close=page=>dialog(page).getByRole('button',{name:'Close',exact:true});
+const card=page=>frame(page).locator('#dlg');
+// Longer than the time the window gives its page to answer.
+const pause=page=>page.waitForTimeout(1500);
+const searching={post:body=>body.op==='search'?{json:{items:[]}}:{json:library()}};
+async function openWindow(page,answers={}){
+ await home(page,{get:()=>only([severance(),piranesi()]),...answers});
+ await title(page).click();
+ await expect(frame(page).locator('#out .card')).toHaveCount(2);
+}
+// Each way to have something unsaved: how to type it, where the question shows, and what must stay.
+const UNSAVED={
+ 'a changed card':{
+  async type(page){await frame(page).locator('#out .card').filter({hasText:'Severance'}).click();await card(page).getByLabel('Review',{exact:true}).fill('Typed')},
+  question:card,kept:page=>expect(card(page).getByLabel('Review',{exact:true})).toHaveValue('Typed')},
+ 'a pasted list with rows':{
+  async type(page){
+   await frame(page).locator('#add').click();
+   await frame(page).locator('#find').getByRole('button',{name:'Paste a list'}).click();
+   await frame(page).getByLabel('Titles, one per line').fill('Sicario');
+   await frame(page).getByRole('button',{name:'Find matches'}).click();
+   await expect(frame(page).locator('#brows>li')).toHaveCount(1);
+  },
+  question:page=>frame(page).locator('#bulk'),kept:page=>expect(frame(page).locator('#brows>li')).toContainText('Sicario')},
+ 'a typed page':{
+  async type(page){await frame(page).locator('nav a[href="#progress"]').click();await frame(page).getByLabel('Page of Piranesi').fill('150')},
+  question:page=>frame(page).locator('#unsaved'),kept:page=>expect(frame(page).getByLabel('Page of Piranesi')).toHaveValue('150')}
+};
+for(const [what,{type,question,kept}] of Object.entries(UNSAVED)){
+ test('With '+what+', Close and Escape on the header ask first; Keep editing keeps it, Discard closes',async({page})=>{
+  await openWindow(page,searching);
+  await type(page);
+  const keep=()=>question(page).getByRole('button',{name:/^Keep/}).click();
+  await close(page).click();
+  await expect(question(page).getByRole('button',{name:'Discard'})).toBeVisible();
+  // The keyboard goes to the question, in the page.
+  await expect.poll(()=>page.evaluate(()=>document.activeElement.tagName)).toBe('IFRAME');
+  // A question on screen counts as taken: the window waits, and Close again does not force it.
+  await close(page).click();
+  await pause(page);
+  await expect(dialog(page)).toBeVisible();
+  await keep();
+  await kept(page);
+  await close(page).focus();
+  await page.keyboard.press('Escape');
+  await expect(question(page).getByRole('button',{name:'Discard'})).toBeVisible();
+  await expect(dialog(page)).toBeVisible();
+  await keep();
+  await kept(page);
+  await close(page).click();
+  await question(page).getByRole('button',{name:'Discard'}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(title(page)).toBeFocused();
+ });
+}
+
+test('With nothing unsaved, Close and Escape on the header close at once',async({page})=>{
+ await openWindow(page);
+ for(const shut of [()=>close(page).click(),async()=>{await close(page).focus();await page.keyboard.press('Escape')}]){
+  const start=Date.now();
+  await shut();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(Date.now()-start).toBeLessThan(600);
+  await title(page).click();
+  await expect(frame(page).locator('#out .card')).toHaveCount(2);
+ }
+});
+
+test('A page that does not answer, or has not loaded, does not block Close',async({page})=>{
+ await serve(page);
+ await seed(page,[{id:'culture',size:'small',side:'right',hidden:false}]);
+ await openHome(page);
+ await page.route('**/culture.html',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Silent</title>'}));
+ await title(page).click();
+ await expect(frame(page).locator('body')).toBeAttached();
+ await close(page).click();
+ await expect(dialog(page)).toHaveCount(0);
+ await page.unroute('**/culture.html');
+ let release;const held=new Promise(done=>{release=done});
+ await page.route('**/culture.html',async route=>{await held;await route.abort()});
+ await title(page).click();
+ await close(page).click();
+ await expect(dialog(page)).toHaveCount(0,{timeout:500});
+ release();
+});
+
+test('Open Settings in the page asks about what was typed, then leaves for Settings',async({page})=>{
+ await openWindow(page,{post:()=>refuse(409,'Add your free OMDb key in Settings to look up films. You can still fill in the card yourself.')});
+ await UNSAVED['a changed card'].type(page);
+ await card(page).getByRole('button',{name:'Change picture'}).click();
+ await card(page).getByRole('button',{name:'Open Settings'}).click();
+ await expect(card(page)).toContainText('Your changes are not saved.');
+ await pause(page);
+ await expect(dialog(page)).toBeVisible();
+ await card(page).getByRole('button',{name:'Discard'}).click();
+ await expect(dialog(page)).toHaveCount(0);
+ await expect(page.getByLabel('OMDb key',{exact:true})).toBeFocused();
+});
+
+test('My Games closes as before: its window does not ask its page',async({page})=>{
+ await page.route('**/api/games',route=>route.fulfill({json:{configured:false}}));
+ // A page that would answer nothing: a window that asked it would wait before closing.
+ await page.route('**/games.html*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Silent</title>'}));
+ await serve(page);
+ await seed(page,[{id:'games',size:'small',side:'right',hidden:false}]);
+ await openHome(page);
+ const games=page.locator('.games-dialog');
+ for(const shut of [()=>games.getByRole('button',{name:'Close'}).click(),async()=>{await games.getByRole('button',{name:'Close'}).focus();await page.keyboard.press('Escape')}]){
+  await page.getByRole('button',{name:'Open My Games'}).click();
+  await expect(games.locator('iframe')).toBeAttached();
+  await shut();
+  await expect(games).toHaveCount(0,{timeout:500});
+ }
+});

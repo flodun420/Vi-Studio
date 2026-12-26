@@ -739,7 +739,7 @@ test.describe('Adding',()=>{
   await button(page,'Change picture').click();
   await expect(dialog(page).getByRole('alert')).toHaveText(message);
   await dialog(page).getByRole('button',{name:'Open Settings'}).click();
-  await expect.poll(()=>sent(page)).toEqual(['culture:settings']);
+  await button(page,'Keep editing').click();
   await dialog(page).locator('input[type=file]').setInputFiles({name:'x.png',mimeType:'image/png',buffer:PIXEL});
   await expect(dialog(page).getByRole('alert')).toHaveText('Choose a JPEG, PNG or WebP image.');
   await expect(field(page,'Review')).toHaveValue('Typed before');
@@ -938,5 +938,101 @@ test.describe('Look and access',()=>{
   await press('Enter');
   await expect(dialog(page)).toBeHidden();
   await expect(inCollection(page,99)).toBeFocused();
+ });
+});
+
+// The window around the page asks before it closes: nothing typed is lost without a question.
+test.describe('Leaving the window',()=>{
+ const leave=page=>page.evaluate(()=>window.postMessage({type:'culture:leave'},window.location.origin));
+ // What the page told its window; on its own it also hears what the test posts for it.
+ const told=async page=>(await sent(page)).filter(type=>type!=='culture:leave');
+ const question=page=>page.locator('#unsaved');
+ const typePage=async(page,text)=>{await page.locator('nav a[href="#progress"]').click();await page.getByLabel('Page of Piranesi').fill(text)};
+
+ test('With nothing unsaved it answers at once',async({page})=>{
+  await open(page);
+  await expect(page.locator('#out .card').first()).toBeVisible();
+  await leave(page);
+  await expect.poll(()=>told(page)).toEqual(['culture:close']);
+ });
+
+ test('A changed card is asked about first: Keep editing keeps it, Discard closes',async({page})=>{
+  await open(page);
+  await openCard(page,3);
+  await field(page,'Review').fill('Typed');
+  await leave(page);
+  await expect(dialog(page)).toContainText('Your changes are not saved.');
+  expect(await told(page)).toEqual(['culture:asking']);
+  await button(page,'Keep editing').click();
+  await expect(field(page,'Review')).toHaveValue('Typed');
+  await leave(page);
+  await button(page,'Discard').click();
+  await expect.poll(()=>told(page)).toEqual(['culture:asking','culture:asking','culture:close']);
+  await expect(dialog(page)).toBeHidden();
+ });
+
+ test('A typed page is asked about: Keep editing or Escape keeps it, Discard closes',async({page})=>{
+  await open(page);
+  await typePage(page,'150');
+  for(const keep of [()=>question(page).getByRole('button',{name:'Keep editing'}).click(),()=>page.keyboard.press('Escape')]){
+   await leave(page);
+   await expect(question(page)).toBeVisible();
+   await expect(question(page)).toHaveAccessibleName('Your changes are not saved.');
+   await expect(question(page)).toContainText('Page typed in In progress: Piranesi');
+   // A short question, in a box of its own size.
+   expect((await question(page).boundingBox()).height).toBeLessThan(320);
+   await keep();
+   await expect(question(page)).toBeHidden();
+   await expect(page.getByLabel('Page of Piranesi')).toHaveValue('150');
+  }
+  expect(await told(page)).toEqual(['culture:asking','culture:asking']);
+  await leave(page);
+  await question(page).getByRole('button',{name:'Discard'}).click();
+  await expect.poll(()=>told(page)).toEqual(['culture:asking','culture:asking','culture:asking','culture:close']);
+  await expect(page.getByLabel('Page of Piranesi')).toHaveValue('120');
+ });
+
+ test('A typed page and a changed card are asked about one after the other',async({page})=>{
+  await open(page);
+  await typePage(page,'150');
+  await page.locator('nav a[href="#collection"]').click();
+  await openCard(page,3);
+  await field(page,'Review').fill('Typed');
+  await leave(page);
+  await button(page,'Discard').click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(question(page)).toBeVisible();
+  expect(await told(page)).not.toContain('culture:close');
+  await question(page).getByRole('button',{name:'Discard'}).click();
+  await expect.poll(()=>told(page)).toContain('culture:close');
+ });
+
+ test('Only its window and its own origin can ask it to leave',async({page})=>{
+  await open(page);
+  await expect(page.locator('#out .card').first()).toBeVisible();
+  await page.evaluate(()=>{
+   const data={type:'culture:leave'},origin=window.location.origin;
+   window.dispatchEvent(new window.MessageEvent('message',{data,origin:'https://other.test',source:window}));
+   window.dispatchEvent(new window.MessageEvent('message',{data,origin,source:null}));
+  });
+  await page.evaluate(()=>new Promise(done=>setTimeout(done,200)));
+  expect(await told(page)).toEqual([]);
+ });
+
+ test('Open Settings asks the same way before it says so',async({page})=>{
+  const message='Add your free OMDb key in Settings to look up films. You can still fill in the card yourself.';
+  await open(page,{post:()=>refuse(409,message)});
+  await openCard(page,3);
+  await field(page,'Review').fill('Typed before');
+  await button(page,'Change picture').click();
+  await dialog(page).getByRole('button',{name:'Open Settings'}).click();
+  await expect(dialog(page)).toContainText('Your changes are not saved.');
+  expect(await sent(page)).not.toContain('culture:settings');
+  await button(page,'Keep editing').click();
+  await expect(field(page,'Review')).toHaveValue('Typed before');
+  await dialog(page).getByRole('button',{name:'Open Settings'}).click();
+  await button(page,'Discard').click();
+  await expect.poll(()=>sent(page)).toContain('culture:settings');
+  expect(await sent(page)).not.toContain('culture:close');
  });
 });

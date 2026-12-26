@@ -2,9 +2,10 @@
 let disposeDashboard;
 // The widgets whose full view is a page of its own, shown in a frame of the same origin that fills the window.
 // Such a page says `<id>:changed`, `<id>:close` and `<id>:settings`; a new widget takes its place only if Vi keeps its size.
+// A page that `asks` may hold unsaved typing: it is sent `<id>:leave` before its window closes.
 const framedPages={
  games:{page:'/games.html',start:'',settings:()=>openGamesSettings()},
- culture:{page:'/culture.html',start:'#collection',settings:()=>openCultureSettings()}
+ culture:{page:'/culture.html',start:'#collection',settings:()=>openCultureSettings(),asks:true}
 };
 // The records of dashboard-widgets.js, in the display order of the default layout.
 const dashboardModules=window.viDashboard.list;
@@ -569,6 +570,15 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   host.append(form);
   if(!saved)inputs.name.focus();
  }
+ // A page that asks answers `<id>:close`, or `<id>:asking` once its question is on screen.
+ // The window is never stuck: a page not loaded, or that has not taken the request, is closed.
+ function leaveWindow(r){
+  const view=r.window;
+  if(!framedPages[r.id]?.asks||!view.loaded){view.dialog.close();return}
+  clearTimeout(view.unheard);
+  view.unheard=setTimeout(()=>view.dialog.close(),700);
+  view.frame.contentWindow.postMessage({type:r.id+':leave'},location.origin);
+ }
  // A large window like the Planner's. Escape or Close gives the focus back to what opened it.
  function openWindow(r,at=''){
   if(openView)return;
@@ -577,14 +587,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const head=document.createElement('header'),title=document.createElement('h2');
   title.id='widget-dialog-title';title.textContent=r.m.title;dialog.setAttribute('aria-labelledby',title.id);
   head.append(title);
-  const shut=button(head,'Close',()=>dialog.close());shut.className='';
+  const shut=button(head,'Close',()=>leaveWindow(r));shut.className='';
   const content=document.createElement('div');content.textContent='Loading…';
   dialog.append(head,content);
   const retry=button(dialog,'Retry',()=>refresh(r));retry.className='';retry.hidden=true;
   const extra=document.createElement('div');dialog.append(extra);
   r.window={dialog,content,retry,shut};openView=r;
   dialog.onclose=()=>{
-   r.window=null;openView=null;dialog.remove();
+   clearTimeout(r.window?.unheard);r.window=null;openView=null;dialog.remove();
    if(!dead)(from?.isConnected&&from!==document.body?from:r.title).focus();
   };
   document.body.append(dialog);dialog.showModal();
@@ -600,14 +610,22 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const {dialog,content}=r.window,frame=r.window.frame=document.createElement('iframe'),{page,start}=framedPages[r.id];
   dialog.classList.add('page-dialog',r.id+'-dialog');frame.title=r.m.title;frame.src=page+(at||start);
   // The focus goes into the page, so that Escape is heard there.
-  frame.onload=()=>frame.focus();
+  const view=r.window;
+  frame.onload=()=>{view.loaded=true;frame.focus()};
+  // Escape on the header asks like Close. It is stopped at the key: a `cancel` cannot always be refused.
+  if(framedPages[r.id].asks){
+   dialog.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();leaveWindow(r)}};
+   dialog.oncancel=e=>{e.preventDefault();leaveWindow(r)};
+  }
   content.replaceChildren(frame);
  }
  // What a framed page says; whatever else posts a message is not it.
  function fromPage(e){
   const r=openView;
   if(!r?.window?.frame||e.origin!==location.origin||e.source!==r.window.frame.contentWindow)return;
-  if(e.data?.type===r.id+':changed'){r.view.random=false;refresh(r)}
+  // The question shows in the page: the window stays, and the keyboard goes to it.
+  if(e.data?.type===r.id+':asking'){clearTimeout(r.window.unheard);r.window.frame.focus()}
+  else if(e.data?.type===r.id+':changed'){r.view.random=false;refresh(r)}
   else if(e.data?.type===r.id+':close')r.window.dialog.close();
   else if(e.data?.type===r.id+':settings'){r.window.dialog.close();framedPages[r.id].settings()}
  }
