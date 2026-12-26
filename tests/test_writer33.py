@@ -1,8 +1,10 @@
 """Writer folders for projects and Quick Note ordering. Isolated temporary database."""
+import json
 import tempfile
 import unittest
+from pathlib import Path
 
-from backend import app
+from backend import app, writer
 
 
 class WriterFoldersTest(unittest.TestCase):
@@ -125,6 +127,16 @@ class SceneOrderTest(unittest.TestCase):
         copy = self.call("copy", id=note["id"], rev=note["rev"], node=self.folder)["id"]
         docs = {d["id"]: d["sortOrder"] for d in self.call("catalog")["docs"]}
         self.assertEqual(docs[copy], "")
+
+
+class WordCountTest(unittest.TestCase):
+    """The page counts from the same list in tests-frontend/writer33.spec.js."""
+
+    def test_words_are_counted_as_the_shared_list_says(self):
+        cases = json.loads(Path(__file__).with_name("word_counts.json").read_text(encoding="utf-8"))
+        for text, count in cases:
+            with self.subTest(text=text):
+                self.assertEqual(writer.count_words(text), count)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,6 @@
 import {test,expect} from '@playwright/test';
+import fs from 'node:fs';
+import {Buffer} from 'node:buffer';
 import {drag} from './drag.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
@@ -188,4 +190,24 @@ test('A scene moved while it is open keeps its place',async({page,context})=>{
  await page.getByRole('combobox',{name:'Export manuscript'}).selectOption('md');
  const text=await (await (await download).createReadStream()).toArray();
  expect(Buffer.concat(text).toString().match(/Text of [ABC]/g)).toEqual(['Text of C','Text of A','Text of B']);
+});
+
+test('The page counts words as the shared list says',async({page})=>{
+ /* global countWords */
+ const cases=JSON.parse(fs.readFileSync(new URL('../tests/word_counts.json',import.meta.url),'utf8'));
+ const counted=await page.evaluate(texts=>texts.map(t=>countWords(t)),cases.map(c=>c[0]));
+ expect(counted).toEqual(cases.map(c=>c[1]));
+});
+
+test('The editor and the document list count the same words',async({page})=>{
+ const title='Count '+tag();
+ await note(page,title);
+ await openQuickNotes(page);
+ await page.locator('#wrows button.line',{hasText:title}).click();
+ await page.locator('#wb').click();
+ await page.locator('#wb').pressSequentially('Prix — 3,14 euros');
+ await expect(page.locator('#wc')).toContainText('3 words');
+ await expect(page.locator('#ws')).toHaveAttribute('data-state','saved');
+ await page.reload();await openQuickNotes(page);
+ await expect(page.locator('#wrows .witem',{hasText:title})).toContainText('3 words');
 });

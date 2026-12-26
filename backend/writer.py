@@ -3,6 +3,7 @@ import base64
 import json
 import re
 import time
+import unicodedata
 import uuid
 from urllib.error import HTTPError
 from urllib.request import Request
@@ -15,6 +16,18 @@ else:
     import story_check
     import vi_context
     from common import OPEN_WEBUI, AppError, clean_color, local_ollama
+
+# One rule for Writer's word counts, shared with countWords in web/writer.js (tests/word_counts.json):
+# a word is a run of letters, digits and combining marks; an apostrophe or _ between two of them,
+# and . or , between two digits, do not cut it. Every other sign does, the hyphen included.
+_MARKS=''.join(chr(c) for part in (range(0x20000),range(0xE0000,0xE0200)) for c in part
+               if unicodedata.category(chr(c))[0]=='M')
+_RUN=r'(?:[^\W_]|['+_MARKS+r'])+'
+_WORD=re.compile(_RUN+r"(?:(?:['’_]|(?<=\d)[.,](?=\d))"+_RUN+')*')
+
+
+def count_words(text):
+    return sum(1 for _ in _WORD.finditer(unicodedata.normalize('NFC',text)))
 
 
 def writer_assistant_edit(state, data):
@@ -595,7 +608,7 @@ def writer_call(state,d):
             for x in db.execute("SELECT id,title,body,rev,updated,coalesce(node,'') AS node FROM writer_notes LEFT JOIN writer_location ON note=id ORDER BY updated DESC"):
                 if x['node'] in hidden:continue
                 a=dict(x);body=a.pop('body');a['deleted']=trash.get(a['id'])
-                a['words']=len(re.findall(r"[^\W_]+(?:[’'][^\W_]+)*",body))
+                a['words']=count_words(body)
                 m=details(a['id'])
                 prev=cached.get(a['id'])
                 a['links']=json.loads(prev[1]) if prev and prev[0]==a['rev'] else index_links(a['id'],a['rev'],body,m)

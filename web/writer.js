@@ -85,6 +85,9 @@ async function copyWriterText(value){
  try{await navigator.clipboard.writeText(value);toast('Copied')}
  catch{toast('Clipboard unavailable. Check clipboard permissions.')}
 }
+// The same rule as count_words in backend/writer.py: both follow tests/word_counts.json.
+const WRITER_WORD=/[\p{L}\p{N}\p{M}]+(?:(?:['’_]|(?<=\p{Nd})[.,](?=\p{Nd}))[\p{L}\p{N}\p{M}]+)*/gu;
+function countWords(text){return (String(text).normalize('NFC').match(WRITER_WORD)||[]).length}
 function setupNotes(){
  const root=$('#notes'),book=$('#book'),dialog=$('#paper'),q=id=>root.querySelector('#w'+id);
  const call=(op,data={})=>api('/api/writer',{method:'POST',body:JSON.stringify({op,...data})});
@@ -682,16 +685,16 @@ function setupNotes(){
  const r=await call('new',{node:destination,title:q('name').value,meta:{type:selected,goal:Number(q('goal').value)}});return ['edit',r.note.id]});
  q('name').maxLength=160;
  }
- function segments(t,g){let n=0;for(const x of new Intl.Segmenter(undefined,{granularity:g}).segment(t))if(g==='grapheme'||x.isWordLike)n++;return n}
+ function graphemes(t){let n=0;for(const x of new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(t))n++;return n}
  function inNotesAndDocuments(id){
   return path(id).slice(1).some(folder=>folder.name.toLowerCase()==='notes & documents');
  }
  function counts(){
  if(inNotesAndDocuments(here)&&(active.meta.type||'Text')==='Text')return;
  const b=q('b'),t=b.value,sel=t.slice(b.selectionStart,b.selectionEnd);
- const words=segments(t,'word'),goal=active.meta.goal;
- const chars=x=>{const read=viEmphasis.plain(x);return segments(q('spaces').checked?read:read.replace(/\s/gu,''),'grapheme')};
- q('c').textContent=(active.meta.type==='Character'?'Notes · ':'')+words.toLocaleString()+(goal?' / '+goal:'')+' words · '+chars(t).toLocaleString()+' characters · '+Math.ceil(words/220)+' min'+(dailyGoal()?' · '+writtenToday()+' / '+dailyGoal()+' today':'')+(sel?'    /    Selected · '+segments(sel,'word')+' words · '+chars(sel)+' characters':'')
+ const words=countWords(t),goal=active.meta.goal;
+ const chars=x=>{const read=viEmphasis.plain(x);return graphemes(q('spaces').checked?read:read.replace(/\s/gu,''))};
+ q('c').textContent=(active.meta.type==='Character'?'Notes · ':'')+words.toLocaleString()+(goal?' / '+goal:'')+' words · '+chars(t).toLocaleString()+' characters · '+Math.ceil(words/220)+' min'+(dailyGoal()?' · '+writtenToday()+' / '+dailyGoal()+' today':'')+(sel?'    /    Selected · '+countWords(sel)+' words · '+chars(sel)+' characters':'')
  }
  function versions(){
   const history=q('historyButton');
@@ -788,7 +791,7 @@ function setupNotes(){
  let lastWords=0;
  function trackDaily(){
   const b=q('b');if(!b)return;
-  const words=segments(b.value,'word'),added=words-lastWords;lastWords=words;
+  const words=countWords(b.value),added=words-lastWords;lastWords=words;
   if(added&&dailyGoal())localStorage.setItem('vi.writer.today',JSON.stringify({date:today(),words:Math.max(0,writtenToday()+added)}));
  }
  function dailyGoalForm(){
@@ -1096,7 +1099,7 @@ function setupNotes(){
  book.innerHTML=crumb()+'<section class="desk"><article><header>'+btn('writerBack','← Back')+'<input aria-label="Title" id="wt" maxlength="160" placeholder="Untitled">'+btn('refs','Files')+btn('linkedFiles','References')+(['Location','Scene'].includes(k)?btn('details',k+' details'):'')+(k==='Character'?'':btn('focusMode','Focus','','','fullscreen'))+'<button type="button" id="wtools" class="action-icon" popovertarget="wmenu" title="Document options" aria-label="Document options">'+iconSvg('more')+'</button><div id="wmenu" class="color-drawer writer-options" popover role="group" aria-label="Document options"></div>'+(project(here)&&!resources.includes(k)&&!m.outline?btn('checkScene','Check consistency',n.id,'writer-ai','storyCheck'):'')+'<button type="button" class="writer-ai" data-wact="assist" title="Edit with Vi" aria-label="Edit with Vi"><svg viewBox="0 0 36 36" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 5h8l10 19-4 8z M26 14h7L22 33h-8z M29 5h6l-3 6h-6z"/></svg></button></header><div id="wb"></div><footer class="writer-counts"><small id="wc"></small><label><input id="wspaces" type="checkbox" checked> Spaces</label></footer><footer class="writer-actions"><small id="ws" role="status" data-state="saved">Saved · v'+n.rev+'</small>'+btn('copyDocument',k==='Character'?'Copy notes':'Copy')+btn('delete','Move to Trash','','danger')+btn('save','Save','','writer-save')+'<span class="writer-export" title="Export">'+iconSvg('export')+'<select id="wformat" aria-label="Export"><option value="" disabled selected>Export</option><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="odt">OpenDocument (.odt)</option><option value="html">HTML</option><option value="md">.md</option><option value="txt">.txt</option></select></span><button type="button" id="whistoryButton" data-wact="versionHistory">'+line27('clock')+'</button></footer></article><aside id="wside" hidden></aside></section>';
  const area=viRichText();area.id='wb';area.placeholder='Start writing…';area.setAttribute('aria-label','Document');q('b').replaceWith(area);
  const focus=book.querySelector('[data-wact=focusMode]');if(focus&&focusKey())focus.title='Focus ('+focusKey()+')';
- q('t').value=n.title;q('b').value=n.body;lastWords=segments(q('b').value,'word');versions();
+ q('t').value=n.title;q('b').value=n.body;lastWords=countWords(q('b').value);versions();
  if(['Note','Text'].includes(k)){const button=document.createElement('button');button.title='Open in Quick Note';button.setAttribute('aria-label',button.title);button.innerHTML=iconSvg('quickOpen');button.onclick=()=>window.openPocketDoc(n.id);button.className='quick-note-link';q('t').after(button);requestAnimationFrame(()=>{if(button.isConnected)button.previousElementSibling.style.setProperty('font-size',getComputedStyle(button.closest('article').querySelector('#wb')).fontSize,'important')})}
  if(k==='Text'&&inNotesAndDocuments(here))q('c').closest('footer').style.display='none';
  let frame;q('b').oninput=()=>{dirty();cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{if(q('b'))counts()})};q('t').oninput=dirty;q('b').onselect=q('b').onclick=q('spaces').onchange=counts;counts();
