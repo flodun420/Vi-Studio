@@ -70,6 +70,15 @@ export default [
     files: ["web/games.js"],
     languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history") }
   },
+  // So is Culture Corn. Its files share one scope: culture.js, loaded last, holds the helpers and the data.
+  {
+    files: ["web/culture.js"],
+    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history structuredClone art box hash kindColor") }
+  },
+  {
+    files: ["web/culture-card.js"],
+    languageOptions: { sourceType: "script", globals: shared("esc num by KIND") }
+  },
   {
     files: ["web/game-master.js"],
     languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }

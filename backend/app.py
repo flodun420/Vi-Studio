@@ -1702,6 +1702,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.static("games.css", "text/css; charset=utf-8")
         if self.path == "/games.js":
             return self.static("games.js", "text/javascript; charset=utf-8")
+        if self.path == "/culture.html":
+            return self.static("culture.html", "text/html; charset=utf-8")
+        if self.path == "/culture.css":
+            return self.static("culture.css", "text/css; charset=utf-8")
+        if self.path in ("/culture-card.js", "/culture.js"):
+            return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/vi-dice.css":
             return self.static("vi-dice.css", "text/css; charset=utf-8")
         if self.path == "/vi-dice.js":
@@ -2624,8 +2630,8 @@ class Handler(BaseHTTPRequestHandler):
         if filename == "index.html":
             self.send_header("Set-Cookie", self.server.browser_session.cookie())
             self.send_header("X-Frame-Options", "DENY")
-        if filename == "games.html":
-            self.send_header("X-Frame-Options", "SAMEORIGIN")   # Vi Studio shows it in its own window
+        if filename in ("games.html", "culture.html"):
+            self.send_header("X-Frame-Options", "SAMEORIGIN")   # Vi Studio shows them in its own window
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
