@@ -2,7 +2,7 @@
 
 Status: vision accepted by Flo on 26 December 2026, with three changes (everything in English, one card per series, ownership). Design and plans approved by Flo the same day. Nothing is coded.
 
-"Culture Corn" is a working title. It appears only in page titles, the widget record, the Settings card and Vi's source name, so that it can be renamed in one small change.
+"Culture Corn" is the final name, confirmed by Flo on 2026-12-26. It appears only in page titles, the widget record, the Settings card and Vi's source name, so that it can be renamed in one small change.
 
 ## Intent
 
