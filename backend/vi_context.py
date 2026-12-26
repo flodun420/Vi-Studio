@@ -32,6 +32,18 @@ REPLY_LANGUAGE = ("Always reply in English, even when the user writes in French 
 # Small local models follow the language of the last message, so the rule is repeated there. Never stored.
 REPLY_REMINDER = "\n\n[Reply in English, unless this message asks you to write or translate text in another language.]"
 MINE = r"(?:my|our|mon|ma|mes|notre|nos)"
+# French questions about Culture Corn, in the words plain() leaves: no accent, no capital letter.
+FR_WORKS = r"(?:films?|series?|livres?|bds?|bandes? dessinees?|mangas?|comics?)"
+FR_SEEN = r"(?:vu|lu|regarde|fini|termine)e?s?"
+FR_ASK = r"(?:est.ce que )?"
+FR_HAVE = r"(?:(?:n')?ai.je|" + FR_ASK + r"(?:j'ai|je n'ai))"
+FR_NOW = (r"(?:" + FR_ASK + r"je (?:regarde|lis|suis (?:en ce moment|actuellement)|suis(?= ?(?:$|[?!.,])))|(?:suis.je|je suis) en train de (?:regarder|lire|suivre))\b"
+          r"(?! ici\b)")
+# "Regarder" is also to look at: "que dois-je regarder dans les logs" is not about a film.
+FR_ELSEWHERE = r"(?! (?:pour|avant|si|quand|comme)\b|[^?!.,;]* (?:dans|sur (?:ce|cette|ces|le|les|mon)) )"
+FR_NEXT = (r"(?:\b(?:que|qu.?est.ce que|" + FR_WORKS + r") " + FR_ASK + r"(?:(?:devrais|dois|puis|peux|pourrais).je|je (?:devrais|dois|peux|pourrais)) (?:regarder|lire)"
+           r"|\bquel(?:le)?s? " + FR_WORKS + r" (?:regarder|lire|voir)|(?:^|[?!.,;:] ?)que (?:regarder|lire)"
+           r"|\bje (?:regarde|lis) quoi|\bqu.?est.ce que je (?:regarde|lis) (?:ce soir|ensuite|apres))\b" + FR_ELSEWHERE)
 QUESTIONS = {
     "briefing": r"\bbriefing\b|\b(?:my|ma) (?:day|journee)\b|\bwhat do i have (?:today|planned)\b|\bqu.?est.ce que j.?ai (?:aujourd|de prevu|a faire)|\bqu.?ai.je (?:aujourd|de prevu)",
     "planner": r"\b(?:planner|agenda|calendar|calendrier)\b|" + MINE + r" (?:\w+ )?(?:schedule|planning|tasks?|taches?|to.?dos?|appointments?|meetings?|events?|rendez.?vous|reunions?|evenements?)\b|\brappels?\b.*\baujourd|\bmy reminders\b",
@@ -51,8 +63,12 @@ QUESTIONS = {
                r"|\b(?:mes|nos) (?:\w+ )?(?:bds?|bandes dessinees)\b"
                r"|\b(?:which|what) (?:films?|movies?|series|tv shows?|books?|comics?|mangas?) (?:do i (?:still )?(?:own|have)"
                r"|did i (?:watch|read|see|rate|finish|drop)|have i (?:not )?(?:watched|read|seen|rated|finished|dropped)"
-               r"|am i (?:watching|reading|following)|i own)\b"
-               r"|\bwhat (?:should|can|could) i (?:watch(?! out\b)|read)\b|\bwhat to (?:watch|read)\b|\bquoi (?:regarder|lire)\b",
+               r"|am i (?:watching|reading|following)|i own|(?:should|can|could) i (?:watch|read))\b"
+               r"|\bwhat (?:should|can|could) i (?:watch(?! out\b)|read)\b|\bwhat to (?:watch|read)\b|\bquoi (?:regarder|lire)\b"
+               r"|\bquel(?:le)?s? " + FR_WORKS + r" (?:" + FR_ASK + r"je possede\b|" + FR_NOW
+               + r"|" + FR_HAVE + r"(?: (?:pas|deja|encore|jamais))* (?:" + FR_SEEN + r"|(?:note|abandonne)e?s?|a (?:regarder|lire|voir)|en (?:dvd|blu|vhs|4k|poche|epub|pdf))\b"
+               r"|" + FR_HAVE + r"(?= ?(?:$|[?!.,])))"
+               r"|" + FR_NEXT,
 }
 # Which games of the collection a question asks for. "Not finished" is read before "finished".
 TO_PLAY = (r"\bto (?:play|finish)\b|(?:\bnot|n't) (?:i )?(?:yet )?(?:finish(?:ed)?|completed?|played)\b|\b(?:should|can|could) i play\b|\bbacklog\b"
@@ -60,10 +76,10 @@ TO_PLAY = (r"\bto (?:play|finish)\b|(?:\bnot|n't) (?:i )?(?:yet )?(?:finish(?:ed
 FINISHED = r"\b(?:finish(?:ed)?|completed|finis?|termines?)\b"
 GAME_STATUS = {"done": "finished", "todo": "to play", "free": "no story"}
 # What a question about Culture Corn asks for. Each kind also answers to its verb when no kind is named.
-WORK_KINDS = {"film": r"\b(?:films?|movies?)\b", "series": r"\b(?:series|tv shows?)\b",
-              "book": r"\b(?:books?|livres?)\b", "comic": r"\b(?:comics?|mangas?|bds?|bandes dessinees)\b"}
-WORK_VERBS = ((r"\b(?:watch(?:ing|ed)?|watch ?list|regarder)\b", ("film", "series")),
-              (r"\b(?:read(?:ing)?|reading list|unread|lire)\b", ("book", "comic")))
+WORK_KINDS = {"film": r"\b(?:films?|movies?)\b", "series": r"\b(?:series?|tv shows?)\b",
+              "book": r"\b(?:books?|livres?)\b", "comic": r"\b(?:comics?|mangas?|bds?|bandes? dessinees?)\b"}
+WORK_VERBS = ((r"\b(?:watch(?:ing|ed)?|watch ?list|regarder?)\b", ("film", "series")),
+              (r"\b(?:read(?:ing)?|reading list|unread|lire|lis)\b", ("book", "comic")))
 WORK_STATUS = {"todo": "to discover", "doing": "in progress", "done": "finished", "dropped": "dropped"}
 CONDITIONS = ((0, "clear"), (3, "partly cloudy or overcast"), (48, "fog"), (57, "drizzle"), (67, "rain"), (77, "snow"),
               (82, "rain showers"), (86, "snow showers"), (99, "thunderstorm"))
@@ -267,6 +283,31 @@ def mentions(question, name):
     """True when the question holds this name as whole words."""
     name = re.sub(r"\W+", " ", plain(name or "")).strip()
     return len(name) >= 3 and " " + name + " " in " " + re.sub(r"\W+", " ", plain(question)) + " "
+
+
+def clearly_named(question, name):
+    """For a name the question mentions: written as a name, or too long to be there by chance.
+
+    Many titles are common words: You, Lost, Her, What If. They count as names in quotes, or with a capital
+    letter that does not just open the sentence.
+    """
+    words = re.sub(r"\W+", " ", plain(name)).split()
+    if len(words) > 2:
+        return True
+    question = unicodedata.normalize("NFC", question)
+    for quoted in re.findall(r"[\"“«]([^\"“”«»]+)[\"”»]|(?<!\w)['‘]([^'‘’]+)['’](?!\w)", question):
+        if re.sub(r"\W+", " ", plain("".join(quoted))).split() == words:
+            return True
+    if question == question.upper():
+        return False
+    typed = [(m[0], plain(m[0]), m.start()) for m in re.finditer(r"\w+", question)]
+    for i in range(len(typed) - len(words) + 1):
+        found = typed[i:i + len(words)]
+        if [word for _, word, _ in found] == words and any(
+                text[0].isupper() and word != "i" and not re.search(r"(?:^|[.!?…\n])[\s\"'“‘«(*-]*$", question[:start])
+                for text, word, start in found):
+            return True
+    return False
 
 
 def named(rows, question, key):
@@ -572,17 +613,19 @@ def asked_works(works, question):
     if "manga" in text:     # a comic of another type is not one; a comic without a type may be
         works = [w for w in works if w["kind"] != "comic" or w["fields"]["type"] in ("Manga", "")]
     if re.search(r"\bunread\b|\bunwatched\b|(?:\bnot|n't) (?:i )?(?:yet )?(?:finish(?:ed)?|completed?|watched|read|seen|started)\b"
-                 r"|\bpas (?:encore )?(?:finis?|termines?|vus?|lus?|commences?)\b", text):
+                 r"|\b(?:pas (?:encore )?|jamais )(?:" + FR_SEEN + r"|commencee?s?)\b", text):
         works = [w for w in works if w["status"] in ("todo", "doing") and not is_finished(w)]
-    elif re.search(r"\b(?:what (?:should|can|could) i|what to) (?:watch|read)\b|\bquoi (?:regarder|lire)\b", text):
+    elif re.search(r"\b(?:what|which)(?: (?:films?|movies?|series|tv shows?|books?|comics?|mangas?))? (?:should|can|could) i (?:watch|read)\b|\bwhat to (?:watch|read)\b|\bquoi (?:regarder|lire)\b|" + FR_NEXT, text):
         works = [w for w in works if w["status"] in ("todo", "doing")]
-    elif re.search(r"\bto (?:watch|read|see|discover)\b|\bwatch ?list\b|\breading list\b", text):
+    elif re.search(r"\bto (?:watch|read|see|discover)\b|\bwatch ?list\b|\breading list\b|\ba (?:regarder|lire|voir|decouvrir)\b", text):
         works = [w for w in works if w["status"] == "todo"]
-    elif re.search(r"\b(?:am i|i am|i'm) (?:currently )?(?:watching|reading|following)\b|\bin progress\b|\bcurrently\b|\ben cours\b", text):
+    elif re.search(r"\b(?:am i|i am|i'm) (?:currently )?(?:watching|reading|following)\b|\bin progress\b|\bcurrently\b|\ben cours\b"
+                   r"|\b" + FR_WORKS + " " + FR_NOW, text):
         works = [w for w in works if w["status"] == "doing"]
     elif re.search(r"\bdrop(?:ped)?\b|\babandon", text):
         works = [w for w in works if w["status"] == "dropped"]
-    elif re.search(r"\b(?:finish(?:ed)?|completed|watched|have i (?:read|seen)|did i (?:read|watch|see)|i(?:'ve| have) read|termines?|finis?|vus?|lus?)\b", text):
+    elif re.search(r"\b(?:finish(?:ed)?|completed|watched|have i (?:read|seen)|did i (?:read|watch|see)|i(?:'ve| have) read)\b"
+                   r"|(?<!point de )\b(?:(?:vu|lu|fini|termine)e?s?|" + FR_HAVE + r"(?: deja)? regardee?s?)\b", text):
         works = [w for w in works if is_finished(w)]
     if wanted:
         return [w for w in works if set(wanted) & set(w["owned"])]
@@ -625,11 +668,15 @@ def work_line(work):
 
 
 def read_culture(state, question, room, chat):
-    """The works named in the question, else those it asks for by kind, status and ownership."""
+    """The works clearly named in the question, else those it asks for by kind, status and ownership."""
     works = culture.collection(state)["works"]
     if not works:
         return "The Culture Corn collection is empty."
-    chosen = [w for w in works if mentions(question, w["title"])] or asked_works(works, question)
+    found = [w for w in works if mentions(question, w["title"])]
+    sure = [w for w in found if clearly_named(question, w["title"])]
+    unsure = [w for w in found if w not in sure]
+    # A title that may be a common word comes first, but never instead of what the question asks for.
+    chosen = sure + unsure + ([] if sure else [w for w in asked_works(works, question) if w not in unsure])
     lines = [work_line(w) for w in chosen]
     kept = fitting(lines, room)
     if len(kept) < len(lines):

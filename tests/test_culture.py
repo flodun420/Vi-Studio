@@ -549,6 +549,34 @@ class ViQuestions(unittest.TestCase):
             with self.subTest(question):
                 self.assertNotIn("culture", vi_context.requested(question))
 
+    def test_french_questions_open_the_collection_like_the_english_ones(self):
+        for question in ("quels films je possède", "quels films est-ce que je possède ?", "quels films ai-je ?",
+                         "quels livres j’ai en poche", "quels films ai-je vus", "quelles séries j'ai déjà vues",
+                         "quels livres n'ai-je pas encore lus", "quels films je n'ai jamais vus", "quelles BD ai-je lues",
+                         "quels livres ai-je à lire", "quels films ai-je abandonnés",
+                         "quelles séries je regarde", "quelles séries est-ce que je suis en ce moment",
+                         "quel livre suis-je en train de lire", "quels mangas je lis",
+                         "que devrais-je regarder ce soir", "que puis-je lire ensuite ?", "Vi, que regarder ce soir ?",
+                         "qu'est-ce que je devrais lire", "qu’est-ce que je regarde ce soir", "je regarde quoi ce soir",
+                         "quel film regarder ce soir", "quelle série devrais-je regarder", "quel livre je peux lire",
+                         "which film should I watch tonight", "what book could I read next"):
+            with self.subTest(question):
+                self.assertIn("culture", vi_context.requested(question))
+
+    def test_ordinary_french_does_not_open_the_collection(self):
+        for question in ("que dois-je regarder dans les logs ?", "que puis-je lire dans ce fichier",
+                         "que devrais-je regarder pour comprendre cette erreur", "je ne fais que regarder",
+                         "ce programme ne peut que lire le disque", "j'ai vu une erreur", "j'ai lu ton message",
+                         "je regarde quoi dans ce fichier", "quel film a gagné l'Oscar", "quels films parlent de la guerre",
+                         "quels livres ai-je cités dans ce texte", "quels livres me conseilles-tu sur Python",
+                         "quelle série de tests dois-je lancer", "quelle série de commandes je lis ici",
+                         "quel livre l'auteur possède-t-il", "quel film je dois citer", "je suis en train de lire ton texte",
+                         "un livre", "raconte un film", "qu'est-ce que je dois lire avant de migrer",
+                         "que devrais-je regarder en premier dans le code", "que dois-je regarder sur ce schéma",
+                         "que puis-je voir sur cette image", "which film can I see in this picture"):
+            with self.subTest(question):
+                self.assertNotIn("culture", vi_context.requested(question))
+
     def test_a_book_and_a_game_stay_where_they_were(self):
         self.assertEqual(vi_context.requested("my book"), ["writer"])
         self.assertEqual(vi_context.requested("what should I play"), ["games"])
@@ -673,6 +701,75 @@ class ViReading(Case):
             with self.subTest(question):
                 self.assertEqual(self.titles(question) if titles else self.details(question), titles or "No work matches.")
         self.assertIn("Seen once (film): to discover, finished before (2019)", self.details("my films"))
+
+    def test_a_french_question_reads_the_same_works_as_the_english_one(self):
+        self.shelf()
+        self.add("film", title="Heat", status="done", owned=["DVD"])
+        self.add("film", title="Gave up", status="dropped")
+        self.add("series", title="Ended", status="done")
+        self.add("series", title="Later")
+        self.add("book", title="Emma")
+        for question, titles in (("quels films je possède", ["Arrival", "Heat"]),
+                                 ("quels films est-ce que je possède en DVD", ["Heat"]),
+                                 ("quels films ai-je vus", ["Heat"]),
+                                 ("quels films ai-je regardés", ["Heat"]),
+                                 ("quels films n'ai-je pas encore vus", ["Arrival"]),
+                                 ("quels films je n'ai jamais vus", ["Arrival"]),
+                                 ("quels films ai-je abandonnés", ["Gave up"]),
+                                 ("quelles séries j'ai déjà vues", ["Ended"]),
+                                 ("mes séries terminées", ["Ended"]),
+                                 ("mes séries pas encore vues", ["Later", "Severance"]),
+                                 ("quelles séries je regarde", ["Severance"]),
+                                 ("quelles séries est-ce que je suis en ce moment", ["Severance"]),
+                                 ("quel livre suis-je en train de lire", ["Dune"]),
+                                 ("mes livres à lire", ["Emma"]),
+                                 ("que devrais-je regarder ce soir", ["Arrival", "Later", "Severance"]),
+                                 ("je regarde quoi ce soir", ["Arrival", "Later", "Severance"]),
+                                 ("quelle série regarder ce soir", ["Later", "Severance"]),
+                                 ("which film should I watch tonight", ["Arrival"]),
+                                 ("which of my finished films should I watch again", ["Heat"]),
+                                 ("que puis-je lire ensuite ?", ["Dune", "Emma"]),
+                                 ("de ton point de vue, que valent mes films", ["Arrival", "Gave up", "Heat"])):
+            with self.subTest(question):
+                self.assertEqual(self.titles(question), titles)
+
+    def test_a_title_that_is_also_a_common_word_does_not_hide_the_answer(self):
+        self.add("series", title="You", status="done")
+        self.add("series", title="Lost", status="doing")
+        self.add("series", title="Severance")
+        self.add("film", title="Her")
+        self.add("film", title="Heat", status="done")
+        self.add("film", title="What If", status="dropped")
+        self.add("book", title="1984")
+        for question, titles in (("what do you recommend from my series", ["You", "Lost", "Severance"]),
+                                 ("You know my series, which one is best?", ["You", "Lost", "Severance"]),
+                                 ("I lost my watchlist, what is on it?", ["Lost", "Her", "Severance"]),
+                                 ("which films have I watched, and do you like her style", ["Her", "You", "Heat"]),
+                                 ("what if I sold my finished films", ["What If", "Heat"]),
+                                 ("which of my films are finished since 1984", ["1984", "Heat"]),
+                                 ("WHICH FILMS HAVE I WATCHED, WHAT DO YOU THINK", ["You", "Heat"])):
+            with self.subTest(question):
+                self.assertEqual(self.titles(question), titles)
+
+    def test_a_title_really_named_is_found(self):
+        self.shelf()
+        self.add("series", title="You")
+        self.add("series", title="The Office")
+        self.add("film", title="Blade Runner 2049")
+        for question, titles in (("tell me about my series You", ["You"]),
+                                 ("What is Severance in my series?", ["Severance"]),
+                                 ("The Office, what did I rate it among my series?", ["The Office"]),
+                                 ('is "you" one of my series', ["You"]),
+                                 ("parle-moi de « you » dans mes séries", ["You"]),
+                                 ("in my films, what about blade runner 2049", ["Blade Runner 2049"]),
+                                 ("do you know Severance, from my series", ["Severance", "You"])):
+            with self.subTest(question):
+                self.assertEqual(self.titles(question), titles)
+        for question, title in (("tell me about my series you", "You"), ("what is severance in my series?", "Severance"),
+                                ("my series the office", "The Office")):
+            with self.subTest(question):
+                self.assertEqual(self.titles(question)[0], title)
+        self.assertEqual(sorted(self.titles("what is severance in my series?")), ["Severance", "The Office", "You"])
 
     def test_ownership_is_read_by_format(self):
         self.shelf()
