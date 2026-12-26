@@ -95,7 +95,9 @@ A **work**, as `/api/culture` gives it:
 - [x] 2. Online sources
   - For step 3: `keys` in `GET /api/culture` is only `{"omdb": bool, "comicvine": bool}`. A badly formed key gives 400 `Check the OMDb key.` or `Check the Comic Vine key.`; without a usable vault, saving gives 503 with a message to show as it is.
   - For step 3: OMDb and Comic Vine were never tried with a real key, and a vault holding one is refused by older code: tests use a temporary vault and made-up keys only.
-- [ ] 3. Settings and export
+- [x] 3. Settings and export
+  - For step 4: `openCultureSettings()` is in `web/app.js` but nothing calls it yet; the window's Settings button must call it, as My Games does through its `games:settings` message.
+  - For step 4: the export is `GET /api/culture/export.csv` (file `Culture-Corn.csv`), sorted by type then title, with the header written without spaces after the commas and the status words of the spec.
 - [ ] 4. Window and cards
 - [ ] 5. Add a list
 - [ ] 6. Tracking views

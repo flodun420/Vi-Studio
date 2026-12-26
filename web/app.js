@@ -299,11 +299,48 @@ function gamesCard(){
  };
  return card;
 }
+// The Culture Corn keys: the page only learns whether each one is saved, never its value.
+function cultureCard(){
+ const card=document.createElement('section');card.className='card culture-card';
+ card.innerHTML='<h2>Culture Corn</h2><p>Films are looked up on OMDb, which needs a free key from omdbapi.com. American comics can also be looked up on Comic Vine with a free key. Series, books and manga need no key.</p><form novalidate><label class="field">OMDb key<input class="text-input" name="omdb" type="password" autocomplete="off" placeholder="Optional"></label><label class="field">Comic Vine key<input class="text-input" name="comicvine" type="password" autocomplete="off" placeholder="Optional"></label><button class="button primary">Save keys</button> <button class="button secondary" type="button">Remove keys</button> <a class="button secondary" href="/api/culture/export.csv" download>Export to CSV</a><p role="status">Checking…</p></form>';
+ const form=card.querySelector('form'),[save,remove]=form.querySelectorAll('button'),status=form.querySelector('[role=status]'),fields=form.elements;
+ const saved=keys=>(keys.omdb?'OMDb key saved.':'No OMDb key.')+' '+(keys.comicvine?'Comic Vine key saved.':'No Comic Vine key.');
+ api('/api/culture').then(s=>{status.textContent=saved(s.keys)}).catch(e=>{status.textContent=e.message});
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  const sent=[['omdb','/api/credentials/omdb'],['comicvine','/api/credentials/comicvine']].filter(([name])=>fields[name].value.trim());
+  if(!sent.length){status.textContent='Enter a key first.';return}
+  save.disabled=true;status.textContent='Saving…';
+  try{
+   for(const [name,path] of sent){
+    await api(path,{method:'POST',body:JSON.stringify({secret:fields[name].value.trim()})});
+    fields[name].value='';
+   }
+   status.textContent='Saved.';
+  }catch(x){status.textContent=x.message}finally{save.disabled=false}
+ };
+ remove.onclick=async()=>{
+  if(!await confirmAction('Remove keys?','Remove the OMDb and Comic Vine keys from the selected credential store?'))return;
+  remove.disabled=true;status.textContent='Removing…';
+  try{
+   for(const path of ['/api/credentials/omdb','/api/credentials/comicvine'])await api(path,{method:'DELETE'});
+   status.textContent='Keys removed.';
+  }catch(x){status.textContent=x.message}finally{remove.disabled=false}
+ };
+ return card;
+}
 // Where the My Games tile and its page send to: the Games card, ready to type in.
 function openGamesSettings(){
  try{sessionStorage.setItem('vi-settings-tab','3')}catch{}
  $('.nav-item[data-route="settings"]').click();
  const card=$('.games-card');
+ card.closest('details').open=true;card.querySelector('input').focus();
+}
+// Where a Culture Corn tile or page sends to: the Culture Corn card, ready to type in.
+function openCultureSettings(){
+ try{sessionStorage.setItem('vi-settings-tab','3')}catch{}
+ $('.nav-item[data-route="settings"]').click();
+ const card=$('.culture-card');
  card.closest('details').open=true;card.querySelector('input').focus();
 }
 // Every Settings card is a closed <details>; its heading becomes the line that opens it.
@@ -377,7 +414,7 @@ function organizeSettingsTabs(){
    panel.append(grid);
   }
   if(i===1)panel.append(behaviourCard(),personalCard(),greetingsCard());
-  if(i===3)panel.append(remindersCard(),backupCard(),gamesCard());
+  if(i===3)panel.append(remindersCard(),backupCard(),gamesCard(),cultureCard());
   tabs.push(tab);panels.push(panel);nav.append(tab);shell.append(panel);
  });
  function select(i,focus=false){

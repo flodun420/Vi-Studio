@@ -1754,6 +1754,19 @@ class Handler(BaseHTTPRequestHandler):
                     raise AppError(exc.status, "culture", str(exc)) from exc
             if self.path.startswith("/api/games/cover/"):
                 return self.cover(games.cover_image(self.state, self.path.removeprefix("/api/games/cover/")))
+            if self.path == "/api/culture/export.csv":
+                try:
+                    raw = culture.export_csv(self.state)
+                except culture.CultureError as exc:
+                    raise AppError(exc.status, "culture", str(exc)) from exc
+                self.send_response(200)
+                self.send_header("Content-Type","text/csv; charset=utf-8")
+                self.send_header("Content-Disposition","attachment; filename=Culture-Corn.csv")
+                self.send_header("Cache-Control","no-store")
+                self.send_header("Content-Length",str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             if self.path.startswith("/api/culture/cover/"):
                 return self.cover(culture_pictures.image(self.state, self.path.removeprefix("/api/culture/cover/")))
             if self.path == "/api/planner/export.ics":

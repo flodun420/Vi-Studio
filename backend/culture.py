@@ -3,6 +3,8 @@
 The network is only reached through culture_sources, and never while the database is held.
 """
 import base64
+import csv
+import io
 import json
 import math
 import re
@@ -285,6 +287,41 @@ def covers(state):
     with state.db_session() as db:
         schema(db)
         return {json.loads(row["body"])["cover"] for row in db.execute("SELECT body FROM culture_works")}
+
+
+EXPORT_HEADER = ("Type", "Title", "Year", "Status", "Rating", "Genres", "By", "Progress", "Owned", "Started",
+                 "Finished", "Times", "Recommended by", "Review", "Link")
+EXPORT_TYPES = {"film": "Film", "series": "Series", "book": "Book", "comic": "Comic"}
+EXPORT_BY = {"film": "director", "series": "creator", "book": "author", "comic": "writer"}
+
+
+def _export_cell(value):
+    """A text cell that a spreadsheet would read as a formula is written as text."""
+    if isinstance(value, str) and (value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n"))):
+        return "'" + value
+    return value
+
+
+def _export_row(work):
+    fields = work["fields"]
+    return [EXPORT_TYPES[work["kind"]], work["title"], work["year"] or "", CHOICES["statuses"][work["status"]],
+            "" if work["rating"] is None else work["rating"], "; ".join(work["genres"]),
+            fields.get(EXPORT_BY[work["kind"]], ""), work["progress"], "; ".join(work["owned"]), work["started"],
+            work["finished"], work["times"], work["recommended_by"], work["review"], work["link"]]
+
+
+def export_csv(state):
+    """The whole collection, sorted by type then title, as UTF-8 CSV with a byte order mark for spreadsheets."""
+    with state.db_session() as db:
+        schema(db)
+        works = [_view(row) for row in db.execute("SELECT * FROM culture_works")]
+    works.sort(key=lambda work: (KINDS.index(work["kind"]), work["title"].casefold(), work["id"]))
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(EXPORT_HEADER)
+    for work in works:
+        writer.writerow([_export_cell(value) for value in _export_row(work)])
+    return output.getvalue().encode("utf-8-sig")
 
 
 def _load(db, key):

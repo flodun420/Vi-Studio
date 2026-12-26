@@ -1,9 +1,12 @@
 """Culture Corn: made-up works in temporary folders only."""
+import csv
+import io
 import json
 import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from backend import culture
@@ -393,6 +396,67 @@ class Routes(RouteCase):
         self.assertEqual(self.call("/api/culture", {"op": "add", "work": {"kind": "film", "title": "Made up"}})[0], 428)
         self.assertEqual(self.call("/api/vault/unlock", {"password": password})[0], 200)
         self.assertEqual(self.call("/api/culture")[1]["works"], [])
+
+
+HEADER = ["Type", "Title", "Year", "Status", "Rating", "Genres", "By", "Progress", "Owned", "Started",
+          "Finished", "Times", "Recommended by", "Review", "Link"]
+
+
+class Export(Case):
+    def rows(self):
+        raw = culture.export_csv(self.state)
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+        return list(csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline="")))
+
+    def test_export_csv(self):
+        self.add("book", title="Made up book", owned=["EPUB"], fields={"author": "Made up author"})
+        self.add("film", title="=1+1", year=2001, rating=8.5, genres=["Drama", "Comedy"], owned=["DVD", "Blu-ray 4K"],
+                 recommended_by="Made up friend", review="=Keep", link="https://example.com/made-up-film",
+                 fields={"director": "Made up director"})
+        rows = self.rows()
+        self.assertEqual(rows[0], HEADER)
+        self.assertEqual(rows[1], ["Film", "'=1+1", "2001", "To discover", "8.5", "Drama; Comedy", "Made up director",
+                                   "", "DVD; Blu-ray 4K", "", "", "0", "Made up friend", "'=Keep",
+                                   "https://example.com/made-up-film"])
+        self.assertEqual(rows[2], ["Book", "Made up book", "", "To discover", "", "", "Made up author", "", "EPUB",
+                                   "", "", "0", "", "", ""])
+        self.assertEqual(len(rows), 3)
+
+    def test_rows_are_sorted_by_type_then_title(self):
+        self.add("comic", title="Zeta comic")
+        self.add("series", title="Mid series")
+        self.add("film", title="beta")
+        self.add("film", title="Alpha")
+        self.assertEqual([(row[0], row[1]) for row in self.rows()[1:]],
+                         [("Film", "Alpha"), ("Film", "beta"), ("Series", "Mid series"), ("Comic", "Zeta comic")])
+
+    def test_every_text_cell_is_protected_against_formulas(self):
+        self.add("film", title="+cmd", review="@SUM(1)", recommended_by="-two")
+        row = self.rows()[1]
+        self.assertEqual([row[1], row[12], row[13]], ["'+cmd", "'-two", "'@SUM(1)"])
+
+
+class ExportRoute(RouteCase):
+    def download(self, path, cookie=True):
+        headers = {} if not cookie else {"Cookie": self.cookie}
+        try:
+            with urlopen(Request(self.url + path, headers=headers), timeout=5) as reply:
+                return reply.status, reply.headers, reply.read()
+        except HTTPError as error:
+            with error:
+                return error.code, error.headers, error.read()
+
+    def test_export_is_a_download_for_a_session_only(self):
+        self.serve(Keys())
+        self.call("/api/culture", {"op": "add", "work": {"kind": "film", "title": "Made up"}})
+        status, headers, raw = self.download("/api/culture/export.csv")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "text/csv; charset=utf-8")
+        self.assertEqual(headers["Content-Disposition"], "attachment; filename=Culture-Corn.csv")
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+        self.assertIn("Made up", raw.decode("utf-8-sig"))
+        self.assertEqual(self.download("/api/culture/export.csv", cookie=False)[0], 401)
 
 
 class KeyRoutes(RouteCase):
