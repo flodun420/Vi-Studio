@@ -10,6 +10,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import Lock
 
+if __package__:
+    from .common import folded
+else:
+    from common import folded
+
 
 class MusicError(ValueError):
     def __init__(self, message, status=400):
@@ -296,10 +301,8 @@ class Library:
             raise MusicError('Invalid page.')
         where=['1=1'];args=[]
         if q:
-            # Treat wildcard characters literally.
-            pattern='%'+q.replace('!','!!').replace('%','!%').replace('_','!_')+'%'
-            where.append("(t.title LIKE ? ESCAPE '!' OR t.artist LIKE ? ESCAPE '!' OR t.album LIKE ? ESCAPE '!')")
-            args += [pattern]*3
+            where.append('(instr(folded(t.title),?) OR instr(folded(t.artist),?) OR instr(folded(t.album),?))')
+            args += [folded(q)]*3
         join=''
         order='t.artist COLLATE NOCASE,t.album COLLATE NOCASE,CAST(t.track AS INTEGER),t.title COLLATE NOCASE,t.id'
         if mode=='favorites':

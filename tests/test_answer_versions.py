@@ -262,5 +262,40 @@ class Unfinished(RouteCase):
             self.assertEqual([m["cut"] for m in saved], [False, cut])
 
 
+class Search(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.state = app.StudioState(temp.name)
+
+    def titled(self, *titles):
+        for title in titles:
+            self.state.rename_chat(self.state.create_chat("a")["id"], title)
+
+    def found(self, search, **more):
+        return sorted(chat["title"] for chat in self.state.list_chats(search=search, **more))
+
+    def test_special_signs_are_plain_signs(self):
+        titles = {"C:\\Notes": "Open C:\\Notes now", "100%": "Up 100% today", "a_b": "The a_b file", "\\%_": "Signs \\%_ here"}
+        self.titled(*titles.values(), "Open C:Notes", "Up 100 today", "The axb file", "Signs here")
+        for search, title in titles.items():
+            with self.subTest(search):
+                self.assertEqual(self.found(search), [title])
+
+    def test_accents_and_capitals(self):
+        apart = unicodedata.normalize("NFD", "École du soir")
+        self.titled("École", apart, "Notes de cours")
+        for search in ("école", "ÉCOLE", unicodedata.normalize("NFD", "école")):
+            with self.subTest(search):
+                self.assertEqual(len(self.found(search)), 2)
+        self.assertEqual(self.found("ecole"), [])
+        self.assertEqual(self.found(" notes "), ["Notes de cours"])
+        self.assertEqual(len(self.found("")), 3)
+
+    def test_the_limit_applies_after_the_search(self):
+        self.titled("École", "Two", "Three")
+        self.assertEqual(self.found("école", limit=1), ["École"])
+
+
 if __name__ == "__main__":
     unittest.main()

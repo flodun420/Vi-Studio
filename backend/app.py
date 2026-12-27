@@ -24,7 +24,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 try:
     from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
-    from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
+    from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, folded, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
     from .game_master import game_master_call, gm_claude_catalog
     from .integrations import LocalServices, ServiceFailure
@@ -32,7 +32,7 @@ try:
     from .writer import writer_call
 except ImportError:
     import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
-    from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
+    from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, folded, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
     from game_master import game_master_call, gm_claude_catalog
     from integrations import LocalServices, ServiceFailure
@@ -441,6 +441,7 @@ class StudioState:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA busy_timeout=8000")
+        connection.create_function("folded", 1, folded, deterministic=True)
         return connection
 
     @contextmanager
@@ -937,15 +938,15 @@ class StudioState:
         return self.get_chat(chat_id)
 
     def list_chats(self, project_id: str = "personal", search: str = "", limit: int = 200) -> list[dict[str, Any]]:
-        term = "%" + search.strip().replace("%", "\\%").replace("_", "\\_") + "%"
+        term = folded(search.strip())
         with self.db_session() as db:
             rows = db.execute("""
                 SELECT c.id,c.title,c.color,c.model_id,c.project_id,c.created_at,c.updated_at,
                        (SELECT COUNT(*) FROM messages m WHERE m.chat_id=c.id) AS message_count,
                        (SELECT content FROM messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_message
-                FROM chats c WHERE c.project_id=? AND (?='' OR c.title LIKE ? ESCAPE '\\')
+                FROM chats c WHERE c.project_id=? AND (?='' OR instr(folded(c.title),?))
                 ORDER BY c.updated_at DESC LIMIT ?
-            """, (project_id, search.strip(), term, max(1, min(int(limit), 500)))).fetchall()
+            """, (project_id, term, term, max(1, min(int(limit), 500)))).fetchall()
         return [dict(row) for row in rows]
 
     def get_chat(self, chat_id: str) -> dict[str, Any]:
