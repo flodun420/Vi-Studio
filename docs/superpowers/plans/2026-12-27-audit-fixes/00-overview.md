@@ -78,5 +78,7 @@ Project context and cloud models (finding 10): **ask once per project**, decided
 - [x] 1. Writer and tests
   - Done on `fix/audits`: scene ranks kept on save, restore and move; cut rewrites refused; one word count (`tests/word_counts.json`, `countWords` in `web/writer.js`); empty quotes never found; Culture Corn selection kept; menu test waits for the focus.
   - Next (step 2): `gm_claude.ask` now raises `claude_cut` on a cut answer; a story check through Open WebUI still does not look at `finish_reason`.
-- [ ] 2. Assistant
+- [x] 2. Assistant
+  - Done on `fix/audits`: author, state and `cut` kept per answer version (unknown authors say `Unknown model`); notices and `Continue`; partial text kept when a stream stops; searches through `folded` in `backend/common.py`; one question per project before a cloud model receives it, also before a voice chat listens (Assistant and Vi widget).
+  - Next (step 3): nothing here touches the Game Master. Tests: `tests/test_answer_versions.py`, `tests-frontend/assistant-answers.spec.js`. Seen in passing, not fixed: two first requests at once can fail on `planner.schema` in a new database (`duplicate column name: repeat_interval`).
 - [ ] 3. Game Master
