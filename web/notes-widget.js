@@ -734,12 +734,23 @@ function bindNotes(){
    window.viAudio.startVoice(widgetAudio).catch(()=>{if(token===speechTicket){stopVoice();mood.textContent=session.status}});
   });
  }
+ // A conversation of a project asks before Vi listens. False: do not start.
+ let asking=false;
+ async function projectAllows(){
+  if(asking)return false;
+  const s=session,linked=s.chatId;if(!linked)return true;
+  asking=true;
+  try{if(!await projectAllowsTalk(s.projectId,model.value))return false}finally{asking=false}
+  return session===s&&s.chatId===linked&&!(voiceConversation||voiceBusy||s.waiting||talkMode||state.voiceMode!=='idle');
+ }
  const voiceChat=makeButton('Voice chat',async()=>{
   if(voiceConversation){stopConversation();return}
   if(voiceBusy||session.waiting||!model.value||msg.value.trim()){
    toast('Choose a model and finish the current draft first.');return
   }
-  if(talkMode||state.voiceMode!=='idle')return toast('End Assistant recording first.');stopAssistantAudio();voiceConversation=true;window.viAudio?.hold("widget-talk",true);voiceEpoch++;
+  if(talkMode||state.voiceMode!=='idle')return toast('End Assistant recording first.');
+  if(!await projectAllows())return;
+  stopAssistantAudio();voiceConversation=true;window.viAudio?.hold("widget-talk",true);voiceEpoch++;
   iconButtonLabel(voiceChat,'stop','End voice chat');voiceChat.setAttribute('aria-pressed','true');controls();
   await mic.onclick();
   if(!recorder&&voiceConversation)stopConversation();
@@ -771,6 +782,7 @@ function bindNotes(){
   for(let i=0;i<50&&!model.value;i++)await new Promise(ok=>setTimeout(ok,100));
   if(!model.value){toast('Choose a model in the Vi widget first.');return}
   if(voiceConversation||voiceBusy||session.waiting||talkMode||state.voiceMode!=='idle')return;
+  if(!await projectAllows())return;
   stopAssistantAudio();voiceConversation=true;window.viAudio?.hold("widget-talk",true);voiceEpoch++;
   iconButtonLabel(voiceChat,'stop','End voice chat');voiceChat.setAttribute('aria-pressed','true');controls();
   if(!text){await mic.onclick();if(!recorder&&voiceConversation)stopConversation();return}
@@ -856,7 +868,7 @@ function bindNotes(){
  rightControls.prepend(edit);
 
  function adopt(c){
-  session.savedModel=c.model_id;session.chatId=c.id;session.title=c.title;session.records=c.messages;
+  session.savedModel=c.model_id;session.chatId=c.id;session.projectId=c.project_id||'personal';session.title=c.title;session.records=c.messages;
   session.turns=c.messages.map(m=>m.content);session.metadata=[];
   model.value=c.model_id;
   session.status=model.value?'Ready':'Model unavailable · open Assistant';
@@ -955,8 +967,8 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
   pendingController=new AbortController();display();
   let answer='',done=false;
   try{
-   const response=await fetch(s.chatId?'/api/chat/stream':'/api/widget/stream',{method:'POST',headers:{'Content-Type':'application/json'},signal:pendingController.signal,
-    body:JSON.stringify({chat_id:s.chatId,turns:s.chatId?undefined:previous,model_id:modelId,message:text,personal:window.viContext.personal(s.metadata),history:s.metadata?.map(m=>({model:m.model,read:window.viContext.wasRead(m.actions)})),direct_bridge:!text.startsWith('Analyze this performance snapshot.'),surface:'widget',voice:voiceConversation})});
+   const response=await sendTurn(s.chatId?'/api/chat/stream':'/api/widget/stream',{method:'POST',headers:{'Content-Type':'application/json'},signal:pendingController.signal,
+    body:JSON.stringify({chat_id:s.chatId,turns:s.chatId?undefined:previous,model_id:modelId,message:text,personal:window.viContext.personal(s.metadata),history:s.metadata?.map(m=>({model:m.model,read:window.viContext.wasRead(m.actions)})),direct_bridge:!text.startsWith('Analyze this performance snapshot.'),surface:'widget',voice:voiceConversation})},s.projectId,modelId);
    if(!response.ok){const err=await response.json().catch(()=>({}));throw Error(err.error?.message||'Request failed ('+response.status+').')}
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
    function consume(packet){
@@ -977,6 +989,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
   }catch(e){
    s.turns.pop();s.draft=text;
    if(e.name==='AbortError'){s.status='Stopped · action may already have started. Check Logs.'}
+   else if(e.code==='cancelled')s.status='Ready';
    else{s.status=e.message}
   }finally{
    viFx.log('Vi request · '+modelId+' · '+Math.round(performance.now()-started)+' ms · '+s.status,s.status!=='Ready');

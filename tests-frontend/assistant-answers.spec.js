@@ -111,3 +111,120 @@ test('The Vi widget says that an answer was cut, and tells the Assistant',async(
  await expect.poll(()=>saved?.metadata?.[1]?.cut).toBe(true);
  expect(errors).toEqual([]);
 });
+
+const ASK='Share this project with cloud models?';
+const EXPLAIN="Cloud test runs outside this computer. It would receive this project's instructions, memory and matching parts of its files. Earlier messages of this conversation are sent in both cases.";
+// The made-up server refuses the turn until the choice is kept, as the real one does.
+async function project(page,messages=[]){
+ const held={cloud:''},kept=[],refused=[];
+ const it=await conversation(page,messages,{project:'novel',stream:(route,body,chat)=>{
+  if(!held.cloud){refused.push(body);return route.fulfill({status:409,json:{error:{code:'project_share_needed',message:'Choose whether this project may be shared with cloud models.'}}})}
+  if(body.operation!=='regenerate')chat.messages.push(question(chat.messages.length+1,body.message),answer(chat.messages.length+2,'Done.'));
+  return reply(route,'Done.');
+ }});
+ await page.route('**/api/projects/novel/cloud*',route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{ask:!held.cloud}});
+  held.cloud=route.request().postDataJSON().cloud;kept.push(held.cloud);return route.fulfill({json:{id:'novel',cloud:held.cloud}});
+ });
+ const dialog=page.getByRole('dialog',{name:ASK});
+ return {...it,held,kept,refused,dialog,
+  write:async text=>{await page.locator('#message-input').fill(text);await page.locator('#send-button').click()}};
+}
+
+for(const [button,cloud] of [['Share this project','yes'],['Send without it','no']])test('A project asks once before a cloud model answers: '+button,async({page})=>{
+ const {sent,kept,refused,errors,dialog,write}=await project(page);
+ await write('Describe the harbour');
+ await expect(dialog).toContainText(EXPLAIN);
+ await expect(dialog.getByRole('button')).toHaveText(['Cancel','Send without it','Share this project']);
+ await page.screenshot({path:'artifacts/project-share-question.png'});
+ await dialog.getByRole('button',{name:button,exact:true}).click();
+ await expect(page.locator('.message.assistant:not(.pending-message)')).toHaveCount(1);
+ await expect(page.locator('.message.user')).toHaveCount(1);
+ expect(kept).toEqual([cloud]);expect([refused.length,sent.length]).toEqual([1,2]);
+ expect(sent[1]).toEqual(sent[0]);
+ await write('And the boats');
+ await expect(page.locator('.message.assistant:not(.pending-message)')).toHaveCount(2);
+ await expect(dialog).toHaveCount(0);expect(refused).toHaveLength(1);
+ expect(errors).toEqual([]);
+});
+
+test('Cancelling the question about a project keeps the draft',async({page})=>{
+ const {kept,sent,errors,dialog,write}=await project(page);
+ await write('Describe the harbour');await dialog.getByRole('button',{name:'Cancel'}).click();
+ await expect(page.locator('#message-input')).toHaveValue('Describe the harbour');
+ await expect(page.locator('#message-input')).toBeFocused();
+ await expect(page.locator('.message')).toHaveCount(0);await expect(page.locator('#send-button')).toBeEnabled();
+ await page.locator('#send-button').click();await expect(dialog).toBeVisible();await page.keyboard.press('Escape');
+ await expect(page.locator('#message-input')).toHaveValue('Describe the harbour');
+ expect(kept).toEqual([]);expect(sent).toHaveLength(2);expect(errors).toEqual([]);
+});
+
+test('Regenerating asks the same question',async({page})=>{
+ const {sent,kept,errors,dialog}=await project(page,[question(1,'One'),answer(2,'Whole.',{versions:[{version_index:0,content:'Whole.'}]})]);
+ await page.getByRole('button',{name:'Regenerate response'}).click();
+ await dialog.getByRole('button',{name:'Cancel'}).click();
+ await expect(page.locator('.message.assistant:not(.pending-message) .message-content')).toHaveText('Whole.');expect(sent).toHaveLength(1);
+ await page.getByRole('button',{name:'Regenerate response'}).click();
+ await dialog.getByRole('button',{name:'Send without it'}).click();
+ await expect.poll(()=>sent.length).toBe(3);expect(kept).toEqual(['no']);expect(sent[2].operation).toBe('regenerate');
+ expect(errors).toEqual([]);
+});
+
+const countMicrophone=page=>page.evaluate(()=>{globalThis.opened=0;navigator.mediaDevices.getUserMedia=async()=>{globalThis.opened++;throw Error('No microphone in this test.')}});
+test('A voice chat asks about the project before the microphone opens',async({page})=>{
+ const {kept,sent,errors,dialog}=await project(page);await countMicrophone(page);
+ const opened=()=>page.evaluate(()=>globalThis.opened);
+ await page.locator('#vi-talk').click();
+ await expect(dialog).toContainText(EXPLAIN);expect(await opened()).toBe(0);
+ await expect(page.locator('#vi-talk')).toHaveAttribute('aria-pressed','false');
+ await dialog.getByRole('button',{name:'Cancel'}).click();
+ await expect(dialog).toHaveCount(0);expect(await opened()).toBe(0);
+ await page.locator('#vi-talk').click();
+ await dialog.getByRole('button',{name:'Send without it'}).click();
+ await expect.poll(opened).toBe(1);expect(kept).toEqual(['no']);expect(sent).toEqual([]);
+ await page.locator('#voice-cancel').click();
+ await page.locator('#vi-talk').click();
+ await expect.poll(opened).toBe(2);await expect(dialog).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+
+test('A project conversation resumed in the Vi widget asks too, before its microphone opens',async({page})=>{
+ const {kept,sent,errors,dialog}=await project(page,[question(1,'One'),answer(2,'Whole.')]);await countMicrophone(page);
+ const opened=()=>page.evaluate(()=>globalThis.opened);
+ await page.getByRole('button',{name:'Resume in Vi Widget'}).click();
+ const widget=page.locator('#ask-vi-panel'),box=widget.locator('textarea[aria-label="Message Vi"]');
+ await expect(widget.locator('.vi-message')).toHaveCount(2);
+ await widget.getByRole('button',{name:'Voice chat',exact:true}).click();
+ await expect(dialog).toBeVisible();expect(await opened()).toBe(0);
+ await dialog.getByRole('button',{name:'Cancel'}).click();expect(await opened()).toBe(0);
+ await box.fill('Describe the harbour');await box.press('Enter');
+ await expect(dialog).toContainText(EXPLAIN);await dialog.getByRole('button',{name:'Cancel'}).click();
+ await expect(box).toHaveValue('Describe the harbour');await expect(widget.locator('.vi-message')).toHaveCount(2);
+ await box.press('Enter');await dialog.getByRole('button',{name:'Share this project'}).click();
+ await expect(widget.locator('.vi-message')).toHaveCount(4);
+ expect(kept).toEqual(['yes']);expect(sent).toHaveLength(3);expect(errors).toEqual([]);
+});
+
+test('Project settings and Settings say what cloud models receive',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/');
+ const post=(path,data)=>page.request.post(path,{headers:{Origin:new URL(page.url()).origin},data}).then(r=>r.json());
+ const {project:made}=await post('/api/projects',{name:'Harbour'}),path='/api/projects/'+made.id;
+ const cloud=async()=>(await (await page.request.get(path+'/settings')).json()).cloud;
+ await page.locator('.nav-item[data-route=assistant]').click();
+ const open=async()=>{await page.evaluate(id=>globalThis.editProject(id),made.id);return page.getByRole('dialog',{name:'Project settings'})};
+ const save=async d=>{await d.getByRole('button',{name:'Save changes'}).click();await expect(d).toHaveCount(0)};
+ let d=await open();const box=d.getByLabel('Share with cloud models');
+ await expect(box).not.toBeChecked();
+ await expect(d.locator('.project-notice')).toHaveText('Stored locally. Models that run on this computer always receive the instructions, memory and matching parts of the files. Cloud models receive them only when the box is ticked. Until you choose, Vi asks before the first message. Keep secrets out of this project.');
+ await d.getByLabel('Instructions').fill('Say hello.');const [tick,words]=[await box.boundingBox(),await d.getByText('Share with cloud models',{exact:true}).boundingBox()];
+ expect(tick.width).toBeLessThan(24);expect(tick.x-words.x).toBeLessThan(8);
+ await d.screenshot({path:'artifacts/project-settings-cloud.png'});await save(d);
+ expect(await cloud()).toBe('');
+ d=await open();await box.check();await save(d);expect(await cloud()).toBe('yes');
+ d=await open();await expect(box).toBeChecked();await box.uncheck();await save(d);expect(await cloud()).toBe('no');
+ await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Assistant',exact:true}).click();
+ const card=page.locator('details.personal-settings');await card.locator('summary').click();
+ await expect(card.locator('[role=status]')).toHaveText('Cloud models receive nothing about you or your work, except projects you chose to share.');
+ expect(errors).toEqual([]);
+});

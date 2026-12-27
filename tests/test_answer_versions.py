@@ -133,7 +133,7 @@ class Versions(unittest.TestCase):
         self.assertEqual((row["model_id"], row["versions"][0]["model_id"]), ("a", "a"))
 
     def old(self):
-        folder = self.folder / "old"
+        folder = Path(self.state.data_dir) / "old"
         folder.mkdir()
         self.state = app.StudioState(folder)
         path = self.state.db_path
@@ -295,6 +295,182 @@ class Search(unittest.TestCase):
     def test_the_limit_applies_after_the_search(self):
         self.titled("École", "Two", "Three")
         self.assertEqual(self.found("école", limit=1), ["École"])
+
+
+class Sharing(RouteCase):
+    """A project asks once before a cloud model receives it."""
+    setUp = base.Core.setUp
+    WORDS = ("ambergris", "quillwort", "zeppelin")
+
+    def project(self, cloud=None, instructions="Say ambergris.", memory="The quillwort is blue.",
+                files=({"name": "notes.txt", "text": "The harbour has a zeppelin."},)):
+        ident = self.state.create_project("Made up")["id"]
+        self.state.project_settings(ident, {"name": "Made up", "instructions": instructions, "memory": memory,
+                                            "files": list(files), "revision": 0})
+        if cloud:
+            self.assertEqual(self.choose(ident, cloud)[0], 200)
+        return ident
+
+    def choose(self, project, cloud):
+        return self.call(f"/api/projects/{project}/cloud", {"cloud": cloud})
+
+    def ask(self, chat, model="gemini", message="Describe the harbour", path="/api/chat/stream", **more):
+        return self.call(path, {"chat_id": chat, "model_id": model, "message": message, "direct_bridge": True,
+                                "confirm_model_switch": True, **more})
+
+    def words(self):
+        sent = json.dumps(self.sent[-1])
+        return [word for word in self.WORDS if word in sent]
+
+    def assertAsked(self, reply):
+        self.assertEqual((reply[0], reply[1]["error"]["code"]), (409, "project_share_needed"))
+        self.assertEqual(self.sent, [])
+
+    def test_a_cloud_model_waits_for_the_choice(self):
+        # "missing" is a model whose place nobody can prove.
+        for model in ("gemini", "big-cloud", "missing"):
+            with self.subTest(model):
+                chat = self.state.create_chat("vi", self.project())["id"]
+                before = self.state.get_chat(chat)
+                self.assertAsked(self.ask(chat, model))
+                self.assertEqual(self.state.get_chat(chat), before)
+
+    def test_the_choice_decides_what_is_sent(self):
+        for cloud, words in (("no", []), ("yes", list(self.WORDS))):
+            with self.subTest(cloud):
+                project = self.project()
+                chat = self.state.create_chat("gemini", project)["id"]
+                self.sent.clear()
+                self.assertAsked(self.ask(chat))
+                self.assertEqual(self.choose(project, cloud), (200, {"id": project, "cloud": cloud}))
+                self.assertEqual(self.ask(chat)[0], 200)
+                self.assertEqual(self.words(), words)
+                self.assertIn("Describe the harbour", json.dumps(self.sent[-1]))
+                self.assertEqual([m["role"] for m in self.state.get_chat(chat)["messages"]], ["user", "assistant"])
+                # Another conversation of the project does not ask again.
+                self.assertEqual(self.ask(self.state.create_chat("gemini", project)["id"])[0], 200)
+                self.assertEqual(self.words(), words)
+
+    def test_a_model_that_runs_here_always_receives_the_project(self):
+        for cloud in (None, "no", "yes"):
+            with self.subTest(cloud):
+                self.assertEqual(self.ask(self.state.create_chat("vi", self.project(cloud))["id"], "vi")[0], 200)
+                self.assertEqual(self.words(), list(self.WORDS))
+
+    def test_a_model_whose_place_becomes_unknown_receives_nothing(self):
+        chat = self.state.create_chat("vi", self.project())["id"]
+        self.tags = {"models": []}
+        self.assertAsked(self.ask(chat, "vi"))
+
+    def test_an_empty_project_never_asks(self):
+        plain = self.state.create_project("Plain")["id"]
+        for project in ("personal", plain, self.project(instructions="", memory="", files=())):
+            with self.subTest(project):
+                self.assertEqual(self.ask(self.state.create_chat("gemini", project)["id"])[0], 200)
+                self.assertEqual(self.call(f"/api/projects/{project}/cloud?model_id=gemini"), (200, {"ask": False}))
+
+    def test_a_file_that_does_not_match_is_not_sent_and_does_not_ask(self):
+        project = self.project(instructions="", memory="")
+        chat = self.state.create_chat("gemini", project)["id"]
+        self.assertEqual(self.ask(chat, message="Good morning")[0], 200)
+        self.assertEqual(self.words(), [])
+        self.sent.clear()
+        self.assertAsked(self.ask(chat))
+
+    def test_regenerating_follows_the_same_rule(self):
+        for cloud, words in (("no", []), ("yes", list(self.WORDS))):
+            with self.subTest(cloud):
+                project = self.project()
+                chat = self.state.create_chat("vi", project)["id"]
+                self.ask(chat, "vi")
+                before, self.sent[:] = self.state.get_chat(chat), []
+                again = {"operation": "regenerate", "message_id": before["messages"][-1]["id"], "message": ""}
+                self.assertAsked(self.ask(chat, **again))
+                self.assertEqual(self.state.get_chat(chat), before)
+                self.choose(project, cloud)
+                self.assertEqual(self.ask(chat, **again)[0], 200)
+                self.assertEqual(self.words(), words)
+
+    def test_web_search_follows_the_same_rule(self):
+        found = [{"id": 1, "url": "https://example.org/a", "title": "Harbour", "snippet": "Boats."}]
+        with patch.object(app, "vi_web_search", return_value=found) as search, \
+                patch.object(app, "enrich_sources", side_effect=lambda query, sources: sources):
+            for cloud, words in (("no", []), ("yes", list(self.WORDS))):
+                with self.subTest(cloud):
+                    project = self.project()
+                    chat = self.state.create_chat("gemini", project)["id"]
+                    self.sent.clear()
+                    search.reset_mock()
+                    self.assertAsked(self.ask(chat, path="/api/chat/web-stream"))
+                    search.assert_not_called()
+                    self.choose(project, cloud)
+                    self.assertEqual(self.ask(chat, path="/api/chat/web-stream")[0], 200)
+                    self.assertEqual(self.words(), words)
+
+    def test_a_branch_follows_the_choice_of_its_project(self):
+        project = self.project()
+        chat = self.state.create_chat("vi", project)["id"]
+        self.ask(chat, "vi")
+        self.sent.clear()
+        first = self.state.get_chat(chat)["messages"][0]["id"]
+        branch = self.call(f"/api/chats/{chat}/messages/{first}/branch", {"model_id": "gemini"})[1]["chat"]["id"]
+        self.assertAsked(self.ask(branch))
+        self.choose(project, "no")
+        self.assertEqual(self.ask(branch)[0], 200)
+        self.assertEqual(self.words(), [])
+
+    def test_the_general_box_changes_nothing(self):
+        for shared in (True, False):
+            self.call("/api/settings", {"personal_info": {"cloud": shared}, "vi_core": {"enabled": True, "sources": base.ALL}})
+            with self.subTest(shared):
+                self.sent.clear()
+                self.assertAsked(self.ask(self.state.create_chat("gemini", self.project())["id"]))
+                for cloud, words in (("no", []), ("yes", list(self.WORDS))):
+                    self.ask(self.state.create_chat("gemini", self.project(cloud))["id"])
+                    self.assertEqual(self.words(), words)
+
+    def test_a_question_answered_here_does_not_ask(self):
+        project = self.project()
+        with patch.object(app, "local_answer", return_value=("CPU 4%", [])):
+            self.assertEqual(self.ask(self.state.create_chat("gemini", project)["id"], message="cpu usage")[0], 200)
+        # Private data sends the turn to the Local model, which may read the project.
+        self.call("/api/settings", {"vi_core": {"enabled": True, "sources": base.ALL}, "vi_local_model": "vi"})
+        self.assertEqual(self.ask(self.state.create_chat("gemini", project)["id"], message="What are my tasks?")[0], 200)
+        self.assertEqual(self.sent[-1]["model"], "vi")
+
+    def test_a_voice_chat_can_ask_first(self):
+        project = self.project(instructions="", memory="")
+        for model, ask in (("gemini", True), ("missing", True), ("vi", False)):
+            self.assertEqual(self.call(f"/api/projects/{project}/cloud?model_id={model}"), (200, {"ask": ask}))
+        for cloud in ("no", "yes"):
+            self.choose(project, cloud)
+            self.assertEqual(self.call(f"/api/projects/{project}/cloud?model_id=gemini"), (200, {"ask": False}))
+        self.assertEqual(self.call("/api/projects/absent/cloud?model_id=gemini")[0], 404)
+
+    def test_the_settings_of_a_project_hold_the_choice(self):
+        project = self.project()
+        saved = self.state.project_settings(project)
+        self.assertEqual(saved["cloud"], "")
+        fields = {key: saved[key] for key in ("name", "instructions", "memory", "files", "revision")}
+        self.state.project_settings(project, fields)
+        self.assertEqual(self.state.project_settings(project)["cloud"], "")
+        self.state.project_settings(project, {**fields, "revision": 2, "cloud": "yes"})
+        self.assertEqual(self.state.project_settings(project)["cloud"], "yes")
+        # A settings window opened before the choice cannot undo it.
+        self.choose(project, "no")
+        self.assertEqual(self.call(f"/api/projects/{project}/settings", {**fields, "revision": 3, "cloud": "yes"})[0], 409)
+        for bad in ("", "maybe", None, True, 1):
+            with self.subTest(bad):
+                self.assertEqual(self.choose(project, bad)[0], 400)
+        self.assertEqual(self.choose("absent", "yes")[0], 404)
+        self.assertEqual(self.state.project_settings(project)["cloud"], "no")
+
+    def test_projects_written_before_the_update_have_not_been_asked(self):
+        folder, path = Versions.old(self)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("INSERT INTO assistant_project_settings VALUES('personal',4,'Kept','Also kept','[]')")
+        saved = app.StudioState(folder).project_settings("personal")
+        self.assertEqual((saved["cloud"], saved["instructions"], saved["memory"], saved["revision"]), ("", "Kept", "Also kept", 4))
 
 
 if __name__ == "__main__":

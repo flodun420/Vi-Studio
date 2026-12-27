@@ -1723,6 +1723,8 @@ html,body{height:100%;margin:0}
 .project-dialog h2{margin:0;font-size:18px}
 .project-dialog label,.project-files{display:grid;gap:5px;font-size:13px;color:#c5d6e6}
 .project-dialog :is(input,textarea,select){min-width:0;width:100%;font-size:14px;resize:vertical}
+.project-dialog label.check-row{display:flex;align-items:center;gap:10px;margin:0}
+.project-dialog .check-row input{width:auto}
 .project-dialog p{margin:0;overflow-wrap:anywhere}
 .project-dialog :is(.project-notice,small){font-size:12px;color:#a2b7c9}
 .project-dialog [role=alert]{color:#ffacb7;font-size:13px}

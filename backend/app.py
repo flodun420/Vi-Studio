@@ -240,6 +240,17 @@ def bridge_intent(text):
     return None
 
 
+def direct_command(data, prompt):
+    """What Vi Studio answers by itself, without a model, or None."""
+    if data.get("direct_bridge") is not True:
+        return None
+    intent = bridge_intent(prompt)
+    if not intent:
+        preview = command_preview(prompt)
+        intent = ("read", preview["target"]) if preview.get("kind") == "read" else None
+    return intent
+
+
 def has_effects(actions):
     """Reading Studio data changes nothing, so it never needs a repeat confirmation."""
     return any(a.get("action") != vi_context.READ_ACTION for a in actions if isinstance(a, dict))
@@ -486,7 +497,7 @@ class StudioState:
                     CREATE TABLE IF NOT EXISTS assistant_project_settings (
                         project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
                         revision INTEGER NOT NULL, instructions TEXT NOT NULL,
-                        memory TEXT NOT NULL, files TEXT NOT NULL
+                        memory TEXT NOT NULL, files TEXT NOT NULL, cloud TEXT NOT NULL DEFAULT ''
                     );
                     CREATE TABLE IF NOT EXISTS settings (
                         key TEXT PRIMARY KEY, value TEXT NOT NULL
@@ -537,6 +548,9 @@ class StudioState:
                 for table in ("chats", "projects"):
                     if "color" not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
                         db.execute(f"ALTER TABLE {table} ADD COLUMN color TEXT NOT NULL DEFAULT ''")
+                # '' until the person answers: may cloud models receive this project?
+                if "cloud" not in {row[1] for row in db.execute("PRAGMA table_info(assistant_project_settings)")}:
+                    db.execute("ALTER TABLE assistant_project_settings ADD COLUMN cloud TEXT NOT NULL DEFAULT ''")
                 message_columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
                 if "active_version" not in message_columns:
                     db.execute("ALTER TABLE messages ADD COLUMN active_version INTEGER NOT NULL DEFAULT 0")
@@ -831,7 +845,7 @@ class StudioState:
             if changes is not None:
                 db.execute("BEGIN IMMEDIATE")
             row = db.execute("""
-                SELECT p.name, p.color, s.revision, s.instructions, s.memory, s.files
+                SELECT p.name, p.color, s.revision, s.instructions, s.memory, s.files, s.cloud
                 FROM projects p LEFT JOIN assistant_project_settings s ON s.project_id=p.id
                 WHERE p.id=?""", (project_id,)).fetchone()
             if not row:
@@ -840,7 +854,7 @@ class StudioState:
             if changes is None:
                 return dict(id=project_id, name=row["name"], color=row["color"], revision=revision,
                             instructions=row["instructions"] or "", memory=row["memory"] or "",
-                            files=json.loads(row["files"] or "[]"))
+                            files=json.loads(row["files"] or "[]"), cloud=row["cloud"] or "")
             if changes.get("revision") != revision:
                 raise AppError(409, "changed", "Settings changed in another window. Reopen this project.")
             def field(obj, key, limit, required=False):
@@ -853,6 +867,9 @@ class StudioState:
             instructions = field(changes, "instructions", 1500).strip()
             memory = field(changes, "memory", 2000).strip()
             color = clean_color(changes.get("color", row["color"]))
+            cloud = changes.get("cloud", row["cloud"] or "")
+            if cloud not in ("", "yes", "no"):
+                raise AppError(400, "invalid_choice", "Choose whether this project is shared with cloud models.")
             files = changes.get("files")
             if not isinstance(files, list) or len(files) > 10:
                 raise AppError(400, "invalid_files", "Use up to 10 text files.")
@@ -868,11 +885,38 @@ class StudioState:
                 seen.add(title.casefold())
                 clean.append(dict(name=title, text=content))
             db.execute("UPDATE projects SET name=?,color=? WHERE id=?", (name, color, project_id))
-            db.execute("""INSERT INTO assistant_project_settings(project_id,revision,instructions,memory,files)
-                VALUES(?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET revision=excluded.revision,
-                instructions=excluded.instructions,memory=excluded.memory,files=excluded.files""",
-                (project_id, revision+1, instructions, memory, json.dumps(clean, ensure_ascii=False)))
+            db.execute("""INSERT INTO assistant_project_settings(project_id,revision,instructions,memory,files,cloud)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET revision=excluded.revision,
+                instructions=excluded.instructions,memory=excluded.memory,files=excluded.files,cloud=excluded.cloud""",
+                (project_id, revision+1, instructions, memory, json.dumps(clean, ensure_ascii=False), cloud))
         return dict(id=project_id, name=name, color=color, revision=revision+1)
+
+    def share_project(self, project_id: str, cloud: Any) -> dict:
+        """Keep the answer to "Share this project with cloud models?". A settings window opened earlier cannot undo it."""
+        if cloud not in ("yes", "no"):
+            raise AppError(400, "invalid_choice", "Choose whether this project is shared with cloud models.")
+        with self.db_session() as db:
+            if not db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
+                raise AppError(404, "invalid_project", "Project not found.")
+            db.execute("""INSERT INTO assistant_project_settings(project_id,revision,instructions,memory,files,cloud)
+                VALUES(?,1,'','','[]',?) ON CONFLICT(project_id) DO UPDATE SET revision=revision+1,cloud=excluded.cloud""",
+                (project_id, cloud))
+        return {"id": project_id, "cloud": cloud}
+
+    def asks_before_cloud(self, project_id: str, model_id: Any) -> bool:
+        """Whether a voice chat must put the question before it listens: what will be said is not known yet."""
+        project = self.project_settings(project_id)
+        filled = project["instructions"] or project["memory"] or project["files"]
+        return not project["cloud"] and bool(filled) and not self.is_local_model(model_id)
+
+    def project_cloud(self, chat_id: str) -> str | None:
+        """What was answered for the project of this conversation: 'yes', 'no', '' when nobody asked yet,
+        None when the project holds nothing to share."""
+        with self.db_session() as db:
+            row = db.execute("""SELECT s.cloud FROM chats c
+                JOIN assistant_project_settings s ON s.project_id=c.project_id
+                WHERE c.id=? AND (s.instructions<>'' OR s.memory<>'' OR s.files<>'[]')""", (chat_id,)).fetchone()
+        return row[0] if row else None
 
     def project_context(self, chat_id: str, prompt: str) -> dict:
         # Resolve membership from the saved chat, never from a client-supplied project.
@@ -1860,6 +1904,10 @@ class Handler(BaseHTTPRequestHandler):
             profile = re.fullmatch(r"/api/projects/([a-z0-9-]+)/settings", self.path)
             if profile:
                 return self.json_response(200, self.state.project_settings(profile[1]))
+            sharing = re.fullmatch(r"/api/projects/([a-z0-9-]+)/cloud", urlsplit(self.path).path)
+            if sharing:
+                model = parse_qs(urlsplit(self.path).query).get("model_id", [""])[0]
+                return self.json_response(200, {"ask": self.state.asks_before_cloud(sharing[1], model)})
             if self.path.startswith("/api/chats"):
                 parts = urlsplit(self.path)
                 path = parts.path
@@ -1974,14 +2022,17 @@ class Handler(BaseHTTPRequestHandler):
                 except loulou.TrackerError as exc:
                     raise AppError(400,"tracker",str(exc)) from exc
             profile = re.fullmatch(r"/api/projects/([a-z0-9-]+)/settings", self.path)
+            sharing = re.fullmatch(r"/api/projects/([a-z0-9-]+)/cloud", self.path)
             move = re.fullmatch(r"/api/chats/([a-z0-9-]+)/move", self.path)
             chat_color = re.fullmatch(r"/api/chats/([a-z0-9-]+)/color", self.path)
             chat_name = re.fullmatch(r"/api/chats/([a-z0-9-]+)/rename", self.path)
-            if profile or move or chat_color or chat_name:
+            if profile or sharing or move or chat_color or chat_name:
                 if not isinstance(data, dict):
                     raise AppError(400, "invalid_input", "Expected a JSON object.")
                 if chat_color:
                     result = self.state.color_chat(chat_color[1], data.get("color"))
+                elif sharing:
+                    result = self.state.share_project(sharing[1], data.get("cloud"))
                 elif chat_name:
                     result = self.state.rename_chat(chat_name[1], data.get("title"))
                 else:
@@ -2232,6 +2283,49 @@ class Handler(BaseHTTPRequestHandler):
         return [{**turn, "model_id": item.get("model"), "tool_actions": [{"action": vi_context.READ_ACTION}] if item.get("read") else []}
                 for turn, item in zip(turns, (m if isinstance(m, dict) else {"read": True} for m in meta))]
 
+    def answering(self, settings, prompt, history, model_id, search, has_project):
+        """Which model answers and what it may read. `local` is None while nobody had to know."""
+        here = self.state.is_local_model
+        reading, off = ([], []) if search else vi_context.select(settings, prompt, self.state)
+        allowed = vi_context.cloud_allowed(settings)
+        local_model = settings["vi_local_model"]
+        answer_model, share, local = model_id, False, None
+        private_history = any(vi_context.was_read(row, allowed) for row in history)
+        if reading:
+            local = here(model_id)
+            share = local or set(reading) <= set(allowed)
+            if not share and local_model and here(local_model):
+                answer_model, local, share = local_model, True, True
+        # The Local model passes deeper work to the Auto model, unless private material is involved.
+        auto = settings["vi_auto_model"] or settings["selected_model"]
+        if (not search and model_id == local_model and answer_model == model_id and auto and auto != local_model
+                and vi_context.is_complex(prompt) and "[End of file]" not in prompt
+                and not prompt.startswith("Analyze this performance snapshot.")
+                and set(reading) <= set(allowed) and not private_history and not has_project()):
+            answer_model, local = auto, None
+        return answer_model, local, share, reading, off, private_history
+
+    def ask_about_project(self, data, chat_id, model_id, operation, search) -> None:
+        """Stop a turn that would send a project to a cloud model before the person was asked. Nothing is saved or sent."""
+        state, prompt = self.state, data.get("message")
+        if not isinstance(model_id, str) or not model_id.strip() or state.project_cloud(chat_id) != "":
+            return
+        history = state.get_chat(chat_id)["messages"]
+        if operation == "regenerate":
+            try:
+                history = [row for row in history if row["id"] < int(data.get("message_id"))]
+            except (TypeError, ValueError):
+                return
+            prompt = history.pop()["content"] if history and history[-1]["role"] == "user" else ""
+        if not isinstance(prompt, str) or not state.project_context(chat_id, prompt.strip()):
+            return
+        prompt = prompt.strip()
+        if not search and (story_check.from_message(state, prompt) or direct_command(data, prompt)):
+            return  # Answered without the project.
+        answer_model, local, *_ = self.answering(state.settings(), prompt, history, model_id, search, lambda: True)
+        if not (state.is_local_model(answer_model) if local is None else local):
+            raise AppError(409, "project_share_needed", "Choose whether this project may be shared with cloud models.")
+
     def stream_chat(self, data: dict[str, Any], widget=False) -> None:
         state=WidgetConversation(self.state,data.get("turns",[])) if widget else self.state
         chat_id = "widget" if widget else data.get("chat_id")
@@ -2253,6 +2347,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(428,{"error":{"code":"vault_locked","message":"Unlock your vault to access the Open WebUI key."}})
             return self.json_response(428, {"error": {"code": "credential_missing", "message": "Save an Open WebUI API key in Settings before chatting."}})
         search = data.get("web_search") is True
+        if not widget:
+            self.ask_about_project(data, chat_id, model_id, operation, search)
         local_model = self.state.settings()["vi_local_model"]
         sources = []
         if search:
@@ -2317,10 +2413,7 @@ class Handler(BaseHTTPRequestHandler):
             self._sse({"type": "delta", "text": answer})
             self._sse({"type": "done", "status": "complete", "model": model_id, "cut": False})
             return
-        intent = bridge_intent(prompt) if not search and data.get("direct_bridge") is True else None
-        if not intent and not search and data.get("direct_bridge") is True:
-            preview=command_preview(prompt)
-            if preview.get("kind")=="read":intent=("read",preview["target"])
+        intent = None if search else direct_command(data, prompt)
         if intent:
             if intent[0] != "read" and operation != "regenerate":
                 state.mark_last_turn_side_effects_possible(chat_id)
@@ -2349,28 +2442,14 @@ class Handler(BaseHTTPRequestHandler):
             self._sse({"type":"done","status":"complete","model":command_model,"cut":False})
             return
         current_settings = state.settings()
-        reading, off = ([], []) if search else vi_context.select(current_settings, prompt, self.state)
         allowed = vi_context.cloud_allowed(current_settings)
-        answer_model, share = model_id, False
         history = [] if search else self.history_rows(data, state, chat_id, widget, replace_message_id)
-        private_history = any(vi_context.was_read(row, allowed) for row in history)
-        local = None
 
         def here(name):
             return self.state.is_local_model(name)
-        if reading:
-            local = here(model_id)
-            share = local or set(reading) <= set(allowed)
-            if not share and local_model and here(local_model):
-                answer_model, local, share = local_model, True, True
-        # The Local model passes deeper work to the Auto model, unless private material is involved.
-        auto = current_settings["vi_auto_model"] or current_settings["selected_model"]
-        if (not search and model_id == local_model and answer_model == model_id and auto and auto != local_model
-                and vi_context.is_complex(prompt) and "[End of file]" not in prompt
-                and not prompt.startswith("Analyze this performance snapshot.")
-                and set(reading) <= set(allowed) and not private_history
-                and not (not widget and state.project_context(chat_id, prompt))):
-            answer_model, local = auto, None
+        answer_model, local, share, reading, off, private_history = self.answering(
+            current_settings, prompt, history, model_id, search,
+            lambda: not widget and bool(state.project_context(chat_id, prompt)))
         if local is None and (private_history or current_settings["model_tool_permissions"].get(answer_model, {}).get("application_control")
                               or answer_model != model_id):
             local = here(answer_model)
@@ -2418,6 +2497,9 @@ class Handler(BaseHTTPRequestHandler):
                       {"role":"user","content":json.dumps({"question":prompt,"follow_up_context":follow,"local_time":datetime.now().astimezone().isoformat(),"web_excerpts":[{k:v for k,v in x.items() if k not in ("label","url")} for x in sources]},ensure_ascii=False)}]
             messages[0]["content"] += "\n" + manner
         project = {} if widget else state.project_context(chat_id, prompt)
+        # Checked again here: only a "yes" or a model proven to run on this computer lets the project through.
+        if project and state.project_cloud(chat_id) != "yes" and not (here(answer_model) if local is None else local):
+            project = {}
         has_project_context = bool(project)
         if has_project_context:
             # Keep the actual user turn and search query separate from project material.

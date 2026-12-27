@@ -121,12 +121,12 @@ test('One box decides what cloud models may know',async({page})=>{
  const card=page.locator('details.personal-settings');
  const box=card.getByLabel('Share with cloud models such as Claude: my personal information and everything Vi reads'),status=card.getByRole('status');
  await expect(box).not.toBeChecked();
- await expect(status).toHaveText('Cloud models receive nothing about you or your work.');
+ await expect(status).toHaveText('Cloud models receive nothing about you or your work, except projects you chose to share.');
  await box.check();
  await expect(status).toHaveText('Cloud models receive your personal information and everything Vi reads.');
  expect(await mine()).toBe(true);
  await box.uncheck();
- await expect(status).toHaveText('Cloud models receive nothing about you or your work.');
+ await expect(status).toHaveText('Cloud models receive nothing about you or your work, except projects you chose to share.');
  expect(await mine()).toBe(false);
  // Vi Core keeps what Vi reads; who may receive it is decided by the box alone.
  await tab('Vi Core');

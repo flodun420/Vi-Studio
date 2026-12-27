@@ -183,7 +183,7 @@ function personalCard(){
  const busy=on=>[text,cloud,save].forEach(n=>n.disabled=on);
  const show=saved=>{
   cloud.checked=saved.personal_info.cloud;
-  status.textContent=cloud.checked?'Cloud models receive your personal information and everything Vi reads.':'Cloud models receive nothing about you or your work.';
+  status.textContent=cloud.checked?'Cloud models receive your personal information and everything Vi reads.':'Cloud models receive nothing about you or your work, except projects you chose to share.';
   busy(false);
  };
  const send=async(body,done)=>{
@@ -615,6 +615,40 @@ function projectDialog(title, body, action, submit){
 function projectPost(path,body){
  return api(path,{method:'POST',body:JSON.stringify(body)})
 }
+// Asked once per project: what is kept here decides every later message to a cloud model. '' means cancelled.
+function askProjectShare(id,model){
+ return new Promise(resolve=>{
+  let choice='';
+  const keep=async cloud=>{await projectPost('/api/projects/'+encodeURIComponent(id)+'/cloud',{cloud});choice=cloud};
+  const d=projectDialog('Share this project with cloud models?','<p class="project-share"></p>','Share this project',()=>keep('yes'));
+  d.querySelector('.project-share').textContent=(state.models.find(m=>m.id===model)?.name||model)+" runs outside this computer. It would receive this project's instructions, memory and matching parts of its files. Earlier messages of this conversation are sent in both cases.";
+  const form=d.querySelector('form'),without=document.createElement('button');
+  without.type='button';without.className='button';without.textContent='Send without it';
+  without.onclick=async()=>{
+   if(form.inert)return;
+   form.inert=true;
+   try{await keep('no');d.close()}catch(e){d.querySelector('[role=alert]').textContent=e.message}finally{form.inert=false}
+  };
+  d.querySelector('[type=submit]').before(without);
+  d.addEventListener('close',()=>resolve(choice),{once:true});
+ });
+}
+// Before a voice chat listens. False: do not start.
+async function projectAllowsTalk(id,model){
+ try{
+  const {ask}=await api('/api/projects/'+encodeURIComponent(id)+'/cloud?model_id='+encodeURIComponent(model));
+  return !ask||!!await askProjectShare(id,model);
+ }catch(e){toast(e.message);return false}
+}
+// A refused turn was neither saved nor sent: once the question is answered, the same one leaves again.
+async function sendTurn(path,options,projectId,model){
+ const response=await fetch(path,options);
+ if(response.status!==409)return response;
+ const refused=await response.clone().json().catch(()=>({}));
+ if(refused.error?.code!=='project_share_needed')return response;
+ if(!await askProjectShare(projectId,model))throw Object.assign(Error('Cancelled. Nothing was sent.'),{code:'cancelled'});
+ return fetch(path,options);
+}
 function projectBusy(){return state.sending||state.replaying||globalThis.viLinkedBusy?.()}
 function projectCaption(){
  const caption=$('#history-project-name');
@@ -646,7 +680,7 @@ function bindProjectUI(){
 async function editProject(id,remember=''){
  try{
   const path='/api/projects/'+encodeURIComponent(id)+'/settings',profile=await api(path);
-  const files=profile.files.slice();let color=profile.color;
+  const files=profile.files.slice();let color=profile.color,cloud=profile.cloud;
   const d=projectDialog('Project settings',`
    <label>Project name<input class="text-input" name="projectName" maxlength="100" required></label>
    <div class="project-color"><span>Color</span></div>
@@ -657,10 +691,11 @@ async function editProject(id,remember=''){
     <small>Up to 10 UTF-8 files, 200 KB each · TXT, MD, CSV, JSON, SRT, LOG</small>
     <div data-files></div>
    </div>
-   <p class="project-notice">Stored locally. The selected model, including cloud models, receives instructions, memory and matching file excerpts with project messages. Keep secrets out of this project.</p>`,
+   <label class="check-row"><input type="checkbox" name="cloud"> Share with cloud models</label>
+   <p class="project-notice">Stored locally. Models that run on this computer always receive the instructions, memory and matching parts of the files. Cloud models receive them only when the box is ticked. Until you choose, Vi asks before the first message. Keep secrets out of this project.</p>`,
    'Save changes',async form=>{
     const data={name:form.elements.projectName.value.trim(),instructions:form.elements.instructions.value,
-     memory:form.elements.memory.value,color,files,revision:profile.revision};
+     memory:form.elements.memory.value,color,files,cloud,revision:profile.revision};
     if(data.memory.length>2000)throw Error('Shorten the memory to 2,000 characters.');
     const saved=await projectPost(path,data);
     projectList=projectList.filter(p=>p.id!==id);projectList.push(saved);
@@ -668,6 +703,8 @@ async function editProject(id,remember=''){
    });
   const form=d.querySelector('form'),fields=form.elements;
   d.querySelector('.project-color').append(colorSwatches('Project color',color,value=>{color=value}));
+  // An untouched box keeps the question for later.
+  fields.cloud.checked=cloud==='yes';fields.cloud.onchange=()=>{cloud=fields.cloud.checked?'yes':'no'};
   fields.projectName.value=profile.name;fields.instructions.value=profile.instructions;
   fields.memory.value=[profile.memory,remember].filter(Boolean).join('\n');
   const err=d.querySelector('[role=alert]'),save=d.querySelector('[type=submit]');
@@ -913,10 +950,16 @@ function endTalk(){
  if($('#voice-panel')&&state.voiceMode!=='idle')cancelVoiceRecording();
  stopAssistantAudio();window.viAudio?.hold("assistant-talk",false)
 }
+let talkAsking=false;
 async function beginTalk(){
  if(talkMode){endTalk();return}
+ if(talkAsking)return;
  if(state.sending||state.voiceMode!=='idle'||!state.model||webOn){toast('Choose a model, finish recording and turn off web search first.');return}
  if(composerInput().value.trim()){toast('Finish your draft before starting voice chat.');return}
+ const chat=state.chat,model=state.model,project=chat?.project_id||activeProject;
+ talkAsking=true;
+ try{if(!await projectAllowsTalk(project,model))return}finally{talkAsking=false}
+ if(talkMode||state.sending||state.voiceMode!=='idle'||webOn||state.chat!==chat||state.model!==model)return;
  // The conversation is followed in the Assistant.
  if(state.route!=='assistant'){state.route='assistant';render()}
  talkMode=true;window.viAudio?.hold('assistant-talk',true);$('#talk-banner').hidden=false;$('#vi-talk').setAttribute('aria-pressed','true');await startVoiceRecording();
@@ -1004,7 +1047,7 @@ const target=regenerate?host.querySelector('[data-message-id="'+operation.messag
 if(target)target.after(assistantNode);else host.append(assistantNode);
 assistantNode.scrollIntoView({block:"nearest"});
 const started=performance.now(),kind=regenerate?'Regenerate':operation?.type==='resend'?'Resend':'Message';
-viFx.log(kind+' requested · '+viFx.name(modelId));const requestId=state.chat.id;let assistantText="",finished=false;const response=await fetch(webSearch?"/api/chat/web-stream":"/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({search_provider:provider,followup,web_search:webSearch,direct_bridge:!webSearch,voice:talkMode,chat_id:requestId,model_id:modelId,message:regenerate?"":text,confirm_model_switch:confirmedSwitch,operation:regenerate?"regenerate":"send",message_id:operation?.message_id,confirmed_repeat:operation?.confirmed_repeat===true})});if(!response.ok){const err=await response.json().catch(()=>({}));if(response.status===428){
+viFx.log(kind+' requested · '+viFx.name(modelId));const requestId=state.chat.id;let assistantText="",finished=false;const response=await sendTurn(webSearch?"/api/chat/web-stream":"/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({search_provider:provider,followup,web_search:webSearch,direct_bridge:!webSearch,voice:talkMode,chat_id:requestId,model_id:modelId,message:regenerate?"":text,confirm_model_switch:confirmedSwitch,operation:regenerate?"regenerate":"send",message_id:operation?.message_id,confirmed_repeat:operation?.confirmed_repeat===true})},state.chat.project_id||"personal",modelId);if(!response.ok){const err=await response.json().catch(()=>({}));if(response.status===428){
  if(!input.value&&!regenerate)input.value=text;
  await checkAccess();viFx.log("Chat · Open WebUI key unavailable. Check the vault.",true)
 }
@@ -1019,7 +1062,7 @@ if(regenerate){
  host.querySelector('[data-message-id="'+operation.message_id+'"]')?.scrollIntoView({block:"nearest"});
  viFx.log("Response version "+(current.active_version+1)+" saved");toast("Response version "+(current.active_version+1)+" saved.");
 }else if(operation?.type==="resend"){viFx.log("Resent in a new branch · Original preserved");toast("Resent in a new branch. Original chat preserved.");}
-await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,modelId);else setOrbState("idle")}catch(error){if(talkMode)endTalk();if(!regenerate&&textOverride===null&&!input.value&&input.isConnected){input.value=text;input.dispatchEvent(new Event("input"))}if(webSearch&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState("error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;globalThis.viRefreshLinked?.();button.disabled=false;input.focus({preventScroll:true})}}
+await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,modelId);else setOrbState("idle")}catch(error){const cancelled=error.code==="cancelled";if(talkMode)endTalk();if(!regenerate&&(textOverride===null||cancelled&&operation?.type!=="continue")&&!input.value&&input.isConnected){input.value=text;input.dispatchEvent(new Event("input"))}if(webSearch&&!cancelled&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState(cancelled?"idle":"error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;globalThis.viRefreshLinked?.();button.disabled=false;input.focus({preventScroll:true})}}
 const engines={news:'Google News',duckduckgo:'DuckDuckGo',google:'Google via Serper',openwebui:'Open WebUI'};
 let engine='duckduckgo',webOn=false;
 try{
