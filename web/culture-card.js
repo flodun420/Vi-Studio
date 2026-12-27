@@ -160,10 +160,10 @@ function refocus(id){
   (to && !to.disabled ? to : $("#close")).focus({preventScroll:true, focusVisible:false});
 }
 function redraw(){
-  const now = document.activeElement, id = now?.id, caret = now?.selectionStart, y = $("#db").scrollTop;
+  const now = document.activeElement, id = now?.id, start = now?.selectionStart, end = now?.selectionEnd, y = $("#db").scrollTop;
   drawCard(); $("#db").scrollTop = y;
   const to = id && $("#dlg").contains(document.getElementById(id)) && document.getElementById(id);
-  if (to && to !== document.activeElement) { to.focus({preventScroll:true}); if (typeof caret === "number") to.setSelectionRange(caret, caret); }
+  if (to && to !== document.activeElement) { to.focus({preventScroll:true}); if (typeof start === "number") to.setSelectionRange(start, end); }
 }
 
 function openSheet(work, d, note = ""){

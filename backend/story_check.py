@@ -178,8 +178,9 @@ def issues(reply, documents):
             if type(number) is not int or not 1 <= number <= len(documents) or not isinstance(side.get("quote"), str):
                 continue
             document, quote = documents[number - 1], side["quote"].strip()[:400]
+            needle = squeeze(quote)
             places.append(dict(id=document["id"], title=document["title"], quote=quote,
-                               found=squeeze(quote) in squeeze(written(document))))
+                               found=any(c.isalnum() for c in needle) and needle in squeeze(written(document))))
         if places:
             result.append(dict(subject=item["subject"].strip()[:200], places=places))
     return result

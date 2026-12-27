@@ -216,7 +216,10 @@ def ask(state, model, messages, timeout=100):
                 packet = json.loads(line[5:])
                 if packet.get("error"):
                     raise AppError(502, "claude", packet["error"]["message"])
-                text += packet["choices"][0]["delta"].get("content", "")
+                choice = packet["choices"][0]
+                if choice.get("finish_reason") == "length":
+                    raise AppError(502, "claude_cut", "The answer was cut short. Try a shorter text.")
+                text += choice["delta"].get("content", "")
     except OSError:
         raise AppError(503, "claude", "The connection to Claude was lost. Try again.") from None
     except (ValueError, KeyError, TypeError) as exc:

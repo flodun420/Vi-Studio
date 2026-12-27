@@ -183,7 +183,7 @@ function personalCard(){
  const busy=on=>[text,cloud,save].forEach(n=>n.disabled=on);
  const show=saved=>{
   cloud.checked=saved.personal_info.cloud;
-  status.textContent=cloud.checked?'Cloud models receive your personal information and everything Vi reads.':'Cloud models receive nothing about you or your work.';
+  status.textContent=cloud.checked?'Cloud models receive your personal information and everything Vi reads.':'Cloud models receive nothing about you or your work, except projects you chose to share.';
   busy(false);
  };
  const send=async(body,done)=>{
@@ -547,7 +547,24 @@ async function replay(m,kind){
     await sendMessage(null,m.content,{type:kind});
   }
 }
-function renderMessages(){globalThis.viRefreshLinked?.();const host=$("#chat-messages");if(!host)return;followupNote();host.replaceChildren();const messages=state.chat?.messages||[];if(!messages.length){host.innerHTML='<div class="empty-state">Choose a model and send a message to begin.</div>';return}for(const m of messages){const node=document.createElement("article");node.className=`message ${m.role}`;node.dataset.messageId=m.id;const role=document.createElement("div");role.className="role";role.textContent=m.role==="assistant"?(state.models.find(o=>o.id===m.model_id)?.name?.replace(/^Vi \(Clone\)$/i,'Vi')||m.model_id||'Vi'):'You' ;const body=document.createElement("div");body.className="message-content";body.textContent=m.content;if(m.role==="assistant")formatted27(body,m.content);node.append(role,body);const readNote=window.viContext.label(m.tool_actions);if(readNote)node.append(readNote);const cited=globalThis.storyDocuments?.(m);if(cited)node.append(cited);const toolbar=document.createElement("div");toolbar.className="message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label",m.role==="assistant"?"Assistant message actions":"Your message actions");const copy=iconButton("copy","Copy message","copy");copy.onclick=()=>copyMessage(m.content,copy);toolbar.append(copy);
+// Why an answer is not finished, or nothing. The Vi widget and the export use the same words.
+function answerNotice(m){
+ if(m?.cut)return 'The model reached its length limit. This answer is not finished.';
+ return {interrupted:'This answer was interrupted.',error:'This answer ended with an error.'}[m?.status]||'';
+}
+function noticeNode(m){
+ const text=answerNotice(m);if(!text)return null;
+ const node=document.createElement('div');node.className='answer-notice';node.textContent=text;return node;
+}
+function continueButton(m){
+ const button=document.createElement('button');button.type='button';button.className='button secondary compact';button.textContent='Continue';
+ button.onclick=async()=>{
+  button.disabled=true;
+  try{await sendMessage(null,'Continue exactly where you stopped.',{type:'continue',model_id:m.model_id})}finally{button.disabled=false}
+ };
+ return button;
+}
+function renderMessages(){globalThis.viRefreshLinked?.();const host=$("#chat-messages");if(!host)return;followupNote();host.replaceChildren();const messages=state.chat?.messages||[];if(!messages.length){host.innerHTML='<div class="empty-state">Choose a model and send a message to begin.</div>';return}for(const m of messages){const node=document.createElement("article");node.className=`message ${m.role}`;node.dataset.messageId=m.id;const role=document.createElement("div");role.className="role";role.textContent=m.role==="assistant"?(state.models.find(o=>o.id===m.model_id)?.name?.replace(/^Vi \(Clone\)$/i,'Vi')||m.model_id||'Unknown model'):'You' ;const body=document.createElement("div");body.className="message-content";body.textContent=m.content;if(m.role==="assistant")formatted27(body,m.content);node.append(role,body);const readNote=window.viContext.label(m.tool_actions);if(readNote)node.append(readNote);const cited=globalThis.storyDocuments?.(m);if(cited)node.append(cited);const notice=m.role==='assistant'&&noticeNode(m);if(notice){if(m.cut&&m===messages.at(-1))notice.append(continueButton(m));node.append(notice)}const toolbar=document.createElement("div");toolbar.className="message-toolbar";toolbar.setAttribute("role","group");toolbar.setAttribute("aria-label",m.role==="assistant"?"Assistant message actions":"Your message actions");const copy=iconButton("copy","Copy message","copy");copy.onclick=()=>copyMessage(m.content,copy);toolbar.append(copy);
  const remember=iconButton('projectMemory','Remember in project','project-memory');
  remember.onclick=()=>editProject(state.chat.project_id||'personal',m.content);
  toolbar.append(remember);if(m.role==="assistant"){attachAudioControls(node,{...m,content:sourceLinks(body,m.content)},toolbar);const regenerate=iconButton("regen","Regenerate response","regenerate");regenerate.onclick=()=>runMessageAction(regenerate,"Regenerating…",()=>replay(m,"regenerate"));toolbar.append(regenerate);const versions=m.versions||[];if(versions.length>1){const versionNav=document.createElement("span");versionNav.className="message-version-nav";const previous=iconButton("left","Previous response version","previous-version"),next=iconButton("right","Next response version","next-version"),label=document.createElement("span");previous.disabled=m.active_version<=0;next.disabled=m.active_version>=versions.length-1;label.textContent=`${m.active_version+1} / ${versions.length}`;previous.onclick=()=>selectMessageVersion(m.id,m.active_version-1);next.onclick=()=>selectMessageVersion(m.id,m.active_version+1);versionNav.append(previous,label,next);toolbar.append(versionNav)}}else{const edit=iconButton("edit","Edit message","edit"),resend=iconButton("resend","Resend message","resend");edit.onclick=()=>beginMessageEdit(m,node);resend.onclick=()=>runMessageAction(resend,"Resending…",()=>replay(m,"resend"));toolbar.append(edit,resend)}node.append(toolbar);host.append(node)}host.scrollTop=host.scrollHeight}
@@ -598,6 +615,40 @@ function projectDialog(title, body, action, submit){
 function projectPost(path,body){
  return api(path,{method:'POST',body:JSON.stringify(body)})
 }
+// Asked once per project: what is kept here decides every later message to a cloud model. '' means cancelled.
+function askProjectShare(id,model){
+ return new Promise(resolve=>{
+  let choice='';
+  const keep=async cloud=>{await projectPost('/api/projects/'+encodeURIComponent(id)+'/cloud',{cloud});choice=cloud};
+  const d=projectDialog('Share this project with cloud models?','<p class="project-share"></p>','Share this project',()=>keep('yes'));
+  d.querySelector('.project-share').textContent=(state.models.find(m=>m.id===model)?.name||model)+" runs outside this computer. It would receive this project's instructions, memory and matching parts of its files. Earlier messages of this conversation are sent in both cases.";
+  const form=d.querySelector('form'),without=document.createElement('button');
+  without.type='button';without.className='button';without.textContent='Send without it';
+  without.onclick=async()=>{
+   if(form.inert)return;
+   form.inert=true;
+   try{await keep('no');d.close()}catch(e){d.querySelector('[role=alert]').textContent=e.message}finally{form.inert=false}
+  };
+  d.querySelector('[type=submit]').before(without);
+  d.addEventListener('close',()=>resolve(choice),{once:true});
+ });
+}
+// Before a voice chat listens. False: do not start.
+async function projectAllowsTalk(id,model){
+ try{
+  const {ask}=await api('/api/projects/'+encodeURIComponent(id)+'/cloud?model_id='+encodeURIComponent(model));
+  return !ask||!!await askProjectShare(id,model);
+ }catch(e){toast(e.message);return false}
+}
+// A refused turn was neither saved nor sent: once the question is answered, the same one leaves again.
+async function sendTurn(path,options,projectId,model){
+ const response=await fetch(path,options);
+ if(response.status!==409)return response;
+ const refused=await response.clone().json().catch(()=>({}));
+ if(refused.error?.code!=='project_share_needed')return response;
+ if(!await askProjectShare(projectId,model))throw Object.assign(Error('Cancelled. Nothing was sent.'),{code:'cancelled'});
+ return fetch(path,options);
+}
 function projectBusy(){return state.sending||state.replaying||globalThis.viLinkedBusy?.()}
 function projectCaption(){
  const caption=$('#history-project-name');
@@ -629,7 +680,7 @@ function bindProjectUI(){
 async function editProject(id,remember=''){
  try{
   const path='/api/projects/'+encodeURIComponent(id)+'/settings',profile=await api(path);
-  const files=profile.files.slice();let color=profile.color;
+  const files=profile.files.slice();let color=profile.color,cloud=profile.cloud;
   const d=projectDialog('Project settings',`
    <label>Project name<input class="text-input" name="projectName" maxlength="100" required></label>
    <div class="project-color"><span>Color</span></div>
@@ -640,10 +691,11 @@ async function editProject(id,remember=''){
     <small>Up to 10 UTF-8 files, 200 KB each · TXT, MD, CSV, JSON, SRT, LOG</small>
     <div data-files></div>
    </div>
-   <p class="project-notice">Stored locally. The selected model, including cloud models, receives instructions, memory and matching file excerpts with project messages. Keep secrets out of this project.</p>`,
+   <label class="check-row"><input type="checkbox" name="cloud"> Share with cloud models</label>
+   <p class="project-notice">Stored locally. Models that run on this computer always receive the instructions, memory and matching parts of the files. Cloud models receive them only when the box is ticked. Until you choose, Vi asks before the first message. Keep secrets out of this project.</p>`,
    'Save changes',async form=>{
     const data={name:form.elements.projectName.value.trim(),instructions:form.elements.instructions.value,
-     memory:form.elements.memory.value,color,files,revision:profile.revision};
+     memory:form.elements.memory.value,color,files,cloud,revision:profile.revision};
     if(data.memory.length>2000)throw Error('Shorten the memory to 2,000 characters.');
     const saved=await projectPost(path,data);
     projectList=projectList.filter(p=>p.id!==id);projectList.push(saved);
@@ -651,6 +703,8 @@ async function editProject(id,remember=''){
    });
   const form=d.querySelector('form'),fields=form.elements;
   d.querySelector('.project-color').append(colorSwatches('Project color',color,value=>{color=value}));
+  // An untouched box keeps the question for later.
+  fields.cloud.checked=cloud==='yes';fields.cloud.onchange=()=>{cloud=fields.cloud.checked?'yes':'no'};
   fields.projectName.value=profile.name;fields.instructions.value=profile.instructions;
   fields.memory.value=[profile.memory,remember].filter(Boolean).join('\n');
   const err=d.querySelector('[role=alert]'),save=d.querySelector('[type=submit]');
@@ -798,7 +852,7 @@ async function exportChat(id){
  try{
   const chat=(await api('/api/chats/'+encodeURIComponent(id))).chat;
   const lines=[chat.title,'Exported from Vi Studio on '+new Date().toLocaleDateString('en-CA'),''];
-  for(const m of chat.messages)lines.push((m.role==='user'?'You':viFx.name(m.model_id))+':',m.content,'');
+  for(const m of chat.messages)lines.push((m.role==='user'?'You':viFx.name(m.model_id)||'Unknown model')+':',m.content,...(m.role==='assistant'&&answerNotice(m)?['['+answerNotice(m)+']']:[]),'');
   const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
   const link=document.createElement('a');link.href=url;link.download=(chat.title.replace(/[\\/:*?"<>|]/g,'_').trim()||'Conversation')+'.txt';link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -896,10 +950,16 @@ function endTalk(){
  if($('#voice-panel')&&state.voiceMode!=='idle')cancelVoiceRecording();
  stopAssistantAudio();window.viAudio?.hold("assistant-talk",false)
 }
+let talkAsking=false;
 async function beginTalk(){
  if(talkMode){endTalk();return}
+ if(talkAsking)return;
  if(state.sending||state.voiceMode!=='idle'||!state.model||webOn){toast('Choose a model, finish recording and turn off web search first.');return}
  if(composerInput().value.trim()){toast('Finish your draft before starting voice chat.');return}
+ const chat=state.chat,model=state.model,project=chat?.project_id||activeProject;
+ talkAsking=true;
+ try{if(!await projectAllowsTalk(project,model))return}finally{talkAsking=false}
+ if(talkMode||state.sending||state.voiceMode!=='idle'||webOn||state.chat!==chat||state.model!==model)return;
  // The conversation is followed in the Assistant.
  if(state.route!=='assistant'){state.route='assistant';render()}
  talkMode=true;window.viAudio?.hold('assistant-talk',true);$('#talk-banner').hidden=false;$('#vi-talk').setAttribute('aria-pressed','true');await startVoiceRecording();
@@ -975,20 +1035,23 @@ async function sendMessage(event,textOverride=null,operation=null,approved=false
 if(!operation){const custom=await viTypedCommand(text);if(custom===true){input.value='';input.dispatchEvent(new Event('input'));if(talkMode)await playAssistantAudio('Done.',state.model);return}if(custom){input.value=custom;return sendMessage(null)}}if(!operation&&studioShortcut(text)){if(await viShortcut(studioShortcut(text))&&input.value.trim()===text){input.value='';input.dispatchEvent(new Event('input'))}return}
 if(webOn&&text.includes('[End of file]')){toast('Turn off web search before sending a file.');return}
 if($("#vi-access")?.isConnected&&!$("#vi-access").hidden){$("#vi-access button").click();return}
-if(!state.models.length||!state.model){toast("Refresh the model list and select an available model in Settings.");return}const webSearch=!operation&&webOn,provider=engine,followup=webSearch&&followupNote();
+if(!state.models.length||!state.model){toast("Refresh the model list and select an available model in Settings.");return}// An answer is continued by the model that wrote it, whatever the list shows.
+const modelId=operation?.model_id||state.model;
+if(!state.models.some(m=>m.id===modelId)){toast("The model that wrote this answer is not available.");return}
+const webSearch=!operation&&webOn,provider=engine,followup=webSearch&&followupNote();
 if(webSearch&&text.length>500&&!/^https:\/\/\S{1,2040}$/.test(text)){toast("Use a search query of up to 500 characters.");return}
 if(!operation&&!webSearch&&!await reviewStudioCommand(text,approved).catch(e=>{toast(e.message);return false}))return;
-state.sending=true;button.disabled=true;let confirmedSwitch=false;try{if(!regenerate&&!state.chat)await createChat();if(!state.chat)return;if(state.chat.messages?.length&&state.chat.model_id!==state.model){confirmedSwitch=true}if(webSearch)viFx.log("Web search · "+engines[provider]);
-setOrbState("thinking");if(!regenerate){if(textOverride===null){input.value="";input.style.height="auto";}const temp={id:`pending-${Date.now()}`,role:"user",content:text,model_id:state.model,versions:[]};state.chat.messages=[...(state.chat.messages||[]),temp];renderMessages()}const assistantNode=document.createElement("article");assistantNode.className="message assistant pending-message";assistantNode.innerHTML='<div class="role">Assistant</div><div class="message-content">Thinking…</div>';if(webSearch)assistantNode.querySelector(".message-content").textContent="Finding sources and reading accessible articles…";const host=$("#chat-messages");
+state.sending=true;button.disabled=true;let confirmedSwitch=false;try{if(!regenerate&&!state.chat)await createChat();if(!state.chat)return;if(state.chat.messages?.length&&state.chat.model_id!==modelId){confirmedSwitch=true}if(webSearch)viFx.log("Web search · "+engines[provider]);
+setOrbState("thinking");if(!regenerate){if(textOverride===null){input.value="";input.style.height="auto";}const temp={id:`pending-${Date.now()}`,role:"user",content:text,model_id:modelId,versions:[]};state.chat.messages=[...(state.chat.messages||[]),temp];renderMessages()}const assistantNode=document.createElement("article");assistantNode.className="message assistant pending-message";assistantNode.innerHTML='<div class="role">Assistant</div><div class="message-content">Thinking…</div>';if(webSearch)assistantNode.querySelector(".message-content").textContent="Finding sources and reading accessible articles…";const host=$("#chat-messages");
 const target=regenerate?host.querySelector('[data-message-id="'+operation.message_id+'"]'):null;
 if(target)target.after(assistantNode);else host.append(assistantNode);
 assistantNode.scrollIntoView({block:"nearest"});
 const started=performance.now(),kind=regenerate?'Regenerate':operation?.type==='resend'?'Resend':'Message';
-viFx.log(kind+' requested · '+viFx.name(state.model));const requestId=state.chat.id;let assistantText="";const response=await fetch(webSearch?"/api/chat/web-stream":"/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({search_provider:provider,followup,web_search:webSearch,direct_bridge:!webSearch,voice:talkMode,chat_id:requestId,model_id:state.model,message:regenerate?"":text,confirm_model_switch:confirmedSwitch,operation:regenerate?"regenerate":"send",message_id:operation?.message_id,confirmed_repeat:operation?.confirmed_repeat===true})});if(!response.ok){const err=await response.json().catch(()=>({}));if(response.status===428){
+viFx.log(kind+' requested · '+viFx.name(modelId));const requestId=state.chat.id;let assistantText="",finished=false;const response=await sendTurn(webSearch?"/api/chat/web-stream":"/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({search_provider:provider,followup,web_search:webSearch,direct_bridge:!webSearch,voice:talkMode,chat_id:requestId,model_id:modelId,message:regenerate?"":text,confirm_model_switch:confirmedSwitch,operation:regenerate?"regenerate":"send",message_id:operation?.message_id,confirmed_repeat:operation?.confirmed_repeat===true})},state.chat.project_id||"personal",modelId);if(!response.ok){const err=await response.json().catch(()=>({}));if(response.status===428){
  if(!input.value&&!regenerate)input.value=text;
  await checkAccess();viFx.log("Chat · Open WebUI key unavailable. Check the vault.",true)
 }
-throw Object.assign(new Error(err.error?.message||`Request failed (${response.status}).`),{status:response.status,code:err.error?.code})}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="";const consumePacket=packet=>{const line=packet.split("\n").find(x=>x.startsWith("data: "));if(!line)return;const item=JSON.parse(line.slice(6));if(item.type==="delta"){assistantText+=item.text;const content=assistantNode.querySelector(".message-content");content.textContent=assistantText}if(item.type==="error")throw new Error(item.message);if(item.type==="web_sources")viFx.log("Web search · "+Number(item.read||0)+" article excerpts / "+Number(item.count)+" sources");if(item.type==="action"&&item.action!=="vi_core.read")setOrbState("executing")};while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const packets=buffer.split("\n\n");buffer=packets.pop()||"";for(const packet of packets)consumePacket(packet)}buffer+=decoder.decode();if(buffer.trim())consumePacket(buffer);if(!assistantText.trim())throw new Error("Open WebUI completed the request without returning a response. Check that the selected model has its authorized tool enabled.");const updated=(await api("/api/chats/"+encodeURIComponent(requestId))).chat;
+throw Object.assign(new Error(err.error?.message||`Request failed (${response.status}).`),{status:response.status,code:err.error?.code})}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="";const consumePacket=packet=>{const line=packet.split("\n").find(x=>x.startsWith("data: "));if(!line)return;const item=JSON.parse(line.slice(6));if(item.type==="delta"){assistantText+=item.text;const content=assistantNode.querySelector(".message-content");content.textContent=assistantText}if(item.type==="done")finished=true;if(item.type==="error")throw new Error(item.message);if(item.type==="web_sources")viFx.log("Web search · "+Number(item.read||0)+" article excerpts / "+Number(item.count)+" sources");if(item.type==="action"&&item.action!=="vi_core.read")setOrbState("executing")};while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const packets=buffer.split("\n\n");buffer=packets.pop()||"";for(const packet of packets)consumePacket(packet)}buffer+=decoder.decode();if(buffer.trim())consumePacket(buffer);if(regenerate&&!finished)throw new Error("The new answer was interrupted. The previous one is kept.");if(!assistantText.trim())throw new Error("Open WebUI completed the request without returning a response. Check that the selected model has its authorized tool enabled.");const updated=(await api("/api/chats/"+encodeURIComponent(requestId))).chat;
 viFx.log('Reply received · '+((performance.now()-started)/1000).toFixed(1)+' s · '+assistantText.length+' characters');
 const latest=regenerate?updated.messages.find(m=>m.id===operation.message_id):updated.messages.at(-1);
 if(Array.isArray(latest?.tool_actions))latest.tool_actions.forEach(viFx.action);
@@ -999,7 +1062,7 @@ if(regenerate){
  host.querySelector('[data-message-id="'+operation.message_id+'"]')?.scrollIntoView({block:"nearest"});
  viFx.log("Response version "+(current.active_version+1)+" saved");toast("Response version "+(current.active_version+1)+" saved.");
 }else if(operation?.type==="resend"){viFx.log("Resent in a new branch · Original preserved");toast("Resent in a new branch. Original chat preserved.");}
-await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,state.model);else setOrbState("idle")}catch(error){if(talkMode)endTalk();if(!regenerate&&textOverride===null&&!input.value&&input.isConnected){input.value=text;input.dispatchEvent(new Event("input"))}if(webSearch&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState("error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;globalThis.viRefreshLinked?.();button.disabled=false;input.focus({preventScroll:true})}}
+await loadChats();if((talkMode||state.voicePrefs.auto_play)&&assistantText)playAssistantAudio(assistantText,modelId);else setOrbState("idle")}catch(error){const cancelled=error.code==="cancelled";if(talkMode)endTalk();if(!regenerate&&(textOverride===null||cancelled&&operation?.type!=="continue")&&!input.value&&input.isConnected){input.value=text;input.dispatchEvent(new Event("input"))}if(webSearch&&!cancelled&&error.status!==428){viFx.log(engines[provider]+" · "+(["provider_http","provider_down","challenge","serper_key","no_sources","search_failed"].includes(error.code)?error.message:"Search request failed"),true);if(!input.value)input.value=text;if(error.code==="challenge")$("#vi-engine-menu")?.classList.add("attention")}setOrbState(cancelled?"idle":"error");toast(error.message);if(state.chat?.id){try{state.chat=(await api(`/api/chats/${encodeURIComponent(state.chat.id)}`)).chat;renderMessages()}catch{}}}finally{state.sending=false;globalThis.viRefreshLinked?.();button.disabled=false;input.focus({preventScroll:true})}}
 const engines={news:'Google News',duckduckgo:'DuckDuckGo',google:'Google via Serper',openwebui:'Open WebUI'};
 let engine='duckduckgo',webOn=false;
 try{

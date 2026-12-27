@@ -8,6 +8,7 @@
 .startup-error code{overflow-wrap:anywhere;color:#f5c2c6}
 
 .message-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px;opacity:.72;transition:opacity .18s ease}
+.answer-notice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 0;font-size:12px;color:#f0c987}
 .message:hover .message-toolbar,.message:focus-within .message-toolbar{opacity:1}
 .message-action{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:5px;border:1px solid transparent;border-radius:6px;background:transparent;color:#91a5ba;transition:color .16s ease,background .16s ease,border-color .16s ease,transform .16s ease}
 .message-action:hover:not(:disabled),.message-action:focus-visible{color:var(--cyan);background:#16333a80;border-color:#71e6e244;transform:translateY(-1px)}
@@ -1722,6 +1723,8 @@ html,body{height:100%;margin:0}
 .project-dialog h2{margin:0;font-size:18px}
 .project-dialog label,.project-files{display:grid;gap:5px;font-size:13px;color:#c5d6e6}
 .project-dialog :is(input,textarea,select){min-width:0;width:100%;font-size:14px;resize:vertical}
+.project-dialog label.check-row{display:flex;align-items:center;gap:10px;margin:0}
+.project-dialog .check-row input{width:auto}
 .project-dialog p{margin:0;overflow-wrap:anywhere}
 .project-dialog :is(.project-notice,small){font-size:12px;color:#a2b7c9}
 .project-dialog [role=alert]{color:#ffacb7;font-size:13px}

@@ -24,7 +24,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 try:
     from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
-    from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
+    from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, folded, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
     from .game_master import game_master_call, gm_claude_catalog
     from .integrations import LocalServices, ServiceFailure
@@ -32,7 +32,7 @@ try:
     from .writer import writer_call
 except ImportError:
     import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
-    from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, local_ollama, now_iso
+    from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, folded, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
     from game_master import game_master_call, gm_claude_catalog
     from integrations import LocalServices, ServiceFailure
@@ -240,6 +240,17 @@ def bridge_intent(text):
     return None
 
 
+def direct_command(data, prompt):
+    """What Vi Studio answers by itself, without a model, or None."""
+    if data.get("direct_bridge") is not True:
+        return None
+    intent = bridge_intent(prompt)
+    if not intent:
+        preview = command_preview(prompt)
+        intent = ("read", preview["target"]) if preview.get("kind") == "read" else None
+    return intent
+
+
 def has_effects(actions):
     """Reading Studio data changes nothing, so it never needs a repeat confirmation."""
     return any(a.get("action") != vi_context.READ_ACTION for a in actions if isinstance(a, dict))
@@ -441,6 +452,7 @@ class StudioState:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute("PRAGMA busy_timeout=8000")
+        connection.create_function("folded", 1, folded, deterministic=True)
         return connection
 
     @contextmanager
@@ -485,7 +497,7 @@ class StudioState:
                     CREATE TABLE IF NOT EXISTS assistant_project_settings (
                         project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
                         revision INTEGER NOT NULL, instructions TEXT NOT NULL,
-                        memory TEXT NOT NULL, files TEXT NOT NULL
+                        memory TEXT NOT NULL, files TEXT NOT NULL, cloud TEXT NOT NULL DEFAULT ''
                     );
                     CREATE TABLE IF NOT EXISTS settings (
                         key TEXT PRIMARY KEY, value TEXT NOT NULL
@@ -510,7 +522,8 @@ class StudioState:
                         created_at TEXT NOT NULL,
                         active_version INTEGER NOT NULL DEFAULT 0,
                         tool_actions TEXT NOT NULL DEFAULT '[]',
-                        side_effects_possible INTEGER NOT NULL DEFAULT 0
+                        side_effects_possible INTEGER NOT NULL DEFAULT 0,
+                        cut INTEGER NOT NULL DEFAULT 0
                     );
                     CREATE INDEX IF NOT EXISTS messages_chat_idx ON messages(chat_id, id);
                     CREATE INDEX IF NOT EXISTS chats_project_updated_idx ON chats(project_id, updated_at DESC);
@@ -519,17 +532,25 @@ class StudioState:
                         version_index INTEGER NOT NULL,
                         content TEXT NOT NULL,
                         created_at TEXT NOT NULL,
+                        model_id TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'complete',
+                        cut INTEGER NOT NULL DEFAULT 0,
                         PRIMARY KEY(message_id, version_index)
                     );
                 """)
                 # Incremental, additive migration: keep all existing chats and
                 # message IDs intact while adding branch and response history.
+                # In one transaction: a column filled once must never be left empty.
+                db.execute("BEGIN IMMEDIATE")
                 chat_columns = {row[1] for row in db.execute("PRAGMA table_info(chats)")}
                 if "parent_chat_id" not in chat_columns:
                     db.execute("ALTER TABLE chats ADD COLUMN parent_chat_id TEXT")
                 for table in ("chats", "projects"):
                     if "color" not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
                         db.execute(f"ALTER TABLE {table} ADD COLUMN color TEXT NOT NULL DEFAULT ''")
+                # '' until the person answers: may cloud models receive this project?
+                if "cloud" not in {row[1] for row in db.execute("PRAGMA table_info(assistant_project_settings)")}:
+                    db.execute("ALTER TABLE assistant_project_settings ADD COLUMN cloud TEXT NOT NULL DEFAULT ''")
                 message_columns = {row[1] for row in db.execute("PRAGMA table_info(messages)")}
                 if "active_version" not in message_columns:
                     db.execute("ALTER TABLE messages ADD COLUMN active_version INTEGER NOT NULL DEFAULT 0")
@@ -537,9 +558,21 @@ class StudioState:
                     db.execute("ALTER TABLE messages ADD COLUMN tool_actions TEXT NOT NULL DEFAULT '[]'")
                 if "side_effects_possible" not in message_columns:
                     db.execute("ALTER TABLE messages ADD COLUMN side_effects_possible INTEGER NOT NULL DEFAULT 0")
+                if "cut" not in message_columns:
+                    db.execute("ALTER TABLE messages ADD COLUMN cut INTEGER NOT NULL DEFAULT 0")
+                version_columns = {row[1] for row in db.execute("PRAGMA table_info(message_versions)")}
+                if "model_id" not in version_columns:
+                    db.execute("ALTER TABLE message_versions ADD COLUMN model_id TEXT NOT NULL DEFAULT ''")
+                    db.execute("ALTER TABLE message_versions ADD COLUMN status TEXT NOT NULL DEFAULT 'complete'")
+                    db.execute("ALTER TABLE message_versions ADD COLUMN cut INTEGER NOT NULL DEFAULT 0")
+                    # A message only kept the author of its latest version. The earlier ones stay unknown.
+                    db.execute("""
+                        UPDATE message_versions SET (model_id,status)=(SELECT m.model_id,m.status FROM messages m WHERE m.id=message_id)
+                        WHERE version_index=(SELECT MAX(v.version_index) FROM message_versions v WHERE v.message_id=message_versions.message_id)
+                    """)
                 db.execute("""
-                    INSERT OR IGNORE INTO message_versions(message_id,version_index,content,created_at)
-                    SELECT id,0,content,created_at FROM messages
+                    INSERT OR IGNORE INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut)
+                    SELECT id,0,content,created_at,model_id,status,cut FROM messages
                     WHERE role='assistant'
                 """)
                 db.execute("INSERT OR IGNORE INTO projects(id,name,created_at) VALUES(?,?,?)",
@@ -812,7 +845,7 @@ class StudioState:
             if changes is not None:
                 db.execute("BEGIN IMMEDIATE")
             row = db.execute("""
-                SELECT p.name, p.color, s.revision, s.instructions, s.memory, s.files
+                SELECT p.name, p.color, s.revision, s.instructions, s.memory, s.files, s.cloud
                 FROM projects p LEFT JOIN assistant_project_settings s ON s.project_id=p.id
                 WHERE p.id=?""", (project_id,)).fetchone()
             if not row:
@@ -821,7 +854,7 @@ class StudioState:
             if changes is None:
                 return dict(id=project_id, name=row["name"], color=row["color"], revision=revision,
                             instructions=row["instructions"] or "", memory=row["memory"] or "",
-                            files=json.loads(row["files"] or "[]"))
+                            files=json.loads(row["files"] or "[]"), cloud=row["cloud"] or "")
             if changes.get("revision") != revision:
                 raise AppError(409, "changed", "Settings changed in another window. Reopen this project.")
             def field(obj, key, limit, required=False):
@@ -834,6 +867,9 @@ class StudioState:
             instructions = field(changes, "instructions", 1500).strip()
             memory = field(changes, "memory", 2000).strip()
             color = clean_color(changes.get("color", row["color"]))
+            cloud = changes.get("cloud", row["cloud"] or "")
+            if cloud not in ("", "yes", "no"):
+                raise AppError(400, "invalid_choice", "Choose whether this project is shared with cloud models.")
             files = changes.get("files")
             if not isinstance(files, list) or len(files) > 10:
                 raise AppError(400, "invalid_files", "Use up to 10 text files.")
@@ -849,11 +885,38 @@ class StudioState:
                 seen.add(title.casefold())
                 clean.append(dict(name=title, text=content))
             db.execute("UPDATE projects SET name=?,color=? WHERE id=?", (name, color, project_id))
-            db.execute("""INSERT INTO assistant_project_settings(project_id,revision,instructions,memory,files)
-                VALUES(?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET revision=excluded.revision,
-                instructions=excluded.instructions,memory=excluded.memory,files=excluded.files""",
-                (project_id, revision+1, instructions, memory, json.dumps(clean, ensure_ascii=False)))
+            db.execute("""INSERT INTO assistant_project_settings(project_id,revision,instructions,memory,files,cloud)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET revision=excluded.revision,
+                instructions=excluded.instructions,memory=excluded.memory,files=excluded.files,cloud=excluded.cloud""",
+                (project_id, revision+1, instructions, memory, json.dumps(clean, ensure_ascii=False), cloud))
         return dict(id=project_id, name=name, color=color, revision=revision+1)
+
+    def share_project(self, project_id: str, cloud: Any) -> dict:
+        """Keep the answer to "Share this project with cloud models?". A settings window opened earlier cannot undo it."""
+        if cloud not in ("yes", "no"):
+            raise AppError(400, "invalid_choice", "Choose whether this project is shared with cloud models.")
+        with self.db_session() as db:
+            if not db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
+                raise AppError(404, "invalid_project", "Project not found.")
+            db.execute("""INSERT INTO assistant_project_settings(project_id,revision,instructions,memory,files,cloud)
+                VALUES(?,1,'','','[]',?) ON CONFLICT(project_id) DO UPDATE SET revision=revision+1,cloud=excluded.cloud""",
+                (project_id, cloud))
+        return {"id": project_id, "cloud": cloud}
+
+    def asks_before_cloud(self, project_id: str, model_id: Any) -> bool:
+        """Whether a voice chat must put the question before it listens: what will be said is not known yet."""
+        project = self.project_settings(project_id)
+        filled = project["instructions"] or project["memory"] or project["files"]
+        return not project["cloud"] and bool(filled) and not self.is_local_model(model_id)
+
+    def project_cloud(self, chat_id: str) -> str | None:
+        """What was answered for the project of this conversation: 'yes', 'no', '' when nobody asked yet,
+        None when the project holds nothing to share."""
+        with self.db_session() as db:
+            row = db.execute("""SELECT s.cloud FROM chats c
+                JOIN assistant_project_settings s ON s.project_id=c.project_id
+                WHERE c.id=? AND (s.instructions<>'' OR s.memory<>'' OR s.files<>'[]')""", (chat_id,)).fetchone()
+        return row[0] if row else None
 
     def project_context(self, chat_id: str, prompt: str) -> dict:
         # Resolve membership from the saved chat, never from a client-supplied project.
@@ -919,15 +982,15 @@ class StudioState:
         return self.get_chat(chat_id)
 
     def list_chats(self, project_id: str = "personal", search: str = "", limit: int = 200) -> list[dict[str, Any]]:
-        term = "%" + search.strip().replace("%", "\\%").replace("_", "\\_") + "%"
+        term = folded(search.strip())
         with self.db_session() as db:
             rows = db.execute("""
                 SELECT c.id,c.title,c.color,c.model_id,c.project_id,c.created_at,c.updated_at,
                        (SELECT COUNT(*) FROM messages m WHERE m.chat_id=c.id) AS message_count,
                        (SELECT content FROM messages m WHERE m.chat_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_message
-                FROM chats c WHERE c.project_id=? AND (?='' OR c.title LIKE ? ESCAPE '\\')
+                FROM chats c WHERE c.project_id=? AND (?='' OR instr(folded(c.title),?))
                 ORDER BY c.updated_at DESC LIMIT ?
-            """, (project_id, search.strip(), term, max(1, min(int(limit), 500)))).fetchall()
+            """, (project_id, term, term, max(1, min(int(limit), 500)))).fetchall()
         return [dict(row) for row in rows]
 
     def get_chat(self, chat_id: str) -> dict[str, Any]:
@@ -935,9 +998,9 @@ class StudioState:
             row = db.execute("SELECT * FROM chats WHERE id=?", (chat_id,)).fetchone()
             if not row:
                 raise AppError(404, "chat_not_found", "Conversation not found.")
-            messages = db.execute("SELECT id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible FROM messages WHERE chat_id=? ORDER BY id", (chat_id,)).fetchall()
+            messages = db.execute("SELECT id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible,cut FROM messages WHERE chat_id=? ORDER BY id", (chat_id,)).fetchall()
             versions = {message_id: db.execute(
-                "SELECT version_index,content FROM message_versions WHERE message_id=? ORDER BY version_index",
+                "SELECT version_index,content,model_id,status,cut FROM message_versions WHERE message_id=? ORDER BY version_index",
                 (message_id,),
             ).fetchall() for message_id, in db.execute(
                 "SELECT id FROM messages WHERE chat_id=? AND role='assistant'", (chat_id,))}
@@ -950,7 +1013,10 @@ class StudioState:
             except (TypeError, json.JSONDecodeError):
                 item["tool_actions"] = []
             item["side_effects_possible"] = bool(item["side_effects_possible"])
-            item["versions"] = [dict(version) for version in versions.get(item["id"], [])]
+            item["versions"] = [{**dict(version), "cut": bool(version["cut"])} for version in versions.get(item["id"], [])]
+            # The version on screen says who wrote it: before the update, the row kept the latest author only.
+            shown = next((v for v in item["versions"] if v["version_index"] == item["active_version"]), item)
+            item.update(model_id=shown["model_id"], status=shown["status"], cut=bool(shown["cut"]))
             result["messages"].append(item)
         return result
 
@@ -1024,38 +1090,40 @@ class StudioState:
             """, (branch_id, chat["title"][:56] + " · Branch", model_id, chat["project_id"], chat_id, stamp, stamp))
             for message in chat["messages"][:target_index]:
                 cursor = db.execute("""
-                    INSERT INTO messages(chat_id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible)
-                    VALUES(?,?,?,?,?,?,?,?,?)
+                    INSERT INTO messages(chat_id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible,cut)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)
                 """, (branch_id, message["role"], message["content"], message["model_id"], message["status"],
                       message["created_at"], message["active_version"], json.dumps(message["tool_actions"]),
-                      int(message["side_effects_possible"])))
+                      int(message["side_effects_possible"]), int(message["cut"])))
                 if message["role"] == "assistant":
                     for version in message["versions"]:
-                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                                   (cursor.lastrowid, version["version_index"], version["content"], message["created_at"]))
+                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                                   (cursor.lastrowid, version["version_index"], version["content"], message["created_at"],
+                                    version["model_id"], version["status"], int(version["cut"])))
         return self.get_chat(branch_id)
 
     def select_message_version(self, message_id: Any, version_index: Any) -> dict[str, Any]:
         if not isinstance(message_id, int) or not isinstance(version_index, int) or version_index < 0:
             raise AppError(400, "version_invalid", "Choose a valid assistant response version.")
         with self.db_session() as db:
-            row = db.execute("SELECT m.chat_id,v.content FROM messages m JOIN message_versions v ON v.message_id=m.id WHERE m.id=? AND m.role='assistant' AND v.version_index=?",
+            row = db.execute("SELECT m.chat_id,v.content,v.model_id,v.status,v.cut FROM messages m JOIN message_versions v ON v.message_id=m.id WHERE m.id=? AND m.role='assistant' AND v.version_index=?",
                              (message_id, version_index)).fetchone()
             if not row:
                 raise AppError(404, "version_not_found", "Response version not found.")
-            db.execute("UPDATE messages SET content=?,active_version=? WHERE id=?",
-                       (row["content"], version_index, message_id))
+            db.execute("UPDATE messages SET content=?,active_version=?,model_id=?,status=?,cut=? WHERE id=?",
+                       (row["content"], version_index, row["model_id"], row["status"], row["cut"], message_id))
         return self.get_chat(row["chat_id"])
 
     def finish_turn(self, chat_id: str, model_id: str, content: str, status: str,
                     replace_message_id: int | None = None, tool_actions: list[dict[str, Any]] | None = None,
-                    side_effects_possible: bool = False) -> None:
+                    side_effects_possible: bool = False, cut: bool = False) -> None:
+        """Keep an answer. `cut` means that the model stopped at its limit: complete, but not finished."""
         if status not in ("complete", "interrupted", "error"):
             status = "error"
         stamp = now_iso()
         with self.db_session() as db:
             if replace_message_id is not None:
-                target = db.execute("SELECT id,content,active_version,tool_actions,side_effects_possible FROM messages WHERE id=? AND chat_id=? AND role='assistant'",
+                target = db.execute("SELECT content,active_version,model_id,status,cut,created_at,tool_actions,side_effects_possible FROM messages WHERE id=? AND chat_id=? AND role='assistant'",
                                     (replace_message_id, chat_id)).fetchone()
                 if not target:
                     raise AppError(404, "message_not_found", "Assistant response not found in this conversation.")
@@ -1063,12 +1131,13 @@ class StudioState:
                     active = db.execute("SELECT 1 FROM message_versions WHERE message_id=? AND version_index=?",
                                         (replace_message_id, target["active_version"])).fetchone()
                     if not active:
-                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                                   (replace_message_id, target["active_version"], target["content"], stamp))
+                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                                   (replace_message_id, target["active_version"], target["content"], target["created_at"],
+                                    target["model_id"], target["status"], target["cut"]))
                     version = db.execute("SELECT COALESCE(MAX(version_index),-1)+1 FROM message_versions WHERE message_id=?",
                                          (replace_message_id,)).fetchone()[0]
-                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                               (replace_message_id, version, content[:500_000], stamp))
+                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                               (replace_message_id, version, content[:500_000], stamp, model_id, status, int(cut)))
                     try:
                         previous_actions = json.loads(target["tool_actions"] or "[]")
                     except (TypeError, json.JSONDecodeError):
@@ -1076,15 +1145,15 @@ class StudioState:
                     combined_actions = previous_actions + [action for action in (tool_actions or []) if action not in previous_actions]
                     possible = bool(target["side_effects_possible"] or side_effects_possible)
                     actions = json.dumps(combined_actions, ensure_ascii=False)
-                    db.execute("UPDATE messages SET content=?,model_id=?,status=?,active_version=?,tool_actions=?,side_effects_possible=? WHERE id=?",
-                               (content[:500_000], model_id, status, version, actions, int(possible), replace_message_id))
+                    db.execute("UPDATE messages SET content=?,model_id=?,status=?,active_version=?,tool_actions=?,side_effects_possible=?,cut=? WHERE id=?",
+                               (content[:500_000], model_id, status, version, actions, int(possible), int(cut), replace_message_id))
             else:
-                cursor = db.execute("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible) VALUES(?,?,?,?,?,?,?,?)",
+                cursor = db.execute("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible,cut) VALUES(?,?,?,?,?,?,?,?,?)",
                                     (chat_id, "assistant", content[:500_000], model_id, status, stamp,
-                                     json.dumps(tool_actions or [], ensure_ascii=False), int(side_effects_possible)))
+                                     json.dumps(tool_actions or [], ensure_ascii=False), int(side_effects_possible), int(cut)))
                 if status == "complete":
-                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                               (cursor.lastrowid, 0, content[:500_000], stamp))
+                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                               (cursor.lastrowid, 0, content[:500_000], stamp, model_id, status, int(cut)))
             db.execute("UPDATE chats SET updated_at=? WHERE id=?", (stamp, chat_id))
 
     def delete_chat(self, chat_id: str) -> None:
@@ -1153,8 +1222,8 @@ class StudioState:
                     message_cursor = db.execute("INSERT INTO messages(chat_id,role,content,model_id,status,created_at) VALUES(?,?,?,?,?,?)",
                                                  (chat_id, role, content, model, "complete", created))
                     if role == "assistant":
-                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                                   (message_cursor.lastrowid, 0, content, created))
+                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                                   (message_cursor.lastrowid, 0, content, created, model, "complete", 0))
                 imported += 1
         return {"imported": imported, "skipped": skipped, "backup_created": True}
 
@@ -1597,13 +1666,14 @@ def save_widget_conversation(state,data):
             raise AppError(400,"widget","Invalid model or tool details.")
         clean=[{k:v[:160] for k,v in x.items() if k in ("action","status","application") and isinstance(v,str)}
                for x in actions if isinstance(x,dict)]
-        rows.append((turn["role"],turn["content"],selected,json.dumps(clean),int(has_effects(clean) or bool(meta.get("effect")))))
+        rows.append((turn["role"],turn["content"],selected,json.dumps(clean),int(has_effects(clean) or bool(meta.get("effect"))),
+                     int(turn["role"]=="assistant" and meta.get("cut") is True)))
     chat=state.create_chat(model)
     try:
         with state.db_session() as db:
             stamp=now_iso()
-            db.executemany("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible) VALUES(?,?,?,?,'complete',?,?,?)",
-                [(chat["id"],role,text,mid,stamp,actions,effect) for role,text,mid,actions,effect in rows])
+            db.executemany("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible,cut) VALUES(?,?,?,?,'complete',?,?,?,?)",
+                [(chat["id"],role,text,mid,stamp,actions,effect,cut) for role,text,mid,actions,effect,cut in rows])
             db.execute("UPDATE chats SET title=?,updated_at=? WHERE id=?",(" ".join(turns[0]["content"].split())[:64],stamp,chat["id"]))
     except Exception:
         state.delete_chat(chat["id"])
@@ -1834,6 +1904,10 @@ class Handler(BaseHTTPRequestHandler):
             profile = re.fullmatch(r"/api/projects/([a-z0-9-]+)/settings", self.path)
             if profile:
                 return self.json_response(200, self.state.project_settings(profile[1]))
+            sharing = re.fullmatch(r"/api/projects/([a-z0-9-]+)/cloud", urlsplit(self.path).path)
+            if sharing:
+                model = parse_qs(urlsplit(self.path).query).get("model_id", [""])[0]
+                return self.json_response(200, {"ask": self.state.asks_before_cloud(sharing[1], model)})
             if self.path.startswith("/api/chats"):
                 parts = urlsplit(self.path)
                 path = parts.path
@@ -1948,14 +2022,17 @@ class Handler(BaseHTTPRequestHandler):
                 except loulou.TrackerError as exc:
                     raise AppError(400,"tracker",str(exc)) from exc
             profile = re.fullmatch(r"/api/projects/([a-z0-9-]+)/settings", self.path)
+            sharing = re.fullmatch(r"/api/projects/([a-z0-9-]+)/cloud", self.path)
             move = re.fullmatch(r"/api/chats/([a-z0-9-]+)/move", self.path)
             chat_color = re.fullmatch(r"/api/chats/([a-z0-9-]+)/color", self.path)
             chat_name = re.fullmatch(r"/api/chats/([a-z0-9-]+)/rename", self.path)
-            if profile or move or chat_color or chat_name:
+            if profile or sharing or move or chat_color or chat_name:
                 if not isinstance(data, dict):
                     raise AppError(400, "invalid_input", "Expected a JSON object.")
                 if chat_color:
                     result = self.state.color_chat(chat_color[1], data.get("color"))
+                elif sharing:
+                    result = self.state.share_project(sharing[1], data.get("cloud"))
                 elif chat_name:
                     result = self.state.rename_chat(chat_name[1], data.get("title"))
                 else:
@@ -2206,6 +2283,49 @@ class Handler(BaseHTTPRequestHandler):
         return [{**turn, "model_id": item.get("model"), "tool_actions": [{"action": vi_context.READ_ACTION}] if item.get("read") else []}
                 for turn, item in zip(turns, (m if isinstance(m, dict) else {"read": True} for m in meta))]
 
+    def answering(self, settings, prompt, history, model_id, search, has_project):
+        """Which model answers and what it may read. `local` is None while nobody had to know."""
+        here = self.state.is_local_model
+        reading, off = ([], []) if search else vi_context.select(settings, prompt, self.state)
+        allowed = vi_context.cloud_allowed(settings)
+        local_model = settings["vi_local_model"]
+        answer_model, share, local = model_id, False, None
+        private_history = any(vi_context.was_read(row, allowed) for row in history)
+        if reading:
+            local = here(model_id)
+            share = local or set(reading) <= set(allowed)
+            if not share and local_model and here(local_model):
+                answer_model, local, share = local_model, True, True
+        # The Local model passes deeper work to the Auto model, unless private material is involved.
+        auto = settings["vi_auto_model"] or settings["selected_model"]
+        if (not search and model_id == local_model and answer_model == model_id and auto and auto != local_model
+                and vi_context.is_complex(prompt) and "[End of file]" not in prompt
+                and not prompt.startswith("Analyze this performance snapshot.")
+                and set(reading) <= set(allowed) and not private_history and not has_project()):
+            answer_model, local = auto, None
+        return answer_model, local, share, reading, off, private_history
+
+    def ask_about_project(self, data, chat_id, model_id, operation, search) -> None:
+        """Stop a turn that would send a project to a cloud model before the person was asked. Nothing is saved or sent."""
+        state, prompt = self.state, data.get("message")
+        if not isinstance(model_id, str) or not model_id.strip() or state.project_cloud(chat_id) != "":
+            return
+        history = state.get_chat(chat_id)["messages"]
+        if operation == "regenerate":
+            try:
+                history = [row for row in history if row["id"] < int(data.get("message_id"))]
+            except (TypeError, ValueError):
+                return
+            prompt = history.pop()["content"] if history and history[-1]["role"] == "user" else ""
+        if not isinstance(prompt, str) or not state.project_context(chat_id, prompt.strip()):
+            return
+        prompt = prompt.strip()
+        if not search and (story_check.from_message(state, prompt) or direct_command(data, prompt)):
+            return  # Answered without the project.
+        answer_model, local, *_ = self.answering(state.settings(), prompt, history, model_id, search, lambda: True)
+        if not (state.is_local_model(answer_model) if local is None else local):
+            raise AppError(409, "project_share_needed", "Choose whether this project may be shared with cloud models.")
+
     def stream_chat(self, data: dict[str, Any], widget=False) -> None:
         state=WidgetConversation(self.state,data.get("turns",[])) if widget else self.state
         chat_id = "widget" if widget else data.get("chat_id")
@@ -2227,6 +2347,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json_response(428,{"error":{"code":"vault_locked","message":"Unlock your vault to access the Open WebUI key."}})
             return self.json_response(428, {"error": {"code": "credential_missing", "message": "Save an Open WebUI API key in Settings before chatting."}})
         search = data.get("web_search") is True
+        if not widget:
+            self.ask_about_project(data, chat_id, model_id, operation, search)
         local_model = self.state.settings()["vi_local_model"]
         sources = []
         if search:
@@ -2289,12 +2411,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self._sse({"type": "delta", "text": answer})
-            self._sse({"type": "done", "status": "complete"})
+            self._sse({"type": "done", "status": "complete", "model": model_id, "cut": False})
             return
-        intent = bridge_intent(prompt) if not search and data.get("direct_bridge") is True else None
-        if not intent and not search and data.get("direct_bridge") is True:
-            preview=command_preview(prompt)
-            if preview.get("kind")=="read":intent=("read",preview["target"])
+        intent = None if search else direct_command(data, prompt)
         if intent:
             if intent[0] != "read" and operation != "regenerate":
                 state.mark_last_turn_side_effects_possible(chat_id)
@@ -2320,31 +2439,17 @@ class Handler(BaseHTTPRequestHandler):
                 for action in actions:
                     self._sse({"type":"action",**{k:v for k,v in action.items() if k in ("action","status")}})
             self._sse({"type":"delta","text":answer})
-            self._sse({"type":"done","status":"complete"})
+            self._sse({"type":"done","status":"complete","model":command_model,"cut":False})
             return
         current_settings = state.settings()
-        reading, off = ([], []) if search else vi_context.select(current_settings, prompt, self.state)
         allowed = vi_context.cloud_allowed(current_settings)
-        answer_model, share = model_id, False
         history = [] if search else self.history_rows(data, state, chat_id, widget, replace_message_id)
-        private_history = any(vi_context.was_read(row, allowed) for row in history)
-        local = None
 
         def here(name):
             return self.state.is_local_model(name)
-        if reading:
-            local = here(model_id)
-            share = local or set(reading) <= set(allowed)
-            if not share and local_model and here(local_model):
-                answer_model, local, share = local_model, True, True
-        # The Local model passes deeper work to the Auto model, unless private material is involved.
-        auto = current_settings["vi_auto_model"] or current_settings["selected_model"]
-        if (not search and model_id == local_model and answer_model == model_id and auto and auto != local_model
-                and vi_context.is_complex(prompt) and "[End of file]" not in prompt
-                and not prompt.startswith("Analyze this performance snapshot.")
-                and set(reading) <= set(allowed) and not private_history
-                and not (not widget and state.project_context(chat_id, prompt))):
-            answer_model, local = auto, None
+        answer_model, local, share, reading, off, private_history = self.answering(
+            current_settings, prompt, history, model_id, search,
+            lambda: not widget and bool(state.project_context(chat_id, prompt)))
         if local is None and (private_history or current_settings["model_tool_permissions"].get(answer_model, {}).get("application_control")
                               or answer_model != model_id):
             local = here(answer_model)
@@ -2392,6 +2497,9 @@ class Handler(BaseHTTPRequestHandler):
                       {"role":"user","content":json.dumps({"question":prompt,"follow_up_context":follow,"local_time":datetime.now().astimezone().isoformat(),"web_excerpts":[{k:v for k,v in x.items() if k not in ("label","url")} for x in sources]},ensure_ascii=False)}]
             messages[0]["content"] += "\n" + manner
         project = {} if widget else state.project_context(chat_id, prompt)
+        # Checked again here: only a "yes" or a model proven to run on this computer lets the project through.
+        if project and state.project_cloud(chat_id) != "yes" and not (here(answer_model) if local is None else local):
+            project = {}
         has_project_context = bool(project)
         if has_project_context:
             # Keep the actual user turn and search query separate from project material.
@@ -2464,6 +2572,7 @@ class Handler(BaseHTTPRequestHandler):
         defer_text = permission.get("application_control") is True
         tool_calls: dict[int, dict[str, str]] = {}
         executed_actions: list[dict[str, Any]] = list(core_actions)
+        cut = False
         status, reason = "interrupted", provider + " stopped before completing the response. Check the last action before retrying."
         try:
             for action in core_actions:
@@ -2500,6 +2609,7 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     if choice.get("finish_reason") in ("stop","length","tool_calls") or "message" in choice:
                         status = "complete"
+                    cut = cut or choice.get("finish_reason") == "length"
                     delta = part.get("content")
                     if isinstance(delta, str) and delta:
                         assistant += delta
@@ -2518,9 +2628,16 @@ class Handler(BaseHTTPRequestHandler):
                             if isinstance(function.get("arguments"), str):
                                 slot["arguments"] += function["arguments"]
             if status != "complete":
+                # Text already on screen is kept, as when the page closes. Undelivered claims and refusals are not.
+                if status == "interrupted" and assistant.strip() and not defer_text and not tool_calls and replace_message_id is None:
+                    state.finish_turn(chat_id, answer_model, assistant, status, tool_actions=core_actions)
                 self._sse({"type":"error","message":reason})
                 return
-            if tool_calls and not search and not legacy_tool_execution:
+            if tool_calls and cut and not search and not legacy_tool_execution:
+                # The request itself may be incomplete, so nothing runs and the model's claims are dropped.
+                assistant = "The model stopped before its request was complete. No action was run."
+                self._sse({"type": "delta", "text": assistant})
+            elif tool_calls and not search and not legacy_tool_execution:
                 # Discard model-authored claims whenever a tool call is present;
                 # the transcript records only the Bridge report/acknowledgement.
                 assistant = ""
@@ -2544,7 +2661,7 @@ class Handler(BaseHTTPRequestHandler):
             elif defer_text and assistant:
                 self._sse({"type": "delta", "text": assistant})
             if not assistant.strip():
-                status = "error"
+                status, cut = "error", False
                 assistant = f"No final text from {provider}. Check whether a tool ran before retrying."
                 self._sse({"type": "error", "message": assistant})
             if sources and status=="complete" and assistant.strip():
@@ -2552,8 +2669,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._sse({"type":"web_sources","count":len(sources),"read":sum(bool(x.get("article_text")) for x in sources)})
             state.finish_turn(chat_id, answer_model, assistant, status,
                                    replace_message_id=replace_message_id, tool_actions=executed_actions,
-                                   side_effects_possible=side_effects_possible or permission.get("application_control") is True)
-            self._sse({"type": "done", "status": status, "model": answer_model})
+                                   side_effects_possible=side_effects_possible or permission.get("application_control") is True,
+                                   cut=cut)
+            self._sse({"type": "done", "status": status, "model": answer_model, "cut": cut})
         except (BrokenPipeError, ConnectionResetError, OSError):
             if assistant and replace_message_id is None and status != "complete":
                 state.finish_turn(chat_id, answer_model, assistant, "interrupted", tool_actions=core_actions)

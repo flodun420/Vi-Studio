@@ -1,8 +1,37 @@
 """GM 14.3. Transient scene cues and narrator checks. Never change a roll or campaign."""
 import re
 
+if __package__:
+    from .gm_intent import read, wanted
+    from .gm_start import plain
+else:
+    from gm_intent import read, wanted
+    from gm_start import plain
+
 TRADE = r"\b(?:merchant|trader|vendor|marchand[e]?|vendeur|vendeuse)\b"
-WEAPON = r"\b(?:shoot|fire|attack|strike|blast|tire|tirer|attaque|abats|frappe)\b"
+WEAPON = r"\b(?:shoot|fire|attack|strike|blast|tire|tirer|attaque|abats|frappe|shooting|firing|attacking|attaquer|frapper|ouvre le feu|ouvrir le feu)\b"
+# What the narrator may make the player do, read without accents. Things pulled, fired up or given as a blow are something else.
+SHOT = (r"(?:shoots?(?! (?:\w+ ){1,3}(?:look|glance|smile)\b)|shot|attack(?:s|ed)?|open(?:s|ed)? fire|"
+        r"fire[sd]?(?! (?:up|off a (?:message|reply|question))\b| (?:the |your |its )?(?:\w+ )?(?:engines?|thrusters?)\b)|"
+        r"attaque[sz]?|ouvre[sz]? le feu|tire[sz]?(?! (?:\w+ment )?(?:(?:profit|parti|avantage|fierte)\b|a (?:toi|vous|l'ecart)\b|les? |la |l'|une? (?!coup|rafale|salve|balle)|des (?!coups|rafales|salves|balles)|[tsmv]on |[tsm]a |[tsm]es |vo[st]\w* |"
+        r"(?:sur|vers) (?:toi|vous|l\w+ (?:corde|levier|manche|manette|poignee|porte|sangle|rideau|couverture|cable|chaine|fil))\b)))\b")
+AGREE = (r"(?:accept(?:s|es|ez)?(?! (?:the consequences|les consequences|(?:his|her|their|son|sa|leur|ton|votre) refus\w*|nothing|that (?:he|she|they|it|you|the)|que)\b)|agrees?(?! to nothing\b)|"
+         r"signe[sz]?|signs?(?! off\b| (?:to|for|at) (?:him|her|them|the)\b)|shakes? on|donne[sz] (?:ton|votre) accord|conclu(?:s|ez) (?:le|un|ce|l'))\b")
+PAY = (r"(?:pays?|paie[sz]?|paye[sz]?|hands? over|donne[sz](?! (?:ton|votre) accord| (?:une? |des |de |quelques )?(?:\w+ )?coups?\b|"
+       r" (?:l'|une? |des |ta |votre |ton )?(?:\w+ )?(?:alerte|alarme|ordres?|impression|assaut|air|raison|reponse|explications?|avis|nom)\b))"
+       r"(?! (?:\w+ ){0,2}(?:attention|heed|nothing|rien)\b| for your (?:refusal|defiance|insolence)\b)\b")
+# Words that show a refusal, or a wish, is about a deal.
+DEAL = re.compile(r"\b(?:accept\w*|agree\w*|sign(?:e|er|s|ing)?|pay\w*|paie|donne\w*|give|giving|hand over|buy\w*|achet\w*|deals?|offers?|offres?|contra\w+t|contrat|"
+                  r"(?:le|la|ce|cet|de|du|un|aucun|ton|son|votre) marche|proposals?|propositions?|interess\w*|interested|conclu\w*|shake)\b")
+SAYS_NO = re.compile(r"\b(?:refus\w+|declin\w+|reject\w*|rejet\w+|non merci|no thank\w*|(?:pas|plus|hors de) question|no way)\b|^\W*(?:no|non|nope)\W*$")
+# "I refuse to wait" is about waiting; only agreeing to it would undo it.
+TO_DO = re.compile(r"\b(?:refus|declin|question)\w* (?:to \w+|(?:de |d')(?:(?:l'|m'|s'|y |le |la |les |lui |me |se )?\w+(?:er|ir|re)\b))")
+YES_TO = (re.compile(r"\b(?:accept\w*|agree|sign(?:e|er)?|d'accord|conclu\w*|shake)\b"),
+          re.compile(r"\b(?:pay\w*|paie|donne\w*|give|hand|offer|offre|buy|achet\w*|propose|tends)\b"))
+# Before the player in the same clause: a condition, a wish or a doubt, not something that happens.
+DOUBT = re.compile(r"\b(?:si|if|whether|unless|before|until|till|once|when|quand|do|did|would|will|could|should|can|might|may)\b|(?<!alors )(?<!tandis )(?<!pendant )\bque\b|\bavant\b|"
+                   r"\b(?:the|any|every|each|no|what\w*) (?:\w+ ){0,2}$")
+QUOTED = re.compile(r"\"[^\"]*\"?|“[^”]*”?|«[^»]*»?")
 TECHNICAL = re.compile(
     r"\b(?:hp|pv|hit points?|health points?|points? de vie|d20|DC\s*\d+)\b|"
     r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|un|deux|trois|quatre|cinq) "
@@ -202,12 +231,35 @@ def combat_prose(rows, fr):
     return " ".join(parts)
 
 
+def does(text, deed, actor):
+    """True when the narration states that the player does something: no speech, condition, question or negation."""
+    text = QUOTED.sub(". ", plain(text))
+    # Adverbs and French pronouns may stand between the player and the verb. "Ne", "never" and "nearly" may not.
+    act = r"(?<![\w'])" + actor + r"\s+(?:(?:then|alors|now|just|also|(?!near|bare|hard)\w+ly|(?!\w*ne )\w+ment) )?(?:(?:lui|leur|les?|la|y|en) |l')*" + deed
+    for hit in re.finditer(act, text):
+        before = re.split(r"[.;:,!?…\n]", text[:hit.start()])[-1]
+        end = re.search(r"[.!?…\n]+", text[hit.end():])
+        if not DOUBT.search(before) and not (end and "?" in end[0]):
+            return True
+    return False
+
+
+def undone(action, text, actor):
+    """True when the narrator accepts, signs or pays what the player has just refused."""
+    kept, refused = read(action)
+    said = [part for part in refused if DEAL.search(part) or SAYS_NO.search(part)]
+    if not said:
+        return False
+    whole = any(DEAL.search(part) or not TO_DO.search(part) for part in said)
+    agree, pay = (yes.search(kept) for yes in YES_TO)
+    return (not agree and does(text, AGREE, actor)) or (whole and not pay and does(text, PAY, actor))
+
+
 def review(ctx, text, lines):
     """Return display text, dialogue, a repair code and a possible rejection reason."""
     fr = french(ctx)
     action = str(ctx.get("action",""))
     character = str(ctx.get("character","")).strip()
-    actor = r"(?:you|tu|vous" + ("|"+re.escape(character) if character else "") + ")"
     source = " ".join([text]+[line["line"] for line in lines])
     resolution = ctx.get("resolution")
     rows = resolution.get("outcomes") if isinstance(resolution,dict) else None
@@ -226,9 +278,8 @@ def review(ctx, text, lines):
                 return clean, [], "combat", ""
     if TECHNICAL.search(source):
         return text, lines, "", "Describe physical consequences without numbers, HP, dice or stats."
-    attack = re.search(r"\b"+actor+r"\s+(?:(?:suddenly|then|alors) )?(?:shoots?|fires?|attacks?|shot|fired|attacked|tires?|attaques?)\b",text,re.I)
-    refused = re.search(r"\b(?:do not|don.t|refuse to|never|sans|ne.+pas)\b",action,re.I)
-    if attack and not resolution and (refused or not re.search(WEAPON,action,re.I)):
+    player = r"(?:you|tu|vous" + ("|"+re.escape(plain(character)) if character else "") + ")"
+    if not resolution and not re.search(WEAPON,wanted(action)) and does(text,SHOT,player):
         return text, lines, "", "No player attack was requested. Respect the action."
     if first.get("hit") is True and first.get("skill") in ("blasters","melee") and re.search(
             r"\b(?:your (?:shot|bolt|strike|blow)|ton (?:tir|coup)) (?:misses|goes wide|manque|rate)\b",text,re.I):
@@ -244,7 +295,7 @@ def review(ctx, text, lines):
                 and last.casefold()!=other.casefold() and other.casefold() not in text.casefold()
                 and other.casefold() not in action.casefold()):
             return text, lines, "", "Keep the last speaker unless the player changes addressee."
-    if not ctx.get("opening") and re.search(r"\b(?:you (?:accept|agree|pay|hand over)|tu (?:acceptes|paies|donnes))\b",text,re.I) and re.search(r"\b(?:refuse|decline|reject|refusez|refuses|rejette)\b",action,re.I):
+    if not ctx.get("opening") and undone(action,text,player):
         return text, lines, "", "The player refused. Do not accept the deal."
     alias = "l’adversaire" if fr else "the opponent"
     def replace(name):

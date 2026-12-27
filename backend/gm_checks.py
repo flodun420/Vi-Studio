@@ -139,6 +139,11 @@ PROFILES = json.loads(Path(__file__).with_name("gm_profiles.json").read_text())
 D20_SYSTEMS = ("ad2", "dd35", "dd5")
 
 
+def star_bonus(skill, attr, trained):
+    """What the page shows as well: a save adds 2 where a skill adds its training."""
+    return attr + (2 if skill.get("save") else trained)
+
+
 def prepare_check(data):
     if not isinstance(data, dict):
         raise ValueError("Invalid check")
@@ -150,7 +155,8 @@ def prepare_check(data):
         skill = next((s for s in p["skills"] if s["id"] == skill_id), None)
         if not counter and not skill:
             raise ValueError("Unknown skill")
-        bonus = 3 if counter else number(sh["attrs"][skill["attr"]], -100, 100) + number(sh.get("skills", {}).get(skill_id, 0), -100, 100)
+        bonus = 3 if counter else star_bonus(
+            skill, number(sh["attrs"][skill["attr"]], -100, 100), number(sh.get("skills", {}).get(skill_id, 0), -100, 100))
         return dict(system=system, sides=20, extra=0, mode="", modifier=bonus,
                     dc=number(data.get("target"), -10000, 10000), low=False,
                     attack=bool(data.get("hasTarget")), npc=False, policy="saga",
@@ -198,7 +204,7 @@ def prepare_check(data):
     else:
         dc = p["dc"][difficulty]
         if system == "starwars":
-            modifier = 0 if npc else (2 + stat(attrs, attr) if skill.get("save") else stat(attrs, attr) + stat(skills, skill_id, 0))
+            modifier = 0 if npc else star_bonus(skill, stat(attrs, attr), stat(skills, skill_id, 0))
             policy = "saga"
         else:
             pressure = sh.get("meters", {}).get("pressure", 0)

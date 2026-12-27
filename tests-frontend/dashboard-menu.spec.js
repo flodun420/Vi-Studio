@@ -14,6 +14,8 @@ async function choose(page,title,entry){
  await more(page,title).focus();
  await page.keyboard.press('Enter');
  await expect(menu(page)).toBeVisible();
+ // The menu takes the focus in its toggle event, which may come after it is visible.
+ await expect(menu(page).locator(':focus')).toHaveCount(1);
  const current=()=>page.evaluate(()=>document.activeElement.textContent.replace('✓','').trim());
  for(let i=0;i<20&&await current()!==entry;i++)await page.keyboard.press('ArrowDown');
  expect(await current()).toBe(entry);

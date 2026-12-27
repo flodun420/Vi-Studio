@@ -294,6 +294,27 @@ test.describe('Card',()=>{
   await expect(field(page,'Started')).toHaveValue('2026-12-26');
  });
 
+ test('A selection survives the redraw after a save',async({page})=>{
+  let release;
+  const held=()=>new Promise(resolve=>{release=resolve});
+  const server=saving();
+  await open(page,{get:server.get,post:async body=>{await held();return server.post(body)}});
+  await openCard(page,3);
+  await button(page,'Finished').click();
+  // A different year each time: an unchanged card has no Save button.
+  for(const [year,select,left] of [['2012',el=>el.select(),''],['2013',el=>el.setSelectionRange(2,4),'20']]){
+   await field(page,'Finished').fill(year);
+   await button(page,'Save').click();
+   await field(page,'Finished').focus();
+   await field(page,'Finished').evaluate(select);
+   release();
+   await expect(dialog(page)).toContainText('Everything is saved');
+   await page.keyboard.press('Delete');
+   await expect(field(page,'Finished')).toHaveValue(left);
+   release=null;
+  }
+ });
+
  test('+1 sends a step, and what was being typed stays',async({page})=>{
   const posts=await open(page,{post:body=>({json:{...library({works:works().map(w=>w.id===body.id?{...w,rev:2,fields:{...w.fields,episode:5},progress:'S2 E5'}:w)}),id:body.id}})});
   await openCard(page,7);

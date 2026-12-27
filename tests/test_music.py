@@ -57,6 +57,15 @@ class MusicTests(unittest.TestCase):
         self.state.music.scan()
         self.assertEqual(self.state.music.query({'mode':'favorites'})['items'][0]['available'],1)
 
+    def test_search_ignores_capitals_with_accents_and_keeps_signs(self):
+        fixture(self.path,'Été à 100% \\o_o/')
+        fixture(self.root/'two.mp3','Ete a 100 oxo')
+        self.lib.scan()
+        for q in ('été','ÉTÉ','E\u0301te\u0301','100%','\\o','o_o'):
+            with self.subTest(q):
+                self.assertEqual([t['title'] for t in self.lib.query({'q':q})['items']],['Été à 100% \\o_o/'])
+        self.assertEqual(self.lib.query({'q':'artist a'})['total'],2)
+
     def test_offline_and_symlinks(self):
         outside=self.root.parent/'outside.mp3';fixture(outside,'Secret')
         (self.root/'link.mp3').symlink_to(outside)

@@ -2,8 +2,10 @@
 import re
 
 if __package__:
+    from .gm_intent import wanted
     from .gm_start import plain
 else:
+    from gm_intent import wanted
     from gm_start import plain
 
 DAY = 1440
@@ -32,6 +34,15 @@ MORNING = re.compile(r"\b(?:until (?:the )?(?:next )?(?:morning|dawn|sunrise)|ju
 SLEEP = re.compile(r"\b(?:sleep|go to bed|for the night|long rest|dors|dormir|me couche|pour la nuit)\b")
 TRAVEL = re.compile(r"\b(?:travel|fly|jump|sail|set course|head|leave for|go to|return to|shuttle to|ship to|transport to|"
                     r"voyage|vole|pars|rejoins|cap sur|vais a|retourne|embarque|decolle)\b")
+# The longest name first: "kaas" is also the end of "dromund kaas".
+NAMED = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(key) for key in sorted(WORLDS, key=len, reverse=True)) + r")(?!\w)")
+LEAVE = re.compile(r"\b(?:leave|leaving|quitte|quittons|quitter) (?=(?:the planet |la planete )?" + NAMED.pattern + ")")
+# What stands just before a world: where one goes, or where one comes from. "a" is only a direction in French.
+PLANET = r"\s*(?:(?:the |la )?(?:planete?|moon|lune)(?: of| de)? )?$"
+TOWARDS = re.compile(r"\b(?:to|for|towards?|vers|pour|jusqu'a)\b" + PLANET)
+TOWARDS_A = re.compile(r"\ba\b" + PLANET)
+AWAY = re.compile(r"(?:\b(?:from|depuis|loin de|leave|leaving|quitte|quittons|quitter)|\b(?:voyage|vole|pars|decolle|embarque|retourne) de)\b" + PLANET)
+ENGLISH = re.compile(r"\b(?:i|we|my|our|the)\b")
 JUMP = re.compile(r"\b(?:(?:engage|activate|punch|hit|trigger|fire up|active|enclenche|lance) (?:the |l')?hyper\w+|(?:jump|leap|escape|flee)(?: in)?(?:to)? (?:hyperspace|lightspeed|light speed)|"
                   r"make the jump|enter hyperspace|(?:passe|saute|entre) (?:en|dans l')\s?hyperespace)\b")
 WALK = re.compile(r"\b" + MOVE + r"\b")
@@ -39,7 +50,10 @@ RIDE = re.compile(r"\b(?:(?:take|ride|drive|catch|prends|conduis) (?:\w+ ){0,3}(
 HIKE = re.compile(r"\b(?:hike|trek|randonnee|" + MOVE + r"\b.*\b(?:through|across|dans|a travers) (?:the |la |le |les )?(?:forest|jungle|desert|swamps?|mountains?|foret|marais|montagnes?))\b")
 # Things one reaches in a few steps.
 STEPS = re.compile(r"\b(?:doors?|window|table|counter|bar|booth|console|cockpit|chair|seat|bed|corner|stairs|ladder|ramp|lift|him|her|them|porte|fenetre|comptoir|siege|lit|lui|elle|echelle)\b")
-SEARCH = re.compile(r"\b(?:search|investigate|examine|inspect|repair|study|explore|follow|fouille|enquete|examine|inspecte|repare|etudie|explore|suis)\b")
+SEARCH = re.compile(r"\b(?:search|investigate|examine|inspect|repair|study|explore|follow|fouille|enquete|examine|inspecte|repare|etudie|explore)\b")
+# "Je suis" is "I am" far more often than "I follow".
+FOLLOW = re.compile(r"\b(?:le|la|les) suis\b|\bsuis\b[^,.;]*(?:\b(?:a distance|de loin|discretement)\b|\bjusqu')|"
+                    r"\bsuis (?:la|une|cette|leurs?|sa|ses|son|des|les) (?:\w+ )?(?:traces?|pistes?)\b")
 SPAN = re.compile(r"\b(\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|une?|deux|trois|quatre|cinq|sept|huit|neuf|dix)\s+"
                   r"(minutes?|hours?|heures?|days?|jours?|weeks?|semaines?|months?|mois)\b")
 NUMBERS = {w: n for n, words in enumerate(("", "a an one un une", "two deux", "three trois", "four quatre", "five cinq", "six",
@@ -64,16 +78,32 @@ def trip(origin, target):
     return 120 * (1 + abs(RING[target] - RING.get(origin, 2)))
 
 
+def talks(action):
+    """True for words only. A question mark counts even next to what the player refuses."""
+    return bool(TALK.search(plain(action)) or TALK.search(wanted(action)))
+
+
+def bound(text, start=0):
+    """The world a trip leads to: one introduced by "to", else one that is not where the player leaves from."""
+    clear, french, other = [], [], []
+    for hit in NAMED.finditer(text, start):
+        before, name = text[:hit.start()], WORLDS[hit[0]]
+        if name == VOID or AWAY.search(before):
+            continue
+        group = clear if TOWARDS.search(before) else french if TOWARDS_A.search(before) and not ENGLISH.search(before) else other
+        group.append(name)
+    return next(iter(clear + french + other), None)
+
+
 def destination(action):
     """The world a player sets out for, or None."""
-    text = plain(action)
-    if TALK.search(text):
+    text = wanted(action)
+    if talks(action):
         return None
     if JUMP.search(text):
-        return world_in(text) or VOID
-    move = TRAVEL.search(text)
-    target = world_in(text[move.start():]) if move else None
-    return None if target == VOID else target
+        return bound(text) or VOID
+    moves = [move.start() for move in (TRAVEL.search(text), LEAVE.search(text)) if move]
+    return bound(text, min(moves)) if moves else None
 
 
 def asks(action):
@@ -83,8 +113,8 @@ def asks(action):
 
 def waits(action):
     """True when the player lets time pass on purpose."""
-    text = plain(action)
-    return not TALK.search(text) and bool(MORNING.search(text) or (SPAN.search(text) and WAIT.search(text)))
+    text = wanted(action)
+    return not talks(action) and bool(MORNING.search(text) or (SPAN.search(text) and WAIT.search(text)))
 
 
 def elapsed(action, world, context, now=START):
@@ -95,8 +125,8 @@ def elapsed(action, world, context, now=START):
         return 1
     if context.get("downfall"):
         return 480
-    text = plain(action)
-    if TALK.search(text):
+    text = wanted(action)
+    if talks(action):
         return 1
     if waits(action) and MORNING.search(text):
         return (8 * 60 - now) % DAY or DAY
@@ -119,7 +149,7 @@ def elapsed(action, world, context, now=START):
         return 30
     if WALK.search(text) and not STEPS.search(text):
         return 15
-    if SEARCH.search(text):
+    if SEARCH.search(text) or FOLLOW.search(text):
         return 15
     return 30 if PAUSE.search(text) else 1
 

@@ -1,6 +1,7 @@
 """What the backend modules share: service addresses, errors, the clock and the local Ollama call."""
 import json
 import re
+import unicodedata
 from datetime import datetime, timezone
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -35,6 +36,11 @@ def clean_color(value) -> str:
     if not isinstance(value, str) or value and not re.fullmatch(r"#[0-9a-f]{6}", value):
         raise AppError(400, "invalid_color", "Choose a color from the list.")
     return value
+
+
+def folded(text) -> str:
+    """Text as a search compares it, also an SQLite function: capitals and the way an accent is written do not count, the accent does."""
+    return unicodedata.normalize("NFC", str(text or "")).casefold()
 
 
 def now_iso() -> str:

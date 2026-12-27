@@ -75,6 +75,19 @@ class StoryCheckTests(unittest.TestCase):
         places = self.check("project", self.play, reply=reply)["issues"][0]["places"]
         self.assertTrue(all(p["found"] for p in places), places)
 
+    def test_an_empty_quote_is_never_found(self):
+        documents = [{"id": "d", "title": "T", "meta": {}, "body": "L’été brûlait. A *mot* stood."}]
+
+        def found(quote):
+            reply = json.dumps({"issues": [{"subject": "s", "a": {"doc": 1, "quote": quote}}]})
+            return story_check.issues(reply, documents)[0]["places"][0]["found"]
+
+        for quote in ("", "   ", "***", "«»", '""', "…"):
+            self.assertFalse(found(quote), repr(quote))
+        for quote in ("l'été", "mot"):
+            self.assertTrue(found(quote), repr(quote))
+        self.assertTrue(found("*mot*"))
+
     def test_a_reply_that_is_not_a_list_is_kept_as_text(self):
         report = self.check("project", self.play, reply="I see no problem.")
         self.assertEqual(report["raw"], "I see no problem.")

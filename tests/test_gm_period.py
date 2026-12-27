@@ -46,6 +46,38 @@ class Clock(unittest.TestCase):
         self.assertEqual(self.spent("I tell him the story of my trip to Coruscant."), 1)
         self.assertEqual(self.spent("Check the navigation computer for an unmarked hyperspace route."), 1)
 
+    def test_the_world_a_player_sets_out_for(self):
+        for action, world, minutes in (
+                ("Je pars pour Coruscant", "Coruscant", 600), ("Je voyage de Taris à Coruscant", "Coruscant", 600),
+                ("I travel from Taris to Coruscant", "Coruscant", 600), ("Je quitte Taris pour Coruscant", "Coruscant", 600),
+                ("I leave Taris for Coruscant", "Coruscant", 600), ("I leave Taris and fly to Coruscant", "Coruscant", 600),
+                ("Je pars de Taris pour rejoindre Coruscant", "Coruscant", 600), ("I fly a Telos freighter to Coruscant", "Coruscant", 600),
+                ("Je pars sans attendre pour Coruscant", "Coruscant", 600), ("Je ne pars que pour Coruscant", "Coruscant", 600),
+                ("Je refuse de rester, je pars pour Coruscant", "Coruscant", 600), ("I can't wait to fly to Coruscant", "Coruscant", 600),
+                ("Je retourne au temple de Dantooine", "Dantooine", 120), ("I fly from Taris to the temple of Dantooine", "Dantooine", 120),
+                ("Je pars de Taris", None, 1), ("I fly away from Taris", None, 1), ("Je quitte Taris", None, 1),
+                ("I leave a note for Coruscant security", None, 1)):
+            self.assertEqual((gm_time.destination(action), self.spent(action)), (world, minutes), action)
+        self.assertEqual(gm_time.destination("I leave Taris and jump into hyperspace"), "Hyperspace")
+
+    def test_what_the_player_refuses_takes_no_time(self):
+        for action in ("Je ne pars pas pour Coruscant.", "I refuse to fly to Coruscant.", "I do not travel to Coruscant.",
+                       "I never return to Coruscant", "I don't want to go to Coruscant", "Je ne dors pas", "I don't sleep",
+                       "I do not wait two hours", "Je n'attends pas jusqu'au matin", "Je refuse de dormir."):
+            self.assertEqual((gm_time.destination(action), self.spent(action), gm_time.waits(action)), (None, 1, False), action)
+        self.assertEqual(self.spent("J'attends deux heures"), 120)
+        self.assertEqual(self.spent("I don't sleep, I search the room"), 15)
+        self.assertEqual(self.spent("Je ne dors pas. Tu viens ?"), 1)
+        self.assertTrue(gm_time.waits("I don't leave until morning."))
+
+    def test_being_is_not_following(self):
+        for action in ("Je suis prêt", "Je suis assis", "Je suis blessé", "Je suis un pilote", "Je suis le capitaine", "Je suis sur la piste d'atterrissage",
+                       "Je suis couvert de traces de sang"):
+            self.assertEqual(self.spent(action), 1, action)
+        for action in ("Je suis le garde à distance", "Je le suis discrètement", "Je suis ses traces", "Je les suis", "Je suis le garde jusqu'à la porte",
+                       "I follow the guard"):
+            self.assertEqual(self.spent(action), 15, action)
+
     def test_a_jump_leaves_the_world_behind(self):
         self.assertEqual(self.spent("Engage the hyperdrive and jump into the void before customs reacquires your signature."), 60)
         dossier = gm_dossiers.load(WAR)
@@ -447,6 +479,18 @@ class Craft(Requests):
             _, sent = call(self.context(WAR, action="I fly to Coruscant.", enemies=[{"name": "Angry Guard", "hp": 3, "defense": 13}]))
             self.assertNotIn("Angry Guard", json.dumps(sent))
             self.assertIn("Open on arrival at Coruscant", json.dumps(sent))
+
+    def test_a_trip_is_paid_once_and_a_refused_one_never(self):
+        start = gm_time.begin(gm_dossiers.load(WAR), "Taris")
+        there = {"world": {"location": "Coruscant, customs hall"}}
+        for action in ("Je voyage de Taris à Coruscant.", "I leave Taris and fly to Coruscant."):
+            result, _ = self.cloud(self.context(WAR, action=action, time=start), self.scene(**there))
+            self.assertEqual((result["time"]["world"], result["time"]["minute"] - start["minute"]), ("Coruscant", 600), action)
+        plain, _ = self.cloud(self.context(WAR, action="I nod.", time=start))
+        for action in ("Je ne pars pas pour Coruscant.", "I refuse to fly to Coruscant.", "Je ne dors pas.", "I do not wait two hours."):
+            result, sent = self.cloud(self.context(WAR, action=action, time=start))
+            self.assertEqual((result["time"], result.get("event")), (plain["time"], plain.get("event")), action)
+            self.assertNotIn("Open on arrival", json.dumps(sent[0][0]))
 
     def test_a_local_question_needs_no_roll(self):
         roll = {"skill": "stealth", "dc": "easy", "stakes": "The room"}
