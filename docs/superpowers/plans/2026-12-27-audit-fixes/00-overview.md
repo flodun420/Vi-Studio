@@ -75,6 +75,8 @@ Project context and cloud models (finding 10). Proposed: ask once per project. T
 
 ## Progress
 
-- [ ] 1. Writer and tests
+- [x] 1. Writer and tests
+  - Done on `fix/audits`: scene ranks kept on save, restore and move; cut rewrites refused; one word count (`tests/word_counts.json`, `countWords` in `web/writer.js`); empty quotes never found; Culture Corn selection kept; menu test waits for the focus.
+  - Next (step 2): `gm_claude.ask` now raises `claude_cut` on a cut answer; a story check through Open WebUI still does not look at `finish_reason`.
 - [ ] 2. Assistant
 - [ ] 3. Game Master
