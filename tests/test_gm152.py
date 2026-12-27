@@ -21,6 +21,27 @@ class UnifiedRules(unittest.TestCase):
             count += 1
         self.assertGreater(count, 1000)
 
+    def direct(self, skill, **extra):
+        attrs = dict(might=2, reflex=2, grit=2, wits=2, insight=2, presence=2)
+        return rules.prepare_check(dict(system="starwars", action=True, skill=skill, target=12, hasTarget=False,
+                                        sheet=dict(attrs=attrs, skills={"stealth": 1}), **extra))
+
+    def test_a_direct_save_adds_the_bonus_shown(self):
+        for skill in ("fortitude", "save_reflex", "will"):
+            spec = self.direct(skill)
+            self.assertEqual(spec["modifier"], 4, skill)
+            self.assertEqual(rules.execute(spec, lambda _: 8)["degree"], "success", skill)
+        self.assertEqual(self.direct("Counterattack", counter=True)["modifier"], 3)
+        self.assertEqual(self.direct("stealth")["modifier"], 3)
+        self.assertEqual(self.direct("perception")["modifier"], 2)
+
+    def test_browser_parity_of_direct_actions(self):
+        output = subprocess.check_output(["node", "tests/gm_live.cjs", "--actions"], cwd=ROOT, text=True)
+        rows = [json.loads(line) for line in output.splitlines()]
+        self.assertTrue({"fortitude", "save_reflex", "will", "stealth"} <= {row["check"]["skill"] for row in rows})
+        for row in rows:
+            self.assertEqual(rules.prepare_check(row["check"])["modifier"], row["shown"], row["check"]["skill"])
+
     def test_invalid_and_critical(self):
         base = dict(system="dd35", sides=20, modifier=3, dc=13, attack=True, policy="confirm")
         faces = iter([20, 1])

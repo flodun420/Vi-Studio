@@ -43,7 +43,7 @@ print(json.dumps(r))`],{cwd:require('node:path').join(__dirname,'..'),input:JSON
  if(fs.existsSync(path.join(dir,'gm-store.js')))vm.runInContext(read('gm-store.js'),ctx);
  const legacy="(sh,id,dc,{npc,mode,pending}={})=>isDn(sh.system)?diceTest(sh,id,dc,npc,mode):sh.system?realmRoll(sh,id,dc,npc):check(sh,id,dc,pending?'':mode,npc?0:undefined)";
  vm.runInContext("(()=>{'use strict';"+src.slice(start,end)+
-  "globalThis.game={applyHostEffects,encodeCampaign,decodeCampaign,rewindHost,rewindScene,importData,validateBackup,backupMapKeys,continuity,memoryContext,systemCheck,effectiveAC,restoreLoadout,realmSheet,diceSheet,isDn,validateStar,combatLoss,continueStory,campaignDraft,gear,profile,tickCover,validateProfile,sceneRequest,PACK,systems,S,ui,sceneView,resolveAction,planAction,journalEvents,recentSpeakers,cur,save,launchCampaign,preset,newSheet,guard,canRoll,doRoll,undoAction,medpacIntent,hostedRequest,hostRequestRoll,"+(src.includes("function visibleFacts(")?"eras,periods,origins,classesFor,classOf,heroSheet,vPlay,visibleFacts,startHostedGame,":"")+(src.includes("function downfall(")?"onClick,previously,startAction,runExam,carryHero,contextRows,trimChapters,startSetting,dossierOf,playTurn,loadGMModels,downfall,worldPanel,":"")+"rollCheck:"+(modern?'rollCheck':legacy)+"}})()",ctx);
+  "globalThis.game={mod,applyHostEffects,encodeCampaign,decodeCampaign,rewindHost,rewindScene,importData,validateBackup,backupMapKeys,continuity,memoryContext,systemCheck,effectiveAC,restoreLoadout,realmSheet,diceSheet,isDn,validateStar,combatLoss,continueStory,campaignDraft,gear,profile,tickCover,validateProfile,sceneRequest,PACK,systems,S,ui,sceneView,resolveAction,planAction,journalEvents,recentSpeakers,cur,save,launchCampaign,preset,newSheet,guard,canRoll,doRoll,undoAction,medpacIntent,hostedRequest,hostRequestRoll,"+(src.includes("function visibleFacts(")?"eras,periods,origins,classesFor,classOf,heroSheet,vPlay,visibleFacts,startHostedGame,":"")+(src.includes("function downfall(")?"onClick,previously,startAction,runExam,carryHero,contextRows,trimChapters,startSetting,dossierOf,playTurn,loadGMModels,downfall,worldPanel,":"")+"rollCheck:"+(modern?'rollCheck':legacy)+"}})()",ctx);
  return {...ctx.game,hide:ids=>ctx.state.hiddenModels=ids,faces,events,offline:()=>rulesOffline=true,provider:fn=>provider=fn,live:fn=>live=fn,window:ctx.window};
 }
 function example(g,key){
@@ -603,6 +603,11 @@ if(process.argv[2]==='--parity'){
      expected:{total:r.total,degree:r.degree,dc:r.dc,modifier:r.modifier??r.mod??0}}));
    }
  }
+}else if(process.argv[2]==='--actions'){
+ // What the page shows next to "Roll d20", and the check it then sends.
+ const g=boot(),sheet=example(g,''),ids=new Set([...g.profile(sheet).skills.map(s=>s.id),'fortitude','save_reflex','will']);
+ for(const skill of ids)
+  console.log(JSON.stringify({check:{system:'starwars',action:true,skill,counter:false,target:12,hasTarget:false,sheet:{attrs:sheet.attrs,skills:sheet.skills}},shown:g.mod(sheet,skill)}));
 }else if(process.argv[2]==='--vectors'){
  const g=boot();
  for(const key of ['',...Object.keys(g.systems)]){
@@ -615,5 +620,5 @@ if(process.argv[2]==='--parity'){
    }
  }
 }else if(process.argv[2])compare(process.argv[2]);
-if(!['--vectors','--parity'].includes(process.argv[2]))test().catch(error=>{console.error(error);process.exitCode=1});
+if(!['--vectors','--parity','--actions'].includes(process.argv[2]))test().catch(error=>{console.error(error);process.exitCode=1});
 
