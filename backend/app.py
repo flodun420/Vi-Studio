@@ -510,7 +510,8 @@ class StudioState:
                         created_at TEXT NOT NULL,
                         active_version INTEGER NOT NULL DEFAULT 0,
                         tool_actions TEXT NOT NULL DEFAULT '[]',
-                        side_effects_possible INTEGER NOT NULL DEFAULT 0
+                        side_effects_possible INTEGER NOT NULL DEFAULT 0,
+                        cut INTEGER NOT NULL DEFAULT 0
                     );
                     CREATE INDEX IF NOT EXISTS messages_chat_idx ON messages(chat_id, id);
                     CREATE INDEX IF NOT EXISTS chats_project_updated_idx ON chats(project_id, updated_at DESC);
@@ -519,11 +520,16 @@ class StudioState:
                         version_index INTEGER NOT NULL,
                         content TEXT NOT NULL,
                         created_at TEXT NOT NULL,
+                        model_id TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'complete',
+                        cut INTEGER NOT NULL DEFAULT 0,
                         PRIMARY KEY(message_id, version_index)
                     );
                 """)
                 # Incremental, additive migration: keep all existing chats and
                 # message IDs intact while adding branch and response history.
+                # In one transaction: a column filled once must never be left empty.
+                db.execute("BEGIN IMMEDIATE")
                 chat_columns = {row[1] for row in db.execute("PRAGMA table_info(chats)")}
                 if "parent_chat_id" not in chat_columns:
                     db.execute("ALTER TABLE chats ADD COLUMN parent_chat_id TEXT")
@@ -537,9 +543,21 @@ class StudioState:
                     db.execute("ALTER TABLE messages ADD COLUMN tool_actions TEXT NOT NULL DEFAULT '[]'")
                 if "side_effects_possible" not in message_columns:
                     db.execute("ALTER TABLE messages ADD COLUMN side_effects_possible INTEGER NOT NULL DEFAULT 0")
+                if "cut" not in message_columns:
+                    db.execute("ALTER TABLE messages ADD COLUMN cut INTEGER NOT NULL DEFAULT 0")
+                version_columns = {row[1] for row in db.execute("PRAGMA table_info(message_versions)")}
+                if "model_id" not in version_columns:
+                    db.execute("ALTER TABLE message_versions ADD COLUMN model_id TEXT NOT NULL DEFAULT ''")
+                    db.execute("ALTER TABLE message_versions ADD COLUMN status TEXT NOT NULL DEFAULT 'complete'")
+                    db.execute("ALTER TABLE message_versions ADD COLUMN cut INTEGER NOT NULL DEFAULT 0")
+                    # A message only kept the author of its latest version. The earlier ones stay unknown.
+                    db.execute("""
+                        UPDATE message_versions SET (model_id,status)=(SELECT m.model_id,m.status FROM messages m WHERE m.id=message_id)
+                        WHERE version_index=(SELECT MAX(v.version_index) FROM message_versions v WHERE v.message_id=message_versions.message_id)
+                    """)
                 db.execute("""
-                    INSERT OR IGNORE INTO message_versions(message_id,version_index,content,created_at)
-                    SELECT id,0,content,created_at FROM messages
+                    INSERT OR IGNORE INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut)
+                    SELECT id,0,content,created_at,model_id,status,cut FROM messages
                     WHERE role='assistant'
                 """)
                 db.execute("INSERT OR IGNORE INTO projects(id,name,created_at) VALUES(?,?,?)",
@@ -935,9 +953,9 @@ class StudioState:
             row = db.execute("SELECT * FROM chats WHERE id=?", (chat_id,)).fetchone()
             if not row:
                 raise AppError(404, "chat_not_found", "Conversation not found.")
-            messages = db.execute("SELECT id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible FROM messages WHERE chat_id=? ORDER BY id", (chat_id,)).fetchall()
+            messages = db.execute("SELECT id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible,cut FROM messages WHERE chat_id=? ORDER BY id", (chat_id,)).fetchall()
             versions = {message_id: db.execute(
-                "SELECT version_index,content FROM message_versions WHERE message_id=? ORDER BY version_index",
+                "SELECT version_index,content,model_id,status,cut FROM message_versions WHERE message_id=? ORDER BY version_index",
                 (message_id,),
             ).fetchall() for message_id, in db.execute(
                 "SELECT id FROM messages WHERE chat_id=? AND role='assistant'", (chat_id,))}
@@ -950,7 +968,10 @@ class StudioState:
             except (TypeError, json.JSONDecodeError):
                 item["tool_actions"] = []
             item["side_effects_possible"] = bool(item["side_effects_possible"])
-            item["versions"] = [dict(version) for version in versions.get(item["id"], [])]
+            item["versions"] = [{**dict(version), "cut": bool(version["cut"])} for version in versions.get(item["id"], [])]
+            # The version on screen says who wrote it: before the update, the row kept the latest author only.
+            shown = next((v for v in item["versions"] if v["version_index"] == item["active_version"]), item)
+            item.update(model_id=shown["model_id"], status=shown["status"], cut=bool(shown["cut"]))
             result["messages"].append(item)
         return result
 
@@ -1024,38 +1045,40 @@ class StudioState:
             """, (branch_id, chat["title"][:56] + " · Branch", model_id, chat["project_id"], chat_id, stamp, stamp))
             for message in chat["messages"][:target_index]:
                 cursor = db.execute("""
-                    INSERT INTO messages(chat_id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible)
-                    VALUES(?,?,?,?,?,?,?,?,?)
+                    INSERT INTO messages(chat_id,role,content,model_id,status,created_at,active_version,tool_actions,side_effects_possible,cut)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)
                 """, (branch_id, message["role"], message["content"], message["model_id"], message["status"],
                       message["created_at"], message["active_version"], json.dumps(message["tool_actions"]),
-                      int(message["side_effects_possible"])))
+                      int(message["side_effects_possible"]), int(message["cut"])))
                 if message["role"] == "assistant":
                     for version in message["versions"]:
-                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                                   (cursor.lastrowid, version["version_index"], version["content"], message["created_at"]))
+                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                                   (cursor.lastrowid, version["version_index"], version["content"], message["created_at"],
+                                    version["model_id"], version["status"], int(version["cut"])))
         return self.get_chat(branch_id)
 
     def select_message_version(self, message_id: Any, version_index: Any) -> dict[str, Any]:
         if not isinstance(message_id, int) or not isinstance(version_index, int) or version_index < 0:
             raise AppError(400, "version_invalid", "Choose a valid assistant response version.")
         with self.db_session() as db:
-            row = db.execute("SELECT m.chat_id,v.content FROM messages m JOIN message_versions v ON v.message_id=m.id WHERE m.id=? AND m.role='assistant' AND v.version_index=?",
+            row = db.execute("SELECT m.chat_id,v.content,v.model_id,v.status,v.cut FROM messages m JOIN message_versions v ON v.message_id=m.id WHERE m.id=? AND m.role='assistant' AND v.version_index=?",
                              (message_id, version_index)).fetchone()
             if not row:
                 raise AppError(404, "version_not_found", "Response version not found.")
-            db.execute("UPDATE messages SET content=?,active_version=? WHERE id=?",
-                       (row["content"], version_index, message_id))
+            db.execute("UPDATE messages SET content=?,active_version=?,model_id=?,status=?,cut=? WHERE id=?",
+                       (row["content"], version_index, row["model_id"], row["status"], row["cut"], message_id))
         return self.get_chat(row["chat_id"])
 
     def finish_turn(self, chat_id: str, model_id: str, content: str, status: str,
                     replace_message_id: int | None = None, tool_actions: list[dict[str, Any]] | None = None,
-                    side_effects_possible: bool = False) -> None:
+                    side_effects_possible: bool = False, cut: bool = False) -> None:
+        """Keep an answer. `cut` means that the model stopped at its limit: complete, but not finished."""
         if status not in ("complete", "interrupted", "error"):
             status = "error"
         stamp = now_iso()
         with self.db_session() as db:
             if replace_message_id is not None:
-                target = db.execute("SELECT id,content,active_version,tool_actions,side_effects_possible FROM messages WHERE id=? AND chat_id=? AND role='assistant'",
+                target = db.execute("SELECT content,active_version,model_id,status,cut,created_at,tool_actions,side_effects_possible FROM messages WHERE id=? AND chat_id=? AND role='assistant'",
                                     (replace_message_id, chat_id)).fetchone()
                 if not target:
                     raise AppError(404, "message_not_found", "Assistant response not found in this conversation.")
@@ -1063,12 +1086,13 @@ class StudioState:
                     active = db.execute("SELECT 1 FROM message_versions WHERE message_id=? AND version_index=?",
                                         (replace_message_id, target["active_version"])).fetchone()
                     if not active:
-                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                                   (replace_message_id, target["active_version"], target["content"], stamp))
+                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                                   (replace_message_id, target["active_version"], target["content"], target["created_at"],
+                                    target["model_id"], target["status"], target["cut"]))
                     version = db.execute("SELECT COALESCE(MAX(version_index),-1)+1 FROM message_versions WHERE message_id=?",
                                          (replace_message_id,)).fetchone()[0]
-                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                               (replace_message_id, version, content[:500_000], stamp))
+                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                               (replace_message_id, version, content[:500_000], stamp, model_id, status, int(cut)))
                     try:
                         previous_actions = json.loads(target["tool_actions"] or "[]")
                     except (TypeError, json.JSONDecodeError):
@@ -1076,15 +1100,15 @@ class StudioState:
                     combined_actions = previous_actions + [action for action in (tool_actions or []) if action not in previous_actions]
                     possible = bool(target["side_effects_possible"] or side_effects_possible)
                     actions = json.dumps(combined_actions, ensure_ascii=False)
-                    db.execute("UPDATE messages SET content=?,model_id=?,status=?,active_version=?,tool_actions=?,side_effects_possible=? WHERE id=?",
-                               (content[:500_000], model_id, status, version, actions, int(possible), replace_message_id))
+                    db.execute("UPDATE messages SET content=?,model_id=?,status=?,active_version=?,tool_actions=?,side_effects_possible=?,cut=? WHERE id=?",
+                               (content[:500_000], model_id, status, version, actions, int(possible), int(cut), replace_message_id))
             else:
-                cursor = db.execute("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible) VALUES(?,?,?,?,?,?,?,?)",
+                cursor = db.execute("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible,cut) VALUES(?,?,?,?,?,?,?,?,?)",
                                     (chat_id, "assistant", content[:500_000], model_id, status, stamp,
-                                     json.dumps(tool_actions or [], ensure_ascii=False), int(side_effects_possible)))
+                                     json.dumps(tool_actions or [], ensure_ascii=False), int(side_effects_possible), int(cut)))
                 if status == "complete":
-                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                               (cursor.lastrowid, 0, content[:500_000], stamp))
+                    db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                               (cursor.lastrowid, 0, content[:500_000], stamp, model_id, status, int(cut)))
             db.execute("UPDATE chats SET updated_at=? WHERE id=?", (stamp, chat_id))
 
     def delete_chat(self, chat_id: str) -> None:
@@ -1153,8 +1177,8 @@ class StudioState:
                     message_cursor = db.execute("INSERT INTO messages(chat_id,role,content,model_id,status,created_at) VALUES(?,?,?,?,?,?)",
                                                  (chat_id, role, content, model, "complete", created))
                     if role == "assistant":
-                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at) VALUES(?,?,?,?)",
-                                   (message_cursor.lastrowid, 0, content, created))
+                        db.execute("INSERT INTO message_versions(message_id,version_index,content,created_at,model_id,status,cut) VALUES(?,?,?,?,?,?,?)",
+                                   (message_cursor.lastrowid, 0, content, created, model, "complete", 0))
                 imported += 1
         return {"imported": imported, "skipped": skipped, "backup_created": True}
 

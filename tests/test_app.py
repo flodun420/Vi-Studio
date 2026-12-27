@@ -542,7 +542,8 @@ class PersistenceTests(unittest.TestCase):
             migrated = StudioState(legacy_dir.name, FakeCredentials())
             chat = migrated.get_chat("preserve-me")
             self.assertEqual([message["content"] for message in chat["messages"]], ["Keep this prompt", "Keep this answer"])
-            self.assertEqual(chat["messages"][1]["versions"], [{"version_index": 0, "content": "Keep this answer"}])
+            self.assertEqual(chat["messages"][1]["versions"], [{"version_index": 0, "content": "Keep this answer",
+                                                                "model_id": "vi:latest", "status": "complete", "cut": False}])
         finally:
             legacy_dir.cleanup()
 
