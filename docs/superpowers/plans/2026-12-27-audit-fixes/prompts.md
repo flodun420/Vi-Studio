@@ -22,7 +22,7 @@ Modèle : **Opus**.
 Corrections des audits, étape 2 : Assistant.
 Lis docs/superpowers/plans/2026-12-27-audit-fixes/00-overview.md, puis docs/superpowers/plans/2026-12-27-audit-fixes/02-assistant.md.
 Fais seulement l'étape 2, un test avant chaque correction, sans sous-agent.
-Si ma réponse sur le partage des projets n'est pas notée dans 00-overview.md, demande-la-moi avant la tâche 4.
+Mon choix pour le partage des projets est noté dans 00-overview.md : demander une fois par projet.
 À la fin, coche l'étape, fais les commits locaux sans rien envoyer sur GitHub, et réponds-moi en français : ce qui a changé, les tests réussis, échoués ou non faits, et ce qui n'est pas vérifié.
 ```
 

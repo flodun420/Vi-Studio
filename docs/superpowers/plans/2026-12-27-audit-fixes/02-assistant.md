@@ -39,7 +39,7 @@
 
 ### Task 4: a project and cloud models
 
-Today the instructions, memory and matching file excerpts of a project go to a cloud model without a question, while Settings says that nothing is sent. Proposed to Flo on 2026-12-27: ask once per project. **If `00-overview.md` does not record Flo's answer, ask before this task.**
+Today the instructions, memory and matching file excerpts of a project go to a cloud model without a question, while Settings says that nothing is sent. Flo chose on 2026-12-27: ask once per project.
 
 - [ ] **Failing tests**, backend, with a made-up project holding three marked words (instructions, memory, file):
   - cloud model, `cloud` `''`: the send is refused with 409 `project_share_needed`, nothing reaches the provider, the message is not saved;

@@ -61,9 +61,9 @@ In this order, one at a time, on one branch. Aurora starts once the branch is me
     A new port for each run: `.dev-data/test-<port>` must not exist yet. For the whole suite, split the spec files into three groups on three ports, at the same time.
 8. **End of a step**: whole suite, backend and lint pass; the changed screens tried on port 8778; step ticked with two lines for the next one; local commits of the step's files only. No push, no pull request without Flo's yes. The report gives: what changed, tests passed, failed or not run, what was not verified.
 
-## Decision that belongs to Flo
+## Flo's decision
 
-Project context and cloud models (finding 10). Proposed: ask once per project. The other way is to correct the sentence in Settings only, and keep sending. Answer: *not given yet*.
+Project context and cloud models (finding 10): **ask once per project**, decided by Flo on 2026-12-27. The other way, correcting the sentence in Settings only, was not chosen.
 
 ## Review Focus
 
