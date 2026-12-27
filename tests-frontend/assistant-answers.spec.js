@@ -6,6 +6,12 @@ const event=item=>'data: '+JSON.stringify(item)+'\n\n';
 const answer=(id,content,more={})=>({id,role:'assistant',content,model_id:'cloud-test',status:'complete',cut:false,active_version:0,tool_actions:[],versions:[],...more});
 const question=(id,content)=>({id,role:'user',content,model_id:'cloud-test',status:'complete',cut:false,tool_actions:[],versions:[]});
 
+// The model chosen here is saved in the database that every spec of the run shares.
+test.afterEach(async({page})=>{
+ const saved=await page.request.post('/api/settings',{data:{selected_model:''},headers:{Origin:new URL(page.url()).origin}});
+ expect(saved.ok()).toBe(true);
+});
+
 // One made-up conversation and its models. `chat` is what the server holds; `sent` is what reached it.
 async function conversation(page,messages,{project='personal',stream}={}){
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
