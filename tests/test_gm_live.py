@@ -7,7 +7,7 @@ from threading import Thread
 import unittest
 from unittest.mock import Mock, patch
 
-from backend import app, common, game_master, gm_local
+from backend import app, common, game_master, gm_local, gm_scene
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -382,6 +382,41 @@ class GameMaster(unittest.TestCase):
             self.assertEqual(result["error"]["code"],"gm_conflict")
             self.assertEqual(len(result["gmStats"]),2)
             self.assertEqual(result["gmTrace"][-1]["status"],"conflict")
+
+    def rejected(self, action, narration):
+        return bool(gm_scene.review(dict(action=action, character="Pilot"), narration, [])[3])
+
+    def test_the_narrator_cannot_undo_a_refusal(self):
+        for action, *scenes in (
+                ("Je décline la proposition.", "Tu acceptes le marché."), ("Non merci.", "Tu paies le marchand.", "Tu lui donnes les crédits."),
+                ("Je refuse.", "Tu signes le contrat.", "Vous signez le contrat.", "Tu l’acceptes.", "Il sourit. Finalement, tu acceptes."),
+                ("I decline.", "You sign the contract.", "You shake on it.", "You reluctantly accept the deal.", "You accept that deal."),
+                ("Je ne signe pas.", "Tu signes le contrat."), ("Je pars sans payer.", "Tu paies le marchand."),
+                ("I can't accept this.", "You accept the deal."), ("Je refuse de rester.", "Tu acceptes de rester."),
+                ("Je refuse de tirer.", "Tu tires.", "Tu lui tires dessus.", "Tu tires sur le garde.", "Tu ouvres le feu."),
+                ("Je ne tire pas.", "Vous tirez.", "Tu tires une rafale."), ("I hold my fire.", "You open fire.", "You shoot the guard.", "Pilot shoots."),
+                ("I don't shoot, I talk to him.", "You fire at him."), ("J'observe.", "Tu tires sur le garde.")):
+            for narration in scenes:
+                with self.subTest(action=action, narration=narration):
+                    self.assertTrue(self.rejected(action, narration))
+
+    def test_a_good_scene_after_a_refusal_is_kept(self):
+        for action, *scenes in (
+                ("Je refuse.", "Si tu acceptes, il te paiera.", "Il attend que tu signes.", "Le marchand accepte ton refus.", "Tu n'acceptes pas.",
+                 "« Tu acceptes », dit-il.", "Il insiste. Tu acceptes, oui ou non ?", "Tu donnes un coup de poing sur la table.", "Tu donnes une réponse sèche."),
+                ("I refuse.", "He waits until you sign.", "Do you accept?", "“You accept,” he says.", "The price you pay is his anger.",
+                 "He wonders whether you agree.", "You sign to him to wait.", "Unless you pay, he stays.", "You never accept.", "You pay him no attention.",
+                 "You accept nothing."),
+                ("Je ne réponds pas à sa question.", "Tu paies ton verre."),
+                ("Je refuse de tirer.", "Le garde tire. Tu recules.", "Tu ne tires pas.", "Tu tires une chaise vers toi.", "Tu tires doucement la porte.", "Tu tires profit du bruit.", "Avant que tu tires, il fuit."),
+                ("Je tire sur le garde", "Tu tires."), ("J'ouvre le feu.", "Tu ouvres le feu."), ("Je ne parle pas, je tire.", "Tu tires."),
+                ("Je ne tire pas.", "Tu donnes un coup d'épaule dans la porte."), ("Je refuse de payer, je tire", "Tu tires."),
+                ("Je refuse de payer mais je signe", "Tu signes le contrat."), ("Je ne dors pas, je paie le garde.", "Tu paies le garde."),
+                ("I refuse to wait, I talk to the vendor.", "You pay the vendor two coins."), ("Je ne refuse pas le marché.", "Tu acceptes le marché."),
+                ("Le marchand refuse, je paie le double.", "Tu paies le double."), ("I start the ship.", "You fire up the engines.")):
+            for narration in scenes:
+                with self.subTest(action=action, narration=narration):
+                    self.assertFalse(self.rejected(action, narration))
 
     def test_technical_combat(self):
         self.start_api()
