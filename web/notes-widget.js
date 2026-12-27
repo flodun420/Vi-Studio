@@ -189,7 +189,9 @@ function bindNotes(){
      toast('Review and send the message.')
     });
    }
-   item.append(label,body);if(readNote)item.append(readNote);item.append(bar);thread.append(item)
+   item.append(label,body);if(readNote)item.append(readNote);
+   const notice=reply&&noticeNode(session.records?.[i]||session.metadata?.[i]);if(notice)item.append(notice);
+   item.append(bar);thread.append(item)
   }
   thread.scrollTop=thread.scrollHeight;mood.textContent=session.status;
   const face=askBox.querySelector('.mini-vi');if(face)face.dataset.mode=session.waiting?'thinking':session.status==='Listening'?'listening':session.status==='Speaking'?'speaking':/unavailable/i.test(session.status)?'offline':/failed|error/i.test(session.status)?'error':'idle';
@@ -929,8 +931,8 @@ function bindNotes(){
   if(s.chatId&&text.startsWith('/'))return toast('Unknown command.');
   if(!modelId&&!shortcut&&!text.startsWith('/'))return toast('Choose a model first.');
   const actions=[];s.metadata??=[];
-  let answeredBy='';
-const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(actions)},{model:answeredBy||actions.find(a=>a.model)?.model||modelId,actions});
+  let answeredBy='',cut=false;
+const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(actions)},{model:answeredBy||actions.find(a=>a.model)?.model||modelId,actions,cut});
 
   if(shortcut||text.startsWith('/')){
    const start=performance.now();viFx.log('Vi command requested · '+text.split(' ')[0]);
@@ -961,7 +963,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
     const line=packet.split('\n').find(x=>x.startsWith('data: '));if(!line)return;
     const item=JSON.parse(line.slice(6));
     if(item.type==='delta'){answer+=item.text;s.status='Responding…';}
-    if(item.type==='done')answeredBy=item.model||'';
+    if(item.type==='done'){answeredBy=item.model||'';cut=item.cut===true}
     if(item.type==='action'){actions.push(item);if(item.action!=='vi_core.read'||item.status){s.status=item.action==='vi_core.read'?'Reading…':'Executing';viFx.log('Vi tool · '+(item.action||'tool')+' · '+(item.status||'result')+(item.application?' · '+item.application:''),item.status==='failed');}}
     if(item.type==='error')throw Error(item.message);
     if(item.type==='done')done=item.status==='complete';

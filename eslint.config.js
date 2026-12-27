@@ -57,7 +57,7 @@ export default [
     files: ["web/notes-widget.js"],
     languageOptions: {
       globals: {
-        ...shared("$ api toast state viFx iconSvg iconButton iconButtonLabel widgetActionIcon viBadge confirmAction copyMessage"),
+        ...shared("$ api toast state viFx iconSvg iconButton iconButtonLabel widgetActionIcon viBadge confirmAction copyMessage noticeNode"),
         ...shared("serviceUI workspacePanelStack createChat refreshModels shownModels renderMessages loadChats activeProject historyTab"),
         ...shared("talkMode endTalk stopAssistantAudio voiceRequests voiceDecision watchSpeechEnd"),
         ...shared("paintColor viTypedCommand studioShortcut viShortcut reviewStudioCommand"),

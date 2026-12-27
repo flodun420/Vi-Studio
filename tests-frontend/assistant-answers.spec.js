@@ -39,3 +39,75 @@ test('A version without a known author says so, on the page and in the export',a
  expect(text).toContain('cloud-test:\nIt falls.');
  expect(errors).toEqual([]);
 });
+
+test('An answer that is not finished says so, during the conversation and after a reload',async({page})=>{
+ const stream=(route,body,chat)=>{
+  chat.messages.push(question(chat.messages.length+1,body.message),answer(chat.messages.length+2,'The sea ri',{cut:true}));
+  return reply(route,'The sea ri',{cut:true});
+ };
+ const {sent,errors,open}=await conversation(page,[],{stream});
+ const last=page.locator('.message.assistant').last(),notice=last.locator('.answer-notice');
+ await page.locator('#message-input').fill('What are tides?');await page.locator('#send-button').click();
+ await expect(notice).toContainText(CUT);
+ await open();
+ await expect(notice).toContainText(CUT);
+ await page.screenshot({path:'artifacts/assistant-cut-answer.png'});
+ // Another model is selected: the one that wrote the answer finishes it, and the choice stays.
+ const picker=page.getByRole('combobox',{name:'Select a model'});await picker.selectOption('local-test');
+ await page.locator('#message-input').fill('My draft');
+ await last.getByRole('button',{name:'Continue',exact:true}).click();
+ await expect.poll(()=>sent.length).toBe(2);
+ expect(sent[1]).toMatchObject({message:'Continue exactly where you stopped.',model_id:'cloud-test',operation:'send',chat_id:'made-up'});
+ await expect(page.locator('.message.assistant')).toHaveCount(2);
+ // Only the last answer can be continued.
+ await expect(page.locator('.answer-notice')).toHaveCount(2);
+ await expect(page.getByRole('button',{name:'Continue',exact:true})).toHaveCount(1);
+ await expect(last.getByRole('button',{name:'Continue',exact:true})).toBeEnabled();
+ await expect(page.locator('#message-input')).toHaveValue('My draft');await expect(picker).toHaveValue('local-test');
+ expect(errors).toEqual([]);
+});
+
+test('Interrupted answers and errors are named on the page and in the export',async({page})=>{
+ const {errors}=await conversation(page,[question(1,'One'),answer(2,'Half of',{status:'interrupted'}),question(3,'Two'),answer(4,'No final text.',{status:'error'}),
+  question(5,'Three'),answer(6,'Whole.'),question(7,'Four'),answer(8,'Nearly',{cut:true}),question(9,'Five')]);
+ const rows=page.locator('.message.assistant');
+ await expect(rows.nth(0)).toContainText('This answer was interrupted.');
+ await expect(rows.nth(1)).toContainText('This answer ended with an error.');
+ await expect(rows.nth(2).locator('.answer-notice')).toHaveCount(0);
+ await expect(rows.nth(3)).toContainText(CUT);
+ await expect(page.getByRole('button',{name:'Continue',exact:true})).toHaveCount(0);
+ const text=await exported(page);
+ expect(text).toContain('Half of\n[This answer was interrupted.]\n');
+ expect(text).toContain('No final text.\n[This answer ended with an error.]\n');
+ expect(text).toContain('Whole.\n\n');
+ expect(text).toContain('Nearly\n['+CUT+']\n');
+ expect(errors).toEqual([]);
+});
+
+test('A new answer that stops on the way is not announced as saved',async({page})=>{
+ const {errors}=await conversation(page,[question(1,'One'),answer(2,'Whole.')],{stream:route=>route.fulfill({contentType:'text/event-stream',body:event({type:'delta',text:'Ha'})})});
+ await page.getByRole('button',{name:'Regenerate response'}).click();
+ await expect(page.getByText('The new answer was interrupted. The previous one is kept.')).toBeVisible();
+ await expect(page.locator('.message.assistant .message-content')).toHaveText('Whole.');
+ expect(errors).toEqual([]);
+});
+
+async function openWidget(page){
+ await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ const widget=page.locator('#ask-vi-panel'),model=widget.locator('select').first();
+ await expect(model.locator('option[value="cloud-test"]')).toHaveCount(1);await model.selectOption('cloud-test');
+ return widget;
+}
+test('The Vi widget says that an answer was cut, and tells the Assistant',async({page})=>{
+ const {errors}=await conversation(page,[]);let saved;
+ await page.route('**/api/widget/stream',route=>reply(route,'The sea ri',{cut:true}));
+ await page.route('**/api/widget/save',route=>{saved=route.request().postDataJSON();return route.fulfill({status:503,json:{error:{message:'Not in this test.'}}})});
+ const widget=await openWidget(page),box=widget.locator('textarea[aria-label="Message Vi"]');
+ await box.fill('Tell me about tides');await box.press('Enter');
+ await expect(widget.locator('.vi-message.reply .answer-notice')).toHaveText(CUT);
+ await expect(widget.getByRole('button',{name:'Continue',exact:true})).toHaveCount(0);
+ await page.screenshot({path:'artifacts/widget-cut-answer.png'});
+ await widget.getByRole('button',{name:'Continue in Assistant'}).click();
+ await expect.poll(()=>saved?.metadata?.[1]?.cut).toBe(true);
+ expect(errors).toEqual([]);
+});

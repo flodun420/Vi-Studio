@@ -1621,13 +1621,14 @@ def save_widget_conversation(state,data):
             raise AppError(400,"widget","Invalid model or tool details.")
         clean=[{k:v[:160] for k,v in x.items() if k in ("action","status","application") and isinstance(v,str)}
                for x in actions if isinstance(x,dict)]
-        rows.append((turn["role"],turn["content"],selected,json.dumps(clean),int(has_effects(clean) or bool(meta.get("effect")))))
+        rows.append((turn["role"],turn["content"],selected,json.dumps(clean),int(has_effects(clean) or bool(meta.get("effect"))),
+                     int(turn["role"]=="assistant" and meta.get("cut") is True)))
     chat=state.create_chat(model)
     try:
         with state.db_session() as db:
             stamp=now_iso()
-            db.executemany("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible) VALUES(?,?,?,?,'complete',?,?,?)",
-                [(chat["id"],role,text,mid,stamp,actions,effect) for role,text,mid,actions,effect in rows])
+            db.executemany("INSERT INTO messages(chat_id,role,content,model_id,status,created_at,tool_actions,side_effects_possible,cut) VALUES(?,?,?,?,'complete',?,?,?,?)",
+                [(chat["id"],role,text,mid,stamp,actions,effect,cut) for role,text,mid,actions,effect,cut in rows])
             db.execute("UPDATE chats SET title=?,updated_at=? WHERE id=?",(" ".join(turns[0]["content"].split())[:64],stamp,chat["id"]))
     except Exception:
         state.delete_chat(chat["id"])
@@ -2313,7 +2314,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self._sse({"type": "delta", "text": answer})
-            self._sse({"type": "done", "status": "complete"})
+            self._sse({"type": "done", "status": "complete", "model": model_id, "cut": False})
             return
         intent = bridge_intent(prompt) if not search and data.get("direct_bridge") is True else None
         if not intent and not search and data.get("direct_bridge") is True:
@@ -2344,7 +2345,7 @@ class Handler(BaseHTTPRequestHandler):
                 for action in actions:
                     self._sse({"type":"action",**{k:v for k,v in action.items() if k in ("action","status")}})
             self._sse({"type":"delta","text":answer})
-            self._sse({"type":"done","status":"complete"})
+            self._sse({"type":"done","status":"complete","model":command_model,"cut":False})
             return
         current_settings = state.settings()
         reading, off = ([], []) if search else vi_context.select(current_settings, prompt, self.state)
@@ -2488,6 +2489,7 @@ class Handler(BaseHTTPRequestHandler):
         defer_text = permission.get("application_control") is True
         tool_calls: dict[int, dict[str, str]] = {}
         executed_actions: list[dict[str, Any]] = list(core_actions)
+        cut = False
         status, reason = "interrupted", provider + " stopped before completing the response. Check the last action before retrying."
         try:
             for action in core_actions:
@@ -2524,6 +2526,7 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     if choice.get("finish_reason") in ("stop","length","tool_calls") or "message" in choice:
                         status = "complete"
+                    cut = cut or choice.get("finish_reason") == "length"
                     delta = part.get("content")
                     if isinstance(delta, str) and delta:
                         assistant += delta
@@ -2542,9 +2545,16 @@ class Handler(BaseHTTPRequestHandler):
                             if isinstance(function.get("arguments"), str):
                                 slot["arguments"] += function["arguments"]
             if status != "complete":
+                # Text already on screen is kept, as when the page closes. Undelivered claims and refusals are not.
+                if status == "interrupted" and assistant.strip() and not defer_text and not tool_calls and replace_message_id is None:
+                    state.finish_turn(chat_id, answer_model, assistant, status, tool_actions=core_actions)
                 self._sse({"type":"error","message":reason})
                 return
-            if tool_calls and not search and not legacy_tool_execution:
+            if tool_calls and cut and not search and not legacy_tool_execution:
+                # The request itself may be incomplete, so nothing runs and the model's claims are dropped.
+                assistant = "The model stopped before its request was complete. No action was run."
+                self._sse({"type": "delta", "text": assistant})
+            elif tool_calls and not search and not legacy_tool_execution:
                 # Discard model-authored claims whenever a tool call is present;
                 # the transcript records only the Bridge report/acknowledgement.
                 assistant = ""
@@ -2568,7 +2578,7 @@ class Handler(BaseHTTPRequestHandler):
             elif defer_text and assistant:
                 self._sse({"type": "delta", "text": assistant})
             if not assistant.strip():
-                status = "error"
+                status, cut = "error", False
                 assistant = f"No final text from {provider}. Check whether a tool ran before retrying."
                 self._sse({"type": "error", "message": assistant})
             if sources and status=="complete" and assistant.strip():
@@ -2576,8 +2586,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._sse({"type":"web_sources","count":len(sources),"read":sum(bool(x.get("article_text")) for x in sources)})
             state.finish_turn(chat_id, answer_model, assistant, status,
                                    replace_message_id=replace_message_id, tool_actions=executed_actions,
-                                   side_effects_possible=side_effects_possible or permission.get("application_control") is True)
-            self._sse({"type": "done", "status": status, "model": answer_model})
+                                   side_effects_possible=side_effects_possible or permission.get("application_control") is True,
+                                   cut=cut)
+            self._sse({"type": "done", "status": status, "model": answer_model, "cut": cut})
         except (BrokenPipeError, ConnectionResetError, OSError):
             if assistant and replace_message_id is None and status != "complete":
                 state.finish_turn(chat_id, answer_model, assistant, "interrupted", tool_actions=core_actions)

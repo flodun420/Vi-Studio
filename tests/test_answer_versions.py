@@ -170,5 +170,97 @@ class Versions(unittest.TestCase):
         self.assertEqual([v["model_id"] for v in row["versions"]], ["", "", "c"])
 
 
+def lines(*choices, end=True):
+    """An Open WebUI stream."""
+    return ("".join("data: " + json.dumps({"choices": [c]}) + "\n\n" for c in choices) + ("data: [DONE]\n\n" if end else "")).encode()
+
+
+def text(words, finish=None):
+    return {"delta": {"content": words}, "finish_reason": finish}
+
+
+class Unfinished(RouteCase):
+    def setUp(self):
+        keys = Keys()
+        keys.saved["anthropic"] = "sk-ant-dummy"
+        self.serve(keys)
+        self.state.is_local_model = lambda name: name == "vi"
+        self.state.available_tools = lambda: {}
+        self.state.model_tool_ids = lambda name: []
+        self.state.http_open = lambda request, timeout=10: io.BytesIO(self.reply)
+
+    def send(self, reply, model="vi", **more):
+        self.reply = reply
+        chat = self.state.create_chat(model)["id"]
+        status, out = self.call("/api/chat/stream", {"chat_id": chat, "model_id": model, "message": "Tell me about tides", "direct_bridge": True, **more})
+        self.assertEqual(status, 200, out)
+        packets = [json.loads(part[6:]) for part in out.split("\n\n") if part.startswith("data: ")]
+        return packets, self.state.get_chat(chat)["messages"]
+
+    def test_an_answer_cut_by_the_limit_says_so(self):
+        for name, model, cut, reply in (
+                ("Open WebUI, length", "vi", True, lines(text("Half"), text("", "length"))),
+                ("Open WebUI, stop", "vi", False, lines(text("Whole"), text("", "stop"))),
+                ("Open WebUI, one block", "vi", True, lines({"message": {"content": "Half"}, "finish_reason": "length"})),
+                ("Claude, max_tokens", HAIKU, True, said("Half", stop="max_tokens")),
+                ("Claude, end_turn", HAIKU, False, said("Whole"))):
+            with self.subTest(name):
+                packets, messages = self.send(reply, model)
+                self.assertEqual(packets[-1], {"type": "done", "status": "complete", "model": model, "cut": cut})
+                self.assertEqual((messages[-1]["status"], messages[-1]["cut"]), ("complete", cut))
+                self.assertIs(messages[-1]["versions"][0]["cut"], cut)
+
+    def test_a_tool_call_cut_by_the_limit_is_not_run(self):
+        self.state.is_local_model = lambda name: True
+        self.state.available_tools = lambda: {"applications": [{"id": "spotify", "name": "Spotify", "permission": "full_control"}]}
+        call = {"index": 0, "function": {"name": "vi_open_application", "arguments": '{"app_id":"spotify"}'}}
+        for model in ("vi", HAIKU):
+            self.state.save_settings({"model_tool_permissions": {model: {"system_monitor": False, "application_control": True}}})
+            for finish, runs in (("length", 0), ("tool_calls", 1)):
+                with self.subTest(model + " " + finish), \
+                        patch.object(app, "execute_desktop_tool", return_value={"status": "accepted", "message": "Accepted."}) as run:
+                    reply = lines(text("I opened it."), {"delta": {"tool_calls": [call]}, "finish_reason": finish}) if model == "vi" else events(
+                        {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "name": "vi_open_application"}},
+                        {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": '{"app_id":"spotify"}'}},
+                        {"type": "message_delta", "delta": {"stop_reason": {"length": "max_tokens", "tool_calls": "tool_use"}[finish]}})
+                    packets, messages = self.send(reply, model)
+                    self.assertEqual(run.call_count, runs)
+                    self.assertIs(packets[-1]["cut"], not runs)
+                    self.assertNotIn("I opened it.", messages[-1]["content"])
+                    self.assertIs(messages[-1]["cut"], not runs)
+
+    def test_an_answer_whose_stream_stops_is_kept_as_interrupted(self):
+        packets, messages = self.send(lines(text("Half an ans"), end=False))
+        self.assertEqual(packets[-1]["type"], "error")
+        self.assertEqual((messages[-1]["content"], messages[-1]["status"], messages[-1]["cut"]), ("Half an ans", "interrupted", False))
+
+    def test_an_answer_without_any_text_is_an_error(self):
+        packets, messages = self.send(lines(text("", "length")))
+        self.assertEqual((messages[-1]["status"], messages[-1]["cut"], packets[-1]["cut"]), ("error", False, False))
+
+    def test_a_regeneration_that_stops_keeps_the_answer(self):
+        _, messages = self.send(lines(text("Whole", "stop")))
+        with self.state.db_session() as db:
+            chat = db.execute("SELECT chat_id FROM messages WHERE id=?", (messages[-1]["id"],)).fetchone()[0]
+        self.reply = lines(text("Half"), end=False)
+        self.call("/api/chat/stream", {"chat_id": chat, "model_id": "vi", "operation": "regenerate", "message_id": messages[-1]["id"]})
+        row = self.state.get_chat(chat)["messages"][-1]
+        self.assertEqual((row["content"], row["status"], len(row["versions"])), ("Whole", "complete", 1))
+
+    def test_a_direct_answer_says_its_model_and_that_it_is_whole(self):
+        with patch.object(app, "local_answer", return_value=("CPU 4%", [])):
+            packets, _ = self.send(b"", message="cpu usage")
+        self.assertEqual(packets[-1], {"type": "done", "status": "complete", "model": "vi", "cut": False})
+
+    def test_a_cut_answer_of_the_widget_stays_cut_in_the_assistant(self):
+        self.reply = said("Half", stop="max_tokens")
+        out = self.call("/api/widget/stream", {"turns": [], "model_id": HAIKU, "message": "Tides"})[1]
+        self.assertIn('"cut": true', out)
+        turns = [{"role": "user", "content": "Tides"}, {"role": "assistant", "content": "Half"}]
+        for meta, cut in (({"model": "vi", "cut": True}, True), ({"model": "vi"}, False), ({"model": "vi", "cut": "yes"}, False)):
+            saved = self.call("/api/widget/save", {"turns": turns, "metadata": [{}, meta], "model_id": "vi"})[1]["chat"]["messages"]
+            self.assertEqual([m["cut"] for m in saved], [False, cut])
+
+
 if __name__ == "__main__":
     unittest.main()
