@@ -31,7 +31,7 @@ const open=async(page,tab)=>{await page.locator('#vi-settings').click();await pa
 const values=select=>select.locator('option').evaluateAll(all=>all.map(o=>o.value).filter(Boolean));
 
 test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();await post(page,defaults)});
-test.afterEach(async({page})=>{await page.unrouteAll();await post(page,defaults)});
+test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'});await post(page,defaults)});
 
 test('Unchecked models are left out of the Assistant',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));

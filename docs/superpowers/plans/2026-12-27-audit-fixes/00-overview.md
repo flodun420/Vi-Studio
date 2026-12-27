@@ -81,4 +81,6 @@ Project context and cloud models (finding 10): **ask once per project**, decided
 - [x] 2. Assistant
   - Done on `fix/audits`: author, state and `cut` kept per answer version (unknown authors say `Unknown model`); notices and `Continue`; partial text kept when a stream stops; searches through `folded` in `backend/common.py`; one question per project before a cloud model receives it, also before a voice chat listens (Assistant and Vi widget).
   - Next (step 3): nothing here touches the Game Master. Tests: `tests/test_answer_versions.py`, `tests-frontend/assistant-answers.spec.js`. Seen in passing, not fixed: two first requests at once can fail on `planner.schema` in a new database (`duplicate column name: repeat_interval`).
-- [ ] 3. Game Master
+- [x] 3. Game Master
+  - Done on `fix/audits`: saves roll `2 + attribute` (`star_bonus` in `backend/gm_checks.py`); `backend/gm_intent.py` reads what the player refuses, for the clock (`gm_time.py`) and for the narrator check (`gm_scene.py`); trips go to the world named after `to`, `pour`, `à`; `Je suis` no longer means "I follow". Five live turns with a local 8B model behaved as planned.
+  - Known limits: a deal accepted after another verb (`Tu hoches la tête et signes`) is not caught; `jump to hyperspace` is not read as a jump, only `jump into hyperspace` (older). Two test files no longer disturb the others: `assistant-answers.spec.js` left its model in the shared database, `startup-settings.spec.js` ended with a request in flight.
