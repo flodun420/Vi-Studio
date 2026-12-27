@@ -9,7 +9,7 @@ class Intent(unittest.TestCase):
         for action in ("Je ne pars pas pour Coruscant.", "I refuse to fly to Coruscant.", "Je ne dors pas", "I won't go to Coruscant.",
                        "I will not sleep.", "I never return to Coruscant", "I'm not going to wait two hours.", "Je refuse.", "I decline.",
                        "Je rejette son offre.", "Non merci.", "No thanks!", "Pas question de partir.", "Il est hors de question de dormir ici.", "Il n'est pas question de partir.",
-                       "No way.", "I hold my fire.", "Je retiens mon tir.", "Je n’attends plus.", "Je ne signe rien.", "I can't sleep.",
+                       "No way.", "I hold my fire.", "Je retiens mon tir.", "Je n’attends plus.", "Je ne signe rien.", "I refuse to stay and sleep.", "Je refuse de rester et dormir.", "I can't sleep.",
                        "Je pars pas pour Coruscant.", "No."):
             self.assertEqual(wanted(action), "", action)
             self.assertTrue(refuses(action), action)
@@ -24,6 +24,9 @@ class Intent(unittest.TestCase):
                 ("I refuse to stay but fly to Coruscant", ["fly to coruscant"], "stay"),
                 ("Je ne dors pas puis je fouille la cale", ["fouille la cale"], "dors"),
                 ("I fly to Coruscant and never look back", ["fly to coruscant"], "never"),
+                ("Je refuse l'offre et pars pour Telos", ["pars pour telos"], "offre"),
+                ("Je ne reste pas et vais à Telos", ["vais a telos"], "reste"),
+                ("I refuse the offer and fly to Telos", ["fly to telos"], "offer"),
                 ("Je n'ai pas le choix : j'accepte", ["j'accepte"], "choix")):
             self.assertTrue(refuses(action), action)
             for words in kept:

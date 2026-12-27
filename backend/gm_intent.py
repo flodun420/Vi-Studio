@@ -9,7 +9,11 @@ else:
 NOT = r"(?:do not|don't|won't|will not|never|can't|cannot|can not)"
 # An action is read part by part: a refusal only reaches the end of its own.
 CUT = re.compile(r"[.;,:!?…\n—–]+|\s-\s|\b(?:but|mais|then|puis|alors)\b|"
-                 r"\b(?:and|et)\s+(?=(?:i|we|je|nous|on|ne|refuse|" + NOT + r")\b|[jn]')")
+                 r"\b(?:and|et)\s+(?=(?:i|we|je|nous|on|ne|refuse|" + NOT + r")\b|[jn]')|"
+                 # "Je refuse l'offre et pars": a conjugated verb is a new wish, an infinitive is still refused.
+                 r"\bet\s+(?!\w+(?:er|ir|re)\b)")
+# The same in English, where only "refuse to stay and fly" is unclear.
+NO_TO_A_THING = re.compile(r"(\b(?:refuse|decline|reject)\b(?! to\b)[^.;,:!?\n]*?) and ")
 NEGATION = (r"\b(?:ne |n')(?:(?!\bqu(?:e\b|')).)*?\b(?:pas|plus|jamais|rien|aucune?|ni)\b|"
             r"\b(?:je |j'|on |nous )(?:(?:me |m'|y |en |le |la |les |lui )*)\w+ (?:pas(?! a pas\b)|jamais)\b|"
             r"\b" + NOT + r"\b|\b(?:not going to|rather not|not interested)\b")
@@ -34,7 +38,7 @@ def read(action):
     if re.fullmatch(r"(?:no|non|nope)\W*", text):
         return "", [text]
     kept, refused, changed = [], [], False
-    for part in CUT.split(YES.sub(" ", text)):
+    for part in CUT.split(NO_TO_A_THING.sub(r"\1, ", YES.sub(" ", text))):
         part = " ".join(part.split())
         for words in WITHOUT.findall(part):
             refused.append(words)
