@@ -611,7 +611,12 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   dialog.classList.add('page-dialog',r.id+'-dialog');frame.title=r.m.title;frame.src=page+(at||start);
   // The focus goes into the page, so that Escape is heard there.
   const view=r.window;
-  frame.onload=()=>{view.loaded=true;frame.focus()};
+  // The page in the frame follows the appearance preferences of this one.
+  const appearance=()=>{const from=document.documentElement.dataset,to=frame.contentDocument?.documentElement.dataset;
+   if(to)for(const key of ['motion','panels'])if(from[key])to[key]=from[key];else delete to[key]};
+  document.addEventListener('vi:appearance',appearance);
+  dialog.addEventListener('close',()=>document.removeEventListener('vi:appearance',appearance),{once:true});
+  frame.onload=()=>{view.loaded=true;appearance();frame.focus()};
   // Escape on the header asks like Close. It is stopped at the key: a `cancel` cannot always be refused.
   if(framedPages[r.id].asks){
    dialog.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();leaveWindow(r)}};

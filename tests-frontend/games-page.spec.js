@@ -247,20 +247,20 @@ test('No French is left on screen',async({page})=>{
 test('Violet night colors and shapes the page like the Dashboard',async({page})=>{
  await open(page);
  const style=(selector,name)=>page.locator(selector).first().evaluate((n,p)=>window.getComputedStyle(n)[p],name);
- const action='rgb(74, 63, 143)';
- expect(await style('body','backgroundColor')).toBe('rgb(9, 11, 24)');
+ const action='rgb(147, 133, 248)';
+ expect(await style('body','backgroundColor')).toBe('rgb(9, 10, 20)');
  expect(await style('body','backgroundImage')).toContain('radial-gradient');
  expect(await style('#add','backgroundColor')).toBe(action);
- expect(await style('#add','borderTopLeftRadius')).toBe('999px');
+ expect(await style('#add','borderTopLeftRadius')).toBe('14px');
  expect(await style('nav a[aria-current]','backgroundColor')).toBe(action);
- expect(await style('nav a[aria-current]','borderTopLeftRadius')).toBe('999px');
+ expect(await style('nav a[aria-current]','borderTopLeftRadius')).toBe('14px');
  await page.getByRole('button',{name:'Shelf'}).click();
  expect(await style('#out .shelf','backgroundImage')).not.toContain('rgb(107, 74, 46)');
- expect(await style('#out .shelf','backgroundImage')).toContain('rgba(183, 170, 255');
+ expect(await style('#out .shelf','backgroundImage')).toContain('rgba(147, 133, 248');
  await page.getByRole('link',{name:'Stats'}).click();
- expect(await style('#v-stats section','backgroundColor')).toBe('rgba(28, 29, 56, 0.9)');
- expect(await style('#v-stats section','borderTopColor')).toBe('rgba(143, 134, 208, 0.2)');
- expect(await style('#v-stats section','borderTopLeftRadius')).toBe('24px');
+ expect(await style('#v-stats section','backgroundColor')).toBe('rgba(255, 255, 255, 0.05)');
+ expect(await style('#v-stats section','borderTopColor')).toBe('rgba(255, 255, 255, 0.08)');
+ expect(await style('#v-stats section','borderTopLeftRadius')).toBe('20px');
  await page.getByRole('link',{name:'What to play?'}).click();
  expect(await style('#pull','backgroundColor')).toBe(action);
 });
