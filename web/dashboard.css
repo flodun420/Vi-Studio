@@ -16,7 +16,7 @@
 .daily-greeting{box-sizing:border-box;max-width:none;text-align:center;padding:0 8px 20px}
 .daily-greeting[hidden]{display:block;visibility:hidden}
 .daily-greeting h1,.greeting-preview{font-size:calc(max(16px,clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--vi-fit,1)) * var(--greeting-scale,1))}
-.daily-greeting h1{margin:0;color:#eaf3f9;font-weight:500;letter-spacing:-.02em;line-height:1.15;-webkit-box-reflect:below -.32em linear-gradient(transparent 35%,rgba(255,255,255,.45))}
+.daily-greeting h1{margin:0;color:var(--vi-text);font-weight:500;letter-spacing:-.02em;line-height:1.15;-webkit-box-reflect:below -.32em linear-gradient(transparent 35%,rgba(255,255,255,.45))}
 .daily-greeting h1:not(:empty){animation:greeting-in .7s cubic-bezier(.2,.7,.2,1) backwards}
 @keyframes greeting-in{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
 @media(prefers-reduced-motion:reduce){.daily-greeting h1:not(:empty){animation:none}}
@@ -91,12 +91,12 @@
 .dw-tabs button{padding:3px 12px;border:1px solid var(--dw-line);border-radius:999px;background:none;color:var(--dw-soft);font-size:12px}
 .dw-tabs button[aria-pressed=true]{border-color:var(--widget-color);background:var(--dw-action);color:var(--widget-color)}
 .dw-monthhead{display:flex;align-items:center;justify-content:space-between;color:var(--dw-text);font-size:13px}
-.dw-monthhead button{width:26px;height:22px;padding:0;border:0;border-radius:999px;background:#ffffff14;color:var(--dw-text);line-height:1}
+.dw-monthhead button{width:26px;height:22px;padding:0;border:0;border-radius:999px;background:var(--vi-border);color:var(--dw-text);line-height:1}
 .dw-days{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center;row-gap:1px;font-size:12px}
 .dw-weekday{font-size:11px}
 .dw-day{position:relative;width:34px;height:21px;padding:0;border:0;border-radius:999px;background:none;color:var(--dw-text);font-size:12px;line-height:1}
 .dw-day[data-other]{color:var(--vi-muted)}
-.dw-day:hover{background:#ffffff14}
+.dw-day:hover{background:var(--vi-border)}
 .dw-day[aria-current=date]{box-shadow:inset 0 0 0 1px var(--dw-violet)}
 .dw-day[aria-pressed=true]{background:var(--dw-action);box-shadow:inset 0 0 0 1px var(--widget-color)}
 .dw-day[data-marked]::after{content:"";position:absolute;left:50%;bottom:1px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:var(--dw-violet)}
@@ -147,7 +147,7 @@
 .widget-dialog input[type=checkbox]{accent-color:var(--dw-violet)}
 /* The covers of My Games and Culture Corn: a picture, or the title, each a button. */
 .dw-covers{display:flex;flex:none;gap:8px;list-style:none}
-.dw-covers button{box-sizing:border-box;display:grid;place-items:center;width:56px;height:84px;overflow:hidden;padding:4px;border:0;border-radius:6px;background:#ffffff14;color:var(--dw-text);font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.dw-covers button{box-sizing:border-box;display:grid;place-items:center;width:56px;height:84px;overflow:hidden;padding:4px;border:0;border-radius:6px;background:var(--vi-border);color:var(--dw-text);font-size:10px;line-height:1.2;overflow-wrap:anywhere}
 .dw-covers button:has(img){padding:0}
 .dw-covers span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .dw-covers img{display:block;width:100%;height:100%;object-fit:cover}
@@ -208,7 +208,7 @@
 
 /* The `…` button of a tile, out of sight until the pointer or the focus is on the tile. */
 .daily-widget h3{padding-right:30px}
-.daily-widget .dw-more{position:absolute;top:12px;right:10px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#ffffff14;color:var(--dw-text);opacity:0}
+.daily-widget .dw-more{position:absolute;top:12px;right:10px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--vi-border);color:var(--dw-text);opacity:0}
 .daily-widget:hover .dw-more,.daily-widget:focus-within .dw-more,.dw-more[aria-expanded=true]{opacity:1}
 @media(hover:none){.daily-widget .dw-more{opacity:1}}
 .daily-widget[data-size=small]{padding-right:40px}
@@ -231,7 +231,7 @@
 /* The message bar, and the recorder that takes its place. */
 .daily-bar{position:relative}
 .dashboard-compose{width:min(1200px,100%);margin:0 auto 12px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px solid var(--vi-border);background:var(--vi-float);border-radius:var(--vi-radius-panel)}
-.dashboard-compose textarea{resize:none;flex:1;min-width:0;border:0;background:transparent;max-height:140px}.dashboard-compose textarea:focus-visible{outline-offset:-2px}
+.dashboard-compose textarea{resize:none;min-width:0;background:transparent;max-height:140px}.dashboard-compose textarea:focus-visible{outline-offset:-2px}
 .dashboard-compose textarea{flex:1 1 160px}
 .dashboard-compose .button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;border-radius:var(--vi-radius-control);line-height:1;flex:0 0 auto;white-space:nowrap}
 .dashboard-compose :is(.composer-start,.composer-actions){display:contents}
