@@ -869,7 +869,11 @@
   {"role":"button","name":"See all choices","shortcut":""},
   {"role":"button","name":"Remove","shortcut":""},
   {"role":"button","name":"Change everything not kept","shortcut":""},
-  {"role":"button","name":"Start game","shortcut":""}
+  {"role":"button","name":"Start game","shortcut":""},
+  {"role":"button","name":"Era","shortcut":""},
+  {"role":"button","name":"Role","shortcut":""},
+  {"role":"button","name":"Story","shortcut":""},
+  {"role":"button","name":"Character","shortcut":""}
 ],
 "Game Master, add a game": [
   {"role":"button","name":"← Campaigns","shortcut":""},
@@ -1040,7 +1044,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, hosted session, manual players": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1094,7 +1099,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, memory": [
   {"role":"button","name":"×","shortcut":"","movedTo":{"place":"Game Master, memory","name":"Close"}},
@@ -1150,7 +1156,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session of a dated period, cheats": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1203,7 +1210,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session with a check": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1258,7 +1266,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session, character": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1302,7 +1311,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session, cheats": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1353,7 +1363,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session, history": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1403,7 +1414,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session, inventory": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1449,7 +1461,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session, map": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1500,7 +1513,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, session, npcs": [
   {"role":"button","name":"Campaigns","shortcut":""},
@@ -1543,7 +1557,8 @@
   {"role":"textbox","name":"Journal note","shortcut":""},
   {"role":"button","name":"Add","shortcut":""},
   {"role":"textbox","name":"Director instructions","shortcut":""},
-  {"role":"button","name":"Queue","shortcut":""}
+  {"role":"button","name":"Queue","shortcut":""},
+  {"role":"button","name":"Collapse banner","shortcut":""}
 ],
 "Game Master, starting situations": [
   {"role":"button","name":"← Campaigns","shortcut":""},

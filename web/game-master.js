@@ -3139,9 +3139,9 @@ function render(){
   if(log) log.scrollTop=log.scrollHeight;
   if(story) story.scrollTop=story.scrollHeight;
   const center=root.querySelector('.gm-play');
-  if(center&&!changed)center.scrollTop=centerTop;
+  // A check waits for the player: a session opened on one shows it.
+  if(center)center.scrollTop=!changed?centerTop:root.querySelector('.gm-check')?center.scrollHeight:0;
   if(changed)root.closest('#main-content')?.scrollTo(0,0);
-  // A check that just came up is waiting for the player.
   else if(!asked)root.querySelector('.gm-check')?.scrollIntoView({block:'nearest'});
 }
 
