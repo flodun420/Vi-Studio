@@ -142,7 +142,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 9. Game Master home and creation
   - Step 10: the shared Game Master button, field and card rules (end and top of `#gm-root` in `web/shell.css`) are amber and use the shared values; only `.primary` is filled, one per view. The session still has its old panel colors. `Resume` on the home is now `Continue` (inventory, `movedTo`).
   - `gameBanner(world,era,period,cover,large)` draws the session banner; `creationSteps(f)` gives the steps. Found, not changed: in `Edit campaign` the Gender list shows single letters (`pickFor` with `genders`, plain strings).
-- [ ] 10. Game Master session
+- [x] 10. Game Master session
+  - From 1121px wide and 640px high the session fills the page: each column scrolls and the action field stays in sight; narrower, one page with the story first. `sessionHead(c)` draws the banner, `c.panelFolds.Banner` folds it. A session redraw keeps the picture and the scroll of `.gm-play`. `tests-frontend/gm-session.spec.js` checks it all, secrets first.
+  - Step 11: only one `.primary` a view also holds in a session (a pending check takes it from `Play action`). `tests/gm_live.cjs` runs `game-master.js` in Node with a made-up `window`: a new global read while drawing must be added there.
 - [ ] 11. Writer
 - [ ] 12. Settings and Builder
 - [ ] 13. Final check

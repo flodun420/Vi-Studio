@@ -340,6 +340,12 @@ test('Reading a column again after a redraw starts where it was',async({page})=>
  await act(page,'journal').click();expect(Math.abs(await story.evaluate(x=>x.scrollTop)-at)).toBeLessThan(3);
 });
 
+test('A long model name leaves the narrator bar on one line',async({page})=>{
+ models=['gemma3:4b','someone-with-a-long-name/another-long-model:latest'];
+ await play(page,[campaign('one',{model:models[1]})]);await expect(page.locator('[data-gm-model]')).toHaveValue(models[1]);
+ expect((await rect(page.locator('.gm-scene-head'))).height).toBeLessThan(50);await page.screenshot({path:'artifacts/aurora-step-10-models-1366.png'});
+});
+
 test('A Game Master keeps the scene form, the AI players and the NPCs',async({page})=>{
  const c=campaign('gm',{setup:{world:'starwars',era:['Old Republic'],profile:{role:'gm',period:'Mandalorian Wars',provider:'ollama'}},hostTurns:[],hostEnemies:[enemies[0]],
   hostPlayers:[{name:'Ona Vesh',sheet:sheet()},{name:'Brann Tolo',sheet:sheet({name:'Brann Tolo'})}]});

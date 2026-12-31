@@ -610,6 +610,8 @@
 #gm-root .gm-scene-head {gap:7px;min-width:0;padding-bottom:9px;border-bottom:1px solid var(--vi-border)}
 #gm-root .gm-scene-head h3 {font-size:16px;font-weight:600}
 #gm-root .gm-scene-head select {font-size:12px;max-width:100%;padding:5px 7px;min-height:30px}
+#gm-root .gm-scene-head [data-provider] {width:140px}
+#gm-root .gm-scene-head [data-gm-model] {flex:1 1 115px;width:115px;max-width:260px}
 #gm-root .gm-scene-head label {display:flex;align-items:center;gap:5px;font-size:11px;color:var(--vi-muted);flex-wrap:wrap}
 #gm-root .gm-session-actions {gap:5px;margin:9px 0}
 #gm-root .gm-session-actions .gm-time {order:1;margin:0 6px}
