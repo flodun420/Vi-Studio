@@ -12,6 +12,11 @@ State before any visual change, taken on 2026-12-31 from revision `e720b11` (mas
 
 The failure is `writer-styles.spec.js`, "Typing stays quick in a very long chapter", known to suffer on a busy PC. Run alone, it passed 3 times out of 3.
 
+After step 1: frontend 648 passed, 1 skipped, 1 failed; backend 781 passed; lint clean. Two tests failed once each on a busy PC, in different runs, and pass alone:
+
+- `dashboard-tiles.spec.js`, "Vi shrinks when a side needs two columns": the test reads the width (670) while Vi is still moving; the final width is 669.
+- `writer33.spec.js`, "A folder groups projects and keeps them when deleted": cause not found.
+
 ## Inventory of the controls
 
 `tests-frontend/inventory.json`: 128 places, checked by `tests-frontend/inventory.spec.js` (25 tests). A hidden button makes the test fail with its name: tried with `Quit Vi Studio`.

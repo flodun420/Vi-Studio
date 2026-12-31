@@ -35,7 +35,10 @@
 [data-space=loulou] { --vi-accent: #77e6cd; }
 html[data-panels=solid] { --vi-surface: var(--vi-float); }
 /* Less motion, asked for in Settings or by the system (appearance.js). */
-html[data-motion=reduced] :is(*, *::before, *::after), html[data-motion=reduced] {
+html[data-motion=reduced],
+html[data-motion=reduced] *,
+html[data-motion=reduced] *::before,
+html[data-motion=reduced] *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;

@@ -147,6 +147,16 @@ test('Reduced motion stops everything, Vi’s orbits included, and is remembered
  await expect.poll(()=>moving(page)).toBeGreaterThan(0);
 });
 
+test('Reduced motion also stops the decorations drawn before and after an element',async({page})=>{
+ await start(page);
+ await page.addStyleTag({content:'@keyframes probe{to{opacity:0}} #probe::before,#probe::after{content:"x";animation:probe 1s infinite}'});
+ await page.evaluate(()=>{const n=document.createElement('div');n.id='probe';document.body.append(n)});
+ const decorations=()=>page.evaluate(()=>document.getAnimations().filter(a=>a.effect.target.id==='probe').length);
+ await expect.poll(decorations).toBe(2);
+ await set(page,{motion:true});
+ await expect.poll(decorations).toBe(0);
+});
+
 test('The system preference for less motion does the same, even changed while open',async({page})=>{
  await start(page);
  await expect.poll(()=>moving(page)).toBeGreaterThan(0);
