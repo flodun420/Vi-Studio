@@ -525,6 +525,13 @@ function startSetting(x){
   lastSituation=pick;setting.opening=[setting.opening,pick].filter(Boolean).join(' ');
  }
  ui.hero={world:'custom',setting,system:x.system,name:'',arch:'job0',era:[x.name,x.period||'Custom adventure',x.description],species:entries(x.origins)[0]||'Human',answers:{...newGMAnswers(),period:x.period||'Custom adventure',tone:setting.tone||quick.tone,duration:setting.duration||quick.duration}};
+ const kept=ui.kept;ui.kept=null;
+ if(kept&&kept.setting.id===x.id){
+  const {setting:_,era,system,roleChosen,ready,...mine}=kept;
+  Object.assign(ui.hero,mine,{answers:{...ui.hero.answers,...kept.answers,period:ui.hero.answers.period}});
+  if(!classesFor(ui.hero).some(a=>a.id===ui.hero.arch))ui.hero.arch='job0';
+  fitSpecies(ui.hero);
+ }
  ui.view='new';ui.express=false;render();
 }
 function jobList(f){
@@ -607,6 +614,17 @@ for(const [id,name,base,skills,summary] of [["republic_pathfinder", "Republic Pa
  AR.push({...parent,id,name,gear,summary,oldOnly:true,skill_ranks:Object.fromEntries(skills.map((k,i)=>[k,i===2?1:2])),trait:{...parent.trait,name,text:summary}});
  PRIO[id]=PRIO[base];
 }
+// The steps of a new game. The first one carries the name the game gives its choice.
+const firstStep=f=>f.setting?'Setting':({middle:'Period',dnd:'Edition',cyberpunk:'Setting'})[f.world]||'Era';
+function creationSteps(f){
+ const hosting=f.roleChosen&&f.answers?.role==='gm';
+ const list=[['era',firstStep(f)],['role','Role'],['story','Story'],...(hosting?[]:[['character','Character']])];
+ const at=!f.era?0:f.ready?3:f.roleChosen?2:1;
+ return list.map(([id,label],i)=>({id,label,state:i<at?'done':i===at?'current':'next'}));
+}
+const stepBar=f=>'<nav class="gm-steps" aria-label="Steps"><ol>'+creationSteps(f).map(x=>
+ '<li><button class="gm-step is-'+x.state+'" data-act="step" data-id="'+x.id+'"'+(x.state==='current'?' aria-current="step"':'')+disabled(x.state!=='done')+'>'+x.label+'</button></li>').join('')+'</ol></nav>';
+const resetLine=f=>f.reset?'<p class="gm-reset" role="status">'+esc(f.reset)+'</p>':'';
 function periodPicker(f){
  const p=periodFor(f);
  if(!p)return '';
@@ -622,10 +640,11 @@ const prompts=[
  ['language','Narration language',['English','Français']]
 ];
 function adventureBrief(f){
- const top='<div class="gm-top"><button class="gm-btn" data-act="eras">← Settings</button><h2>'+esc(f.era[0])+' · Your adventure</h2></div>';
- if(!f.roleChosen)return top+'<p class="gm-muted">Choose who controls the story.</p><div class="gm-list gm-suggestions">'+
-   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn primary" data-act="role-player">Play as player</button></article>'+
-   '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn primary" data-act="role-gm">Run the game</button></article></div>';
+ const top='<div class="gm-top"><button class="gm-btn" data-act="eras">← Settings</button><h2>'+esc(f.era[0])+' · Your adventure</h2></div>'+stepBar(f);
+ const role=id=>f.answers.role?' aria-pressed="'+(f.answers.role===id)+'"':'';
+ if(!f.roleChosen)return top+resetLine(f)+'<p class="gm-muted">Choose who controls the story.</p><div class="gm-list gm-suggestions">'+
+   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn primary" data-act="role-player"'+role('player')+'>Play as player</button></article>'+
+   '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn primary" data-act="role-gm"'+role('gm')+'>Run the game</button></article></div>';
  const host=f.answers.role==='gm';
  const select=(label,id,values,current)=>'<label>'+label+'<select data-brief="'+id+'">'+opt(values,current)+'</select></label>';
  const ask=(...ids)=>ids.map(wanted=>{
@@ -637,7 +656,7 @@ function adventureBrief(f){
  const block=(title,fields)=>'<div class="sw-block" role="group" aria-label="'+title+'"><h4>'+title+'</h4><div class="sw-fields">'+fields+'</div></div>';
  // A drawn start decides where and how a dossier game opens.
  const drawn=!host&&!f.system&&periodFor(f)?.dossier;
- return top+'<section class="gm-card sw-brief"><div class="gm-top"><h3>'+(host?'Game Master setup':'Player setup')+'</h3><button class="gm-btn" data-act="role-back">Change role</button></div>'+
+ return top+resetLine(f)+'<section class="gm-card sw-brief"><div class="gm-top"><h3>'+(host?'Game Master setup':'Player setup')+'</h3><button class="gm-btn" data-act="role-back">Change role</button></div>'+
  block('The story',gameBanner(f.world||'starwars',f.era[0],f.answers.period,f.setting?f.setting.cover:undefined)+(f.system?'<div class="gm-period"><b>'+esc(f.era[1])+'</b><p>'+esc(f.era[2])+'</p><p>'+systems[f.system].rules+'</p></div>':periodPicker(f))+
   select('Story tone','tone',tones,f.answers.tone||quick.tone)+select('Campaign length','duration',durations,f.answers.duration||quick.duration)+
   ask('focus',...(drawn?[]:['setting','pace']))+(host?area('Adventure premise','motivation',400,3,'Optional'):''))+
@@ -887,14 +906,14 @@ function stats(sh,editing=false,left=0){if(sh.system)return realmStats(sh,editin
 }
 function creation(){
  const f=ui.hero;
- if(!f.era&&pathsByWorld[f.world])return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · ${worlds[f.world][0]}</h2></div>
+ if(!f.era&&pathsByWorld[f.world])return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · ${worlds[f.world][0]}</h2></div>${stepBar(f)}
  <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card">${gameBanner(f.world,title)}<h3>${title}</h3><small>${date}</small><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
- if(!f.era) return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · Star Wars</h2></div>
+ if(!f.era) return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · Star Wars</h2></div>${stepBar(f)}
  <h3>Choose an era</h3><div class="gm-list gm-suggestions">${eras.map(([era,hook],i)=>
  `<article class="gm-card">${gameBanner('starwars',era)}<h3>${era}</h3><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
  if(!f.ready)return adventureBrief(f);
  const sh=heroSheet(f);
- return `<div class="gm-top"><button class="gm-btn" data-act="brief">← Your adventure</button><h2>${esc(f.era[0])} · ${esc(f.answers.period)}</h2></div>${msg()}
+ return `<div class="gm-top"><button class="gm-btn" data-act="brief">← Your adventure</button><h2>${esc(f.era[0])} · ${esc(f.answers.period)}</h2></div>${stepBar(f)}${msg()}
  <div class="sw-builder sw-old"><section class="gm-card gm-form">
  ${portrait(f.photo)||'<div class="sw-face sw-empty">Portrait</div>'}
  <label>JPEG / PNG<input type="file" accept="image/jpeg,image/png" data-photo></label>
@@ -1003,9 +1022,15 @@ function startView(){
   return '<article class="gm-card gm-start-line'+(gone?' is-removed':'')+'" data-start-line="'+id+'"><div><h3>'+esc(id==='memory'?v.title:label)+'</h3>'+(gone?'<p class="gm-muted">Removed. The narrator decides.</p>':text(id,v))+'</div><div class="gm-row">'+
    (gone?button('start-remove','Put back'):button('start-keep','Keep',' aria-pressed="'+kept+'"')+button('start-change','Change')+button('start-list',open?'Hide choices':'See all choices',' aria-expanded="'+open+'"')+button('start-remove','Remove'))+'</div>'+choices+'</article>';
  }).join(''):d.loading?'<p class="gm-muted" role="status">Drawing your start…</p>':'';
- return '<div class="gm-top"><button class="gm-btn" data-act="start-back"'+busy+'>← '+(d.back?'Campaign':'Character')+'</button><h2>Your start · '+esc(d.sheet.name)+'</h2></div>'+msg()+
+ return '<div class="gm-top"><button class="gm-btn" data-act="start-back"'+busy+'>← '+(d.back?'Campaign':'Character')+'</button><h2>Your start · '+esc(d.sheet.name)+'</h2></div>'+(d.back?'':stepBar(ui.hero))+msg()+
   '<p class="gm-muted">Your notes and your biography always come first. Keep what you like, change or remove the rest.</p>'+rows+
   '<div class="gm-row">'+(d.start?'<button class="gm-btn" data-act="start-reroll"'+busy+'>Change everything not kept</button>':'')+'<button class="gm-btn primary" data-act="start-play"'+busy+'>Start game</button></div>';
+}
+// What the new choice could not keep, said in one line.
+function keptChoices(f,before){
+ f.picked=true;
+ const lost=before?[before.species!==f.species&&'species',before.class!==f.arch&&'class',before.system!==f.system&&'ability scores'].filter(Boolean):[];
+ f.reset=lost.length?'Reset for this choice: '+lost.join(', ')+'.':'';
 }
 function startAction(a,id,pick){
  const d=ui.start;if(!d||d.loading)return;
@@ -3073,7 +3098,9 @@ function arrangeSessionButtons(){
 function render(){
   if(!root)return;
   const offsets=Object.fromEntries([...root.querySelectorAll('.gm-arranged')].map(col=>[col.dataset.side,col.scrollTop]));
-  const v=ui.view==='play'&&!cur()?'home':ui.view,changed=root.dataset.gmView!==v;if(v!=='play')stopGMSpeech();
+  const v=ui.view==='play'&&!cur()?'home':ui.view,at=v==='new'&&ui.hero?creationSteps(ui.hero).find(x=>x.state==='current').id:'';
+  // A new view, or a new step of the creation, is read from its top.
+  const changed=root.dataset.gmView!==v||root.dataset.gmStep!==at;root.dataset.gmStep=at;if(v!=='play')stopGMSpeech();
   // The toggle event comes late: a menu opened just before this drawing would close.
   gameSettingsExpanded=root.querySelector('[data-game-settings]')?.open??gameSettingsExpanded;
   campaignsExpanded=root.querySelector('[data-campaigns]')?.open??campaignsExpanded;
@@ -3178,14 +3205,24 @@ async function onClick(e){
     render();
     return;
   }
+  if(a==='step'){
+    const f=ui.hero,id=b.dataset.id;
+    if(ui.view==='start'){ui.view='new';ui.start=null}
+    ui.msg=null;
+    if(id==='era'&&f.setting){ui.kept=f;ui.template=cloneData(f.setting);ui.view='setting'}
+    else{if(id==='era')f.era=null;if(id==='role')f.roleChosen=false;f.ready=false}
+    render();return;
+  }
   if(a==='era'){
-    const f=ui.hero;
+    const f=ui.hero,before=f.picked&&{species:f.species,class:f.arch,system:f.system};
     f.roleChosen=false;
     f.era=(pathsByWorld[f.world]||eras)[Number(b.dataset.id)];
     if(pathsByWorld[f.world]){
       f.system=f.world==='middle'?'me':f.era[3];
       f.answers={...f.answers,language:f.answers?.language||gmPreference('language'),provider:f.answers?.provider||gmPreference('provider'),period:f.era[1],tone:f.answers?.tone||f.setting?.tone||quick.tone,duration:f.answers?.duration||f.setting?.duration||quick.duration};
-      f.species=origins(f)[0];f.arch=systems[f.system].classes[0];f.ready=false;render();return;
+      if(!before||!origins(f).includes(f.species))f.species=origins(f)[0];
+      if(!before||!classesFor(f).some(x=>x.id===f.arch))f.arch=before?classesFor(f)[0].id:systems[f.system].classes[0];
+      f.ready=false;keptChoices(f,before);render();return;
     }
     f.answers ??= newGMAnswers();
     f.answers.period=f.byEra?.[f.era[0]]||(f.era===eras[0]?periods[1]:availablePeriods(f)[0]).name;
@@ -3194,8 +3231,9 @@ async function onClick(e){
       f.attrs=preset(f.arch);
     }
     fitSpecies(f);
+    keptChoices(f,before);
   }
-  if(a==='eras'&&ui.hero.setting){ui.template=cloneData(ui.hero.setting);ui.view='setting';render();return}
+  if(a==='eras'&&ui.hero.setting){ui.kept=ui.hero;ui.template=cloneData(ui.hero.setting);ui.view='setting';render();return}
   if(a==='eras') ui.hero.era=null;
   if(a==='brief') ui.hero.ready=false;
   if(a==='role-player'||a==='role-gm'){

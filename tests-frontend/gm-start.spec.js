@@ -1,4 +1,6 @@
+import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
+
 
 // "Your start" against the real server. The draw needs no narrator, so only model calls are answered here.
 const KEY='vi-studio-gm-v1',PATH='/api/game-master/campaigns';
@@ -162,4 +164,104 @@ test('The wish is written with the character and the start gets the answers',asy
  await act(page,'start-play').click();await expect(page.locator('.gm-session')).toBeVisible();
  const {profile}=(await local(page)).campaigns[0].setup;
  expect([profile.motivation,profile.setting,profile.pace]).toEqual(['Find my old captain.',undefined,undefined]);
+});
+
+// The bar of steps through the creation.
+const bar=page=>page.locator('#gm-root .gm-steps button');
+const step=(page,name)=>page.locator('#gm-root .gm-steps').getByRole('button',{name,exact:true});
+const CUSTOM={id:'set_zeph',name:'Zeph world',period:'Year nine',description:'A quiet harbour.',stakes:'',opening:'',rules:'',origins:'Human, Android',money:'Funds',lines:'',veils:'',system:'free20',level:'moderate',cost:'1',tone:'epic',duration:'campaign',
+ roles:[{name:'Investigator',description:'',focus:'Mind',skill:'investigation',gear:''},{name:'Pilot',description:'',focus:'Agility',skill:'investigation',gear:''}]};
+const WORLDS={starwars:'Era',middle:'Period',dnd:'Edition',cyberpunk:'Setting',set_zeph:'Setting'};
+async function game(page,world){
+ if(world==='set_zeph'){
+  await page.evaluate(([key,setting])=>localStorage.setItem(key,JSON.stringify({v:1,campaigns:[],settings:[setting],current:null})),[KEY,CUSTOM]);
+  await open(page);await act(page,'use-setting',world).click();
+ }else await act(page,'preset',world).click();
+}
+// The bar says where the creation stands, and stays where it was.
+async function stands(page,labels,current,at){
+ await expect(bar(page)).toHaveText(labels);
+ await expect(page.locator('#gm-root .gm-steps [aria-current="step"]')).toHaveText(current);
+ const n=labels.indexOf(current);
+ for(let i=0;i<labels.length;i++)await expect(bar(page).nth(i))[i<n?'toBeEnabled':'toBeDisabled']();
+ const y=(await page.locator('#gm-root .gm-steps').boundingBox()).y;
+ if(at.y===undefined)at.y=y;
+ expect(Math.abs(y-at.y),current).toBeLessThanOrEqual(1);
+}
+
+for(const [world,first] of Object.entries(WORLDS))for(const role of ['player','gm'])test('Steps of '+world+' as '+role,async({page})=>{
+ const player=[first,'Role','Story','Character'],labels=role==='gm'?player.slice(0,3):player,at={};
+ await game(page,world);
+ if(world!=='set_zeph'){
+  await stands(page,player,first,at);
+  await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-1.png'});
+  await page.locator('#gm-root [data-act="era"]').first().click();
+ }
+ await stands(page,player,'Role',at);
+ await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-2.png'});
+ await act(page,'role-'+role).click();
+ await stands(page,labels,'Story',at);
+ await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-3.png'});
+ if(role==='player'){
+  await act(page,'hero').click();await stands(page,labels,'Character',at);
+  await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-4.png'});
+  await step(page,'Story').click();await stands(page,labels,'Story',at);
+ }
+ await step(page,'Role').click();
+ await expect(page.locator('#gm-root .gm-steps [aria-current="step"]')).toHaveText('Role');
+ await expect(act(page,'role-'+role)).toHaveAttribute('aria-pressed','true');
+ if(world!=='set_zeph'){await step(page,first).click();await stands(page,player,first,at)}
+});
+
+const hidden=page=>page.evaluate(()=>[...document.querySelectorAll('#gm-root [data-brief],#gm-root [data-hero],#gm-root [data-bio],#gm-root [data-identity]')].map(n=>n.value));
+test('Going back and forward again keeps every answer of the creation',async({page})=>{
+ await adventure(page);
+ await brief(page,'focus').selectOption('Espionage');await brief(page,'company').selectOption('Alone');await brief(page,'background').fill('Keep my notes.');
+ const story=await hidden(page);
+ await act(page,'hero').click();
+ await page.locator('[data-hero]').fill('Ona Vesh');await page.locator('[data-bio]').fill('From the docks.');
+ await page.locator('[data-identity="species"]').selectOption('Taung');await act(page,'class','bounty_hunter').click();
+ await page.locator('#gm-root [data-act="decrease"]:enabled').first().click();
+ await page.locator('[data-photo]').setInputFiles({name:'face.png',mimeType:'image/png',buffer:Buffer.from(await page.evaluate(()=>Object.assign(document.createElement('canvas'),{width:8,height:8}).toDataURL('image/png').split(',')[1]),'base64')});
+ await expect(page.locator('#gm-root .sw-builder img.sw-face')).toBeVisible();
+ const character=await hidden(page),scores=await page.locator('.sw-stats').textContent(),photo=await page.locator('#gm-root img.sw-face').getAttribute('src');
+ await step(page,'Era').click();
+ await page.locator('#gm-root article',{hasText:'Old Republic'}).locator('[data-act="era"]').click();
+ await expect(page.locator('#gm-root .gm-reset')).toHaveCount(0);
+ await act(page,'role-player').click();
+ expect(await hidden(page)).toEqual(story);
+ await act(page,'hero').click();
+ expect(await hidden(page)).toEqual(character);
+ await expect(page.locator('.sw-stats')).toHaveText(scores);
+ await expect(page.locator('#gm-root img.sw-face')).toHaveAttribute('src',photo);
+ await expect(act(page,'class','bounty_hunter')).toHaveAttribute('aria-pressed','true');
+ // Another era keeps what exists there and says what it replaced.
+ await step(page,'Era').click();
+ await page.locator('#gm-root article',{hasText:'New Republic'}).locator('[data-act="era"]').click();
+ await expect(page.locator('#gm-root .gm-reset')).toHaveText('Reset for this choice: species.');
+ await act(page,'role-player').click();await act(page,'hero').click();
+ await expect(page.locator('[data-hero]')).toHaveValue('Ona Vesh');await expect(page.locator('[data-bio]')).toHaveValue('From the docks.');
+ await expect(act(page,'class','bounty_hunter')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#gm-root img.sw-face')).toHaveAttribute('src',photo);
+});
+
+test('Changing the role there and back loses nothing typed',async({page})=>{
+ await adventure(page);
+ await brief(page,'focus').selectOption('Espionage');await brief(page,'background').fill('Keep my notes.');
+ await act(page,'hero').click();await page.locator('[data-hero]').fill('Ona Vesh');await brief(page,'motivation').fill('Find my old captain.');
+ await step(page,'Story').click();await act(page,'role-back').click();await act(page,'role-gm').click();
+ await brief(page,'partyDescription').fill('Two smugglers.');
+ await act(page,'role-back').click();await act(page,'role-player').click();
+ await expect(brief(page,'focus')).toHaveValue('Espionage');await expect(brief(page,'background')).toHaveValue('Keep my notes.');
+ await act(page,'hero').click();
+ await expect(page.locator('[data-hero]')).toHaveValue('Ona Vesh');await expect(brief(page,'motivation')).toHaveValue('Find my old captain.');
+});
+
+test('A setting of your own keeps the character when you go back to it',async({page})=>{
+ await game(page,'set_zeph');await act(page,'role-player').click();await act(page,'hero').click();
+ await page.locator('[data-hero]').fill('Ona Vesh');await act(page,'class','job1').click();
+ await step(page,'Setting').click();await act(page,'try-setting').click();
+ await act(page,'role-player').click();await act(page,'hero').click();
+ await expect(page.locator('[data-hero]')).toHaveValue('Ona Vesh');
+ await expect(act(page,'class','job1')).toHaveAttribute('aria-pressed','true');
 });
