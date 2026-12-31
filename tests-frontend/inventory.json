@@ -195,7 +195,20 @@
   {"role":"button","name":"Chats","shortcut":""},
   {"role":"button","name":"Projects","shortcut":""},
   {"role":"button","name":"Project settings","shortcut":""},
-  {"role":"searchbox","name":"Search conversations","shortcut":""}
+  {"role":"searchbox","name":"Search conversations","shortcut":""},
+  {"role":"button","name":"Focus mode","shortcut":"Escape"}
+],
+"Assistant, voice chat focus": [
+  {"role":"button","name":"Interrupt Vi","shortcut":""},
+  {"role":"button","name":"Mute","shortcut":""},
+  {"role":"button","name":"Leave focus","shortcut":"Escape"},
+  {"role":"button","name":"End voice chat","shortcut":""}
+],
+"Assistant, voice chat focus, microphone off": [
+  {"role":"button","name":"Interrupt Vi","shortcut":""},
+  {"role":"button","name":"Unmute","shortcut":""},
+  {"role":"button","name":"Leave focus","shortcut":"Escape"},
+  {"role":"button","name":"End voice chat","shortcut":""}
 ],
 "Bottom buttons": [
   {"role":"button","name":"Quit Vi Studio","shortcut":""},

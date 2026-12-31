@@ -271,6 +271,11 @@ test('Assistant voice chat',async({page})=>{
  await page.locator('#vi-talk').click();
  await expect(page.locator('#voice-panel')).toBeVisible();await expect(page.locator('#talk-banner')).toBeVisible();
  await checkInventory(page,'Assistant, voice chat',page.locator('#main-content'));
+ await page.locator('#talk-focus').click();
+ await checkInventory(page,'Assistant, voice chat focus',page.locator('#voice-focus'));
+ await page.keyboard.press('Space');
+ await checkInventory(page,'Assistant, voice chat focus, microphone off',page.locator('#voice-focus'));
+ await page.keyboard.press('Escape');await page.locator('#talk-unmute').click();
  await page.locator('#voice-cancel').click();
 });
 

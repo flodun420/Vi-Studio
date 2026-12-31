@@ -495,7 +495,6 @@ main:has(#assistant-layout){padding-top:2px}
 }
 #chat-messages .message-action svg{width:17px;height:17px}
 .message:not(.is-playing27) .message-toolbar :is(input,select,[data-action=stop-audio]){display:none}
-#talk-exit{padding:5px 8px;border:1px solid #735b9f;background:#291f3f;color:#f1ddff;border-radius:8px}
 #vx-face .vi-wave svg{overflow:visible}
 #composer.voice-recording .composer-start{opacity:.45;pointer-events:none}
 #assistant-layout .message-edit-form{min-width:min(400px,55vw)}
@@ -2104,7 +2103,10 @@ html #composer.dashboard-compose #vi-talk[aria-pressed=true] { background: color
 #vi-access:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 6px 10px; border: 1px solid var(--vi-border); border-radius: var(--vi-radius-control); background: var(--vi-surface); color: var(--vi-text); font-size: 13px; }
 #vi-followup:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 4px 8px; color: var(--vi-muted); font-size: 12px; }
 #vi-followup button { color: var(--vi-text); border: none; background: transparent; cursor: pointer; font: inherit; text-decoration: underline; }
-#talk-banner:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--vi-text); font-size: 12px; padding: 4px 6px; }
+#talk-banner:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--vi-text); font-size: 12px; padding: 4px 6px; }
+#talk-banner span { margin-right: auto; }
+html #talk-banner button { min-height: 30px; padding: 0 12px; border: 1px solid var(--vi-border); border-radius: var(--vi-radius-control); background: transparent; color: var(--vi-text); font: inherit; cursor: pointer; }
+html #talk-banner button:hover { background: var(--vi-surface-raised); }
 html #assistant-layout #vi-history-panel { background: var(--vi-surface); border: 1px solid var(--vi-border); border-radius: var(--vi-radius-panel); }
 html #assistant-layout .chat-head { border-color: var(--vi-border); }
 html #assistant-layout .chat-head :is(#new-project,#new-chat,#resume-vi-widget,#vi-history:not([hidden])) { background: transparent !important; border: 1px solid transparent !important; }

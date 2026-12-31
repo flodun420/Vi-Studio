@@ -1,6 +1,7 @@
 import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
-/* global fake, state, talkMode, endTalk, render, stopVoiceRecording */
+import {contrasts} from './contrast.js';
+/* global asked:writable, timers, said, fake, state, talkMode, endTalk, render, stopVoiceRecording */
 
 // Focus mode of the voice chat, with a made-up microphone, answers and voice: nothing leaves the page.
 function silentWav(seconds=60,rate=8000){
@@ -255,4 +256,128 @@ test('Recording by hand while muted is listening again',async({page})=>{
  await begin(page);await enter(page);await space(page);await leave(page);
  await page.locator('#voice-record').focus();await page.keyboard.press('Enter');await listening(page);
  await expect(page.locator('#talk-banner')).not.toContainText('Microphone off');
+});
+
+// The painted part of the wave: its height, and its mean color.
+const wave=page=>page.locator('#focus-wave').evaluate(c=>{
+ const {data}=c.getContext('2d').getImageData(0,0,c.width,c.height);let top=c.height,bottom=0,n=0;const sum=[0,0,0];
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const i=(y*c.width+x)*4;if(data[i+3]>200){top=Math.min(top,y);bottom=Math.max(bottom,y);n++;for(let k=0;k<3;k++)sum[k]+=data[i+k]}}
+ return {height:n?(bottom-top)/c.height:0,color:sum.map(v=>Math.round(v/n))};
+});
+const tall=page=>expect.poll(async()=>(await wave(page)).height).toBeGreaterThan(.3);
+const flat=page=>expect.poll(async()=>(await wave(page)).height).toBeLessThan(.12);
+const shot=(page,name)=>page.screenshot({path:'artifacts/aurora-step-7-'+name+'.png'});
+const controls=page=>page.locator('#focus-controls');
+const shown=page=>expect(controls(page)).toHaveCSS('opacity','1');
+const gone=page=>expect(controls(page)).toBeHidden({timeout:5000});
+
+test('The wave follows the microphone in cyan and the voice in violet, and rests otherwise',async({page})=>{
+ hold={chat:gate()};
+ await begin(page);await enter(page);await word(page,'Listening');await flat(page);
+ await page.evaluate(()=>fake.volume(.6));await tall(page);
+ let {color:[r,g,b]}=await wave(page);expect(g).toBeGreaterThan(r+60);expect(b).toBeGreaterThan(r+60);
+ await shot(page,'listening');
+ await say(page);await expect.poll(()=>sent.chat).toBe(1);await word(page,'Thinking');await flat(page);await shot(page,'thinking');
+ hold.chat.open();await speaking(page);await word(page,'Speaking');
+ await page.evaluate(()=>{state.audio.currentTime=25});await tall(page);
+ ({color:[r,g,b]}=await wave(page));expect(b).toBeGreaterThan(g+30);expect(r).toBeGreaterThan(g);
+ await shot(page,'speaking');
+ await space(page);await page.locator('#focus-vi').click();await word(page,'Microphone off');await flat(page);await shot(page,'muted');
+});
+
+test('Each state is written once',async({page})=>{
+ await begin(page);await enter(page);
+ await page.evaluate(()=>{globalThis.said=[];new MutationObserver(()=>said.push(document.querySelector('#focus-state').textContent)).observe(document.querySelector('#focus-state'),{childList:true,characterData:true,subtree:true})});
+ await say(page);await speaking(page);await finish(page);await listening(page);await word(page,'Listening');
+ expect(await page.evaluate(()=>said)).toEqual(['Thinking','Speaking','Listening']);
+});
+
+test('With fewer animations, one level bar replaces the wave',async({page})=>{
+ await page.evaluate(()=>globalThis.viAppearance.set({motion:true}));
+ await begin(page);await enter(page);
+ const meter=focus(page).getByRole('meter',{name:'Voice level'});await expect(meter).toBeVisible();
+ await expect(page.locator('#focus-wave')).toBeHidden();
+ const level=()=>meter.getAttribute('aria-valuenow').then(Number);
+ await expect.poll(level).toBeLessThan(10);await page.evaluate(()=>fake.volume(.6));await expect.poll(level).toBeGreaterThan(40);
+ expect((await page.locator('#focus-level i').boundingBox()).width).toBeGreaterThan(20);
+ await shot(page,'reduced');
+ await page.evaluate(()=>globalThis.viAppearance.set({motion:false}));
+ await expect(page.locator('#focus-wave')).toBeVisible();await expect(meter).toBeHidden();
+});
+
+test('The controls fade after three seconds, and come back with the pointer or a key',async({page})=>{
+ await begin(page);await enter(page);
+ for(const name of ['Mute','Leave focus','End voice chat'])await expect(focus(page).getByRole('button',{name,exact:true})).toBeVisible();
+ await page.waitForTimeout(2000);await shown(page);await gone(page);
+ await page.mouse.move(400,400);await shown(page);await gone(page);
+ await page.keyboard.press('Shift');await shown(page);await gone(page);
+ // The keyboard on a control keeps them.
+ await page.keyboard.press('Tab');await page.keyboard.press('Tab');
+ await expect(focus(page).getByRole('button',{name:'Mute',exact:true})).toBeFocused();
+ await page.waitForTimeout(3500);await shown(page);
+ await page.evaluate(()=>document.querySelector('#voice-focus').focus());await gone(page);
+});
+
+for(const [name,setup,message] of [
+ ['microphone',()=>{},/^Microphone permission denied/],
+ ['transcription',()=>{reply.transcribe={status:500,json:{error:{message:'Zeph'}}}},'Transcription failed. Voice chat stopped.'],
+ ['chat',()=>{reply.chat={status:500,json:{error:{message:'Zeph model failed.'}}}},'Zeph model failed.'],
+ ['voice',()=>{reply.speech={status:503,json:{error:{message:'No speech in this test.'}}}},/^Voice playback unavailable: /],
+])test('An error stays written in Focus until the next action: '+name,async({page})=>{
+ await setup();
+ if(name==='microphone'){
+  await page.evaluate(()=>{fake.refuse=true;fake.delay=new Promise(r=>fake.go=r)});
+  await page.locator('#vi-talk').click();await expect.poll(()=>mode(page)).toBe('starting');await enter(page);await page.evaluate(()=>fake.go());
+ }else{await begin(page);await enter(page);await say(page)}
+ const alert=focus(page).getByRole('alert');await expect(alert).toHaveText(message);
+ expect(await talking(page)).toBe(false);await expect.poll(()=>live(page)).toBe(0);
+ await expect(page.locator('#toast')).toBeHidden();
+ await page.mouse.move(500,300);await page.waitForTimeout(4000);
+ await expect(alert).toBeVisible();await shown(page);
+ await expect(focus(page).getByRole('button',{name:'Mute',exact:true})).toBeDisabled();
+ if(name==='microphone')await shot(page,'error');
+ if(name==='chat')await focus(page).getByRole('button',{name:'Leave focus'}).click();
+ else if(name==='voice')await space(page);
+ else await page.keyboard.press('Escape');
+ await expect(focus(page)).toHaveCount(0);await expect(page.locator('#vi-talk')).toBeFocused();
+});
+
+test('Nothing of Focus is left running after it closes, even after twenty openings',async({page})=>{
+ await page.evaluate(()=>{
+  globalThis.asked=0;const ask=globalThis.requestAnimationFrame;globalThis.requestAnimationFrame=f=>{if(/sync|focus/i.test(String(f)))asked++;return ask(f)};
+  globalThis.timers=new Set();const set=globalThis.setTimeout,clear=globalThis.clearTimeout;
+  globalThis.setTimeout=(f,ms,...a)=>{const id=set((...b)=>{timers.delete(id);f(...b)},ms,...a);if(ms===3000)timers.add(id);return id};
+  globalThis.clearTimeout=id=>{timers.delete(id);clear(id)};
+ });
+ const cdp=await page.context().newCDPSession(page);await cdp.send('Performance.enable');
+ const listeners=async()=>{await cdp.send('HeapProfiler.collectGarbage');return (await cdp.send('Performance.getMetrics')).metrics.find(m=>m.name==='JSEventListeners').value};
+ await begin(page);await enter(page);await space(page);
+ expect(await page.evaluate(()=>[asked>0,timers.size])).toEqual([true,1]);await leave(page);
+ const once=await listeners();
+ await page.evaluate(async()=>{for(let i=0;i<20;i++){globalThis.viFocus.open();await new Promise(r=>globalThis.requestAnimationFrame(r));globalThis.viFocus.close()}});
+ expect(await listeners()).toBeLessThanOrEqual(once);
+ const after=await page.evaluate(async()=>{const before=asked;await new Promise(r=>setTimeout(r,300));return [asked-before,timers.size,document.querySelectorAll('#voice-focus').length]});
+ expect(after).toEqual([0,0,0]);
+});
+
+test('Focus fits a narrow window and its words are readable',async({page})=>{
+ await begin(page);
+ for(const [width,height] of [[2560,1300],[1366,768],[1093,614],[700,900],[560,500]]){
+  await page.setViewportSize({width,height});await enter(page);await space(page);await word(page,'Microphone off');
+  const parts=await page.evaluate(()=>['vi','wave','state','controls'].map(n=>document.querySelector('#focus-'+n).getBoundingClientRect()).map(r=>[r.left,r.top,r.right,r.bottom]));
+  for(const [l,t,r,b] of parts){expect(l,width+' left').toBeGreaterThanOrEqual(0);expect(t,width+' top').toBeGreaterThanOrEqual(0);expect(r,width+' right').toBeLessThanOrEqual(width);expect(b,width+' bottom').toBeLessThanOrEqual(height)}
+  for(let i=1;i<parts.length;i++)expect(parts[i][1],width+' order').toBeGreaterThanOrEqual(parts[i-1][3]-1);
+  expect((await contrasts(page,'#voice-focus')).filter(x=>x.ratio<4.5)).toEqual([]);
+  if(width===700)await shot(page,'700');
+  await space(page);await listening(page);await leave(page);
+ }
+});
+
+test('The buttons of the banner sit together and look alike',async({page})=>{
+ await begin(page);await enter(page);await space(page);await leave(page);
+ const look=await page.locator('#talk-banner button').evaluateAll(list=>list.map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {x:r.x,right:r.right,height:r.height,style:[c.backgroundColor,c.borderTopColor,c.borderTopLeftRadius,c.fontSize].join()}}));
+ expect(look).toHaveLength(3);expect(new Set(look.map(b=>b.style)).size).toBe(1);expect(new Set(look.map(b=>b.height)).size).toBe(1);
+ for(let i=1;i<3;i++)expect(look[i].x-look[i-1].right).toBeLessThanOrEqual(12);
+ expect((await contrasts(page,'#talk-banner')).filter(x=>x.ratio<4.5)).toEqual([]);
+ await page.locator('.chat-column').screenshot({path:'artifacts/aurora-step-7-banner.png'});
 });

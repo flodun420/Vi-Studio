@@ -1,7 +1,24 @@
 /* Focus mode of the voice chat: only Vi and the voice, over the page. */
-#voice-focus { position: fixed; inset: 0; z-index: 9000; display: grid; grid-template-rows: 1fr auto auto auto 1fr; justify-items: center; align-items: center; gap: 24px; box-sizing: border-box; padding: 24px; overflow: hidden; background: var(--vi-glow), var(--vi-bg); color: var(--vi-text); outline: none; }
-#focus-vi { grid-row: 2; width: clamp(180px, 38vmin, 420px); aspect-ratio: 1; }
+#voice-focus { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4vh, 28px); box-sizing: border-box; padding: 24px; overflow: hidden; background: var(--vi-glow), var(--vi-bg); color: var(--vi-text); outline: none; }
+#focus-vi { flex: 0 1 auto; width: clamp(130px, 38vmin, 420px); aspect-ratio: 1; margin-top: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; }
+#focus-vi:not([aria-disabled=true]) { cursor: pointer; }
+#focus-vi:focus-visible { outline: 2px solid var(--vi-accent); outline-offset: 4px; }
+#focus-vi svg { pointer-events: none; }
 #focus-vi::after { content: none; }
-#focus-controls { grid-row: 5; align-self: end; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-/* Messages of the page stay readable over Focus. */
+#focus-wave { width: min(640px, 100%); height: clamp(60px, 14vh, 150px); color: var(--vi-accent); }
+#voice-focus:is([data-state=thinking], [data-state=off], [data-state=starting], [data-state=error]) #focus-wave { color: var(--vi-muted); }
+#focus-level { box-sizing: border-box; width: min(320px, 100%); height: 12px; border: 1px solid var(--vi-border); border-radius: 6px; overflow: hidden; background: var(--vi-surface-raised); }
+#focus-level i { display: block; width: 0; height: 100%; background: var(--vi-accent); }
+#voice-focus > [hidden] { display: none; }
+#focus-state, #focus-error { margin: 0; font-size: 15px; text-align: center; }
+#focus-state { min-height: 1.5em; color: var(--vi-muted); transition: opacity var(--vi-fast) ease; }
+#focus-error { max-width: 60ch; color: var(--vi-error); }
+#focus-error:empty, #voice-focus[data-state=error] #focus-state { display: none; }
+#focus-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: auto; transition: opacity var(--vi-fast) ease; }
+/* At rest only Vi and the wave are left; a closed microphone stays written. */
+#voice-focus.is-quiet { cursor: none; }
+#voice-focus.is-quiet #focus-controls { visibility: hidden; opacity: 0; transition: opacity var(--vi-fast) ease, visibility 0s var(--vi-fast); }
+#voice-focus.is-quiet:not([data-muted]) #focus-state { opacity: 0; }
+/* Messages of the page stay readable over Focus; an error is already written in it. */
 body:has(> #voice-focus) > #toast { z-index: 9001; }
+body:has(> #voice-focus[data-state=error]) > #toast { visibility: hidden; }

@@ -133,7 +133,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 6. Assistant
   - `.chat-column` (at most 900px) holds the head, Vi, the messages and the bar; step 7 opens Focus from `#talk-banner`, inside it. The bar is `.dashboard-compose` with `#assistant-model`; its styles are at the end of `web/app.css`, checked by `tests-frontend/assistant-look.spec.js`.
   - Left as found: tables show as lines of text; the message field has its own line, first in the bar (Flo, 2026-12-31); `dashboard-tiles` and `vicontext20` failed once under load. Every spec shares one database, as on GitHub: reset `selected_model` after a test that chooses a model, and never rerun `writer-icons` on a used port (it imports the same picture). Whole suite on one database after step 6: 746 passed, 1 skipped.
-- [ ] 7. Voice focus
+- [x] 7. Voice focus
+  - `web/voice-focus.js` (`viFocus`) covers the page with every other child of `<body>` inert, except dialogs and `#toast`; `talkState()`, `muteTalk()`, `unmuteTalk()` and `interruptTalk()` are in `web/app.js`. An error ends the chat and stays written in Focus until the next action. `tests-frontend/voice-focus.spec.js` checks it; whole suite: 777 passed, 1 skipped.
+  - Not tried yet with Flo's microphone. Left as found, waiting for Flo's word: after a microphone error the message bar stays dimmed until `Cancel` (`voice-recording` stays on `#composer`).
 - [ ] 8. Game Master pictures
 - [ ] 9. Game Master home and creation
 - [ ] 10. Game Master session
