@@ -80,7 +80,7 @@ test('Quick Note keeps what was typed when it is closed',async({page})=>{
 });
 
 for(const [id,title,start,field,dialogSelector] of [
- ['planner','Planner & Tasks',['Tasks','+ Task'],'input[name=title]','.pl-dialog'],
+ ['planner','Planner & Tasks',['Tasks','+ Task'],'input[name=title]:not([aria-label])','.pl-dialog'],
  ['loulou','LouLou Tracker',['Today','+ Meal'],'.lou-editor textarea','.lou-dialog']
 ])test(title+' closes without a question and drops what was typed',async({page})=>{
  await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),[{id,size:'medium',side:'left',hidden:false}]);

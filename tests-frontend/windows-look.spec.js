@@ -109,7 +109,7 @@ test('Planner and Tasks: sage, filled and in error, over every page',async({page
  await accent(page,dialog,'#83cba7','Planner');
  await closeLook(page,dialog.locator('[data-pl=close]'),'Planner');
  await dialog.getByRole('button',{name:'Tasks',exact:true}).click();await dialog.getByRole('button',{name:'+ Task',exact:true}).click();
- await dialog.locator('input[name=title]').fill('Buy bread');await look(page,dialog,'Planner new task','.pl-dialog');
+ await dialog.locator('input[name=title]:not([aria-label])').fill('Buy bread');await look(page,dialog,'Planner new task','.pl-dialog');
  await fail(dialog.locator('.pl-feedback'),'Could not save.','pl-error');
  expect(low(await contrasts(page,'.pl-dialog *')),'Planner error').toEqual([]);
 });
@@ -148,4 +148,19 @@ test('Writer dialogs share the window look',async({page})=>{
  await page.evaluate(id=>noteGuard.openNote(id),note.id);await expect(page.locator('#notes [aria-label=Title]')).toHaveValue(title);
  await page.evaluate(()=>{const d=document.createElement('dialog');d.id='zz-probe';d.innerHTML='<header><h2>Probe</h2></header><p>Text</p>';document.querySelector('#notes').append(d);d.showModal()});
  await look(page,page.locator('#zz-probe'),'Writer dialog','#zz-probe');
+});
+
+test('The dock windows stay opaque and keep their accent over every page',async({page})=>{
+ await start(page);
+ const float=await rgb(page,await value(page.locator('html'),'--vi-float'));
+ for(const route of ['dashboard','assistant','writer','game-master','library','settings']){
+  await page.locator('.nav-item[data-route="'+route+'"]').click();
+  for(const [name,selector,color] of [['Quick Note','#pocket-panel','#be9af7'],['Vi','#ask-vi-panel','#65ded4'],['Logs','#vx-log',null]]){
+   await dock(page,name).click();const panel=page.locator(selector);await expect(panel,route+' '+name).toBeVisible();await page.waitForTimeout(250);
+   expect(await rgb(page,await panel.evaluate(n=>getComputedStyle(n).backgroundColor)),route+' '+name+' background').toBe(float);
+   expect(low(await contrasts(page,selector+' *')),route+' '+name+' contrast').toEqual([]);
+   if(color)await accent(page,panel,color,route+' '+name);
+   await dock(page,name).click();await expect(panel).toBeHidden();
+  }
+ }
 });

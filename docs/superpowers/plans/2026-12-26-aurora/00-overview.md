@@ -127,7 +127,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 4. Vault
   - `viFlight()` (`web/app.js`) flies the sign-in V to `.daily-hologram` with `#app` at opacity 0; step 5 must not give `#app` an opacity or a transform of its own. `#entry-eye` shows the password.
   - A window added in step 5 is not seen during the flight. `tests-frontend/entry-transition.spec.js` and `entry-screen.spec.js` check the screen.
-- [ ] 5. Windows
+- [x] 5. Windows
+  - One block at the end of `web/app.css` gives every window the float surface, the 20px radius and one close button; `games.css` writes the shared values again, and `dashboard.js` copies `data-motion` and `data-panels` into the frames. `tests-frontend/windows-look.spec.js`, `windows-frames.spec.js` and `windows-behaviour.spec.js` check them.
+  - Step 6: the Assistant's `.ask-`/`.vi-message` colors changed with Vi's window; Logs docked in the Assistant too. Present behaviour pinned, not changed: a note window loses its place after a reload, and the Logs window's title is hidden, so only its edges move it.
 - [ ] 6. Assistant
 - [ ] 7. Voice focus
 - [ ] 8. Game Master pictures
