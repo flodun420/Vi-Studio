@@ -60,7 +60,7 @@ export default [
         ...shared("$ api toast state viFx iconSvg iconButton iconButtonLabel widgetActionIcon viBadge confirmAction copyMessage noticeNode projectAllowsTalk sendTurn"),
         ...shared("serviceUI workspacePanelStack createChat refreshModels shownModels renderMessages loadChats activeProject historyTab"),
         ...shared("talkMode endTalk stopAssistantAudio voiceRequests voiceDecision watchSpeechEnd"),
-        ...shared("paintColor viTypedCommand studioShortcut viShortcut reviewStudioCommand"),
+        ...shared("paintColor viTypedCommand studioShortcut viShortcut reviewStudioCommand dockSpace"),
         noteGuard: "readonly", quickFolder: "writable"
       }
     }

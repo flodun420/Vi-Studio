@@ -1,11 +1,12 @@
 /* Studio shell — the pages and the bottom buttons float; they live outside #view. */
+/* The height the bottom buttons take, margins included: every page and window ends above it.
+   On :root because some windows are outside #app. */
+:root {--dock-space:50px}
 #app.studio-shell:not([hidden]) {
   display:grid;
   grid-template-columns:minmax(0,1fr);
   grid-template-rows:minmax(0,1fr);
-  --shell-bg:#0d1621;
   --shell-height:54px;
-  --dock-height:44px;
 }
 #app.studio-shell>.workspace:has(#main-content) {
   grid-column:1;
@@ -98,104 +99,90 @@
 .studio-shell #new-chat {display:none}
 #app.studio-shell #gm-root.gm-home-page {top:0;left:0;margin-inline:auto}
 #app.studio-shell #main-content:has(#gm-root) {padding-top:var(--vi-space-4)}
+/* The bottom: no bar, only shapes. What is between them lets the page through. */
 #app.studio-shell #vi-dock {
   display:block;
-  min-height:var(--dock-height);
+  min-height:0;
   height:auto;
-  padding:0 12px;
-  border-top:1px solid var(--vi-border);
+  padding:6px 12px 10px;
+  border:0;
   color:var(--vi-muted);
-  background:var(--shell-bg);
+  background:none;
   overflow:visible;
-  backdrop-filter:none;
+  pointer-events:none;
 }
 #shell-dock-row {
   display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(100px,180px) minmax(0,1fr);
+  grid-template-columns:minmax(max-content,1fr) minmax(0,340px) minmax(max-content,1fr);
   align-items:center;
-  gap:12px;
-  min-height:var(--dock-height);
+  gap:6px;
 }
-.shell-dock-left,.shell-dock-right,.shell-monitor {
-  display:flex;
-  min-width:0;
-  align-items:center;
-  gap:5px;
-}
+.shell-dock-left,.shell-dock-right,.shell-monitor {display:flex;align-items:center}
+.shell-dock-left,.shell-dock-right,#app.studio-shell #vi-dock #vi-pocket {gap:6px}
 .shell-dock-right {justify-content:flex-end}
-.shell-monitor {flex:0 1 auto;border-left:1px solid var(--vi-border);padding-left:6px}
-#app.studio-shell #vi-dock #watcher-open {
-  min-width:0;width:auto;height:32px;padding:0 4px;
-  display:flex;align-items:center;
-  border:1px solid transparent;border-radius:6px;
+#app.studio-shell #vi-dock #vi-pocket {display:flex;margin:0;padding:0}
+#shell-dock-row :is(button,input,time),#music-slot,.shell-monitor,#wt-detail {pointer-events:auto}
+#app.studio-shell #vi-dock :is(#vi-quit,.shell-monitor,#music-slot,#vi-pocket>*,.shell-dock-right>button) {
+  box-sizing:border-box;
+  flex:none;
+  height:34px;
+  margin:0;
+  border:1px solid var(--vi-border);
+  border-radius:var(--vi-radius-control);
+  background:var(--vi-float);
+  color:var(--vi-muted);
+  transition:color var(--vi-fast),background-color var(--vi-fast);
 }
-#app.studio-shell #vi-dock #watcher-open[aria-expanded=true],
-#app.studio-shell #vi-dock #watcher-open:hover {background:var(--vi-surface-raised);border-color:var(--vi-border)}
+#app.studio-shell #vi-dock :is(#vi-quit,#vi-pocket>button,.shell-dock-right>button) {display:grid;place-items:center;width:34px;padding:0}
+#app.studio-shell #vi-dock #vi-pocket>button[hidden] {display:none}
+#app.studio-shell #vi-dock #vi-quit svg {width:17px;height:17px}
+/* Inside the monitor, two buttons share one shape. */
+#app.studio-shell #vi-dock .shell-monitor button {
+  display:flex;align-items:center;justify-content:center;
+  width:auto;min-width:28px;height:32px;padding:0 8px;
+  border:0;border-radius:13px;
+  color:inherit;background:none;cursor:pointer;
+}
+#app.studio-shell #vi-dock .shell-monitor #watcher-mode {width:28px;padding:0}
+#app.studio-shell #vi-dock #watcher-open>svg {display:none;width:17px;height:17px}
 #app.studio-shell #vi-strip {display:flex;align-items:center;gap:12px;overflow:hidden}
 #app.studio-shell #vi-strip span {gap:4px}
 #app.studio-shell #vi-strip i {display:none}
 #app.studio-shell #vi-strip b {font-size:10px;color:var(--vi-muted)}
 #app.studio-shell #vi-strip strong {font-size:11px;min-width:16px;text-align:right}
-#app.studio-shell #watcher-mode {width:24px}
-#music-slot {
-  display:flex;align-items:center;justify-content:center;gap:7px;
-  min-height:30px;min-width:0;
-  border:1px solid var(--vi-border);border-radius:8px;
-  color:var(--vi-muted);opacity:.65;font-size:11px;
+#app.studio-shell #vi-dock :is(.shell-monitor button,#vi-pocket>button,.shell-dock-right>button):hover {
+  color:var(--vi-text);background:var(--vi-surface-raised);
 }
-#music-slot svg {width:15px;height:15px;flex:none}
-#app.studio-shell #vi-dock #vi-pocket {
-  display:flex;align-items:center;justify-content:flex-end;
-  gap:4px;margin:0;padding:0;min-width:0;
-  flex-wrap:nowrap;
-}
-#app.studio-shell #vi-dock #vi-pocket > * {margin:0;flex-shrink:0}
-#app.studio-shell #vi-dock #vi-pocket button,
-#app.studio-shell #vi-dock #studio-power button {
-  display:grid;place-items:center;
-  width:30px;min-width:30px;height:30px;flex:0 0 30px;
-  padding:0;margin:0;
-  border-radius:6px;border:1px solid transparent;
-  background:transparent;color:var(--vi-muted);
-}
-#app.studio-shell #vi-dock #vi-pocket button[hidden] {display:none}
-#app.studio-shell #vi-dock #vi-pocket button:hover,
-#app.studio-shell #vi-dock #vi-pocket button[aria-expanded=true],
-#app.studio-shell #vi-dock #studio-power button:hover {
-  background:var(--vi-surface-raised);
-  color:var(--vi-accent);
-  border-color:var(--vi-border);
+#app.studio-shell #vi-dock :is(.shell-monitor button,#vi-pocket>button)[aria-expanded=true] {
+  color:var(--vi-accent);background:var(--vi-surface-raised);
 }
 #app.studio-shell #vi-dock #vi-pocket #workspace-release[data-pressure=critical] {color:var(--vi-error)}
 #app.studio-shell #vi-dock #vi-pocket #workspace-release[data-pressure=medium] {color:#ffb15e}
-#app.studio-shell #vi-dock #studio-power {
-  display:flex;gap:2px;flex:none;
+#app.studio-shell #studio-clock {display:flex;align-items:center;gap:6px;padding:0 10px;font-variant-numeric:tabular-nums;font-size:11px}
+#app.studio-shell #vi-dock #wt-detail.workspace-watcher {
+  bottom:var(--dock-space);max-height:calc(100dvh - var(--dock-space) - 8px);background:var(--vi-float);
 }
-#app.studio-shell #vi-dock #studio-power button svg {width:17px;height:17px}
-#app.studio-shell #studio-clock {font-variant-numeric:tabular-nums;font-size:11px;gap:6px;color:var(--vi-muted)}
-#app.studio-shell #vi-dock #wt-detail.workspace-watcher {bottom:calc(var(--dock-height) + 10px);background:var(--vi-surface-raised)}
 #app.studio-shell :is(.shell-header,#shell-dock-row) :is(a,button,time):focus-visible {
  outline:2px solid var(--vi-accent);outline-offset:2px;
 }
-@media(max-width:1300px) {
-  #shell-dock-row {grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr);gap:8px}
-  #app.studio-shell #vi-strip [data-metric="RAM"],
-  #app.studio-shell #vi-strip [data-metric="VRAM"] {display:none}
+/* As the room shrinks: the date goes, then most of the music (it stays in the library), then the readings. */
+@media(max-width:1100px) {
   #app.studio-shell #studio-clock .studio-date {display:none}
 }
+@media(max-width:900px) {
+  #shell-dock-row {grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr)}
+}
 @media(max-width:820px) {
-  #app.studio-shell:not([hidden]) {--dock-height:78px}
-  #shell-dock-row {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:36px 36px;gap:2px 6px}
-  .shell-dock-left {grid-column:1;grid-row:1}
-  #music-slot {grid-column:2;grid-row:1;min-width:78px}
-  .shell-dock-right {grid-column:1/-1;grid-row:2;justify-content:space-between}
-  #app.studio-shell #vi-dock {padding:0 8px}
+  #app.studio-shell #vi-strip {display:none}
+  #app.studio-shell #vi-dock #watcher-open {width:32px;padding:0}
+  #app.studio-shell #vi-dock #watcher-open>svg {display:block}
 }
 @media(max-width:520px) {
+  :root {--dock-space:90px}
   #app.studio-shell>.workspace:has(#main-content)>.shell-header {gap:6px;padding:0 10px}
-  #app.studio-shell #studio-clock {font-size:10px}
-  #app.studio-shell #vi-dock #vi-pocket button,
-  #app.studio-shell #vi-dock #studio-power button {width:28px;min-width:28px;flex-basis:28px;height:28px}
+  #app.studio-shell #vi-dock {padding-inline:8px}
+  #shell-dock-row {grid-template-columns:1fr auto}
+  .shell-dock-right {grid-column:1/-1}
 }
 .studio-shell .shell-context-action {display:none}
 #app.studio-shell:has(#new-chat:disabled) #shell-new-chat {opacity:.45;cursor:default}
@@ -285,7 +272,7 @@
 #notes h1 {font-size:clamp(22px,2vw,29px);font-weight:620;letter-spacing:-.025em}
 #notes h2 {font-size:14px;font-weight:600;letter-spacing:.01em;color:var(--vi-text)}
 #notes .wtree {background:#0e1823;border:1px solid #263948;border-radius:10px;padding:8px;top:0;gap:7px;cursor:default;min-height:0;
- max-height:calc(100dvh - var(--shell-height,54px) - var(--dock-height,44px) - 32px);font-size:13px}
+ max-height:calc(100dvh - var(--shell-height,54px) - var(--dock-space) - 32px);font-size:13px}
 #notes .wtree .writer-tree-head {justify-content:space-between;padding:1px 3px 7px;border-bottom:1px solid #263948;gap:6px;flex:none}
 #notes .writer-tree-head strong {font-weight:600;color:var(--vi-muted);font-size:12px;padding-inline:5px}
 #notes .wtree .writer-tree-toggle {display:grid;place-items:center;width:28px;height:28px;padding:0;flex:none;color:var(--vi-muted);border:1px solid transparent}
@@ -385,7 +372,7 @@
 #notes button.action-icon[aria-pressed=true] {color:#b4f0e9;background:#19353e;border-color:#579a9e}
 
 /* The editor keeps its original textarea, formatting controls and auxiliary panes. */
-#notes .desk {height:calc(100dvh - var(--shell-height,54px) - var(--dock-height,44px) - 70px);min-height:490px;gap:14px}
+#notes .desk {height:calc(100dvh - var(--shell-height,54px) - var(--dock-space) - 70px);min-height:490px;gap:14px}
 #notes .desk :is(article,#wside) {background:#101b27;border:1px solid #293d4b;border-radius:10px;padding:13px;gap:8px;scrollbar-width:thin}
 #notes .desk>article>header {border-bottom:1px solid #273c4c;padding-bottom:9px;gap:6px;flex-shrink:0}
 #notes .desk>article>header h1 {font-size:19px}
@@ -438,7 +425,7 @@
 #notes #wsearch .wresults button.picked {background:#19333e;border-color:#426671;color:#c2f2ef}
 @media (min-width:901px) {
  #notes.writer-layout:not(.tree-closed) {grid-template-columns:clamp(170px,var(--writer-tree-width,236px),46%) minmax(0,1fr)}
- #notes .wtree {height:calc(100dvh - var(--shell-height,54px) - var(--dock-height,44px) - 32px)}
+ #notes .wtree {height:calc(100dvh - var(--shell-height,54px) - var(--dock-space) - 32px)}
  #notes.writer-layout.tree-closed .wtree {height:auto}
  #notes .project-format #wb {padding-inline:clamp(24px,calc(50% - 35ch),120px)}
 }
@@ -573,7 +560,7 @@
 #gm-root[data-gm-view=play] .gm-session.gm-no-world {grid-template-columns:var(--gm-left,21%) 8px minmax(0,1fr);grid-template-areas:"journal leftGrip story"}
 #gm-root[data-gm-view=play] .gm-session.gm-no-character.gm-no-world {grid-template-columns:minmax(0,1fr);grid-template-areas:"story"}
 #gm-root .gm-arranged:empty {display:none!important}
-#gm-root .gm-session .gm-arranged {gap:10px;max-height:calc(100dvh - 190px);min-height:0!important;overflow:auto;scrollbar-width:thin;padding:0 1px}
+#gm-root .gm-session .gm-arranged {gap:10px;max-height:calc(100dvh - var(--shell-height) - var(--dock-space) - 92px);min-height:0!important;overflow:auto;scrollbar-width:thin;padding:0 1px}
 #gm-root .gm-session .gm-split {width:8px;min-height:100px;align-self:stretch}
 #gm-root .gm-session .gm-split[data-split=left] {grid-area:leftGrip}
 #gm-root .gm-session .gm-split[data-split=right] {grid-area:rightGrip}
@@ -666,8 +653,8 @@
 #gm-root .gm-settings-menu[open]>summary {border-color:#69c4c6;color:#a8e8e5}
 #gm-root .gm-settings-menu[open]>.gm-launch {position:absolute;background:var(--vi-float);right:0;top:calc(100% + 8px);width:min(360px,calc(100vw - 32px));z-index:10;box-shadow:0 10px 24px #0006}
 #gm-root .gm-game-files {flex-wrap:wrap}
-#app.studio-shell #vi-dock #studio-power #vi-quit {color:#ff7587!important;background:transparent!important;border-color:transparent!important}
-#app.studio-shell #vi-dock #studio-power #vi-quit:is(:hover,:focus-visible) {color:#ffdce2!important;background:#662737!important;border-color:#91384c!important}
+#app.studio-shell #vi-dock #studio-power #vi-quit {color:#ff7587}
+#app.studio-shell #vi-dock #studio-power #vi-quit:is(:hover,:focus-visible) {color:#ffdce2;background:#662737;border-color:#91384c}
 
 /* Settings and floating surfaces */
 #view:has(.settings-group) {max-width:1320px}
@@ -677,7 +664,7 @@
 #view .settings-grid .field {gap:6px}
 #view .settings-grid :is(input,select) {max-width:100%}
 #view .settings-grid .callout {border-radius:4px;background:#152330}
-#app :is(#ask-vi-panel,#wt-detail.workspace-watcher) {border-color:var(--vi-border);background:var(--vi-surface-raised)}
+#app :is(#ask-vi-panel,#wt-detail.workspace-watcher) {border-color:var(--vi-border);background:var(--vi-float)}
 @media(max-width:760px){#view .settings-grid {columns:1}}
 /* Builder and settings surfaces */
 .builder-page {max-width:1320px;margin:auto;color:var(--vi-text)}

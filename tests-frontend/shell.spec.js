@@ -69,14 +69,15 @@ test('Quit is alone left of the system monitor and gets its color under the poin
  expect(quit.x+quit.width).toBeLessThan(monitor.x);
  await expect(page.locator('#studio-power button')).toHaveCount(1);
  await expect(page.getByRole('button',{name:/restart|reload/i})).toHaveCount(0);
- await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
- await expect(button).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
+ // At rest, it has the shape of the other floating buttons.
+ await expect(button).toHaveCSS('background-color','rgb(21, 22, 32)');
+ await expect(button).toHaveCSS('border-top-color','rgba(255, 255, 255, 0.08)');
  await page.screenshot({path:'artifacts/shell-dashboard.png'});
  await button.hover();
  await expect(button).toHaveCSS('background-color','rgb(102, 39, 55)');
  await page.locator('#vi-dock').screenshot({path:'artifacts/shell-quit-hover.png'});
  await page.mouse.move(700,300);
- await expect(button).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(button).toHaveCSS('background-color','rgb(21, 22, 32)');
  // Reached with the keyboard, it shows the same way.
  await button.focus();await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');
  await expect(button).toBeFocused();

@@ -15,7 +15,7 @@ test('Dock shows title then artist on one line',async({page})=>{
  const title=dock.locator('.mp-track-title'),artist=dock.locator('.mp-track-sub');
  await expect(title).toHaveText('Saved title');
  await expect(artist).toHaveText('Saved artist');
- for(const width of [1440,720]){
+ for(const width of [1440,920]){
   await page.setViewportSize({width,height:900});
   const a=await title.boundingBox(),b=await artist.boundingBox();
   expect(Math.abs((a.y+a.height/2)-(b.y+b.height/2))).toBeLessThan(3);
@@ -28,6 +28,8 @@ test('Dock volume button opens a slider that drives the player',async({page})=>{
  const button=dock.getByRole('button',{name:'Volume',exact:true});
  const slider=dock.getByRole('slider',{name:'Music volume'});
  await expect(slider).toBeHidden();
+ // In a narrow window, the volume is in the open library.
+ await page.setViewportSize({width:1440,height:900});
  await button.click();
  await expect(button).toHaveAttribute('aria-expanded','true');
  await expect(slider).toBeVisible();
@@ -43,6 +45,8 @@ test('Dock volume button opens a slider that drives the player',async({page})=>{
  }
  await page.keyboard.press('Escape');
  await expect(slider).toBeHidden();
+ // In a narrow window, the volume is in the open library.
+ await page.setViewportSize({width:1440,height:900});
  await button.click();
  await page.locator('#main-content').click({position:{x:5,y:5}});
  await expect(slider).toBeHidden();

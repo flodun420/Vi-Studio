@@ -1501,6 +1501,10 @@ const dockPrefs=(()=>{
  }catch{}
  return {mode,height,save(){try{localStorage.setItem('vi.dock',JSON.stringify({height:this.height,mode:this.mode}))}catch{}}}
 })();
+// What the floating buttons take at the bottom of the window: see --dock-space in shell.css.
+const dockSpace=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-space'))||0;
+// Under this width, the monitor is one icon: the same limit as in shell.css.
+const smallMonitor=matchMedia('(max-width:820px)');
 let watcherBusy=false,watcherPrompt='',watchEpoch=0;
 function shortReadings(data){
  const all=(data.metrics||[]).map(meterValue).filter(Boolean);
@@ -1584,7 +1588,7 @@ function dockSize(){
 function updateMonitorLabel(){
  const button=$('#watcher-open'),action=dockPrefs.mode==='expanded'?'Collapse':'Expand';
  const label=action+' system monitor'+(button.dataset.readings?' · '+button.dataset.readings:'');
- button.title=label;button.setAttribute('aria-label',label);
+ button.title=label;button.setAttribute('aria-label',smallMonitor.matches?'Toggle system monitor':label);
 }
 function dockMode(mode){
  const open=mode==='expanded';
@@ -1616,6 +1620,7 @@ function bindWatcher(){
  grip.ondblclick=()=>{dockPrefs.height=260;dockSize();dockPrefs.save()};
  grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();dockPrefs.height=Math.max(128,detail.offsetHeight+(e.key==='ArrowUp'?16:-16));dockSize();dockPrefs.save()}};
  window.addEventListener('resize',dockSize);
+ smallMonitor.addEventListener('change',updateMonitorLabel);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dockPrefs.mode==='expanded'&&!$('dialog[open]')&&!$('#watcher-mode-menu:not([hidden])')&&$('#vx-log')?.hidden)collapse()});
  window.viCore.track('watcher',$('#watcher-open'),'aria-expanded');
  telemetryModule=window.viCore.register('telemetry',{
@@ -1662,9 +1667,9 @@ const logWindow=(()=>{
  }
  function apply(){
   const p=$('#vx-log');if(!p||!box)return;
-  const maxW=Math.max(1,innerWidth-12),maxH=Math.max(1,innerHeight-52);
+  const maxW=Math.max(1,innerWidth-12),maxH=Math.max(1,innerHeight-dockSpace()-6);
   const w=clip(box.w,Math.min(230,maxW),maxW),h=clip(box.h,Math.min(142,maxH),maxH);
-  const x=clip(box.x,6,innerWidth-w-6),y=clip(box.y,6,innerHeight-h-40);
+  const x=clip(box.x,6,innerWidth-w-6),y=clip(box.y,6,innerHeight-h-dockSpace());
   Object.assign(p.style,{width:w+'px',height:h+'px',left:x+'px',top:y+'px'});
  }
  function sync(){
@@ -1680,8 +1685,8 @@ const logWindow=(()=>{
  function float(){
   const p=$('#vx-log');if(!p||p.hidden)return;
   if(!box){
-   const w=Math.min(410,Math.max(1,innerWidth-12)),h=Math.min(440,Math.max(1,innerHeight-52));
-   box={x:Math.max(6,innerWidth-w-14),y:Math.max(6,innerHeight-h-52),w,h};
+   const w=Math.min(410,Math.max(1,innerWidth-12)),h=Math.min(440,Math.max(1,innerHeight-dockSpace()-6));
+   box={x:Math.max(6,innerWidth-w-14),y:Math.max(6,innerHeight-h-dockSpace()),w,h};
    persist();sync();panels.update()
   }
   workspacePanelStack.raise(p)
@@ -1699,12 +1704,12 @@ const logWindow=(()=>{
   }
   const pos=()=>{const r=p.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height}};
   function change(b,dir,dx,dy){
-   const mx=Math.max(1,innerWidth-12),my=Math.max(1,innerHeight-52);
+   const mx=Math.max(1,innerWidth-12),my=Math.max(1,innerHeight-dockSpace()-6);
    box={...b};
    if(dir==='move'){box.x+=dx;box.y+=dy}
    else{
     if(dir.includes('e'))box.w=clip(b.w+dx,Math.min(230,mx),innerWidth-b.x-6);
-    if(dir.includes('s'))box.h=clip(b.h+dy,Math.min(142,my),innerHeight-b.y-40);
+    if(dir.includes('s'))box.h=clip(b.h+dy,Math.min(142,my),innerHeight-b.y-dockSpace());
     if(dir.includes('w')){box.x=clip(b.x+dx,6,b.x+b.w-Math.min(230,mx));box.w=b.x+b.w-box.x}
     if(dir.includes('n')){box.y=clip(b.y+dy,6,b.y+b.h-Math.min(142,my));box.h=b.y+b.h-box.y}
    }
@@ -2252,11 +2257,16 @@ init().catch(error=>window.viReportStartupError?.(error));
    const sizeKey='vi.workspace.watcher.size';
    const setSize=(w,h)=>{
     detail.style.width=Math.max(Math.min(280,innerWidth-16),Math.min(w,innerWidth-16))+'px';
-    detail.style.height=Math.max(Math.min(160,innerHeight-60),Math.min(h,innerHeight-60))+'px';
+    // Pulled down from where it stands, it stops at the floating buttons.
+    const most=innerHeight-dockSpace()-(parseFloat(detail.style.top)||8);
+    detail.style.height=Math.max(Math.min(160,most),Math.min(h,most))+'px';
     detail.style.setProperty('--watcher-height',detail.style.height);
     detail.classList.add('watcher-sized');
    };
-   const saveSize=()=>{try{const r=detail.getBoundingClientRect();localStorage.setItem(sizeKey,JSON.stringify({w:r.width,h:r.height}))}catch{}};
+   // The size asked for: the one on screen is still moving towards it.
+   const sizeNow=()=>{const r=detail.getBoundingClientRect(),sized=detail.classList.contains('watcher-sized');
+    return {w:sized&&parseFloat(detail.style.width)||r.width,h:sized&&parseFloat(detail.style.getPropertyValue('--watcher-height'))||r.height}};
+   const saveSize=()=>{try{localStorage.setItem(sizeKey,JSON.stringify(sizeNow()))}catch{}};
    try{const size=JSON.parse(localStorage.getItem(sizeKey));if(Number.isFinite(size?.w)&&Number.isFinite(size?.h))setSize(size.w,size.h)}catch{}
    let resize=null;
    grip.onpointerdown=e=>{
@@ -2269,15 +2279,15 @@ init().catch(error=>window.viReportStartupError?.(error));
    grip.onlostpointercapture=()=>{if(resize)saveSize();resize=null};
    grip.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
-    e.preventDefault();const r=detail.getBoundingClientRect();
-    setSize(r.width+(e.key==='ArrowRight'?16:e.key==='ArrowLeft'?-16:0),r.height+(e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0));saveSize();
+    e.preventDefault();const {w,h}=sizeNow();
+    setSize(w+(e.key==='ArrowRight'?16:e.key==='ArrowLeft'?-16:0),h+(e.key==='ArrowDown'?16:e.key==='ArrowUp'?-16:0));saveSize();
    };
 
    let drag=null;
    const clamp=(x,y)=>{
     const r=detail.getBoundingClientRect();
     detail.style.left=Math.max(4,Math.min(x,innerWidth-r.width-4))+'px';
-    detail.style.top=Math.max(4,Math.min(y,innerHeight-r.height-42))+'px';
+    detail.style.top=Math.max(4,Math.min(y,innerHeight-r.height-dockSpace()))+'px';
     detail.style.right=detail.style.bottom='auto';
    };
    head?.addEventListener('pointerdown',e=>{
