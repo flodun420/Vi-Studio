@@ -2076,7 +2076,7 @@ html #assistant-layout > .chat-panel { display: flex; flex-direction: column; ba
 .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* The Assistant's message bar is the Dashboard's (dashboard.css); it stays in view, dimmed, while recording. */
 html #composer.dashboard-compose { width: 100%; margin: 8px 0 0; }
-html #composer.dashboard-compose #message-input { min-height: 40px; max-height: clamp(56px, 20dvh, 200px); overflow-y: auto; }
+html #composer.dashboard-compose #message-input { flex: 1 0 100%; min-height: 40px; max-height: clamp(56px, 20dvh, 200px); overflow-y: auto; }
 html #composer.dashboard-compose.voice-recording { display: flex; }
 html #composer.dashboard-compose #vi-talk[aria-pressed=true] { background: color-mix(in srgb, var(--vi-accent) 30%, transparent); }
 

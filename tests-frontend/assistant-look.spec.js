@@ -94,7 +94,11 @@ const frame=bar=>bar.evaluate(n=>{const c=getComputedStyle(n);return [c.backgrou
 test('The message bar is the one of the Dashboard',async({page})=>{
  const bar=await controls(page.locator('#composer')),look=await frame(page.locator('#composer'));
  await page.locator('.nav-item[data-route=dashboard]').click();const home=page.locator('#dashboard-compose');await expect(home).toBeVisible();
- expect(bar).toEqual(await controls(home));
+ // Same controls in the same order; only the message field has its own line in the reading column.
+ const others=list=>list.filter(c=>c.name!=='message'),field=list=>list.find(c=>c.name==='message');
+ const dashboard=await controls(home);
+ expect(others(bar)).toEqual(others(dashboard));
+ expect(field(bar)).toEqual(field(dashboard));
  // What only the Assistant adds to the bar has the same size.
  await page.locator('.nav-item[data-route=assistant]').click();
  expect(await page.locator('#composer button:visible').evaluateAll(list=>[...new Set(list.filter(n=>!n.closest('[popover]')).map(n=>n.getBoundingClientRect().height))])).toEqual([40]);
@@ -209,4 +213,17 @@ test('Every state of a conversation is readable',async({page})=>{
  expect(await paint('.code-block'),'code').toBe(await value('--vi-surface'));
  await show(page,hello);
  expect(await paint('#chat-messages .message.assistant'),'answer').toBe('0,0,0,0');
+});
+
+test('The message field has its own line, above the other controls of the bar',async({page})=>{
+ for(const [width,height] of [[1600,1000],[700,900]]){
+  await page.setViewportSize({width,height});await page.waitForTimeout(150);
+  const [bar,field,add,send]=await Promise.all(['#composer','#message-input','#vi-add','#send-button'].map(s=>box(page.locator(s))));
+  expect(bar.width-field.width,width+' full line').toBeLessThanOrEqual(20);
+  for(const b of [add,send])expect(b.y,width+' below').toBeGreaterThanOrEqual(field.y+field.height);
+ }
+ // The keyboard goes through the bar as it is read.
+ await page.locator('#message-input').focus();await page.keyboard.press('Tab');
+ await expect(page.locator('#vi-add')).toBeFocused();
+ await page.screenshot({path:'artifacts/aurora-step-6-field.png'});
 });
