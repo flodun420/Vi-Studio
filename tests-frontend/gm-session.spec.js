@@ -361,6 +361,13 @@ test('A Game Master keeps the scene form, the AI players and the NPCs',async({pa
  await page.locator('[data-act="host-npc"]').last().click();await expect(page.locator('[data-panel-key=NPCs] h4').first()).toHaveText('Captain Vell');
 });
 
+test('The fields of the campaign memory have the shared look',async({page})=>{
+ await play(page,[campaign('one',{scene:[turn(1)]})]);await page.locator('.gm-tabs [data-act=memory]').click();
+ for(const field of [page.getByPlaceholder('Future consequence'),page.getByLabel('Turns until due')]){
+  await expect(field).toHaveCSS('background-color','rgb(26, 27, 36)');await expect(field).toHaveCSS('border-top-left-radius','14px');
+ }
+});
+
 test('The session is readable and amber, with one filled button',async({page})=>{
  test.setTimeout(60_000);
  await give(page,'starwars','#fff');

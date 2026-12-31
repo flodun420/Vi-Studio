@@ -2004,8 +2004,8 @@ function memoryPanel(dialog,c){
   check.onchange=()=>check.checked?closed.add(x.id):closed.delete(x.id);
   line.append(check,document.createTextNode(' Resolved · '+(x.due?'Due turn '+x.due:'Turn '+x.turn)+' · '+x.text+(x.payment?' · Paid '+(c.paidCommitments?.[x.id]||0)+' / '+x.payment.amount:'')));box.append(document.createElement('br'));
  }
- const note=row('input','');note.placeholder='Future consequence';note.maxLength=180;
- const delay=row('input','');delay.type='number';delay.min=1;delay.max=100;delay.value=1;delay.setAttribute('aria-label','Turns until due');
+ const note=row('input','');note.className='vi-input';note.placeholder='Future consequence';note.maxLength=180;
+ const delay=row('input','');delay.className='vi-input';delay.type='number';delay.min=1;delay.max=100;delay.value=1;delay.setAttribute('aria-label','Turns until due');
  row('small','Turns until due · 1 means next turn');
  const history=row('details','');const title=document.createElement('summary');title.textContent='Timeline · '+v.timeline.length;history.append(title);
  for(const x of v.timeline.reverse()){const line=document.createElement('p');line.textContent='#'+x.turn+' · '+x.text;history.append(line)}
