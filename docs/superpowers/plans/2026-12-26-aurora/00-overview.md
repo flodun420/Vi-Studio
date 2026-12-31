@@ -145,6 +145,8 @@ Made in step 1, in `web/design-system.css`:
 - [x] 10. Game Master session
   - From 1121px wide and 640px high the session fills the page: each column scrolls and the action field stays in sight; narrower, one page with the story first. `sessionHead(c)` draws the banner, `c.panelFolds.Banner` folds it. A session redraw keeps the picture and the scroll of `.gm-play`. `tests-frontend/gm-session.spec.js` checks it all, secrets first.
   - Step 11: only one `.primary` a view also holds in a session (a pending check takes it from `Play action`). `tests/gm_live.cjs` runs `game-master.js` in Node with a made-up `window`: a new global read while drawing must be added there.
-- [ ] 11. Writer
+- [x] 11. Writer
+  - The counts are in the sidebar (`libraryCounts`, `web/writer.js`), the home reads the last text after it is drawn, and Writer's colors are the shared values; the folded scene details are kept in `vi.writer.detailsFolded`. `tests-frontend/writer-look.spec.js` checks it; whole suite: 848 passed, 1 skipped.
+  - Step 12: `#notes .line span` (in `web/app.css`) is gone; a selector with `:not(.danger)` is not a danger rule. The nav buttons are named `Projects, 3 projects`, so match them by `data-wact` or by the start of the name.
 - [ ] 12. Settings and Builder
 - [ ] 13. Final check
