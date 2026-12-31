@@ -92,7 +92,11 @@ export default [
     languageOptions: { sourceType: "script", globals: shared("addEventListener $ $$ esc num plural cmp option calm KIND works queue choices pref shown inKind isOwned finishedYear by view label called card rove send toast sheet box kindColor") }
   },
   {
+    files: ["web/gm-pictures.js"],
+    languageOptions: { sourceType: "script", globals: shared("api toast confirmAction addEventListener") }
+  },
+  {
     files: ["web/game-master.js"],
-    languageOptions: { globals: shared("api toast viFx iconSvg gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
+    languageOptions: { globals: shared("gmPictures api toast viFx iconSvg gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
   }
 ];

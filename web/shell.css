@@ -817,3 +817,27 @@
 #notes .w-copy-row .rich-text {border:1px solid var(--edge);border-radius:9px;padding:9px 13px;min-height:42px}
 #notes .wsource #wb {min-height:0;text-align:var(--align,start)}
 #notes .wformatting .wstyle {width:30px;height:30px}
+
+/* Game Master pictures: the game's gradient and icon until a picture covers them */
+#gm-root .gm-picture {display:grid;place-items:center;overflow:hidden;width:100%;height:100%;color:var(--vi-text);background:linear-gradient(135deg,#31261b,#151620)}
+#gm-root .gm-picture.gm-world-starwars {background:linear-gradient(135deg,#1c2a4d,#0b0d1c)}
+#gm-root .gm-picture.gm-world-dnd {background:linear-gradient(135deg,#4a1f24,#160d12)}
+#gm-root .gm-picture.gm-world-middle {background:linear-gradient(135deg,#213b2a,#0d160f)}
+#gm-root .gm-picture.gm-world-cyberpunk {background:linear-gradient(135deg,#3a1d52,#0c1a26)}
+#gm-root .gm-picture svg {width:24px;height:24px}
+#gm-root .gm-picture img {width:100%;height:100%;object-fit:cover;margin:0;display:block;border-radius:0}
+#gm-root .gm-picture.gm-banner,#gm-root .gm-banner>.gm-picture {height:auto;aspect-ratio:16/9;border-radius:var(--vi-radius-control)}
+#gm-root .gm-banner {display:block;width:100%;grid-column:1/-1}
+#gm-root .gm-period>.gm-banner {max-width:420px}
+#gm-root .gm-pictures-page {display:grid;gap:14px;max-width:900px;margin:0 auto;width:100%}
+#gm-root .gm-pictures-page>.gm-top .primary {margin-left:auto}
+#gm-root .gm-pic-game {display:grid;gap:8px}
+#gm-root .gm-pic-place {display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:14px;align-items:center;margin:0}
+#gm-root .gm-pic-thumb {display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;text-align:center;border-radius:var(--vi-radius-control);background:var(--vi-surface);color:var(--vi-muted)}
+#gm-root .gm-pic-thumb img {width:100%;height:100%;object-fit:cover;margin:0;display:block;border-radius:0}
+#gm-root .gm-pic-place b,#gm-root .gm-pic-place .gm-pic-file {display:block;overflow-wrap:anywhere}
+#gm-root .gm-pic-file {color:var(--vi-muted)}
+#gm-root .gm-import {display:grid;gap:10px}
+#gm-root .gm-import fieldset {border:1px solid var(--vi-border);border-radius:var(--vi-radius-control);display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+#gm-root .gm-import ul {margin:0;padding-left:18px}
+@media(max-width:640px){#gm-root .gm-pic-place {grid-template-columns:88px minmax(0,1fr)}#gm-root .gm-pic-place>.gm-row {grid-column:1/-1}}

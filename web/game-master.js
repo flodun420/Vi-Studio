@@ -281,6 +281,7 @@ function launchBar(){
  gmProfilePicker(false)+'<label>Auto routing<select data-gm-routing>'+opt([['cloud','Cloud first'],['local','Local first'],['local-only','Local only']],gmAutoOrder())+'</select></label>'+
  '<label>Narration audio<select data-gm-default="speech">'+opt([['manual','Read aloud on demand'],['off','Disabled']],gmPreference('speech'))+'</select></label>'+
  '<small class="gm-muted">Narrator and language defaults apply to new games. Profile, routing and audio are global. Choose the model and rules in your campaign.</small>'+
+ '<div class="gm-row"><button class="gm-btn" data-act="pictures-open">Pictures</button></div>'+
  '<h4>Star Wars · Old Republic</h4><div class="gm-row"><button class="gm-btn" data-act="contexts-open">Starting situations</button><button class="gm-btn" data-act="exam-open">Test narrators</button></div>'+
  '</section>';
 }
@@ -3064,7 +3065,7 @@ function render(){
   campaignsExpanded=root.querySelector('[data-campaigns]')?.open??campaignsExpanded;
   settingsExpanded=root.querySelector('[data-settings-fold]')?.open??settingsExpanded;
   root.classList.toggle('gm-home-page',v==='home');root.dataset.gmView=v;root.dataset.gmVersion='15.1.2';
-  root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
+  root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='pictures'?gmPictures.open():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
   hydrateMapThumbs();
   const campaigns=root.querySelector('[data-campaigns]');
   const gameSettings=root.querySelector('[data-game-settings]');if(gameSettings)gameSettings.ontoggle=()=>{if(gameSettings.isConnected)gameSettingsExpanded=gameSettings.open};
@@ -3234,6 +3235,8 @@ async function onClick(e){
   if(a==='host-roll')return hostRoll(c);
   if(a==='host-players')return hostedRequest(c,'players');
   if(a==='host-decide')return hostedRequest(c,'player_decision');
+  if(a==='pictures-open'){ui.view='pictures';gmPictures.enter();render();return}
+  if(a==='home'&&ui.view==='pictures'&&!await gmPictures.leave())return;
   if(a==='exam-open'){ui.view='exam';ui.exam??={dossier:periods[0].dossier,provider:'ollama',model:'',withPeriod:true,rows:[]};return examModels(ui.exam)}
   if(a==='exam-run')return runExam();
   if(a==='exam-stop'){ui.exam.stop=true;return}
