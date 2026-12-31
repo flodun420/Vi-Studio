@@ -207,7 +207,7 @@ test('Add holds the files and the emoji, both reachable with the keyboard',async
  await expect(page.locator('#emoji-picker')).toBeHidden();await expect(add).toBeFocused();
 });
 
-for(const width of [1366,700])test('The other controls of the bar are in sight at '+width+' px',async({page})=>{
+for(const width of [2560,2048,1920,1536,1366,1093,700,560])test('The other controls of the bar are in sight at '+width+' px',async({page})=>{
  await page.setViewportSize({width,height:768});
  for(const control of [tool(page,'Add'),model(page),tool(page,'Web search'),tool(page,'Choose search engine'),tool(page,'Record a voice message'),tool(page,'Voice chat'),tool(page,'Send')]){
   await expect(control).toBeVisible();await control.scrollIntoViewIfNeeded();await expect(control).toBeInViewport({ratio:1});
