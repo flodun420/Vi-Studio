@@ -174,7 +174,7 @@ test('The Vi logo sits in the left corner of the conversation, beside the messag
   await page.setViewportSize({width,height});
   await page.evaluate(messages=>{state.chat={id:'demo',title:'Demo',model_id:'local-test',messages};renderMessages()},
    [say('1','user','Hello Vi'),say('2','assistant','Hello! '.repeat(60)),say('3','user','And now? '.repeat(40)),say('4','assistant','Done.')]);
-  const [logo,panel,head,first,answer]=await Promise.all([box(face),box(page.locator('.chat-panel')),box(page.locator('.chat-head')),box(list.locator('.message').first()),box(list.locator('.message.assistant').first())]);
+  const [logo,panel,head,first,answer]=await Promise.all([box(face),box(page.locator('.chat-column')),box(page.locator('.chat-head')),box(list.locator('.message').first()),box(list.locator('.message.assistant').first())]);
   await page.screenshot({path:'artifacts/assistant-logo-'+width+'.png'});
   expect(logo.x-panel.x).toBeLessThan(30);
   expect(logo.x+logo.width/2).toBeLessThan(panel.x+panel.width/4);
