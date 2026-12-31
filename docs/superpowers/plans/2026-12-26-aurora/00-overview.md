@@ -124,7 +124,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 3. Dashboard
   - Tiles use `--widget-color` (`web/dashboard.css`), neutral at rest; no filled button in a tile. The gallery, tile menu, Weather and Briefing windows are opaque `--vi-float`. `tests-frontend/dashboard-look.spec.js` checks them.
   - `composerParts.start` is now the `Add` menu and `composerParts.model` the model select: step 6 reuses both. A tile also has a button named `Add` (Culture Corn), so scope tests to the message bar.
-- [ ] 4. Vault
+- [x] 4. Vault
+  - `viFlight()` (`web/app.js`) flies the sign-in V to `.daily-hologram` with `#app` at opacity 0; step 5 must not give `#app` an opacity or a transform of its own. `#entry-eye` shows the password.
+  - A window added in step 5 is not seen during the flight. `tests-frontend/entry-transition.spec.js` and `entry-screen.spec.js` check the screen.
 - [ ] 5. Windows
 - [ ] 6. Assistant
 - [ ] 7. Voice focus

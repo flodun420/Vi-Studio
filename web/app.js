@@ -1394,6 +1394,41 @@ function signInFace(){
  <path d="M194 114 L181 128 L187 132 L204 114 M275 116 L258 133 L265 136 L287 114" fill="#bddaff" opacity=".23" stroke="none"/>
  </g>`);
 }
+// A copy of the sign-in V, laid over the page, flies to the Dashboard while the page waits underneath, ready.
+// A click, a key or a resized window ends the flight at once, and does nothing else.
+function viFlight(portrait){
+ if(!portrait||window.viAppearance.reduced())return null;
+ const app=$('#app'),box=portrait.viewBox.baseVal,from=portrait.getBoundingClientRect();
+ const scale=Math.min(from.width/box.width,from.height/box.height),width=box.width*scale,height=box.height*scale;
+ const x=from.x+from.width/2,y=from.y+from.height/2;
+ const layer=document.createElement('div'),copy=portrait.cloneNode(true);
+ layer.className='vi-flight';layer.setAttribute('aria-hidden','true');
+ Object.assign(copy.style,{left:x-width/2+'px',top:y-height/2+'px',width:width+'px',height:height+'px'});
+ layer.append(copy);document.body.append(layer);app.style.opacity='0';
+ let frame,over=false;
+ const end=()=>{
+  if(over)return;over=true;cancelAnimationFrame(frame);layer.remove();
+  window.removeEventListener('keydown',key,true);window.removeEventListener('resize',end);
+  app.style.opacity='';app.animate([{opacity:0},{opacity:1}],200);
+ };
+ const key=e=>{e.preventDefault();e.stopImmediatePropagation();end()};
+ window.addEventListener('keydown',key,true);window.addEventListener('resize',end);
+ layer.onclick=end;layer.oncontextmenu=e=>{e.preventDefault();end()};
+ // The place is read at every frame: the Dashboard may still be settling.
+ const land=()=>{
+  let start;
+  const step=now=>{
+   const place=$('.daily-hologram svg')?.getBoundingClientRect();
+   start??=now;const t=Math.min(1,(now-start)/1200),eased=t<.5?4*t**3:1-(2-2*t)**3/2;
+   if(!place?.width)return end();
+   const k=1+(place.width/width-1)*eased;
+   copy.style.transform=`translate(${(place.x+place.width/2-x)*eased}px,${(place.y+place.height/2-y)*eased}px) scale(${k})`;
+   frame=requestAnimationFrame(t<1?step:end);
+  };
+  if(!over)frame=requestAnimationFrame(step);
+ };
+ return {land,end};
+}
 async function welcome(){
  const screen=$('#vi-entry'),form=$('#vi-entry form'),input=$('#entry-key'),note=$('#entry-note'),go=$('#entry-go'),eye=$('#entry-eye');
  const reveal=shown=>{input.type=shown?'text':'password';const label=shown?'Hide password':'Show password';eye.setAttribute('aria-pressed',String(shown));eye.setAttribute('aria-label',label);eye.title=label};
@@ -1401,7 +1436,7 @@ async function welcome(){
  eye.onclick=()=>reveal(input.type==='password');
  $('#entry-face').innerHTML=signInFace();
  const title=$('#vi-entry h1'),fallback='Welcome back, Flo';
- let retry=false;
+ let retry=false,unlocked=false;
  async function probe(){
   go.disabled=true;note.textContent='Checking vault…';
   try{
@@ -1416,14 +1451,15 @@ async function welcome(){
   }
   go.disabled=false;return false
  }
- if(!await probe())await new Promise(resolve=>{
+ if(await probe()){screen.remove();$('#app').hidden=false;return null}
+ await new Promise(resolve=>{
   form.onsubmit=async e=>{
    e.preventDefault();if(go.disabled)return;
    if(retry){if(await probe())resolve();return}
    go.disabled=true;input.disabled=true;go.textContent='Unlocking…';note.textContent='';note.classList.remove('refused');reveal(false);
    try{
     await vaultRequest('unlock',input.value);
-    input.value='';resolve()
+    input.value='';unlocked=true;resolve()
    }catch(error){
     input.value='';input.disabled=false;go.disabled=false;go.textContent='Unlock';
     note.textContent=error.status===403?'Could not unlock. Check your vault password.':error.message;
@@ -1431,7 +1467,9 @@ async function welcome(){
    }
   }
  });
+ const flight=unlocked?viFlight($('#entry-face svg')):null;
  screen.remove();$('#app').hidden=false;
+ return flight;
 }
 const meterValue=m=>{
  const s=String(m.value).trim(),num=s.match(/^(-?\d+(?:[.,]\d+)?)\s*([%°a-zA-Z/]+)?$/);
@@ -2196,21 +2234,22 @@ async function init(){
   }
   bindNotes();
   installErrorClose();
+  let flight;
   try{
-    serviceUI.boot();await welcome();
+    serviceUI.boot();flight=await welcome();
     try{viFx.boot();logWindow.boot()}catch(e){console.warn("Logs unavailable")}
     panels.boot();bindGlobal();bindWatcher();
     window.viMusic?.boot();
     api("/api/build").then(result=>{
       if(result.build!=="vi-studio-23")throw Error();
     }).catch(()=>toast("Restart Vi Studio to load R2.3."));
-    render();
+    render();flight?.land();
     // Keep the shell usable while optional local services are checked.
     await Promise.allSettled([health(),loadSettings(),requestModels(false)]);
     if(state.route==="dashboard")refreshDashboardWidgets();
     startSession().catch(e=>toast(e.message));
   }catch(error){
-    window.viReportStartupError?.(error);
+    flight?.end();window.viReportStartupError?.(error);
   }
 }
 init().catch(error=>window.viReportStartupError?.(error));
