@@ -123,7 +123,7 @@ const composerParts={
 function assistant(){return `${pageHead("LOCAL MODEL WORKSPACE","Assistant","Your conversations stay in the local Vi Studio database.")}<div class="assistant-layout" id="assistant-layout"><section class="card chat-panel"><div class="chat-column"><div class="chat-head"><div class="vi-title"><span class="eyebrow">ACTIVE CONVERSATION</span><div id="chat-title" class="muted">${escapeHtml(state.chat?.title||"New chat")}</div></div><div class="vi-chat-actions"><button class="button secondary widget-icon" id="resume-vi-widget" type="button" title="Resume in Vi Widget" aria-label="Resume in Vi Widget">${widgetActionIcon("resume")}</button><button class="button secondary" id="new-chat" type="button" title="New chat" aria-label="New chat">${iconSvg('chatAdd')}</button><button class="button secondary" id="new-project" type="button" title="New project" aria-label="New project">${iconSvg('projectAdd')}</button></div></div><div id="chat-messages" class="chat-messages" aria-live="polite"></div><div id="vi-access" hidden role="status"><span></span><button type="button" class="button secondary">Unlock vault</button></div><div id="vi-followup" hidden><span>Follow-up · Include the last search and Vi’s question</span><button type="button">New topic</button></div><div id="talk-banner" hidden><span>Voice chat · Stop recording to review each turn</span><button type="button" id="talk-unmute" hidden>Unmute</button><button type="button" id="talk-focus" title="Only Vi and the voice · Escape to come back">Focus mode</button><button type="button" id="talk-exit">End voice chat</button></div><form id="composer" class="composer dashboard-compose"><label class="sr-only" for="message-input">Message</label><textarea rows="1" id="message-input" maxlength="100000" placeholder="Write a message…" required></textarea>${composerParts.start}${composerParts.model('assistant-model','Select a model')}<button id="model-refresh" class="button secondary" type="button" title="Refresh model list" aria-label="Refresh model list">${iconSvg("refresh")}</button>${composerParts.actions}</form>${composerParts.panels}</div></section><aside class="card history" id="vi-history-panel"><div class="history-head"><h2><button type="button" id="vi-fold" title="Collapse chat history" aria-label="Collapse chat history">History</button></h2></div><div class="history-tabs" role="group" aria-label="History view"><button type="button" data-history-tab="chats" title="Chats" aria-label="Chats">${iconSvg('chat')}</button><button type="button" data-history-tab="projects" title="Projects" aria-label="Projects">${iconSvg('folder')}</button></div><div id="history-project-name"><span></span><button type="button" title="Project settings" aria-label="Project settings">${projectGear()}</button></div><label class="sr-only" for="history-search">Search conversations</label><div class="finder27">${line27("search")}<input id="history-search" class="text-input history-search" type="search" placeholder="Search conversations…" value="${escapeHtml(state.search)}"></div><div id="row-options" popover="auto"><button data-pin>Pin conversation</button><button data-rename>Rename…</button><button data-move>Move to project…</button><button data-export title="Export conversation" aria-label="Export conversation">${iconSvg("export")}</button><button data-remove title="Delete conversation" aria-label="Delete conversation">${iconSvg("clear")}</button></div><div id="history-list" class="history-list"></div></aside></div>`}
 function modelVisibilityList(){
  const host=$('#model-visibility-list');if(!host)return;
- if(!state.models.length){host.textContent='No models loaded. Check the Open WebUI connection.';return}
+ if(!state.models.length){host.textContent='No models loaded. Check the Open WebUI connection.';foldValue(host,'');return}
  host.replaceChildren(...state.models.map(m=>{
   const row=document.createElement('label'),box=document.createElement('input');
   box.type='checkbox';box.value=m.id;box.checked=!(state.hiddenModels||[]).includes(m.id);
@@ -137,6 +137,7 @@ function modelVisibilityList(){
   };
   row.append(box,document.createTextNode(' '+m.name));return row;
  }));
+ foldValue(host,counted(host.querySelectorAll('input:checked').length,'model')+' shown');
 }
 function behaviourCard(){
  const card=document.createElement('details');card.className='card behaviour-settings';
@@ -184,6 +185,7 @@ function personalCard(){
  const busy=on=>[text,cloud,save].forEach(n=>n.disabled=on);
  const show=saved=>{
   cloud.checked=saved.personal_info.cloud;
+  foldValue(card,cloud.checked?'Shared with cloud':'Not shared with cloud');
   status.textContent=cloud.checked?'Cloud models receive your personal information and everything Vi reads.':'Cloud models receive nothing about you or your work, except projects you chose to share.';
   busy(false);
  };
@@ -210,6 +212,7 @@ function greetingsCard(entry=false){
  const busy=on=>[list,save,defaults].forEach(n=>n.disabled=on);
  const show=saved=>{
   list.value=saved[field].join('\n');busy(false);
+  foldValue(card,counted(saved[field].length,'message'));
   if(entry)return;
   state.greeting=saved.greeting;
   savedSize=saved.greeting_size;resize(savedSize);size.disabled=false;
@@ -234,7 +237,7 @@ function sessionStartCard(){
  const card=document.createElement('section');card.className='card session-start';
  card.innerHTML='<h2>When Vi Studio opens</h2><label class="check-row"><input type="checkbox" name="briefing" disabled> Read the Daily Briefing aloud</label><p>The briefing uses the sources chosen in its Dashboard widget.</p>';
  const boxes=[...card.querySelectorAll('input')];
- const show=saved=>boxes.forEach(b=>{b.checked=saved[b.name];b.disabled=false});
+ const show=saved=>{boxes.forEach(b=>{b.checked=saved[b.name];b.disabled=false});foldValue(card,saved.briefing?'Reads the briefing':'Briefing off')};
  for(const box of boxes)box.onchange=async()=>{
   const wanted=box.checked;box.disabled=true;
   try{
@@ -261,7 +264,7 @@ function remindersCard(){
  const card=document.createElement('section');card.className='card reminders-card';
  card.innerHTML='<h2>Reminders</h2><label class="check-row"><input type="checkbox" name="enabled" disabled> Desktop reminders</label><label class="check-row"><input type="checkbox" name="speak" disabled> Speak reminders</label><p>Planner events, due tasks and LouLou vet visits, while the Vi Studio server runs. With Full shutdown, closing the window stops it: choose Keep services running to stay reminded.</p><p class="reminders-missing" role="status" hidden>Desktop notifications are unavailable: notify-send was not found.</p>';
  const boxes=[...card.querySelectorAll('input')];
- const show=saved=>boxes.forEach(b=>{b.checked=saved[b.name];b.disabled=false});
+ const show=saved=>{boxes.forEach(b=>{b.checked=saved[b.name];b.disabled=false});foldValue(card,saved.enabled?'On':'Off')};
  for(const box of boxes)box.onchange=async()=>{
   const wanted=box.checked;box.disabled=true;
   try{show((await api('/api/settings',{method:'POST',body:JSON.stringify({desktop_reminders:{[box.name]:wanted}})})).desktop_reminders)}
@@ -274,7 +277,7 @@ function backupCard(){
  const card=document.createElement('section');card.className='card backup-card';
  card.innerHTML='<h2>Daily backup</h2><p role="status">Checking…</p><p>One copy a day of the database and the encrypted vault, in ~/.local/share/vi-studio/backups/daily. The last seven are kept, on the same disk as the originals.</p>';
  const line=card.querySelector('[role=status]');
- api('/api/settings').then(s=>{line.textContent=s.last_backup?'Last backup: '+s.last_backup:'No daily backup yet.'}).catch(e=>{line.textContent=e.message});
+ api('/api/settings').then(s=>{line.textContent=s.last_backup?'Last backup: '+s.last_backup:'No daily backup yet.';foldValue(card,s.last_backup?'Last backup: '+String(s.last_backup).slice(0,10):'No backup yet')}).catch(e=>{line.textContent=e.message});
  return card;
 }
 // The spreadsheet and folder of My Games; the IGDB keys for covers go to the credential store.
@@ -282,7 +285,8 @@ function gamesCard(){
  const card=document.createElement('section');card.className='card games-card';
  card.innerHTML='<h2>Games</h2><p>The spreadsheet of your collection and the folder holding its covers. Both stay where they are.</p><p>The covers folder is your Mes Jeux app folder, the one holding “jaquettes” and “categories.json”, not the folder where games are installed.</p><form novalidate><label class="field">Excel file<input class="text-input" name="file" autocomplete="off" placeholder="/path/to/GAMES.xlsx"></label><label class="field">Covers folder<input class="text-input" name="folder" autocomplete="off" placeholder="/path/to/mes-jeux"></label><label class="field">IGDB client ID<input class="text-input" name="ident" autocomplete="off" placeholder="Optional"></label><label class="field">IGDB client secret<input class="text-input" name="secret" type="password" autocomplete="off" placeholder="Optional"></label><p>With IGDB keys, more covers are found. They are saved in your credential store.</p><button class="button primary">Save games settings</button> <button class="button secondary" type="button">Remove IGDB keys</button><p role="status"></p></form>';
  const form=card.querySelector('form'),[save,remove]=form.querySelectorAll('button'),status=form.querySelector('[role=status]'),fields=form.elements;
- api('/api/settings').then(s=>{fields.file.value||=s.games_file||'';fields.folder.value||=s.games_folder||''}).catch(e=>{status.textContent=e.message});
+ const chosen=file=>foldValue(card,file?'Spreadsheet chosen':'Not set up');
+ api('/api/settings').then(s=>{chosen(s.games_file);fields.file.value||=s.games_file||'';fields.folder.value||=s.games_folder||''}).catch(e=>{status.textContent=e.message});
  form.onsubmit=async e=>{
   e.preventDefault();
   const [file,folder,ident,secret]=['file','folder','ident','secret'].map(name=>fields[name].value.trim());
@@ -291,7 +295,7 @@ function gamesCard(){
   try{
    const {games}=await api('/api/games',{method:'POST',body:JSON.stringify({op:'paths',file,folder})});
    if(ident){await api('/api/credentials/igdb',{method:'POST',body:JSON.stringify({secret:ident+':'+secret})});fields.ident.value=fields.secret.value=''}
-   status.textContent='Saved. '+games.length+(games.length===1?' game':' games')+' found.';
+   chosen(file);status.textContent='Saved. '+games.length+(games.length===1?' game':' games')+' found.';
   }catch(x){status.textContent=x.message}finally{save.disabled=false}
  };
  remove.onclick=async()=>{
@@ -306,7 +310,9 @@ function cultureCard(){
  card.innerHTML='<h2>Culture Corn</h2><p>Films are looked up on OMDb, which needs a free key from omdbapi.com. American comics can also be looked up on Comic Vine with a free key. Series, books and manga need no key.</p><form novalidate><label class="field">OMDb key<input class="text-input" name="omdb" type="password" autocomplete="off" placeholder="Optional"></label><label class="field">Comic Vine key<input class="text-input" name="comicvine" type="password" autocomplete="off" placeholder="Optional"></label><button class="button primary">Save keys</button> <button class="button secondary" type="button">Remove keys</button> <a class="button secondary" href="/api/culture/export.csv" download>Export to CSV</a><p role="status">Checking…</p></form>';
  const form=card.querySelector('form'),[save,remove]=form.querySelectorAll('button'),status=form.querySelector('[role=status]'),fields=form.elements;
  const saved=keys=>(keys.omdb?'OMDb key saved.':'No OMDb key.')+' '+(keys.comicvine?'Comic Vine key saved.':'No Comic Vine key.');
- api('/api/culture').then(s=>{status.textContent=saved(s.keys)}).catch(e=>{status.textContent=e.message});
+ const count=keys=>{const n=[keys.omdb,keys.comicvine].filter(Boolean).length;foldValue(card,n?counted(n,'key')+' saved':'No keys')};
+ const recount=()=>api('/api/culture').then(s=>count(s.keys)).catch(()=>foldValue(card,''));
+ api('/api/culture').then(s=>{status.textContent=saved(s.keys);count(s.keys)}).catch(e=>{status.textContent=e.message});
  form.onsubmit=async e=>{
   e.preventDefault();
   const sent=[['omdb','/api/credentials/omdb'],['comicvine','/api/credentials/comicvine']].filter(([name])=>fields[name].value.trim());
@@ -318,7 +324,7 @@ function cultureCard(){
     fields[name].value='';
    }
    status.textContent='Saved.';
-  }catch(x){status.textContent=x.message}finally{save.disabled=false}
+  }catch(x){status.textContent=x.message}finally{save.disabled=false;recount()}
  };
  remove.onclick=async()=>{
   if(!await confirmAction('Remove keys?','Remove the OMDb and Comic Vine keys from the selected credential store?'))return;
@@ -326,7 +332,7 @@ function cultureCard(){
   try{
    for(const path of ['/api/credentials/omdb','/api/credentials/comicvine'])await api(path,{method:'DELETE'});
    status.textContent='Keys removed.';
-  }catch(x){status.textContent=x.message}finally{remove.disabled=false}
+  }catch(x){status.textContent=x.message}finally{remove.disabled=false;recount()}
  };
  return card;
 }
@@ -352,6 +358,32 @@ function foldCard(card){
  card.replaceWith(fold);card.classList.add('fold-body');fold.append(summary,card);
  return fold;
 }
+// A few words on a folded card. Only words written here, choices from a fixed list, counts and a date:
+// never what a field holds, a key, an address or a personal text.
+// The stylesheet draws them, so the line's text and name stay the card's title; they describe it.
+function foldValue(node,text){
+ const summary=node?.closest('details.settings-fold')?.querySelector(':scope>summary');
+ if(!summary)return;
+ summary.dataset.value=text;summary.setAttribute('aria-description',text);
+}
+const counted=(n,word)=>n+' '+word+(n===1?'':'s');
+const APPEARANCE=[['motion','Reduce animations','Stops movement, Vi\'s orbits included.'],['solid','Solid panels','Panels without transparency.'],['pictures','Show Game Master pictures','Shows your pictures in Game Master.']];
+function appearanceCard(){
+ const card=document.createElement('section');card.className='card appearance-card';
+ card.innerHTML='<h2>Appearance</h2>'+APPEARANCE.map(([key,label,help])=>'<label class="check-row"><input type="checkbox" role="switch" name="'+key+'" aria-labelledby="look-'+key+'" aria-describedby="look-'+key+'-help"> <span id="look-'+key+'">'+label+'</span></label><small id="look-'+key+'-help">'+help+'</small>').join('')+'<p class="appearance-system" hidden>Your system already reduces animations.</p>';
+ for(const box of card.querySelectorAll('input'))box.onchange=()=>window.viAppearance.set({[box.name]:box.checked});
+ // The same function every time, so it is only registered once.
+ document.addEventListener('vi:appearance',showAppearance);
+ return card;
+}
+function showAppearance(){
+ const card=$('.appearance-card');if(!card)return;
+ const look=window.viAppearance.get();
+ for(const box of card.querySelectorAll('input'))box.checked=look[box.name];
+ card.querySelector('.appearance-system').hidden=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const changes=[look.motion,look.solid,!look.pictures].filter(Boolean).length;
+ foldValue(card,changes?counted(changes,'change'):'Default look');
+}
 function foldPanel(panel){
  const grid=document.createElement('div');grid.className='grid settings-grid';
  const columns=[0,1].map(()=>{const column=document.createElement('div');column.className='settings-column';return column});
@@ -373,8 +405,10 @@ function organizeSettingsTabs(){
   assigned.set(card,index<0?3:index);
  }
  const shell=document.createElement('div');shell.className='settings-tabs';
- const nav=document.createElement('div');nav.className='settings-tablist';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Settings');
- shell.append(nav);
+ const nav=document.createElement('div');nav.className='settings-tablist';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Settings');nav.setAttribute('aria-orientation','vertical');
+ const side=document.createElement('div'),body=document.createElement('div');side.className='settings-side';body.className='settings-panels';
+ side.innerHTML='<input type="search" class="text-input settings-search" aria-label="Search settings" placeholder="Search settings" autocomplete="off" spellcheck="false">';
+ side.append(nav);shell.append(side,body);
  const panels=[],tabs=[];
  names.forEach((name,i)=>{
   const tab=document.createElement('button');tab.type='button';tab.id='settings-tab-'+i;tab.textContent=name;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','settings-panel-'+i);
@@ -403,9 +437,7 @@ function organizeSettingsTabs(){
    const teardown=new MutationObserver(()=>{if(!panel.isConnected){teardown.disconnect();remove.forEach(off=>off())}});
    teardown.observe(view,{childList:true});
   }else if(i===0){
-   const placeholder=document.createElement('div');placeholder.className='card appearance-placeholder';
-   placeholder.innerHTML='<span class="eyebrow">APPEARANCE</span><h2>Appearance</h2><p>App colors, typography and text sizes will be customizable here in a future update.</p>';
-   panel.append(placeholder);
+   panel.append(appearanceCard());
    const library=document.createElement('details');library.className='card builder-config';
    library.innerHTML='<summary>Widget library</summary><div class="grid">'+dashboardModules.map(m=>`<article class="card"><h3>${escapeHtml(m.title)}</h3><details class="builder-config"><summary>Configure widget</summary><div data-config-widget="${m.id}"></div></details></article>`).join('')+'</div>';
    panel.append(library);
@@ -416,9 +448,11 @@ function organizeSettingsTabs(){
   }
   if(i===1)panel.append(behaviourCard(),personalCard(),greetingsCard());
   if(i===3)panel.append(remindersCard(),backupCard(),gamesCard(),cultureCard());
-  tabs.push(tab);panels.push(panel);nav.append(tab);shell.append(panel);
+  tabs.push(tab);panels.push(panel);nav.append(tab);body.append(panel);
  });
+ let current=0,find=null;
  function select(i,focus=false){
+  find?.clear();current=i;
   tabs.forEach((tab,j)=>{tab.setAttribute('aria-selected',String(j===i));tab.tabIndex=j===i?0:-1;panels[j].hidden=j!==i});
   try{sessionStorage.setItem('vi-settings-tab',String(i))}catch{}
   if(focus)tabs[i].focus();
@@ -426,14 +460,79 @@ function organizeSettingsTabs(){
  tabs.forEach((tab,i)=>{
   tab.addEventListener('click',()=>select(i));
   tab.addEventListener('keydown',e=>{
-   const next=({ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1})[e.key];
+   const next=({ArrowDown:(i+1)%tabs.length,ArrowUp:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1})[e.key];
    if(next!==undefined){e.preventDefault();select(next,true)}
   });
  });
  panels.forEach(foldPanel);
  groups[0].before(shell);groups.forEach(g=>g.remove());
  let initial=0;try{const saved=Number(sessionStorage.getItem('vi-settings-tab'));if(Number.isInteger(saved)&&saved>=0&&saved<tabs.length)initial=saved}catch{}
- select(initial);modelVisibilityList();
+ find=settingsSearch(side.querySelector('input'),body,names,panels,()=>select(current));
+ select(initial);modelVisibilityList();showAppearance();
+ foldValue($('.writer-keys'),focusKey()?'Shortcut set':'No shortcut');
+ foldValue($('[data-config-widget]'),counted(dashboardModules.length,'widget'));
+}
+const plain=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+// What the search reads: titles, labels and help texts. Never what a field holds, nor what is written
+// from the user's own data: status lines, greetings, file names, spoken words, own commands.
+const SEARCHED='h2,h3,h4,legend,label,p,small,dt,summary';
+const UNSEARCHED='select,textarea,output,[role=status],[aria-live],.greeting-preview,.ear-custom,.ear-heard,.core-reading,.core-summary,.core-widgets,.vi-files';
+// Only what stands inside the card counts: the page around it is a live region too.
+const unsearched=(node,fold)=>fold.contains(node.closest(UNSEARCHED));
+function helpText(node,fold){
+ const walk=document.createTreeWalker(node,window.NodeFilter.SHOW_TEXT);
+ let text='';
+ while(walk.nextNode())if(!unsearched(walk.currentNode.parentElement,fold))text+=walk.currentNode.textContent;
+ return plain(text).replace(/\s+/g,' ');
+}
+// Matching cards of all categories, under their category's name. Cards are only hidden and opened,
+// never redrawn, so nothing typed in them is lost.
+function settingsSearch(input,body,names,panels,restore){
+ const heads=panels.map((panel,i)=>{const head=document.createElement('h2');head.className='settings-result-head';head.textContent=names[i];head.hidden=true;panel.prepend(head);return head});
+ const none=document.createElement('div');none.className='settings-none';none.hidden=true;
+ none.innerHTML='<p role="status">No setting matches.</p><button type="button" class="button secondary">Clear search</button>';
+ body.append(none);
+ let folds=null; // how each <details> was before the search
+ function reset(){
+  for(const [details,open] of folds||[])details.open=open;
+  body.querySelectorAll('.settings-match').forEach(n=>n.classList.remove('settings-match'));
+  body.querySelectorAll('.settings-nomatch').forEach(n=>n.classList.remove('settings-nomatch'));
+ }
+ function clear(){
+  if(!folds){input.value='';return}
+  input.value='';reset();folds=null;none.hidden=true;body.classList.remove('searching');
+  heads.forEach(h=>h.hidden=true);
+ }
+ input.addEventListener('input',()=>{
+  const query=plain(input.value.trim()).replace(/\s+/g,' ');
+  if(!query){if(folds){clear();restore()}return}
+  if(folds)reset();
+  else folds=[...body.querySelectorAll('details')].map(d=>[d,d.open]);
+  body.classList.add('searching');
+  let total=0;
+  panels.forEach((panel,i)=>{
+   let found=0;
+   for(const fold of panel.querySelectorAll('.settings-fold')){
+    const title=fold.querySelector(':scope>summary');
+    let match=helpText(title,fold).includes(query)?title:null;
+    match||=[...fold.querySelectorAll(SEARCHED)].find(n=>n!==title&&!fold.contains(n.closest('[hidden]'))&&!unsearched(n,fold)&&helpText(n,fold).includes(query));
+    fold.classList.toggle('settings-nomatch',!match);
+    if(!match)continue;
+    found++;
+    if(match===title)continue;
+    match.classList.add('settings-match');
+    for(let box=match.closest('details');box&&fold.contains(box);box=box.parentElement.closest('details'))box.open=true;
+   }
+   panel.hidden=!found;heads[i].hidden=!found;total+=found;
+  });
+  none.hidden=total>0;
+ });
+ input.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!input.value&&!folds)return;
+  e.preventDefault();e.stopPropagation();clear();restore();
+ });
+ none.querySelector('button').onclick=()=>{clear();restore();input.focus()};
+ return {clear};
 }
 function settings(){return `${pageHead("PREFERENCES","Settings","Configure local connections and privacy controls.")}<div class="callout" id="vault-notice" hidden><strong>Vault locked</strong> · Your saved keys cannot be checked yet. <button class="button secondary" type="button">Go to unlock</button></div><section class="settings-group" aria-labelledby="sg-connections"><div class="settings-group-head"><h2 id="sg-connections">Connections</h2><p>Services Vi Studio uses on this computer.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">OPEN WEBUI</span><h2>Model connection</h2><p>Connect to Open WebUI running locally at 127.0.0.1:3000.</p><div class="field"><label for="owui-key">API key</label><input id="owui-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("openwebui")}" aria-describedby="owui-note"></div><div id="owui-note" class="callout">Choose where credentials are stored below. Keys are never saved in browser storage or chat history.</div><div class="field"><label for="credential-storage">Credential storage</label><select id="credential-storage" class="text-input"><option value="encrypted_vault">Encrypted local vault (recommended)</option><option value="system_keyring">System keyring (KDE Wallet / Secret Service)</option></select><small class="muted">The selected storage is used exclusively. Vi Studio will not copy credentials between storage options.</small></div><section class="vault-box" aria-labelledby="vault-heading"><span class="eyebrow">ENCRYPTED LOCAL VAULT</span><h3 id="vault-heading">Credential vault</h3><p class="muted">The master password is never saved. Use at least 12 characters. Unlock once after each Vi Studio server restart; it stays unlocked for that server session.</p><div class="field"><label for="vault-password">Vault master password</label><input id="vault-password" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div id="vault-confirm-wrap" class="field"><label for="vault-password-confirm">Confirm master password</label><input id="vault-password-confirm" class="text-input" type="password" autocomplete="new-password" minlength="12"></div><div class="inline-actions"><button id="vault-create" class="button secondary" type="button">Create encrypted vault</button><button id="vault-unlock" class="button secondary" type="button">Unlock vault</button><button id="vault-lock" class="button secondary" type="button">Lock vault</button></div><label class="check-row"><input id="vault-remember" type="checkbox"> Unlock automatically at startup</label><small>Uses your system keyring. Vi Studio asks for the vault password again if the keyring is unavailable.</small><div id="vault-status" class="callout" role="status" aria-live="polite" style="margin-top:12px"></div></section><div class="inline-actions"><button id="save-owui" class="button primary" type="button">Save API key</button><button id="clear-owui" class="button secondary" type="button">Remove saved key</button><button id="settings-refresh-models" class="button secondary" type="button">Refresh models</button></div><div id="model-summary" class="muted" style="margin-top:14px"></div></section>${serviceUI.card}<section class="card"><span class="eyebrow">READ-ONLY TELEMETRY</span><h2>Vi Watcher</h2><p>Read local system metrics through Vi Bridge. No screen capture, app control or external transmission.</p><label class="check-row"><input id="watcher-enabled" type="checkbox"> Enable Watcher polling</label><div class="field"><label for="bridge-key">Vi Bridge API key</label><input id="bridge-key" class="text-input" type="password" autocomplete="new-password" placeholder="${credentialLabel("bridge")}"></div><div class="inline-actions"><button id="save-bridge" class="button primary" type="button">Save API key</button><button id="clear-bridge" class="button secondary" type="button">Remove saved key</button></div><div class="callout" style="margin-top:14px">Polling runs every 60 seconds only while enabled. Requests are limited to read-only report, system, GPU and temperature endpoints.</div></section></div></section><section class="settings-group" aria-labelledby="sg-assistant"><div class="settings-group-head"><h2 id="sg-assistant">Assistant</h2><p>How replies are found, spoken and allowed to act.</p></div><div class="grid settings-grid"><section class="card model-visibility"><span class="eyebrow">ASSISTANT</span><h2>Models shown</h2><p>Unchecked models do not appear in the Assistant, the Vi widget or the Game Master.</p><div id="model-visibility-list" role="group" aria-label="Models shown"></div></section><section class="card vi-search-settings"><span class="eyebrow">ASSISTANT</span><h2>Web search</h2><label class="field">Search engine<select id="search-engine"><option value="news">Google News · dated headlines</option><option value="duckduckgo">DuckDuckGo</option><option value="google">Google via Serper</option><option value="openwebui">Open WebUI</option></select></label><p id="search-note"></p><div id="serper-fields" hidden><label class="field">Serper API key<input id="serper-key" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="serper-save">Save key</button> <button class="button secondary" id="serper-remove">Remove key</button></div><p>When Follow-up is visible, the search uses terms from the last web exchange and your reply. Choose New topic to start fresh. Web search contacts the selected provider and public source sites. General US news requests also check US publisher feeds. Paste a public HTTPS article URL alone to read it directly. The selected model receives extracted passages. Switch off Web search before sending private information or desktop commands.</p></section><section class="card"><span class="eyebrow">VOICE</span><h2>Kokoro playback</h2><label class="check-row"><input id="voice-auto-play" type="checkbox"> Automatically play assistant responses</label><div class="field"><label for="voice-assistant">Assistant voice profile</label><select id="voice-assistant" class="text-input"></select></div><div class="field"><label for="voice-select">Kokoro voice</label><select id="voice-select" class="text-input"><option>Loading voices…</option></select></div><div class="field"><label for="voice-speed">Playback speed</label><select id="voice-speed" class="text-input"><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></div><div class="inline-actions"><button id="voice-preview-button" class="button secondary" type="button">Preview voice</button></div><div id="voice-settings-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Voice services are checked when settings are opened.</div></section><section class="card"><span class="eyebrow">TOOLS & PERMISSIONS</span><h2>Vi tools</h2><p>Read-only monitoring and desktop actions have separate per-model permissions. New models start with both disabled. Desktop actions use only the allowlisted Vi Bridge application API.</p><div class="inline-actions"><button id="tools-refresh" class="button secondary" type="button">Refresh available tools</button><button id="tools-test" class="button secondary" type="button">Test connections</button></div><div id="diagnostic-list" class="diagnostic-list" aria-live="polite"><div class="empty-state">Connection status has not been tested.</div></div><div id="tools-status" class="callout" role="status" aria-live="polite" style="margin-top:12px">Use Refresh available tools to inspect Open WebUI and Vi Bridge.</div><div id="tool-model-permissions" class="tool-permissions"></div><div class="field"><label for="tool-model">Model for desktop actions</label><select id="tool-model" class="text-input"></select></div><div class="field"><label for="tool-application">Available application</label><select id="tool-application" class="text-input"><option value="">Refresh tools to load applications</option></select></div><div class="inline-actions"><button id="app-open" class="button secondary" type="button">Open application</button><button id="app-close" class="button secondary" type="button">Close application</button></div><div id="app-action-status" class="muted" aria-live="polite"></div></section></div></section><section class="settings-group" aria-labelledby="sg-workspace"><div class="settings-group-head"><h2 id="sg-workspace">Workplace and data</h2><p>Interface, history and local storage.</p></div><div class="grid settings-grid"><section class="card"><span class="eyebrow">ANTHROPIC</span><h2>Claude API</h2><p>Optional. Lets the Game Master use Claude directly. Scenes are sent to Anthropic and billed to your account, only in campaigns where you choose it.</p><label class="field">Anthropic API key<input id="anthropic-key" class="text-input" type="password" autocomplete="off" placeholder="Enter a new key"></label><button class="button primary" id="anthropic-save">Save key</button> <button class="button secondary" id="anthropic-remove">Remove key</button></section><section class="card" aria-labelledby="sg-gm"><h2 id="sg-gm">Game Master</h2><label>Generation profile<select id="gm-profile"><option>Fast</option><option selected>Balanced</option><option>Immersive</option></select></label><label>Auto routing<select id="gm-auto-order"><option value="cloud">Cloud first</option><option value="local">Local first</option><option value="local-only">Local only</option></select></label><p>Auto uses the available preferred models. Cloud fallback may send campaign context to Open WebUI.</p><p>Fast for short turns · Balanced for everyday play · Immersive for more detail. Applies to all campaigns on this device.</p></section><section class="card vi-search-settings"><span class="eyebrow">Appearance</span><h2>Watcher panel</h2><label class="field">Display mode<select id="wt-mode"><option value="minimal">Minimal</option><option value="standard">Standard</option><option value="expanded">Expanded</option></select></label></section><section class="card"><span class="eyebrow">PORTABILITY</span><h2>Conversation history</h2><p>Import a JSON export created from your original Vi widget. Imported conversations are deduplicated and a database backup is created first.</p><div class="inline-actions"><button id="import-legacy" class="button secondary" type="button">Import Vi history export</button><button id="export-legacy-help" class="button secondary" type="button">How to export</button></div></section><section class="card"><span class="eyebrow">LOCAL STORAGE</span><h2>Project context</h2><p>Chats belong to the Personal workspace. Each conversation keeps its exact model identifier and project context in SQLite.</p><div class="stat-line"><span>Database</span><strong>~/.local/share/vi-studio</strong></div><div class="stat-line"><span>Application ID</span><strong>org.vi.studio</strong></div><div class="callout">This is a manual-start development preview. It does not configure boot autostart.</div></section></div></section>`}
 function featurePage(route){if(route==='game-master')return '';if(route==='library')return `<div class="builder-page"><header class="builder-head"><div><h1>Builder</h1><p>Create tools for Vi Studio.</p></div><span class="builder-status">Coming soon</span></header><section class="card"><h2>Your tools</h2><p>Custom tool creation will be available in a future update.</p></section></div>`;const names={writer:["WRITER","A considered place for your words.","Document editing and model-assisted suggestions will be developed in this workspace."],library:["BUILDER","Build and test ideas.","Prototype features here before integrating them into Vi Studio."]};const [name,headline,description]=names[route];return `${pageHead(name,headline,description)}<section class="card feature-placeholder"><div><strong>PLANNED MILESTONE</strong><p>This area is a preview placeholder. No sample content is presented as saved work.</p></div></section>`}
@@ -1113,6 +1212,7 @@ function webPreferences(){
  const pick=$('#search-engine');if(!pick)return;
  const draw=()=>{
   $('#serper-fields').hidden=engine!=='google';
+  foldValue(pick,engines[engine]);
   $('#search-note').textContent=({news:'Dated headlines from the last 24 hours. Today uses your computer’s local date. No Serper key required.',duckduckgo:'No key required. Uses DuckDuckGo HTML results. Requests may be rate limited.',google:'Uses Serper to retrieve Google results. A separate Serper API key is required. Usage may incur charges.',openwebui:'Uses the search engine already configured in Open WebUI. Web Search must be enabled there.'})[engine];
  };
  pick.value=engine;draw();
@@ -1383,9 +1483,10 @@ async function bindSettings(){
  if(gmSelect){
   try{gmSelect.value=localStorage.getItem('vi.gm.profile')||'Balanced'}catch{}
   if(!gmSelect.value)gmSelect.value='Balanced';
-  gmSelect.onchange=()=>{try{localStorage.setItem('vi.gm.profile',gmSelect.value)}catch{toast('Could not save generation profile.')}};
+  foldValue(gmSelect,gmSelect.value);
+  gmSelect.onchange=()=>{foldValue(gmSelect,gmSelect.value);try{localStorage.setItem('vi.gm.profile',gmSelect.value)}catch{toast('Could not save generation profile.')}};
  }
- serviceUI.settings();const mode=$('#wt-mode');mode.value=dockPrefs.mode;mode.onchange=()=>dockMode(mode.value);webPreferences();let s={watcher_enabled:false,credential_storage_mode:"encrypted_vault",voice_preferences:{},encrypted_vault:{exists:false,unlocked:false,algorithm:"scrypt + AES-256-GCM"},model_tool_permissions:{}};try{s=await api("/api/settings");if(!$("#watcher-enabled"))return;vaultNotice(s);$("#watcher-enabled").checked=s.watcher_enabled;$("#credential-storage").value=s.credential_storage_mode||"encrypted_vault";state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#owui-key").placeholder=s.openwebui_credential_saved===null?"Unlock vault to check saved key":s.openwebui_credential_saved?"A key is saved in secure storage":"No key saved";$("#bridge-key").placeholder=s.bridge_credential_saved===null?"Unlock vault to check saved key":s.bridge_credential_saved?"A key is saved in secure storage":"No key saved";$("#vault-confirm-wrap").hidden=s.encrypted_vault.exists;$("#vault-password-confirm").required=!s.encrypted_vault.exists;$("#vault-create").hidden=s.encrypted_vault.exists;$("#vault-unlock").hidden=!s.encrypted_vault.exists;$("#vault-lock").disabled=!s.encrypted_vault.unlocked;
+ serviceUI.settings();const mode=$('#wt-mode');mode.value=dockPrefs.mode;const modeValue=()=>foldValue(mode,mode.selectedOptions[0]?.textContent||'');modeValue();mode.onchange=()=>{dockMode(mode.value);modeValue()};webPreferences();let s={watcher_enabled:false,credential_storage_mode:"encrypted_vault",voice_preferences:{},encrypted_vault:{exists:false,unlocked:false,algorithm:"scrypt + AES-256-GCM"},model_tool_permissions:{}};try{s=await api("/api/settings");if(!$("#watcher-enabled"))return;vaultNotice(s);$("#watcher-enabled").checked=s.watcher_enabled;foldValue($("#watcher-enabled"),s.watcher_enabled?"Enabled":"Paused");foldValue($("#owui-key"),s.openwebui_credential_saved===true?"Key saved":s.openwebui_credential_saved===false?"No key":"");$("#credential-storage").value=s.credential_storage_mode||"encrypted_vault";state.voicePrefs={auto_play:s.voice_preferences?.auto_play===true,speed:Number(s.voice_preferences?.speed||1),voices:s.voice_preferences?.voices||{}};$("#owui-key").placeholder=s.openwebui_credential_saved===null?"Unlock vault to check saved key":s.openwebui_credential_saved?"A key is saved in secure storage":"No key saved";$("#bridge-key").placeholder=s.bridge_credential_saved===null?"Unlock vault to check saved key":s.bridge_credential_saved?"A key is saved in secure storage":"No key saved";$("#vault-confirm-wrap").hidden=s.encrypted_vault.exists;$("#vault-password-confirm").required=!s.encrypted_vault.exists;$("#vault-create").hidden=s.encrypted_vault.exists;$("#vault-unlock").hidden=!s.encrypted_vault.exists;$("#vault-lock").disabled=!s.encrypted_vault.unlocked;
  const remember=$("#vault-remember");
  remember.checked=s.remember_vault_session;
  remember.disabled=s.credential_storage_mode!=="encrypted_vault"||!s.encrypted_vault.unlocked;
@@ -1399,7 +1500,7 @@ async function bindSettings(){
   }catch(error){remember.checked=!enabled;toast(error.message)}
   finally{remember.disabled=false}
  };
- renderVaultStatus(s)}catch(e){toast(e.message)}$('.quiet-close')?.closest('.settings-fold').remove();$('#tool-model-permissions')?.closest('.settings-fold')?.after(foldCard(quietCloseCard()));$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});if($("#watcher-state"))$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";if($("#watcher-dot"))$("#watcher-dot").className="status-dot";if($("#status-watcher"))$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
+ renderVaultStatus(s)}catch(e){toast(e.message)}$('.quiet-close')?.closest('.settings-fold').remove();$('#tool-model-permissions')?.closest('.settings-fold')?.after(foldCard(quietCloseCard()));$("#save-owui").onclick=()=>saveCredential("openwebui");$("#clear-owui").onclick=()=>clearCredential("openwebui");$("#save-bridge").onclick=()=>saveCredential("bridge");$("#clear-bridge").onclick=()=>clearCredential("bridge");$("#vault-create").onclick=createVault;$("#vault-unlock").onclick=unlockVault;$("#vault-lock").onclick=lockVault;$("#credential-storage").onchange=async e=>{const previous=e.target.value;try{const result=await api("/api/settings",{method:"POST",body:JSON.stringify({credential_storage_mode:e.target.value})});e.target.value=result.credential_storage_mode;renderVaultStatus(result);toast("Credential storage preference saved.");bindSettings()}catch(error){e.target.value=previous;toast(error.message)}};$("#settings-refresh-models").onclick=async()=>{try{const models=await requestModels(true);if(!models)return;$("#model-summary").textContent=`${models.length} accessible model${models.length===1?"":"s"} found.`;bindToolSettings(s);bindVoiceSettings()}catch{}};$("#watcher-enabled").onchange=async e=>{try{const status=await api("/api/settings",{method:"POST",body:JSON.stringify({watcher_enabled:e.target.checked})});foldValue(e.target,status.watcher_enabled?"Enabled":"Paused");if($("#watcher-state"))$("#watcher-state").textContent=status.watcher_enabled?"Enabled":"Paused";if($("#watcher-dot"))$("#watcher-dot").className="status-dot";if($("#status-watcher"))$("#status-watcher").textContent=`Watcher · ${status.watcher_enabled?"Enabled":"Paused"}`;if(status.watcher_enabled)startWatcherPolling();else stopWatcherPolling();toast(status.watcher_enabled?"Watcher enabled.":"Watcher paused.")}catch(error){e.target.checked=!e.target.checked;toast(error.message)}};bindToolSettings(s);bindVoiceSettings();$("#import-legacy").onclick=()=>$("#legacy-import-file").click();$("#legacy-import-file").onchange=importLegacy;$("#export-legacy-help").onclick=()=>toast("Open the original widget at http://127.0.0.1:8766 and use its history export in the browser developer console. See LEGACY-IMPORT.md.")}
 function renderVaultStatus(settings){const v=settings.encrypted_vault;const node=$("#vault-status");const vaultSelected=settings.credential_storage_mode==="encrypted_vault";$("#vault-heading").textContent=vaultSelected?"Credential vault":"Optional encrypted local vault";$("#vault-password").disabled=!vaultSelected;$("#vault-password-confirm").disabled=!vaultSelected;$("#vault-create").disabled=!vaultSelected;$("#vault-unlock").disabled=!vaultSelected;$("#vault-lock").disabled=!vaultSelected||!v.unlocked;if(!vaultSelected){node.textContent="System keyring selected. The local vault is not accessed while this option is active.";return}if(v.unlocked){node.textContent=`Encrypted vault unlocked · ${v.algorithm}. It will remain available for this server session.`;return}if(v.exists){node.textContent="Encrypted vault found and locked. Unlock it to use saved credentials.";return}node.textContent="Create an encrypted local vault to store credentials with a master password."}
 async function vaultRequest(action,password){return api(`/api/vault/${action}`,{method:"POST",body:JSON.stringify({password})})}
 async function createVault(){const password=$("#vault-password").value,confirm=$("#vault-password-confirm").value;if(password!==confirm){toast("The master passwords do not match.");return}try{const result=await vaultRequest("create",password);$("#vault-password").value="";$("#vault-password-confirm").value="";const settings=await api("/api/settings");settings.encrypted_vault=result.vault;renderVaultStatus(settings);toast("Encrypted vault created and unlocked.");bindSettings()}catch(e){$("#vault-password").value="";$("#vault-password-confirm").value="";toast(e.message)}}
@@ -1897,7 +1998,7 @@ function readBriefingOnClick(){
 function attachHistoricalAudio(){document.querySelectorAll(".message.assistant").forEach(node=>{const text=node.querySelector(".message-content")?.textContent;if(text&&!node.querySelector(".message-audio"))attachAudioControls(node,text,node.querySelector(".role")?.textContent)})}
 async function loadKokoroVoices(){const select=$("#voice-select"),status=$("#voice-settings-status");try{const data=await api("/api/voice/voices");const values=data.voices||data.data||[];state.voices=values.map(v=>typeof v==="string"?v:v?.id||v?.name).filter(Boolean);select.replaceChildren(...state.voices.map(name=>new Option(name,name)));const model=$("#voice-assistant")?.value||state.model;select.value=state.voicePrefs.voices?.[model]||state.voices[0]||"";status.textContent=state.voices.length?`${state.voices.length} Kokoro voices available.`:"Kokoro returned no voices."}catch(error){select.replaceChildren(new Option("Voice service unavailable",""));status.textContent=`Kokoro is unavailable: ${error.message}`}}
 function saveVoicePreferences(){return api("/api/settings",{method:"POST",body:JSON.stringify({voice_preferences:state.voicePrefs})})}
-async function bindVoiceSettings(){const models=state.models||[];const assistantSelect=$("#voice-assistant");assistantSelect.replaceChildren(...models.map(m=>new Option(m.name,m.id)));if(!models.length)assistantSelect.add(new Option("No models loaded",""));assistantSelect.value=state.model||models[0]?.id||"";$("#voice-auto-play").checked=state.voicePrefs.auto_play===true;$("#voice-speed").value=String(state.voicePrefs.speed||1);assistantSelect.onchange=()=>{const model=assistantSelect.value;$("#voice-select").value=state.voicePrefs.voices?.[model]||state.voices[0]||""};$("#voice-select").onchange=async()=>{const model=assistantSelect.value;state.voicePrefs.voices={...(state.voicePrefs.voices||{}),[model]:$("#voice-select").value};try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-auto-play").onchange=async()=>{state.voicePrefs.auto_play=$("#voice-auto-play").checked;try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-speed").onchange=async()=>{state.voicePrefs.speed=Number($("#voice-speed").value);try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-preview-button").onclick=()=>playAssistantAudio("Hello. This is a preview of the selected Vi Studio voice.",assistantSelect.value);loadKokoroVoices()}
+async function bindVoiceSettings(){const models=state.models||[];const assistantSelect=$("#voice-assistant");assistantSelect.replaceChildren(...models.map(m=>new Option(m.name,m.id)));if(!models.length)assistantSelect.add(new Option("No models loaded",""));assistantSelect.value=state.model||models[0]?.id||"";$("#voice-auto-play").checked=state.voicePrefs.auto_play===true;const voiceValue=()=>foldValue($("#voice-speed"),($("#voice-auto-play")?.checked?"Auto-play on":"Auto-play off")+" · "+($("#voice-speed")?.selectedOptions[0]?.textContent||""));$("#voice-speed").closest(".settings-fold").onchange=voiceValue;$("#voice-speed").value=String(state.voicePrefs.speed||1);voiceValue();assistantSelect.onchange=()=>{const model=assistantSelect.value;$("#voice-select").value=state.voicePrefs.voices?.[model]||state.voices[0]||""};$("#voice-select").onchange=async()=>{const model=assistantSelect.value;state.voicePrefs.voices={...(state.voicePrefs.voices||{}),[model]:$("#voice-select").value};try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-auto-play").onchange=async()=>{state.voicePrefs.auto_play=$("#voice-auto-play").checked;try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-speed").onchange=async()=>{state.voicePrefs.speed=Number($("#voice-speed").value);try{await saveVoicePreferences()}catch(e){toast(e.message)}};$("#voice-preview-button").onclick=()=>playAssistantAudio("Hello. This is a preview of the selected Vi Studio voice.",assistantSelect.value);loadKokoroVoices()}
 function renderConnectionDiagnostics(payload){const host=$("#diagnostic-list"),items=payload.connections||{},labels={openwebui:"Open WebUI",ollama:"Ollama",vi_bridge:"Vi Bridge",kokoro:"Kokoro",whisper:"Whisper",vi_system_monitor:"Vi System Monitor",credential_storage:"Credential storage",selected_model:"Selected model",desktop_control:"Desktop control"};host.replaceChildren();for(const [key,label] of Object.entries(labels)){const item=items[key]||{status:"not_tested"},row=document.createElement("div"),dot=document.createElement("span"),name=document.createElement("span"),detail=document.createElement("small");row.className="diagnostic-row";dot.className=`diagnostic-dot ${["online","enabled","available"].includes(item.status)?"green":["error","unauthorized"].includes(item.status)?"red":["limited","unavailable","credential_missing"].includes(item.status)?"orange":"grey"}`;dot.setAttribute("aria-hidden","true");name.textContent=label;detail.textContent=key==="selected_model"&&item.id?`${item.id} · ${item.message||item.status}`:item.message||item.status.replaceAll("_"," ");row.append(dot,name,detail);host.append(row)}}
 async function bindToolSettings(settings){const host=$("#tool-model-permissions"),modelSelect=$("#tool-model"),appSelect=$("#tool-application");let perms=settings.model_tool_permissions||{};host.replaceChildren();
 const activeModels=new Set([state.model,document.querySelector('#ask-vi-panel .presence select')?.value].filter(Boolean));
@@ -2187,6 +2288,7 @@ const serviceUI=(()=>{
    const row=list.children[i];row.children[1].textContent=d.services[n];row.lastChild.disabled=d.busy;
    row.dataset.up=String(/^(Online|Reachable)/.test(d.services[n]))
   });
+  foldValue(list,list.querySelectorAll('[data-up=true]').length+' of '+names.length+' online');
   if(document.activeElement!==$('#op-mode'))$('#op-mode').value=d.mode;
   $('#op-result').textContent=d.diagnostics;
   $('#op-report').hidden=['Running','Not run','Report failed'].includes(d.diagnostics)
@@ -2570,6 +2672,7 @@ function quietCloseCard(){
   +'<p>By voice: "stop asking before closing Spotify" · "ne me demande plus pour fermer Spotify". To restore: "ask before closing Spotify" · "demande confirmation pour fermer Spotify".</p>'
   +'<div class="quiet-close-list"></div><button type="button" class="button secondary" data-load>Reload applications</button><p role="status"></p>';
  const list=card.querySelector('.quiet-close-list'),note=card.querySelector('[role="status"]');
+ const count=()=>{const n=list.querySelectorAll('input:checked').length;foldValue(card,n?counted(n,'application'):'Always asks')};
  async function load(){
   try{
    const [settings,tools]=await Promise.all([api('/api/settings'),api('/api/tools')]);
@@ -2579,12 +2682,13 @@ function quietCloseCard(){
     box.type='checkbox';box.checked=(settings.quiet_close||[]).includes(a.id);
     let queue=Promise.resolve();
     box.onchange=()=>{const quiet=box.checked;queue=(window.viQuietQueue||queue).then(async()=>{
-     try{await saveQuietClose(a.id,quiet);note.textContent=quiet?name+' closes without confirmation.':'Vi asks before closing '+name+'.'}
+     try{await saveQuietClose(a.id,quiet);count();note.textContent=quiet?name+' closes without confirmation.':'Vi asks before closing '+name+'.'}
      catch(e){box.checked=!quiet;note.textContent=e.message}
     });window.viQuietQueue=queue};
     label.append(box,document.createTextNode(' '+name));return label;
    }));
    note.textContent=apps.length?'':'No application found. Unlock the vault, start Vi Bridge, then reload.';
+   if(apps.length)count();
   }catch(e){note.textContent=e.message}
  }
  card.querySelector('[data-load]').onclick=load;load();
@@ -2617,8 +2721,11 @@ function voiceCommandsCard(){
   const item=element('li','');item.dataset.ear=state;item.append(viBadge(),element('span',text));return item;
  }));
  const listening=field('listening');listening.checked=window.viEarState()!=='off';
- listening.onchange=async()=>{listening.disabled=true;await window.viEarToggle();listening.disabled=false};
+ const heard=()=>foldValue(listen,listening.checked?'On':'Off');
+ listening.onchange=async()=>{listening.disabled=true;await window.viEarToggle();listening.disabled=false;heard()};
  function show(){
+  const own=Object.keys(voice.shortcuts).length;
+  foldValue(card,own?own+' of your own':'Built-in only');heard();
   field('wake').value=voice.wake.join(', ');field('stop').value=voice.stop.join(', ');field('follow_up').value=voice.follow_up;field('hotkey').value=voice.hotkey;
   custom.replaceChildren(...Object.entries(voice.shortcuts).map(([phrase,command])=>{
    const item=element('li',''),text=element('span',phrase+' → '+(targets.find(t=>t.value.toLowerCase()===command)?.label||command));

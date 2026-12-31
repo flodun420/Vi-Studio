@@ -148,5 +148,7 @@ Made in step 1, in `web/design-system.css`:
 - [x] 11. Writer
   - The counts are in the sidebar (`libraryCounts`, `web/writer.js`), the home reads the last text after it is drawn, and Writer's colors are the shared values; the folded scene details are kept in `vi.writer.detailsFolded`. `tests-frontend/writer-look.spec.js` checks it; whole suite: 848 passed, 1 skipped.
   - Step 12: `#notes .line span` (in `web/app.css`) is gone; a selector with `:not(.danger)` is not a danger rule. The nav buttons are named `Projects, 3 projects`, so match them by `data-wact` or by the start of the name.
-- [ ] 12. Settings and Builder
+- [x] 12. Settings and Builder
+  - A card's value is `foldValue(card,text)` (`web/app.js`), drawn by CSS from `data-value`, so a summary's text and name stay its title; give it only fixed words, counts or a date. The search reads titles, labels and help texts (`SEARCHED`, `UNSEARCHED`). `tests-frontend/settings-look.spec.js` checks it, privacy first.
+  - Step 13: the tabs now move with up and down arrows. Old rules of `.settings-group`, `.settings-tablist` and `.builder-layout` are gone; `settings()` still draws the groups that `organizeSettingsTabs` takes apart.
 - [ ] 13. Final check
