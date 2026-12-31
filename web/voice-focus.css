@@ -1,0 +1,7 @@
+/* Focus mode of the voice chat: only Vi and the voice, over the page. */
+#voice-focus { position: fixed; inset: 0; z-index: 9000; display: grid; grid-template-rows: 1fr auto auto auto 1fr; justify-items: center; align-items: center; gap: 24px; box-sizing: border-box; padding: 24px; overflow: hidden; background: var(--vi-glow), var(--vi-bg); color: var(--vi-text); outline: none; }
+#focus-vi { grid-row: 2; width: clamp(180px, 38vmin, 420px); aspect-ratio: 1; }
+#focus-vi::after { content: none; }
+#focus-controls { grid-row: 5; align-self: end; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+/* Messages of the page stay readable over Focus. */
+body:has(> #voice-focus) > #toast { z-index: 9001; }

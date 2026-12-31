@@ -42,6 +42,10 @@ export default [
     }
   },
   {
+    files: ["web/voice-focus.js"],
+    languageOptions: { sourceType: "script", globals: shared("$ state talkMode endTalk viFx") }
+  },
+  {
     files: ["web/dashboard-layout.js", "web/widget-blocks.js", "web/dashboard-widgets.js"],
     languageOptions: { sourceType: "script" }
   },
