@@ -51,6 +51,19 @@ const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  const json=await r.json();if(!r.ok)throw Error(json.error?.message||r.status);return json;
 },data);
+// A place must hold the same rows whichever tests ran before, so each test makes its own documents.
+async function clearDocuments(page){
+ const {docs}=await writer(page,{op:'catalog'});
+ for(const d of docs){
+  // Moving to the Trash counts as one more revision.
+  if(!d.deleted)await writer(page,{op:'trash',id:d.id,rev:d.rev});
+  await writer(page,{op:'purge',id:d.id,rev:d.deleted?d.rev:d.rev+1,confirm:true});
+ }
+}
+async function makeDocument(page,title,extra={},change={}){
+ const {note,meta}=await writer(page,{op:'new',title,...extra});
+ return (await writer(page,{op:'save',id:note.id,rev:note.rev,title,body:'Zeph words',meta:{...meta,...change},checkpoint:true})).note;
+}
 
 let errors,settings;
 test.beforeEach(async({page})=>{
@@ -119,7 +132,7 @@ const unfoldAll=async(page,scope)=>{
 test('The inventory names a control that is gone, hidden or renamed, and follows one that moved',async({page})=>{
  await page.setContent('<main><button title="Search (Ctrl+X)" aria-label="Search">S</button><a href="#a">Zeph novel · 3 days</a><details><summary>More 12</summary><input aria-label="Inside"></details><button hidden>Never</button><p>Text</p></main><dialog><button>Close</button></dialog>');
  const before=await controlsOf(page);
- expect(before).toEqual([{role:'button',name:'Search',shortcut:'Ctrl+X'},{role:'link',name:'* days',shortcut:''},{role:'summary',name:'More *',shortcut:''}]);
+ expect(before).toEqual([{role:'button',name:'Search',shortcut:'Ctrl+X'},{role:'link',name:'* day',shortcut:''},{role:'summary',name:'More *',shortcut:''}]);
  expect(await controlsOf(page,page.locator('details'))).toEqual([before[2]]);
  const all={here:before};
  expect(lost(all,'here',before)).toEqual([]);
@@ -133,6 +146,7 @@ test('The inventory names a control that is gone, hidden or renamed, and follows
  // Two buttons of the same name are two controls.
  expect(lost({here:[before[0],before[0]]},'here',[before[0]])).toEqual(['button "Search" (Ctrl+X)']);
  expect(mask('Fri 25 Dec, 10:30 AM · Zeph lunch')).toBe('*');
+ expect([mask('Trash 1 item'),mask('Trash 12 items')]).toEqual(['Trash * item','Trash * item']);
 });
 
 test('Sign-in screen',async({page})=>{
@@ -260,14 +274,10 @@ const shelf=(page,name)=>page.locator('#writer-navigation').getByRole('button',{
 test('Writer',async({page})=>{
  test.setTimeout(120_000);
  await start(page);
- const old=(await page.request.post('/api/writer',{headers:{Origin:new URL(page.url()).origin},data:{op:'catalog'}}).then(r=>r.json()));
- for(const d of mine(old.docs).filter(d=>!d.deleted))await writer(page,{op:'trash',id:d.id,rev:(await writer(page,{op:'get',id:d.id})).note.rev});
+ await clearDocuments(page);
  const project=(await writer(page,{op:'project',name:'Zeph novel',kind:'Novel'})).node;
  const folder=(await writer(page,{op:'universe',name:'Zeph shelf'})).node,noteFolder=(await writer(page,{op:'noteFolder',name:'Zeph drawer'})).node;
- const make=async(title,extra={},change={})=>{
-  const {note,meta}=await writer(page,{op:'new',title,...extra});
-  return (await writer(page,{op:'save',id:note.id,rev:note.rev,title,body:'Zeph words',meta:{...meta,...change},checkpoint:true})).note;
- };
+ const make=(...rest)=>makeDocument(page,...rest);
  const chapter=await make('Zeph chapter',{node:project},{type:'Text'}),scene=await make('Zeph scene',{node:project},{type:'Scene'}),hero=await make('Zeph hero',{node:project},{type:'Character'});
  const plain=await make('Zeph note');await make('Zeph old',{},{status:'Archived'});
  const bin=await make('Zeph bin');await writer(page,{op:'trash',id:bin.id,rev:bin.rev});
@@ -410,7 +420,7 @@ test('Builder and the five Settings categories',async({page})=>{
 
 test('Windows opened from the bottom buttons',async({page})=>{
  test.setTimeout(90_000);
- await start(page);
+ await start(page);await clearDocuments(page);await makeDocument(page,'Zeph note');
  await page.locator('#watcher-open').click();await expect(page.locator('#wt-detail')).toBeVisible();await page.waitForTimeout(500);
  await checkInventory(page,'Window, Vi Watcher',page.locator('#wt-detail'));
  await page.locator('#watcher-open').click();
@@ -447,6 +457,7 @@ test('Windows opened from the bottom buttons',async({page})=>{
 
 test('Windows opened from the tiles',async({page})=>{
  test.setTimeout(120_000);
+ await start(page);await clearDocuments(page);await makeDocument(page,'Zeph note');
  const open=async(id,name)=>{
   await seedLayout(page,[{id,size:'medium',side:'left',hidden:false}]);await openHome(page);
   await expect(tile(page,id)).toHaveAttribute('data-state','ready');

@@ -14,7 +14,9 @@ const KEYS=/\b(?:Ctrl|Control|Alt|Shift|Cmd|Meta)\s?\+\s?[\w←→↑↓]+(?:\s?
 // Made-up data is always called "Zeph something": its text, dates, times and counters become *.
 export const mask=text=>text.replace(/\u00ad/g,'').replace(/—/g,'*').replace(/\bZeph(?: \w+)?/g,'*')
  .replace(new RegExp('\\b(?:'+MONTH+'|'+DAY+')\\b','g'),'*').replace(/\d+(?:[.,:/-]\d+)*(?:\s?[AP]M\b)?/g,'*')
- .replace(/\s+/g,' ').replace(/\*(?:[\s,.:;·/()%–-]*\*)+/g,'*').trim();
+ .replace(/\s+/g,' ').replace(/\*(?:[\s,.:;·/()%–-]*\*)+/g,'*')
+ // "1 item" and "2 items" are the same control.
+ .replace(/(\* [a-z]{3,}?)s\b/g,'$1').trim();
 const line=c=>JSON.stringify([c.role,c.name,c.shortcut]);
 const words=c=>c.role+' "'+c.name+'"'+(c.shortcut?' ('+c.shortcut+')':'');
 
@@ -82,4 +84,18 @@ export function compareInventory(place,found){
  expect(all[place]?.length,'"'+place+'" is not in inventory.json').toBeTruthy();
  expect(lost(all,place,found),'Controls missing from "'+place+'"').toEqual([]);
 }
-export async function checkInventory(page,place,root){compareInventory(place,await controlsOf(page,root))}
+export async function checkInventory(page,place,root){
+ compareInventory(place,await controlsOf(page,root));
+ if(process.env.INVENTORY_SHOTS)await shoot(page,place,process.env.INVENTORY_SHOTS);
+}
+// INVENTORY_SHOTS=artifacts/some-folder also photographs each place at the four widths of Aurora.
+async function shoot(page,place,folder){
+ const before=page.viewportSize(),name=place.replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
+ // A page in full screen cannot be resized: Writer's focus mode is photographed as it is.
+ if(await page.evaluate(()=>!!document.fullscreenElement)){await page.screenshot({path:folder+'/full-screen/'+name+'.png'});return}
+ for(const [width,height] of [[2560,1440],[1920,1080],[1366,768],[700,900]]){
+  await page.setViewportSize({width,height});await page.waitForTimeout(450);
+  await page.screenshot({path:folder+'/'+width+'/'+name+'.png'});
+ }
+ await page.setViewportSize(before);await page.waitForTimeout(450);
+}
