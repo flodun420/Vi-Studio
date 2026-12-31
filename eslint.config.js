@@ -89,6 +89,6 @@ export default [
   },
   {
     files: ["web/game-master.js"],
-    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
+    languageOptions: { globals: shared("api toast viFx iconSvg gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
   }
 ];

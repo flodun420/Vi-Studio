@@ -130,7 +130,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 5. Windows
   - One block at the end of `web/app.css` gives every window the float surface, the 20px radius and one close button; `games.css` writes the shared values again, and `dashboard.js` copies `data-motion` and `data-panels` into the frames. `tests-frontend/windows-look.spec.js`, `windows-frames.spec.js` and `windows-behaviour.spec.js` check them.
   - Step 6: the Assistant's `.ask-`/`.vi-message` colors changed with Vi's window; Logs docked in the Assistant too. Present behaviour pinned, not changed: a note window loses its place after a reload, and the Logs window's title is hidden, so only its edges move it.
-- [ ] 6. Assistant
+- [x] 6. Assistant
+  - `.chat-column` (at most 900px) holds the head, Vi, the messages and the bar; step 7 opens Focus from `#talk-banner`, inside it. The bar is `.dashboard-compose` with `#assistant-model`; its styles are at the end of `web/app.css`, checked by `tests-frontend/assistant-look.spec.js`.
+  - Left as found: tables show as lines of text; in the column the message field is about 170px wide; a few specs (`story-check`, `writer-icons`, `dashboard-tiles`, `vicontext20`) fail now and then in a long run and pass on a new one.
 - [ ] 7. Voice focus
 - [ ] 8. Game Master pictures
 - [ ] 9. Game Master home and creation

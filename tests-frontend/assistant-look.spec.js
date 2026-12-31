@@ -1,4 +1,6 @@
+/* global state, renderMessages, updateModelSelects, talkMode:writable */
 import {test,expect} from '@playwright/test';
+import {contrasts} from './contrast.js';
 
 // The Aurora look of the Assistant: a reading column, the history at the right, the Dashboard's message bar.
 const box=locator=>locator.boundingBox();
@@ -117,4 +119,94 @@ test('One model choice, in the bar with its refresh button; changing it ends a v
  await expect(page.locator('#talk-banner')).toBeHidden();
  expect(await page.evaluate(()=>[talkMode,state.model])).toEqual([false,'b']);
  await page.screenshot({path:'artifacts/aurora-step-6-700.png'});
+});
+
+const low=async(page,selector)=>(await contrasts(page,selector)).filter(x=>x.ratio<4.5).map(x=>x.text+' '+x.ratio.toFixed(2));
+const rows=['#ff9aa5','#ffb27a','#f4d06f','#8fe3a5','#71dcd7','#8dbbff','#b9a7ff','#f2a3e4'].map((color,i)=>({id:'c'+i,title:'Zeph '+i,color,model_id:'local-test',message_count:2,updated_at:new Date().toISOString()}));
+const listRows=page=>page.route('**/api/chats?*',r=>r.fulfill({json:{chats:rows}}));
+const actions=page=>page.locator('#chat-messages .message-toolbar');
+const opacity=locator=>locator.evaluate(n=>getComputedStyle(n).opacity);
+
+test('The history stays at the right, folds, and keeps its controls after a reload',async({page})=>{
+ await listRows(page);await page.reload();await page.locator('.nav-item[data-route=assistant]').click();
+ const history=page.locator('#vi-history-panel');await expect(history).toBeVisible();
+ const [h,c]=await Promise.all([box(history),box(page.locator('.chat-column'))]);expect(h.x).toBeGreaterThanOrEqual(c.x+c.width);
+ for(const name of ['Chats','Projects','Project settings'])await expect(history.getByRole('button',{name,exact:true})).toBeVisible();
+ await expect(history.getByRole('searchbox')).toBeVisible();
+ await history.getByRole('button',{name:'Options for Zeph 0'}).click();
+ for(const name of ['Pin conversation','Rename…','Move to project…','Export conversation','Delete conversation'])await expect(page.locator('#row-options').getByRole('button',{name})).toBeVisible();
+ await expect(page.locator('#row-options [role=group] button')).toHaveCount(9);
+ await page.keyboard.press('Escape');
+ await history.locator('#vi-fold').click();await expect(history).toBeHidden();
+ await page.reload();await page.locator('.nav-item[data-route=assistant]').click();
+ await expect(page.locator('#vx-face')).toBeVisible();await expect(history).toBeHidden();
+ await page.screenshot({path:'artifacts/aurora-step-6-folded.png'});
+ await page.locator('#vi-history').click();await expect(history).toBeVisible();
+});
+
+test('Message actions are quiet icons, shown on hover and from the keyboard',async({page})=>{
+ await show(page,hello);await page.mouse.move(0,0);
+ const bar=actions(page).first(),button=bar.getByRole('button',{name:'Copy message'});
+ await expect.poll(()=>opacity(bar)).toBe('0');
+ for(const b of await actions(page).locator('button').all()){
+  if(!await b.isVisible())continue;
+  expect([await b.getAttribute('title'),await b.getAttribute('aria-label')].every(Boolean)).toBe(true);
+  expect(await b.evaluate(n=>{const c=getComputedStyle(n);return [c.backgroundColor,n.textContent.trim()]})).toEqual(['rgba(0, 0, 0, 0)','']);
+ }
+ await page.locator('#chat-messages .message').first().hover();await expect.poll(()=>opacity(bar)).toBe('1');
+ await page.mouse.move(0,0);await expect.poll(()=>opacity(bar)).toBe('0');
+ await button.focus();await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');await expect.poll(()=>opacity(bar)).toBe('1');
+ expect(await button.evaluate(n=>getComputedStyle(n).outlineStyle)).toBe('solid');
+});
+
+test('A touch screen always shows the message actions',async({browser,baseURL})=>{
+ const context=await browser.newContext({baseURL,viewport:{width:700,height:900},hasTouch:true,isMobile:true}),page=await context.newPage();
+ await page.goto('/');await page.locator('.nav-item[data-route=assistant]').click();await expect(page.locator('#vx-face')).toBeVisible();
+ await show(page,hello);
+ await expect.poll(()=>opacity(actions(page).first())).toBe('1');
+ await context.close();
+});
+
+test('Every state of a conversation is readable',async({page})=>{
+ await listRows(page);
+ await page.reload();await page.locator('.nav-item[data-route=assistant]').click();
+ await expect(page.locator('.chat-row')).toHaveCount(8);
+ const states={
+  empty:[],
+  waiting:[say(1,'user','Hello'),say(2,'assistant','',{status:'streaming'})],
+  cut:[say(1,'user','Hello'),say(2,'assistant','Half an ans',{cut:true,status:'complete'})],
+  interrupted:[say(1,'user','Hello'),say(2,'assistant','Half',{status:'interrupted'})],
+  error:[say(1,'user','Hello'),say(2,'assistant','No reply.',{status:'error'})],
+  older:[say(1,'user','Hello'),say(2,'assistant','Old',{model_id:'',versions:[1,2],version:0})]
+ };
+ for(const [name,messages] of Object.entries(states)){
+  await show(page,messages);
+  if(name==='cut')await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeVisible();
+  if(name==='older')await expect(page.locator('#chat-messages .role').last()).toHaveText('Unknown model',{ignoreCase:true});
+  if(messages.length)await page.locator('#chat-messages .message').last().hover();
+  await page.waitForTimeout(250);
+  expect(await low(page,'#assistant-layout *'),name).toEqual([]);
+  await page.screenshot({path:'artifacts/aurora-step-6-state-'+name+'.png'});
+ }
+ // Open WebUI offline, then the vault locked.
+ for(const [name,text,button] of [['offline','Open WebUI is offline.','Retry'],['locked','Your vault is locked.','Unlock vault']]){
+  await page.evaluate(([text,button])=>{const n=document.querySelector('#vi-access');n.hidden=false;n.querySelector('span').textContent=text;n.querySelector('button').textContent=button},[text,button]);
+  await page.waitForTimeout(150);
+  expect(await low(page,'#assistant-layout *'),name).toEqual([]);
+  await page.screenshot({path:'artifacts/aurora-step-6-'+name+'.png'});
+ }
+ // The panel and its notices use the shared surfaces, not the old blues.
+ const value=name=>page.evaluate(name=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue(name);x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data].join()},name);
+ const paint=selector=>page.locator(selector).first().evaluate(n=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=getComputedStyle(n).backgroundColor;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data].join()});
+ expect(await paint('#vi-access'),'notice').toBe(await value('--vi-surface'));
+ expect(await paint('#vi-history-panel'),'history').toBe(await value('--vi-surface'));
+ await show(page,hello);
+ // The bubble holds the words only: the hidden actions under it leave no empty block.
+ expect(await paint('#chat-messages .message.user .message-content'),'own message').toBe(await value('--vi-surface-raised'));
+ expect(await paint('#chat-messages .message.user'),'around it').toBe('0,0,0,0');
+ await show(page,[say(1,'assistant','```\nx\n```')]);
+ expect(await paint('.code-block header'),'code header').toBe(await value('--vi-surface-raised'));
+ expect(await paint('.code-block'),'code').toBe(await value('--vi-surface'));
+ await show(page,hello);
+ expect(await paint('#chat-messages .message.assistant'),'answer').toBe('0,0,0,0');
 });
