@@ -135,7 +135,7 @@ Made in step 1, in `web/design-system.css`:
   - Left as found: tables show as lines of text; the message field has its own line, first in the bar (Flo, 2026-12-31); `dashboard-tiles` and `vicontext20` failed once under load. Every spec shares one database, as on GitHub: reset `selected_model` after a test that chooses a model, and never rerun `writer-icons` on a used port (it imports the same picture). Whole suite on one database after step 6: 746 passed, 1 skipped.
 - [x] 7. Voice focus
   - `web/voice-focus.js` (`viFocus`) covers the page with every other child of `<body>` inert, except dialogs and `#toast`; `talkState()`, `muteTalk()`, `unmuteTalk()` and `interruptTalk()` are in `web/app.js`. An error ends the chat and stays written in Focus until the next action. `tests-frontend/voice-focus.spec.js` checks it; whole suite: 777 passed, 1 skipped.
-  - Not tried yet with Flo's microphone. Left as found, waiting for Flo's word: after a microphone error the message bar stays dimmed until `Cancel` (`voice-recording` stays on `#composer`).
+  - Not tried yet with Flo's microphone. After a microphone error the message bar works again at once (Flo, 2026-12-31); on the Dashboard the message then stands above the bar.
 - [ ] 8. Game Master pictures
 - [ ] 9. Game Master home and creation
 - [ ] 10. Game Master session

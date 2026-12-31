@@ -381,3 +381,18 @@ test('The buttons of the banner sit together and look alike',async({page})=>{
  expect((await contrasts(page,'#talk-banner')).filter(x=>x.ratio<4.5)).toEqual([]);
  await page.locator('.chat-column').screenshot({path:'artifacts/aurora-step-7-banner.png'});
 });
+
+for(const place of ['assistant','dashboard'])test('After a microphone error the message bar works at once: '+place,async({page})=>{
+ if(place==='dashboard')await page.locator('.nav-item[data-route=dashboard]').click();
+ const field=page.locator(place==='dashboard'?'#dashboard-message':'#message-input'),record=page.locator('#voice-record');
+ await page.evaluate(()=>{fake.refuse=true});
+ await record.focus();await page.keyboard.press('Enter');
+ // The message stays, and one can type or try again without Cancel.
+ await expect(page.locator('#voice-state')).toHaveText(/^Microphone permission denied/);
+ expect(await live(page)).toBe(0);
+ await field.click({timeout:3000});await field.pressSequentially('Hello');await expect(field).toHaveValue('Hello');
+ await expect(field).toHaveCSS('opacity','1');await shot(page,'error-bar-'+place);await expect(page.locator('#voice-state')).toBeVisible();
+ await page.evaluate(()=>{fake.refuse=false});
+ await record.click({timeout:3000});await listening(page);
+ await page.locator('#voice-cancel').click();await expect(page.locator('#voice-panel')).toBeHidden();await expect(field).toHaveValue('Hello');
+});

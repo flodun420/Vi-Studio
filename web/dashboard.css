@@ -242,6 +242,8 @@
 .dashboard-compose.voice-recording{display:none}
 /* It lies over the foot of the stage, between the two sides, so that nothing moves while recording. */
 .daily-bar>#voice-panel{position:absolute;z-index:4;bottom:12px;left:var(--zone-left,0);right:var(--zone-right,0);box-sizing:border-box;max-height:60dvh;margin:0}
+/* After a microphone error the bar is back: the message stands above it. */
+.daily-bar:has(>#dashboard-compose:not(.voice-recording))>#voice-panel{bottom:calc(100% + 8px)}
 
 /* The Customize icon and the gallery it opens, between the two sides so that the tiles stay in sight. */
 .dw-customize{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--vi-surface);color:var(--dw-text)}
