@@ -1,4 +1,4 @@
-/* Studio shell — the application bars live outside #view. */
+/* Studio shell — the pages and the bottom buttons float; they live outside #view. */
 #app.studio-shell:not([hidden]) {
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -14,6 +14,7 @@
   grid-template-rows:var(--shell-height) minmax(0,1fr) auto;
   min-height:0;
 }
+/* Only the pill and the buttons are seen and clicked: the rest of the header lets the page through. */
 #app.studio-shell>.workspace:has(#main-content)>.shell-header {
   position:relative;
   display:grid;
@@ -24,30 +25,36 @@
   visibility:visible;
   min-height:0;
   overflow:visible;
-  border-bottom:1px solid var(--vi-border);
-  background:var(--shell-bg);
+  border:0;
+  background:none;
   backdrop-filter:none;
+  pointer-events:none;
   z-index:4;
 }
+.shell-header>#primary-nav,.shell-header>.topbar-actions>* {pointer-events:auto}
 #app.studio-shell #primary-nav {
   grid-column:2;
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:6px;
+  gap:4px;
+  padding:4px;
+  border:1px solid var(--vi-border);
+  border-radius:var(--vi-radius-panel);
+  background:var(--vi-float);
 }
 #app.studio-shell #primary-nav .nav-item {
   display:grid;
   place-items:center;
-  width:40px;height:36px;
+  width:40px;height:34px;
   padding:0;
-  position:relative;
-  border:1px solid transparent;
-  border-radius:8px;
+  border:0;
+  border-radius:var(--vi-radius-control);
   color:var(--vi-muted);
   background:transparent;
   box-shadow:none;
   flex:none;
+  transition:color var(--vi-fast),background-color var(--vi-fast);
 }
 #app.studio-shell .nav-text {display:none}
 #app.studio-shell #primary-nav .nav-item svg {width:20px;height:20px}
@@ -58,16 +65,7 @@
 }
 #app.studio-shell #primary-nav .nav-item[aria-current=page] {
   color:var(--vi-accent);
-  border-color:#355462;
-  background:#18333c;
-}
-#app.studio-shell #primary-nav .nav-item[aria-current=page]::after {
-  content:"";
-  position:absolute;
-  bottom:-5px;
-  width:12px;height:2px;
-  background:var(--vi-accent);
-  border-radius:2px;
+  background:color-mix(in srgb,var(--vi-accent) 16%,transparent);
 }
 .studio-shell .topbar-actions {
   grid-column:3;
@@ -194,11 +192,7 @@
   #app.studio-shell #vi-dock {padding:0 8px}
 }
 @media(max-width:520px) {
-  #app.studio-shell>.workspace:has(#main-content)>.shell-header {
-    grid-template-columns:auto minmax(0,1fr);gap:6px;padding:0 10px;
-  }
-  .studio-shell .topbar-actions {grid-column:2}
-  #app.studio-shell #primary-nav {grid-column:1}
+  #app.studio-shell>.workspace:has(#main-content)>.shell-header {gap:6px;padding:0 10px}
   #app.studio-shell #studio-clock {font-size:10px}
   #app.studio-shell #vi-dock #vi-pocket button,
   #app.studio-shell #vi-dock #studio-power button {width:28px;min-width:28px;flex-basis:28px;height:28px}

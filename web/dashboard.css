@@ -1,7 +1,7 @@
 /* Personal dashboard: dashboard.js places the tiles and Vi in the stage. Violet night colors. */
 .daily-dashboard,.widget-dialog{--dw-text:#f2f1fb;--dw-soft:#c3c2de;--dw-tile:#1c1d38e6;--dw-line:#8f86d033;--dw-violet:#b7aaff;--dw-action:#4a3f8f;--dw-warn:#ffc58c}
 .daily-dashboard{display:flex;flex-direction:column;gap:10px;max-width:1450px;margin:auto}
-#app #main-content:has(.daily-dashboard){padding-block:12px;scrollbar-gutter:stable;background:radial-gradient(ellipse at 94% 38%,#6b4bd23d,transparent 52%),#090b18}
+#app #main-content:has(.daily-dashboard){padding-block:12px;scrollbar-gutter:stable}
 .daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;height:34px;z-index:3;pointer-events:none}
 .daily-head button{pointer-events:auto}
 .dashboard-link{padding:0;border:0;background:none;color:#b7aaff;font-size:12px}.dashboard-link:hover{text-decoration:underline}

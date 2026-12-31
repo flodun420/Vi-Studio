@@ -22,6 +22,48 @@ test('The header holds the six pages only, Settings right after Builder',async({
  expect(Math.abs(nav.x+nav.width/2-720)).toBeLessThan(2);
 });
 
+// The four widths of Aurora, and the same ones at 125% zoom.
+const WIDTHS=[2560,2048,1920,1536,1366,1093,700,560];
+
+test('The pages float in a centered pill, without a bar across the window',async({page})=>{
+ const header=page.locator('.shell-header'),nav=page.locator('#primary-nav');
+ await expect(header).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await expect(header).toHaveCSS('background-image','none');
+ await expect(header).toHaveCSS('border-bottom-width','0px');
+ await expect(nav).toHaveCSS('background-color','rgb(21, 22, 32)');
+ await expect(nav).toHaveCSS('border-top-width','1px');
+ expect(await nav.evaluate(n=>parseFloat(getComputedStyle(n).borderTopLeftRadius))).toBeGreaterThanOrEqual(18);
+ for(const width of WIDTHS){
+  await page.setViewportSize({width,height:900});
+  const pill=await box(nav),top=await box(header);
+  expect(Math.abs(pill.x+pill.width/2-width/2),'centered at '+width).toBeLessThan(2);
+  expect(pill.y).toBeGreaterThan(0);expect(pill.y+pill.height).toBeLessThanOrEqual(top.y+top.height);
+  // The left corner stays empty: 200 pixels, or up to the pill when the window has less.
+  const others=await header.evaluate(h=>[...h.querySelectorAll('*')].filter(n=>!n.closest('#primary-nav')&&n.getClientRects().length&&!n.classList.contains('topbar-actions')&&n.getBoundingClientRect().left<200).length);
+  expect(others,'left corner at '+width).toBe(0);
+  if(width>=700)expect(pill.x).toBeGreaterThanOrEqual(200);
+  // A click beside the pill is for the page, on both sides.
+  for(const x of [pill.x-20,pill.x+pill.width+20])
+   expect(await page.evaluate(([x,y])=>!!document.elementFromPoint(x,y).closest('.shell-header'),[x,pill.y+pill.height/2]),'click at '+width).toBe(false);
+ }
+});
+
+test('The current page is shown by its accent',async({page})=>{
+ for(const route of ['dashboard','assistant','writer','game-master','library','settings']){
+  const button=page.locator('.nav-item[data-route="'+route+'"]');
+  await button.click();await expect(button).toHaveAttribute('aria-current','page');
+  await expect(page.locator('#primary-nav [aria-current=page]')).toHaveCount(1);
+  const accent=await page.evaluate(()=>{const n=document.createElement('i');n.style.color='var(--vi-accent)';document.body.append(n);const c=getComputedStyle(n).color;n.remove();return c});
+  await expect(button).toHaveCSS('color',accent);
+  // The page has no background of its own, which would draw the bars again.
+  expect(await page.locator('#main-content').evaluate(n=>[getComputedStyle(n).backgroundColor,getComputedStyle(n).backgroundImage]),route).toEqual(['rgba(0, 0, 0, 0)','none']);
+ }
+ // The buttons of the page itself stay at the top right.
+ await page.locator('.nav-item[data-route=assistant]').click();
+ const chat=await box(page.getByRole('button',{name:'New chat',exact:true}).locator('visible=true').first()),width=page.viewportSize().width;
+ expect(chat.x).toBeGreaterThan(width/2);expect(chat.y).toBeLessThan(160);
+});
+
 test('Quit is alone left of the system monitor and gets its color under the pointer',async({page})=>{
  const button=page.locator('#vi-quit'),[quit,monitor]=[await box(button),await box(page.locator('#watcher-open'))];
  expect(quit.x+quit.width).toBeLessThan(monitor.x);
