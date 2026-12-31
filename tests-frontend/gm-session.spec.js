@@ -335,7 +335,9 @@ test('A check that comes up is in sight, a waiting narrator and an error fit',as
 
 test('Reading a column again after a redraw starts where it was',async({page})=>{
  await play(page,[campaign('gm',{setup:{world:'starwars',era:['Old Republic'],profile:{role:'gm',period:'Mandalorian Wars',provider:'ollama'}},hostPlayers:[],hostTurns:[]})]);
- const story=page.locator('.gm-play');await page.locator('[data-host-field="choice3"]').scrollIntoViewIfNeeded();
+ const story=page.locator('.gm-play');
+ // The page may still redraw once, when the list of models arrives.
+ await expect(()=>page.locator('[data-host-field="choice3"]').scrollIntoViewIfNeeded({timeout:1000})).toPass();
  const at=await story.evaluate(x=>x.scrollTop);expect(at).toBeGreaterThan(100);
  await act(page,'journal').click();expect(Math.abs(await story.evaluate(x=>x.scrollTop)-at)).toBeLessThan(3);
 });
