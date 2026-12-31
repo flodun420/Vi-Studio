@@ -413,11 +413,11 @@
 #notes .character .profileTop {gap:18px}
 #notes .desk :is(.asset-preview,iframe) {border-radius:6px}
 #notes .desk:is(.pdf-desk,.image-desk) {min-height:420px}
-#notes dialog {background:#152230;border:1px solid #344c5e;border-radius:10px;padding:18px;color:var(--vi-text);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-shadow:0 16px 44px #0007}
+#notes dialog {background:var(--vi-float);border:1px solid var(--vi-border);border-radius:10px;padding:18px;color:var(--vi-text);max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);box-shadow:0 16px 44px #0007}
 #notes dialog form {gap:12px;overflow:visible}
-#notes dialog header {border-bottom:1px solid #2a4050;padding-bottom:10px}
+#notes dialog header {border-bottom:1px solid var(--vi-border);padding-bottom:10px}
 #notes dialog h2 {font-size:17px;font-weight:600}
-#notes dialog footer {padding-top:10px;border-top:1px solid #2a4050}
+#notes dialog footer {padding-top:10px;border-top:1px solid var(--vi-border)}
 #notes #wsearch {width:min(600px,calc(100vw - 24px));padding:12px}
 #notes #wsearch header {gap:6px;flex-wrap:nowrap}
 #notes #wsearch .wresults {padding:6px 0;max-height:52vh}
@@ -714,33 +714,33 @@
 #voice-transcript-wrap[hidden]{display:none}
 
 /* LouLou Tracker — local personal journal */
-.lou-dialog{width:min(920px,94vw);max-height:88dvh;overflow:auto;background:#101b28;color:#dce7f1;border:1px solid #344d60;border-radius:16px;padding:0;box-shadow:0 24px 80px #0009}
-.lou-dialog::backdrop{background:#050a12b8;backdrop-filter:blur(3px)}
-.lou-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid #293c4b;background:#121f2c}
+.lou-dialog{width:min(920px,94vw);max-height:88dvh;overflow:auto;background:var(--vi-float);color:var(--vi-text);border:1px solid var(--vi-border);border-radius:16px;padding:0;box-shadow:0 24px 80px #0009}
+.lou-dialog::backdrop{background:color-mix(in srgb,var(--vi-bg) 75%,transparent)}
+.lou-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-bottom:1px solid var(--vi-border);background:var(--vi-surface)}
 .lou-header h2{margin:4px 0 0;font-size:25px;font-weight:600}
 .lou-content{padding:20px 24px;display:grid;gap:16px}
 .lou-toolbar,.lou-section-title,.lou-walk{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .lou-actions,.lou-tabs{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .lou-dialog .button{min-height:34px;padding:6px 11px;font-size:13px;text-decoration:none}
-.lou-tabs [aria-pressed=true]{color:#a7f2e7;border-color:#50958f;background:#17343b}
+.lou-tabs [aria-pressed=true]{color:var(--vi-text);border-color:var(--vi-accent);background:color-mix(in srgb,var(--vi-accent) 16%,transparent)}
 .lou-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.lou-metrics article,.lou-chart,.lou-health>section,.lou-editor{background:#142333;border:1px solid #293f50;border-radius:10px;padding:14px;min-width:0}
+.lou-metrics article,.lou-chart,.lou-health>section,.lou-editor{background:var(--vi-surface);border:1px solid var(--vi-border);border-radius:10px;padding:14px;min-width:0}
 .lou-metrics article{display:grid;gap:5px}
-.lou-metrics strong{font-size:clamp(17px,2.4vw,27px);color:#abebe4;font-weight:600}
+.lou-metrics strong{font-size:clamp(17px,2.4vw,27px);color:var(--vi-text);font-weight:600}
 .lou-metrics strong span{font-size:14px}
-.lou-dialog small,.lou-empty{color:#a4b7c8}
-.lou-walk{border:1px solid #34595a;border-radius:10px;background:#142b32;padding:12px 15px}
-.lou-walk p{margin:4px 0;color:#9bded5;font-variant-numeric:tabular-nums}
-.lou-quick{padding-bottom:12px;border-bottom:1px solid #2b3e50}
+.lou-dialog small,.lou-empty{color:var(--vi-muted)}
+.lou-walk{border:1px solid var(--vi-border);border-radius:10px;background:var(--vi-surface);padding:12px 15px}
+.lou-walk p{margin:4px 0;color:var(--vi-text);font-variant-numeric:tabular-nums}
+.lou-quick{padding-bottom:12px;border-bottom:1px solid var(--vi-border)}
 .lou-dialog h3{margin:0 0 8px;font-size:15px;font-weight:600}
 .lou-editor{display:grid;gap:12px}
 .lou-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.lou-editor label{display:grid;gap:5px;color:#b5c8d8;font-size:13px}
+.lou-editor label{display:grid;gap:5px;color:var(--vi-text);font-size:13px}
 .lou-editor input,.lou-editor select,.lou-editor textarea{width:100%;min-width:0}
 .lou-editor>button{justify-self:start}
-.lou-error:empty{display:none}.lou-error{color:#f3be8c}
+.lou-error:empty{display:none}.lou-error{color:var(--vi-error)}
 .lou-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-.lou-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid #273b4d;border-radius:8px;background:#111e2c}
+.lou-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--vi-border);border-radius:8px;background:var(--vi-surface)}
 .lou-list li>div:first-child{min-width:0;overflow-wrap:anywhere}
 .lou-list small{display:block;margin:4px 0}.lou-list p{margin:5px 0;white-space:pre-wrap}
 .lou-charts,.lou-health{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -748,12 +748,12 @@
 .lou-bars{height:110px;display:flex;gap:5px;align-items:stretch}
 .lou-bars>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;gap:3px}
 .lou-bars i{display:block;width:70%;max-height:76px;background:#699f9e;border-radius:3px 3px 0 0}
-.lou-chart:nth-child(2) i{background:#9286c4}.lou-chart:nth-child(3) i{background:#b3a078}
+.lou-chart:nth-child(2) i{background:var(--vi-surface)}.lou-chart:nth-child(3) i{background:var(--vi-surface)}
 .lou-bars small{font-size:9px;white-space:nowrap}
-.lou-weight{display:grid;gap:5px}.lou-weight strong{font-size:25px;color:#a6e5df}.lou-weight svg{width:100%;max-height:160px}
+.lou-weight{display:grid;gap:5px}.lou-weight strong{font-size:25px;color:var(--vi-text)}.lou-weight svg{width:100%;max-height:160px}
 @media(max-width:680px){.lou-content,.lou-header{padding:12px}.lou-charts,.lou-health,.lou-fields{grid-template-columns:1fr}.lou-list li{flex-wrap:wrap}.lou-header h2{font-size:19px}}
-.lou-dialog input,.lou-dialog select,.lou-dialog textarea{background:#0e1926;color:#e3edf6;border:1px solid #344d60;border-radius:6px;padding:8px;font:inherit;color-scheme:dark}
-.lou-dialog .lou-due{color:#f1bd86}
+.lou-dialog input,.lou-dialog select,.lou-dialog textarea{background:var(--vi-surface-raised);color:var(--vi-text);border:1px solid var(--vi-border);border-radius:6px;padding:8px;font:inherit;color-scheme:dark}
+.lou-dialog .lou-due{color:var(--vi-error)}
 
 /* Vi Core reading */
 #view .core-switch {display:flex;align-items:center;gap:8px;font-weight:600;min-height:36px}
@@ -786,8 +786,8 @@
 #notes .writer-check p {margin:6px 0;font-size:13px;overflow-wrap:anywhere}
 #notes .writer-check button {width:auto;min-height:0;padding:2px 8px;border:1px solid #304454;border-radius:5px;background:transparent;color:var(--vi-accent);cursor:pointer}
 #notes .writer-check-raw {white-space:pre-wrap}
-.story-check-dialog {min-width:min(420px,92vw);padding:18px 22px;color:inherit;background:#0d1824;border:1px solid #304454;border-radius:10px}
-.story-check-dialog::backdrop {background:#050a10b3}
+.story-check-dialog {min-width:min(420px,92vw);padding:18px 22px;color:inherit;background:var(--vi-float);border:1px solid var(--vi-border);border-radius:10px}
+.story-check-dialog::backdrop {background:color-mix(in srgb,var(--vi-bg) 75%,transparent)}
 .story-check-dialog label {display:block;margin:10px 0}
 .story-check-dialog select {display:block;width:100%;margin-top:4px}
 .story-check-dialog form>div {display:flex;justify-content:flex-end;gap:8px}

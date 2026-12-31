@@ -1,11 +1,11 @@
 /* Vi Studio · Game Master: dice tray and turn choices. Uses the app tokens, with fallbacks. */
 .vd-tray{position:fixed;left:50%;bottom:110px;transform:translate(-50%,14px);z-index:60;pointer-events:none;opacity:0;
   transition:opacity .25s,transform .25s;min-width:230px;max-width:min(92vw,560px);padding:14px 18px 16px;
-  border:1px solid var(--line,#223248);border-radius:18px;background:color-mix(in srgb,var(--panel,#101a28) 93%,transparent);
-  backdrop-filter:blur(10px);box-shadow:0 18px 50px rgba(0,0,0,.45);color:var(--text,#e5edf8);font-family:Inter,system-ui,sans-serif}
+  border:1px solid var(--vi-border);border-radius:var(--vi-radius-panel);background:var(--vi-float);
+  box-shadow:0 18px 50px rgba(0,0,0,.45);color:var(--vi-text);font-family:Inter,system-ui,sans-serif}
 .vd-tray.vd-on{opacity:1;transform:translate(-50%,0)}
 .vd-head{display:flex;justify-content:space-between;gap:16px;font-size:13px;color:var(--muted,#8393a8);margin-bottom:10px}
-.vd-head b{color:var(--text,#e5edf8);font-weight:600}
+.vd-head b{color:var(--vi-text);font-weight:600}
 .vd-row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center;min-height:66px}
 .vd-slot{transition:filter .3s}
 .vd-die{--shape:circle(50%);position:relative;width:58px;height:58px;display:grid;place-items:center;clip-path:var(--shape);
@@ -36,7 +36,7 @@
 /* Turn choices: 4 to 7 proposals, plus a free action on key 8 */
 .vc{display:grid;gap:8px}
 .vc-item{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;
-  border:1px solid var(--line,#223248);border-radius:12px;background:var(--panel,#101a28);color:var(--text,#e5edf8);font:inherit;
+  border:1px solid var(--line,#223248);border-radius:12px;background:var(--panel,#101a28);color:var(--vi-text);font:inherit;
   cursor:pointer;transition:border-color .15s,background .15s}
 .vc-item:hover{border-color:var(--cyan,#71e6e2);background:var(--panel2,#142133)}
 .vc-item:focus-visible,.vc-go:focus-visible{outline:2px solid var(--cyan,#71e6e2);outline-offset:2px}

@@ -129,7 +129,7 @@
 
 /* The full view of Weather and Daily Briefing. */
 .widget-dialog{box-sizing:border-box;width:min(1140px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:20px 24px;border:1px solid var(--vi-border);border-radius:var(--vi-radius-tile);background:var(--vi-float);color:var(--dw-soft);font-size:15px;box-shadow:0 12px 50px #0008}
-.widget-dialog::backdrop{background:#050611c2}
+.widget-dialog::backdrop{background:color-mix(in srgb,var(--vi-bg) 75%,transparent)}
 .widget-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .widget-dialog h2{margin:0;color:var(--dw-text);font-size:20px}
 .widget-dialog .dw-blocks{height:auto;gap:16px}
