@@ -84,3 +84,37 @@ test('The conversation ends above the floating buttons',async({page})=>{
   expect(bar.y+bar.height,width+' bar above the buttons').toBeLessThanOrEqual(dock.y+1);
  }
 });
+
+const controls=bar=>bar.evaluate(form=>[...form.querySelectorAll('button,textarea,select,input')].filter(n=>n.getClientRects().length&&n.id!=='model-refresh'&&n.getAttribute('aria-label')!=='Check project'&&!n.closest('[popover]'))
+ .map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {name:n.id==='assistant-model'||n.classList.contains('composer-model')?'model':n.tagName==='TEXTAREA'?'message':n.getAttribute('aria-label'),height:r.height,radius:c.borderTopLeftRadius,x:r.x}}).sort((a,b)=>a.x-b.x).map(({x,...rest})=>rest));
+const frame=bar=>bar.evaluate(n=>{const c=getComputedStyle(n);return [c.backgroundColor,c.borderTopColor,c.borderTopLeftRadius,c.paddingTop,c.paddingLeft,c.columnGap]});
+
+test('The message bar is the one of the Dashboard',async({page})=>{
+ const bar=await controls(page.locator('#composer')),look=await frame(page.locator('#composer'));
+ await page.locator('.nav-item[data-route=dashboard]').click();const home=page.locator('#dashboard-compose');await expect(home).toBeVisible();
+ expect(bar).toEqual(await controls(home));
+ // What only the Assistant adds to the bar has the same size.
+ await page.locator('.nav-item[data-route=assistant]').click();
+ expect(await page.locator('#composer button:visible').evaluateAll(list=>[...new Set(list.filter(n=>!n.closest('[popover]')).map(n=>n.getBoundingClientRect().height))])).toEqual([40]);
+ await page.locator('.nav-item[data-route=dashboard]').click();
+ expect(look).toEqual(await frame(home));
+});
+
+test('One model choice, in the bar with its refresh button; changing it ends a voice chat',async({page})=>{
+ await expect(page.getByRole('combobox',{name:/model/i})).toHaveCount(1);
+ await expect(page.locator('#composer #assistant-model')).toHaveCount(1);
+ await page.evaluate(()=>{state.models=[{id:'a',name:'A'},{id:'b',name:'B'}];state.hiddenModels=[];state.model='a';updateModelSelects()});
+ for(const width of [1600,700]){
+  await page.setViewportSize({width,height:900});await page.waitForTimeout(150);
+  const [model,refresh]=await Promise.all([box(page.locator('#assistant-model')),box(page.getByRole('button',{name:'Refresh model list'}))]);
+  expect(refresh.x-model.x-model.width,width+' beside').toBeGreaterThanOrEqual(0);
+  expect(refresh.x-model.x-model.width,width+' beside').toBeLessThanOrEqual(12);
+  expect(Math.abs(refresh.y+refresh.height/2-model.y-model.height/2),width+' line').toBeLessThanOrEqual(2);
+  const bar=await box(page.locator('#composer'));expect(refresh.x+refresh.width).toBeLessThanOrEqual(bar.x+bar.width+1);
+ }
+ await page.evaluate(()=>{talkMode=true;document.querySelector('#talk-banner').hidden=false});
+ await page.locator('#assistant-model').selectOption('b');
+ await expect(page.locator('#talk-banner')).toBeHidden();
+ expect(await page.evaluate(()=>[talkMode,state.model])).toEqual([false,'b']);
+ await page.screenshot({path:'artifacts/aurora-step-6-700.png'});
+});
