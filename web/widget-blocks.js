@@ -54,7 +54,7 @@
  const draw={
   value(b){
    const node=element('p','dw-value');node.append(element('strong','',b.value));
-   if(b.label!==undefined)node.append(element('span','',b.label));
+   if(b.label!==undefined){const label=element('span','',b.label);label.title=b.label;node.append(label)}
    return node;
   },
   text(b){
