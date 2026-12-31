@@ -1542,7 +1542,7 @@ function gmProvider(){
 const gmShown=models=>models.filter(m=>!(state.hiddenModels||[]).includes(m));
 // The list is filtered when loaded, so a new choice means loading it again.
 // The rules engine is also loaded without a page, by the parity tests.
-document.addEventListener?.('vi:models-shown',()=>{ui.models=undefined});
+document.addEventListener?.('vi:models-shown',()=>{ui.models=undefined;if(route()==='game-master'&&ui.view==='play'&&cur())loadGMModels()});
 async function loadGMModels(refresh=false){
   const provider=gmProvider();
   const request=Symbol();

@@ -171,3 +171,39 @@ test('The Vi widget lists the models ticked in Settings, Claude included',async(
  await page.screenshot({path:'artifacts/claude-assistant.png'});
  expect(errors).toEqual([]);
 });
+
+// The settings answer after the list of models: once released, 1.5 s later.
+async function lateSettings(page){
+ let release;const held=new Promise(done=>{release=()=>setTimeout(done,1500)});
+ await page.route('**/api/settings',async route=>{if(route.request().method()==='GET')await held;return route.fallback()});
+ return release;
+}
+
+test('The Vi widget drops the hidden models when the settings arrive late',async({page})=>{
+ await fake(page);await post(page,{selected_model:'alpha',hidden_models:['beta']});
+ const release=await lateSettings(page);await page.reload();
+ await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ const widget=page.getByRole('combobox',{name:'Assistant model'});
+ await expect.poll(()=>values(widget)).toContain('gamma');
+ release();
+ await expect.poll(()=>values(widget)).toEqual(['alpha','gamma']);
+});
+
+test('The Game Master list drops the hidden models when the settings arrive late',async({page})=>{
+ page.on('dialog',d=>d.accept());
+ await fake(page);await post(page,{hidden_models:['beta']});
+ const release=await lateSettings(page);await page.reload();
+ await expect(page.locator('#vi-pocket')).toBeVisible();
+ await page.evaluate(()=>window.viPerform('game',{op:'new-game',id:'starwars',stock:true}));
+ const gm=page.locator('#gm-root');
+ await gm.getByRole('button',{name:'Choose era'}).first().click();
+ await gm.getByRole('button',{name:'Play as player'}).click();
+ await gm.getByRole('button',{name:/Create character/}).click();
+ await gm.getByRole('textbox',{name:/name/i}).first().fill('Tester');
+ await gm.locator('[data-act=begin]').click();await gm.locator('[data-act=start-play]').click();
+ const select=gm.locator('select[data-gm-model]').first();
+ await gm.locator('select[data-provider]').selectOption('ollama');
+ await expect.poll(()=>values(select)).toContain('gamma');
+ release();
+ await expect.poll(()=>values(select)).toEqual(['alpha','gamma']);
+});
