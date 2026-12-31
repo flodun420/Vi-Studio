@@ -74,14 +74,14 @@ test('Quit is alone left of the system monitor and gets its color under the poin
  await expect(button).toHaveCSS('border-top-color','rgba(255, 255, 255, 0.08)');
  await page.screenshot({path:'artifacts/shell-dashboard.png'});
  await button.hover();
- await expect(button).toHaveCSS('background-color','rgb(102, 39, 55)');
+ await expect(button).toHaveCSS('background-color','color(srgb 0.302588 0.208627 0.249725)');
  await page.locator('#vi-dock').screenshot({path:'artifacts/shell-quit-hover.png'});
  await page.mouse.move(700,300);
  await expect(button).toHaveCSS('background-color','rgb(21, 22, 32)');
  // Reached with the keyboard, it shows the same way.
  await button.focus();await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');
  await expect(button).toBeFocused();
- await expect(button).toHaveCSS('background-color','rgb(102, 39, 55)');
+ await expect(button).toHaveCSS('background-color','color(srgb 0.302588 0.208627 0.249725)');
 });
 
 test('Search is a small magnifier button',async({page})=>{

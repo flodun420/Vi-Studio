@@ -1,4 +1,3 @@
-/* Studio shell — the pages and the bottom buttons float; they live outside #view. */
 /* The height the bottom buttons take, margins included: every page and window ends above it.
    On :root because some windows are outside #app. */
 :root {--dock-space:50px}
@@ -184,7 +183,6 @@
   #shell-dock-row {grid-template-columns:1fr auto}
   .shell-dock-right {grid-column:1/-1}
 }
-.studio-shell .shell-context-action {display:none}
 #app.studio-shell:has(#new-chat:disabled) #shell-new-chat {opacity:.45;cursor:default}
 #app.studio-shell #vi-dock #vi-pocket [aria-label="Vi"] {color:var(--vi-violet)}
 /* Minimal mode keeps the two primary metrics. Standard mode can show memory. */
@@ -234,7 +232,7 @@
  inset:50% auto auto 50%;transform:translate(-50%,-50%);height:52%;width:auto;
  aspect-ratio:1;padding:0;border-radius:50%;box-shadow:none
 }
-#app #vx-face #vx-size:focus-visible {outline:2px solid #87efe9}
+#app #vx-face #vx-size:focus-visible {outline:2px solid var(--vi-accent)}
 #vx-face:has(#vx-size:hover)>svg {filter:drop-shadow(0 0 10px #7cefe9aa)}
 #app #ask-vi-panel header.studio-vi-head .mini-vi {flex:0 0 66px;width:66px;height:66px;overflow:visible}
 #app #ask-vi-panel header.studio-vi-head .mini-vi svg {width:100%;height:100%;overflow:visible}
@@ -266,7 +264,7 @@
 #app #view:has(#notes) {max-width:none;width:100%;margin:0}
 #notes {--edge:var(--vi-border);--a:var(--vi-accent);--soft:var(--vi-muted);color:var(--vi-text);font-size:14px}
 #notes.writer-layout {gap:16px;align-items:start}
-#notes :is(button,input,select,textarea) {border-radius:7px}
+#notes :is(button,input,select,textarea) {border-radius:var(--vi-radius-control)}
 #notes button:not(:disabled) {transition:background .12s,border-color .12s,color .12s}
 #notes button:focus-visible,#notes :is(input,textarea,select,summary):focus-visible {outline:2px solid var(--vi-accent);outline-offset:2px}
 #notes h1 {font-size:clamp(22px,2vw,29px);font-weight:620;letter-spacing:-.025em}
@@ -295,7 +293,7 @@
 #notes .wtree .writer-tree-category {font-size:11px;font-weight:600;letter-spacing:.045em;color:var(--vi-muted);margin:9px 5px 2px}
 #notes .writer-tree-name {min-width:0;overflow-wrap:anywhere}
 #notes .writer-tree-name small {display:block;font-size:10px;color:var(--vi-muted)}
-#notes .wtree .writer-search-shortcut {display:flex;align-items:center;gap:8px;color:var(--vi-muted);font-size:12px;text-transform:none;letter-spacing:0;font-weight:500;margin-top:8px;padding:8px;border-top:1px solid var(--vi-border);border-radius:0 0 6px 6px}
+#notes .wtree .writer-search-shortcut {display:flex;align-items:center;gap:8px;color:var(--vi-muted);font-size:12px;text-transform:none;letter-spacing:0;font-weight:500;margin-top:8px;padding:8px;border-top:1px solid var(--vi-border);border-radius:var(--vi-radius-control)}
 #notes .writer-search-shortcut svg {width:16px;height:16px;flex:none}
 #notes .writer-search-shortcut kbd {font:10px system-ui;color:var(--vi-muted);border:1px solid var(--vi-border);border-radius:4px;padding:2px 4px;margin-left:auto;white-space:nowrap}
 #notes.writer-layout.tree-closed {grid-template-columns:42px minmax(0,1fr);gap:10px}
@@ -305,12 +303,12 @@
 #notes .writer-tree-grip {right:-16px}
 
 /* Overview. Resume the last actual document and keep library routes compact. */
-#notes .hub {max-width:1020px;width:100%;margin:clamp(4px,1.5vh,20px) auto 28px;display:grid;gap:24px}
+#notes .hub {width:100%;margin:clamp(4px,1.5vh,20px) auto 28px;display:grid;gap:24px}
 #notes .writer-hub-head {padding-bottom:15px;border-bottom:1px solid var(--vi-border)}
 #notes .writer-hub-head h1 {margin-right:auto}
 #notes .writer-section-title {display:flex;align-items:center;justify-content:space-between}
 #notes .writer-continue,#notes .writer-recent-projects,#notes .writer-recent {display:grid;gap:10px;min-width:0}
-#notes .writer-resume {width:100%;display:flex;align-items:center;gap:14px;text-align:left;background:var(--vi-surface);border:1px solid var(--vi-border);border-left:3px solid var(--vi-border);border-radius:9px;padding:18px;min-height:88px}
+#notes .writer-resume {width:100%;display:flex;gap:14px;text-align:left;padding:18px;min-height:88px}
 #notes .writer-resume-icon {display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:8px;background:var(--vi-surface);color:var(--vi-accent);border:1px solid var(--vi-border)}
 #notes .writer-resume-icon svg {width:22px;height:22px;margin:0;color:inherit}
 #notes .writer-resume-name {display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
@@ -335,10 +333,10 @@
 #notes .shelf .filters {padding:12px 0;margin:0 0 6px;gap:8px;border-bottom:1px solid var(--vi-border)}
 #notes .shelf .filters input {flex:1 1 200px;min-width:0;background:var(--vi-surface)}
 #notes .shelf .filters select {flex:0 1 auto;min-width:0;max-width:100%;font-size:13px}
-#notes #wrows {display:grid;gap:4px;min-width:0}
-#notes #wrows>h2 {font-size:13px!important;font-weight:600;letter-spacing:.025em;margin:16px 0 4px;color:var(--vi-muted)}
-#notes .witem {gap:7px;min-width:0;border-bottom:1px solid var(--vi-border);padding:3px 4px}
-#notes .witem .line {grid-template-columns:24px minmax(0,1fr) minmax(120px,1.2fr) 16px;align-items:center;text-align:left;gap:10px;border:1px solid transparent;border-radius:6px;background:transparent;margin:0;padding:10px 8px;min-height:49px;min-width:0}
+#notes #wrows {display:grid;min-width:0}
+#notes #wrows>h2 {font-size:13px!important;font-weight:600;letter-spacing:.025em;margin:16px 0 4px;}
+#notes .witem {gap:7px;min-width:0;border-bottom:1px solid var(--vi-border);}
+#notes .witem .line {grid-template-columns:24px minmax(0,1fr) minmax(120px,1.2fr) 16px;text-align:left;border:1px solid transparent;background:transparent;margin:0;min-width:0}
 #notes .witem .line:hover {background:var(--vi-surface-raised);border-color:var(--vi-border);color:var(--vi-text)}
 #notes .witem .line b {font-weight:550;font-size:14px;min-width:0}
 #notes .witem .line small {color:var(--vi-muted);font-size:12px;min-width:0}
@@ -417,7 +415,6 @@
  #notes.writer-layout:not(.tree-closed) {grid-template-columns:clamp(170px,var(--writer-tree-width,236px),46%) minmax(0,1fr)}
  #notes .wtree {height:calc(100dvh - var(--shell-height,54px) - var(--dock-space) - 32px)}
  #notes.writer-layout.tree-closed .wtree {height:auto}
- #notes .project-format #wb {padding-inline:clamp(24px,calc(50% - 35ch),120px)}
 }
 @media (min-width:711px) and (max-width:900px) {
  #notes.writer-layout:not(.tree-closed) {grid-template-columns:clamp(150px,var(--writer-tree-width,236px),32%) minmax(0,1fr)}
@@ -442,7 +439,6 @@
  #notes .desk>article>header #wt {flex:1 1 65%;min-width:0}
  #notes .desk .writer-ai {padding:0 7px}
  #notes .desk .wsource {min-height:40vh}
- #notes .wsource #wb,#notes .project-format #wb {padding-inline:18px}
 }
 @media (max-width:440px) {
  #notes .desk>article {padding:9px}
@@ -490,7 +486,6 @@
 #gm-root :is(.gm-card,.gm-rulebox,.gm-check,.gm-recap) {background:var(--vi-surface);border:1px solid var(--vi-border);border-radius:var(--vi-radius-panel);box-shadow:none}
 #gm-root .gm-card {padding:14px;min-width:0}
 #gm-root .gm-card h3 {font-size:15px;line-height:1.35;font-weight:600;letter-spacing:0;overflow-wrap:anywhere}
-#gm-root .gm-muted {color:var(--vi-muted)}
 #gm-root .gm-btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 12px;border:1px solid var(--vi-border);background:var(--vi-surface-raised);color:var(--vi-text);border-radius:var(--vi-radius-control);font-size:12px;line-height:1.35;white-space:normal;box-sizing:border-box;transition:border-color var(--vi-fast),background-color var(--vi-fast)}
 #gm-root .gm-btn svg {flex:none;width:15px;height:15px}
 #gm-root .gm-btn:not(:disabled):hover {border-color:var(--vi-accent)}
@@ -695,10 +690,9 @@
 #gm-root .gm-settings-menu[open]>summary {border-color:var(--vi-accent)}
 #gm-root .gm-settings-menu[open]>.gm-launch {position:absolute;background:var(--vi-float);right:0;top:calc(100% + 8px);width:min(360px,calc(100vw - 32px));z-index:10;box-shadow:0 10px 24px #0006}
 #gm-root .gm-game-files {flex-wrap:wrap}
-#app.studio-shell #vi-dock #studio-power #vi-quit {color:#ff7587}
-#app.studio-shell #vi-dock #studio-power #vi-quit:is(:hover,:focus-visible) {color:#ffdce2;background:#662737;border-color:#91384c}
+#app.studio-shell #vi-dock #studio-power #vi-quit {color:var(--vi-error)}
+#app.studio-shell #vi-dock #studio-power #vi-quit:is(:hover,:focus-visible) {color:var(--vi-text);background:color-mix(in srgb,var(--vi-error) 24%,var(--vi-float));border-color:color-mix(in srgb,var(--vi-error) 45%,transparent)}
 
-/* Settings and floating surfaces */
 /* Settings: categories and search at the left, folded cards in two columns. */
 #view:has(.settings-tabs) {max-width:1320px}
 .settings-tabs {display:grid;grid-template-columns:210px minmax(0,1fr);align-items:start;gap:24px;margin-top:20px}
@@ -807,7 +801,6 @@
 #view .core-sources {margin:8px 0}
 #view .core-sources > div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--vi-border);font-size:13px}
 #view .core-sources label {display:flex;align-items:center;gap:8px;flex:1;min-height:36px}
-#view .core-sources label.core-cloud {flex:0 0 auto}
 #view .core-model {font-size:13px}
 #view .core-preview {white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;padding:12px;border:1px solid var(--vi-border);border-radius:8px;font-size:12px}
 .vi-read-note {display:block;margin-top:6px;font-size:12px;color:var(--vi-accent)}
@@ -858,7 +851,7 @@
 #notes .rich-text .md-mark {display:none}
 #notes .rich-text .md-b {font-weight:700}
 #notes .rich-text .md-i {font-style:italic}
-#notes .rich-text .md-link {color:var(--a);text-decoration:underline;text-decoration-color:#87e8da70;text-underline-offset:3px;cursor:pointer}
+#notes .rich-text .md-link {color:var(--a);text-decoration:underline;text-decoration-color:var(--vi-muted);text-underline-offset:3px;cursor:pointer}
 #notes .rich-text .md-link:not([data-link]) {text-decoration-style:dashed}
 #notes .rich-text.is-empty::before {content:attr(data-placeholder);position:absolute;opacity:.45;pointer-events:none}
 #notes .w-copy-row .rich-text {border:1px solid var(--edge);border-radius:9px;padding:9px 13px;min-height:42px}
