@@ -14,7 +14,9 @@ test.beforeEach(async({page})=>{
  await page.setViewportSize({width:1600,height:1000});await page.goto('/');
  await page.locator('.nav-item[data-route=assistant]').click();await expect(page.locator('#vx-face')).toBeVisible();
 });
-test.afterEach(()=>expect(errors).toEqual([]));
+// The tests share one database: leave no made-up model behind.
+const forget=async page=>{const r=await page.request.post('/api/settings',{data:{selected_model:''},headers:{Origin:new URL(page.url()).origin}});expect(r.ok()).toBe(true)};
+test.afterEach(async({page})=>{await forget(page);expect(errors).toEqual([])});
 
 test('Messages and message bar share one column of at most 900 px',async({page})=>{
  await show(page,hello);
