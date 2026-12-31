@@ -230,17 +230,15 @@
 
 /* The message bar, and the recorder that takes its place. */
 .daily-bar{position:relative}
-.dashboard-compose{width:min(760px,100%);margin:0 auto 12px;display:flex;gap:8px;padding:8px;border:1px solid #2c4657;background:#101d2b;border-radius:12px}
+.dashboard-compose{width:min(1200px,100%);margin:0 auto 12px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px solid var(--vi-border);background:var(--vi-float);border-radius:var(--vi-radius-panel)}
 .dashboard-compose textarea{resize:none;flex:1;min-width:0;border:0;background:transparent;max-height:140px}.dashboard-compose textarea:focus-visible{outline-offset:-2px}
-.dashboard-compose{width:min(1200px,100%);align-items:center;gap:6px;flex-wrap:wrap}
 .dashboard-compose textarea{flex:1 1 160px}
-.dashboard-compose .button{padding:8px;white-space:nowrap}
-.dashboard-compose{gap:8px;align-items:center}
-.dashboard-compose .button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;border-radius:8px;line-height:1;flex:0 0 auto}
+.dashboard-compose .button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;padding:0 12px;border-radius:var(--vi-radius-control);line-height:1;flex:0 0 auto;white-space:nowrap}
 .dashboard-compose :is(.composer-start,.composer-actions){display:contents}
 .dashboard-compose .button:not(#vi-web,[type=submit]){width:40px;padding:0;margin:0}
+.dashboard-compose .composer-model{flex:0 1 190px;min-width:110px;height:40px;text-overflow:ellipsis}
 .dashboard-compose .button svg{width:18px;height:18px;flex:none}
-.dashboard-compose textarea{height:40px;min-height:40px;box-sizing:border-box;padding:9px 10px;border:1px solid #2c4657;border-radius:8px;line-height:20px}
+.dashboard-compose textarea{height:40px;min-height:40px;box-sizing:border-box;padding:9px 10px;border:1px solid var(--vi-border);border-radius:var(--vi-radius-control);line-height:20px}
 .dashboard-compose.voice-recording{display:none}
 /* It lies over the foot of the stage, between the two sides, so that nothing moves while recording. */
 .daily-bar>#voice-panel{position:absolute;z-index:4;bottom:12px;left:var(--zone-left,0);right:var(--zone-right,0);box-sizing:border-box;max-height:60dvh;margin:0}

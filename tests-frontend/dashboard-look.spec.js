@@ -164,3 +164,21 @@ for(const [name,id] of [['Weather','weather'],['Daily Briefing','briefing']])tes
  await tile(page,id).locator('.dw-title').click();
  await opaque(page,page.locator('.widget-dialog[open]'),'.widget-dialog[open]');
 });
+
+const shot=(page,name,options)=>page.screenshot({path:'artifacts/aurora-step-3-'+name+'.png',...options});
+for(const size of ['small','medium','large'])test('Picture of the ten tiles, '+size,async({page})=>{
+ await open(page,size);
+ await page.setViewportSize({width:1920,height:1080});await page.waitForTimeout(600);
+ await shot(page,size);
+ if(size==='medium'){
+  await tile(page,'writer').hover({position:{x:5,y:40}});await page.waitForTimeout(300);await shot(page,'hover');
+  await page.getByRole('button',{name:'Customize',exact:true}).click();await page.waitForTimeout(600);await shot(page,'gallery');
+ }
+});
+for(const width of [1366,700])test('Picture of the message bar, '+width,async({page})=>{
+ await open(page,'medium');
+ await page.setViewportSize({width,height:768});await page.waitForTimeout(600);
+ const bar=page.locator('.daily-bar');await bar.scrollIntoViewIfNeeded();
+ await page.locator('#vi-add').click();await page.waitForTimeout(300);
+ await shot(page,'bar-'+width);
+});

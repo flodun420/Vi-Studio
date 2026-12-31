@@ -36,7 +36,7 @@ export default [
     languageOptions: {
       globals: { briefingReset: "writable", ...shared([
         "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts openGamesSettings openCultureSettings",
-        "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
+        "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk endTalk updateModelSelects persistModel",
         "viTypedCommand createChat renderMessages sendMessage placeDrawer confirmAction"
       ].join(" ")) }
     }

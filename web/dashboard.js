@@ -825,7 +825,7 @@ function dashboard(){
  const portrait=viFx.portrait.slice(viFx.portrait.indexOf("<svg"),viFx.portrait.indexOf("</svg>")+6).replaceAll("vxGradient","dashboardGradient");
  return `<div class="daily-dashboard"><header class="daily-head"><button type="button" class="dw-customize" id="dashboard-customize" aria-label="Customize" title="Customize" aria-expanded="false" aria-controls="dashboard-options"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg></button></header>
  <div class="daily-stage"><section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div><div class="daily-greeting"><h1></h1></div></section><section id="dashboard-options" class="dashboard-gallery" aria-label="Widget gallery" hidden></section></div>
- <div class="daily-bar"><form id="dashboard-compose" class="dashboard-compose">${composerParts.start}<label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea>${composerParts.actions}</form>${composerParts.panels}</div></div>`
+ <div class="daily-bar"><form id="dashboard-compose" class="dashboard-compose">${composerParts.start}<label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea>${composerParts.model}${composerParts.actions}</form>${composerParts.panels}</div></div>`
 }
 // Reads the widgets again without touching the message bar, where a draft or a recording may be under way.
 function refreshDashboardWidgets(){
@@ -838,6 +838,8 @@ function bindDashboard(){
  tileViews={};
  refreshDashboardWidgets();
  showGreeting();
+ updateModelSelects();
+ $('.composer-model',form).onchange=e=>{endTalk();persistModel(e.target).catch(err=>toast(err.message))};
  bindVoiceRecorder();bindComposerKeys();bindAttachments();$('#vi-talk').onclick=beginTalk;
  form.onsubmit=async e=>{
   e.preventDefault();const text=input.value.trim();if(!text)return;

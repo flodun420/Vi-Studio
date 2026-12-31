@@ -208,7 +208,10 @@ test('Dashboard: tile menus, gallery and message bar',async({page})=>{
  await expect(page.getByRole('region',{name:'Widget gallery'})).toBeVisible();
  await checkInventory(page,'Dashboard, widget gallery',page.locator('#main-content'));
  await page.keyboard.press('Escape');
- await page.locator('#dashboard-compose').getByRole('button',{name:'Emoji',exact:true}).click();
+ const add=page.locator('#dashboard-compose').getByRole('button',{name:'Add',exact:true});
+ await add.click();
+ await checkInventory(page,'Dashboard, Add menu',page.getByRole('menu',{name:'Add'}));
+ await page.getByRole('menuitem',{name:'Emoji',exact:true}).click();
  await checkInventory(page,'Emoji picker, first page',page.locator('#emoji-picker nav'));
 });
 
@@ -224,6 +227,8 @@ async function conversation(page,messages,project='personal'){
 test('Assistant, empty',async({page})=>{
  await conversation(page,null);
  await checkInventory(page,'Assistant, empty',page.locator('#main-content'));
+ await page.locator('#composer').getByRole('button',{name:'Add',exact:true}).click();
+ await checkInventory(page,'Assistant, Add menu',page.getByRole('menu',{name:'Add'}));
 });
 test('Assistant with messages, its drawers and a cut answer',async({page})=>{
  const versions=[{version_index:0,content:'The sea rises.'},{version_index:1,content:'The sea rises twice.'}];

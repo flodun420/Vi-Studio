@@ -121,7 +121,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 2. Navigation and floating buttons
   - `--dock-space` (`web/shell.css`, on `:root` because the music and Logs windows are outside `#app`) is 50px, 90px under 520px wide, set by media queries only. Scripts read it with `dockSpace()` (`web/app.js`). End a page or a window above it, never with a fixed number.
   - The Dashboard lost its own background, which drew the bars again: it now shows the common glow. The tiles and the message bar keep their old colors, for step 3. `tests-frontend/floating.spec.js` checks the buttons at every width.
-- [ ] 3. Dashboard
+- [x] 3. Dashboard
+  - Tiles use `--widget-color` (`web/dashboard.css`), neutral at rest; no filled button in a tile. The gallery, tile menu, Weather and Briefing windows are opaque `--vi-float`. `tests-frontend/dashboard-look.spec.js` checks them.
+  - `composerParts.start` is now the `Add` menu and `composerParts.model` the model select: step 6 reuses both. A tile also has a button named `Add` (Culture Corn), so scope tests to the message bar.
 - [ ] 4. Vault
 - [ ] 5. Windows
 - [ ] 6. Assistant

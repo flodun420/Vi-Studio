@@ -491,8 +491,7 @@ main:has(#assistant-layout){padding-top:2px}
 #composer #vi-web{gap:4px}
 #composer #vi-web svg{width:14px;height:14px}
 #composer #vi-web:after{zoom:.83}
-#composer #vi-emoji,#composer #voice-record{width:31px;padding:0;color:#9be2e4;font-size:15px}
-#composer #vi-emoji:hover,#composer #vi-emoji[aria-expanded=true]{background:#153942;border-color:#65dccc}
+#composer #voice-record{width:31px;padding:0;color:#9be2e4;font-size:15px}
 #emoji-picker{position:fixed;inset:auto;margin:0;width:min(342px,calc(100vw - 12px));max-height:calc(100dvh - 12px);padding:12px;background:#0f1d2df7;color:#e3f7ff;border:1px solid #36566d;border-radius:14px;box-shadow:0 12px 40px #02071199;backdrop-filter:blur(16px);overflow:auto}
 #emoji-picker nav{display:flex;flex-wrap:wrap;gap:3px;padding-bottom:9px;border-bottom:1px solid #304053}
 #emoji-picker button{background:transparent;color:#bdcfe4;border:none;border-radius:7px;padding:6px;font-size:12px;cursor:pointer}
@@ -542,7 +541,6 @@ main:has(#assistant-layout){padding-top:2px}
 #talk-exit{padding:5px 8px;border:1px solid #735b9f;background:#291f3f;color:#f1ddff;border-radius:8px}
 #vx-face .vi-wave svg{overflow:visible}
 #composer.voice-recording .composer-start{opacity:.45;pointer-events:none}
-#composer .composer-start #vi-emoji{padding:0}
 #assistant-layout .message-edit-form{min-width:min(400px,55vw)}
 #assistant-layout .message-content:has(.vr-read){white-space:normal}
 #chat-messages .message.user .message-content{white-space:pre-wrap}
@@ -2070,3 +2068,10 @@ html,body{height:100%;margin:0}
 .model-visibility [role=group]{display:grid;gap:8px;max-height:260px;overflow:auto}
 .model-visibility label{display:flex;align-items:center;gap:8px}
 .vi-files{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}.vi-files li{display:flex;align-items:center;justify-content:space-between;gap:10px;overflow-wrap:anywhere}
+
+/* The `Add` menu of the message bar: files and emoji. */
+.composer-add{position:fixed;inset:auto;box-sizing:border-box;margin:0;padding:6px;border:1px solid var(--vi-border);border-radius:var(--vi-radius-control);background:var(--vi-float);color:var(--vi-text);box-shadow:0 12px 30px #0008}
+.composer-add:popover-open{display:grid;gap:2px}
+.composer-add button{display:flex;align-items:center;gap:10px;padding:8px 12px;border:0;border-radius:8px;background:none;color:inherit;font-size:13px;text-align:left;cursor:pointer}
+.composer-add button:hover,.composer-add button:focus-visible{background:var(--vi-surface-raised)}
+.composer-add svg{width:17px;height:17px;flex:none}

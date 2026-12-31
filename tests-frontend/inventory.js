@@ -66,10 +66,10 @@ function missing(wanted,found){
  return wanted.filter(c=>{const at=left.indexOf(line(c));if(at<0)return true;left.splice(at,1);return false});
 }
 // What `place` must hold: its own controls, and those moved there from anywhere.
-// movedTo: {place, name?}, with the new name when it changed.
+// movedTo: {place, name?, role?}, with the new name or role when it changed.
 export const expected=(all,place)=>[
  ...(all[place]||[]).filter(c=>!c.movedTo),
- ...Object.values(all).flat().filter(c=>c.movedTo?.place===place).map(c=>({...c,name:c.movedTo.name??c.name,shortcut:c.movedTo.shortcut??c.shortcut}))
+ ...Object.values(all).flat().filter(c=>c.movedTo?.place===place).map(c=>({...c,name:c.movedTo.name??c.name,role:c.movedTo.role??c.role,shortcut:c.movedTo.shortcut??c.shortcut}))
 ];
 export const lost=(all,place,found)=>missing(expected(all,place),found).map(words);
 
@@ -81,7 +81,7 @@ export function compareInventory(place,found){
   write({...all,[place]:[...(all[place]||[]),...missing(found,expected(all,place))]});
   return;
  }
- expect(all[place]?.length,'"'+place+'" is not in inventory.json').toBeTruthy();
+ expect(expected(all,place).length,'"'+place+'" is not in inventory.json').toBeTruthy();
  expect(lost(all,place,found),'Controls missing from "'+place+'"').toEqual([]);
 }
 export async function checkInventory(page,place,root){
