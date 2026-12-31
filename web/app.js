@@ -1395,7 +1395,10 @@ function signInFace(){
  </g>`);
 }
 async function welcome(){
- const screen=$('#vi-entry'),form=$('#vi-entry form'),input=$('#entry-key'),note=$('#entry-note'),go=$('#entry-go');
+ const screen=$('#vi-entry'),form=$('#vi-entry form'),input=$('#entry-key'),note=$('#entry-note'),go=$('#entry-go'),eye=$('#entry-eye');
+ const reveal=shown=>{input.type=shown?'text':'password';const label=shown?'Hide password':'Show password';eye.setAttribute('aria-pressed',String(shown));eye.setAttribute('aria-label',label);eye.title=label};
+ eye.onmousedown=e=>e.preventDefault();
+ eye.onclick=()=>reveal(input.type==='password');
  $('#entry-face').innerHTML=signInFace();
  const title=$('#vi-entry h1'),fallback='Welcome back, Flo';
  let retry=false;
@@ -1405,10 +1408,10 @@ async function welcome(){
    const status=await api('/api/chat/access');
    if(!status.locked)return true;
    title.textContent=status.entry_greeting||fallback;
-   retry=false;input.hidden=false;input.required=true;go.textContent='Unlock';
+   retry=false;input.hidden=eye.hidden=false;input.required=true;go.textContent='Unlock';
    note.textContent='';input.focus();
   }catch{
-   title.textContent||=fallback;retry=true;input.hidden=true;input.required=false;go.textContent='Try again';
+   title.textContent||=fallback;retry=true;input.hidden=eye.hidden=true;input.required=false;go.textContent='Try again';
    note.textContent='Vi Studio is not responding. Check the local server.';
   }
   go.disabled=false;return false
@@ -1417,14 +1420,14 @@ async function welcome(){
   form.onsubmit=async e=>{
    e.preventDefault();if(go.disabled)return;
    if(retry){if(await probe())resolve();return}
-   go.disabled=true;input.disabled=true;go.textContent='Unlocking…';note.textContent='';
+   go.disabled=true;input.disabled=true;go.textContent='Unlocking…';note.textContent='';note.classList.remove('refused');reveal(false);
    try{
     await vaultRequest('unlock',input.value);
     input.value='';resolve()
    }catch(error){
     input.value='';input.disabled=false;go.disabled=false;go.textContent='Unlock';
     note.textContent=error.status===403?'Could not unlock. Check your vault password.':error.message;
-    input.focus()
+    note.classList.add('refused');input.focus()
    }
   }
  });

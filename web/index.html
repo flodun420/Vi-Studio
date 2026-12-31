@@ -70,7 +70,10 @@
       <div id="entry-face" aria-hidden="true"></div>
       <h1></h1>
       <details id="entry-services"><summary>Local services</summary><div id="startup-services"></div></details><p role="status" id="entry-note">Checking vault…</p>
-      <input id="entry-key" hidden autocomplete="off" type="password" placeholder="Vault password" aria-label="Vault password">
+      <div class="entry-field">
+        <input id="entry-key" hidden autocomplete="off" type="password" placeholder="Vault password" aria-label="Vault password">
+        <button id="entry-eye" type="button" hidden aria-pressed="false" aria-label="Show password" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M4 4l16 16"/></svg></button>
+      </div>
       <button id="entry-go" type="submit" disabled>Unlock</button>
       <small>Encrypted local vault</small>
     </form>

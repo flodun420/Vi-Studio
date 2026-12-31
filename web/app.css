@@ -325,23 +325,25 @@ main:has(#assistant-layout){padding-top:2px}
 
 /* Vi Studio R2.0 */
 #app[hidden]{display:none}
-#vi-entry{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;isolation:isolate;background:radial-gradient(ellipse at 42% 34%,#10334688,transparent 42%),radial-gradient(ellipse at 62% 44%,#38276980,transparent 41%),#070d17;color:#edfaff}
-#vi-entry:before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(90deg,#91f0ff08 1px,transparent 1px),linear-gradient(#91f0ff08 1px,transparent 1px);background-size:50px 50px;mask-image:radial-gradient(ellipse,#000,transparent 74%)}
+#vi-entry{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;isolation:isolate;background:var(--vi-glow),var(--vi-bg);color:var(--vi-text)}
 #vi-entry form{width:min(360px,88vw);padding:24px 0;text-align:center}
-.entry-mark{font-size:11px;font-weight:650;letter-spacing:.28em;color:#8eece2;display:flex;justify-content:center;align-items:center;gap:12px}
-.entry-mark svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.55}
-#entry-face{position:relative;width:min(540px,97vw);left:50%;transform:translateX(-50%);margin:24px 0 8px;mask-image:linear-gradient(#000 84%,transparent)}
-#entry-face svg{width:100%;height:min(34dvh,290px);filter:drop-shadow(0 0 15px #697cff59)}
-#entry-face:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 2px,#05173833 2px 3px);pointer-events:none}
-#vi-entry h1{font-size:clamp(24px,4vh,34px);font-weight:550;letter-spacing:-.03em;margin:4px 0}
-#entry-note{font-size:14px;line-height:1.45;color:#bfd0e1;margin:10px 0 20px;min-height:21px}
-#vi-entry input,#entry-go{display:block;width:100%;padding:14px 18px;font:inherit;border-radius:12px}
-#vi-entry input{background:#0b1525cc;border:1px solid #53677d;color:white}
-#vi-entry input[hidden]{display:none}
-#vi-entry input:focus{outline:2px solid #77e8df;outline-offset:3px}
-#entry-go{background:linear-gradient(112deg,#71e6e2,#acb5ff);color:#09192b;font-weight:700;cursor:pointer;margin:14px 0 18px;border:0}
-#entry-go:disabled{opacity:.6}
-#vi-entry small{font-size:12px;color:#99aac5}
+#entry-face{position:relative;width:min(302.4px,54.32vw);left:50%;transform:translateX(-50%);margin:0 0 6px;mask-image:linear-gradient(#000 94%,transparent)}
+#entry-face svg{display:block;width:100%;height:min(19.04dvh,162.4px);filter:drop-shadow(0 0 15px color-mix(in srgb,var(--vi-accent) 35%,transparent))}
+#vi-entry h1{font-size:clamp(16.8px,2.8vh,23.8px);min-height:1.2em;font-weight:550;letter-spacing:-.03em;margin:4px 0}
+#entry-note{font-size:14px;line-height:1.45;color:var(--vi-muted);margin:10px 0 20px;min-height:21px}
+#entry-note.refused{color:var(--vi-error)}
+.entry-field{position:relative;width:70%;margin-inline:auto}
+#vi-entry #entry-key,#vi-entry #entry-go{display:block;box-sizing:border-box;height:35px;line-height:19px;padding:6px 12px;border-radius:var(--vi-radius-control);font:inherit;line-height:19px}
+#vi-entry #entry-key{width:100%;padding-inline:36px;text-align:center;background:var(--vi-surface);border:1px solid var(--vi-border);color:var(--vi-text)}
+#vi-entry #entry-key[hidden],#entry-eye[hidden]{display:none}
+#entry-eye{position:absolute;right:4px;top:4px;width:27px;height:27px;display:grid;place-items:center;padding:0;background:none;border:0;border-radius:var(--vi-radius-control);color:var(--vi-muted);cursor:pointer}
+#entry-eye:hover{color:var(--vi-text)}
+#entry-eye svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#entry-eye[aria-pressed=false] .eye-slash{display:none}
+#vi-entry #entry-go{width:70%;margin:10px auto 12px;background:var(--vi-accent);color:var(--vi-on-accent);font-weight:700;cursor:pointer;border:0}
+#vi-entry #entry-go:disabled{opacity:.6}
+@media(max-width:380px){.entry-field,#vi-entry #entry-go{width:min(100%,220px)}}
+#vi-entry small{font-size:12px;color:var(--vi-muted)}
 #assistant-layout .chat-head{grid-template-columns: minmax(0,1fr) min(39%,356px) minmax(0,1fr)}
 .vi-chat-actions{display:flex;gap:7px;justify-self:end;align-items:center}
 .vi-chat-actions #new-chat{font-size:12px;padding:8px 10px;white-space:nowrap;color:#9cf4e8}
@@ -445,8 +447,6 @@ main:has(#assistant-layout){padding-top:2px}
 #op-pills button:disabled{opacity:.6}
 
 /* Compact assistant and navigation */
-#entry-face{width:min(432px,77.6vw);margin:18px 0 6px}
-#entry-face svg{height:min(27.2dvh,232px)}
 @media(min-height:761px){#vx-face{height:clamp(79.2px,16.56dvh,190.8px)}}
 @media(min-height:566px) and (max-height:760px){#vx-face{height:10.8dvh}}
 #app .rail-bottom{margin-top:auto;border-top:1px solid #223043;padding-top:12px}
@@ -499,18 +499,12 @@ main:has(#assistant-layout){padding-top:2px}
 #emoji-picker .emoji-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));height:min(190px,42dvh);overflow:auto;align-content:start;margin-top:8px;scrollbar-width:thin}
 #emoji-picker .emoji-grid button{font:20px/1.3 "Noto Color Emoji",system-ui;padding:5px 0}
 @container(max-width:480px){#composer{flex-wrap:wrap}#composer #message-input{flex-basis:100%}#composer .composer-actions{margin-left:auto}}
-#entry-face{width:min(302.4px,54.32vw);margin:0 0 6px;mask-image:linear-gradient(#000 94%,transparent)}
-#entry-face svg{height:min(19.04dvh,162.4px);display:block}
-#vi-entry h1{font-size:clamp(16.8px,2.8vh,23.8px);min-height:1.2em}
 #entry-note:empty{display:none}
-#entry-services{margin-bottom:16px;font:12px/1.6 system-ui;color:#98dfeb}
+#entry-services{margin-bottom:16px;font:12px/1.6 system-ui;color:var(--vi-muted)}
 #entry-services:has(#startup-services:empty){display:none}
 #entry-services>summary{cursor:pointer;padding:4px 0}
 #entry-services[open]>summary{margin-bottom:6px}
 
-#vi-entry #entry-key,#vi-entry #entry-go{box-sizing:border-box;width:70%;height:35px;line-height:19px;padding:6px 12px;border-radius:8px;margin-inline:auto}
-#vi-entry #entry-go{margin-block:10px 12px}
-@media(max-width:380px){#vi-entry #entry-key,#vi-entry #entry-go{width:min(100%,220px)}}
 @container(min-width:731px){
  #app.folded #assistant-layout .chat-head{padding-left:0}
  #app.folded .chat-head>.vi-title{padding-left:46px}
