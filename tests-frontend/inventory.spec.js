@@ -280,7 +280,7 @@ test('Assistant voice chat',async({page})=>{
 });
 
 const openWriter=async page=>{await go(page,'writer');await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
-const shelf=(page,name)=>page.locator('#writer-navigation').getByRole('button',{name,exact:true}).click();
+const shelf=(page,name)=>page.locator('#writer-navigation').getByRole('button',{name:new RegExp('^'+name+', ')}).click();
 test('Writer',async({page})=>{
  test.setTimeout(120_000);
  await start(page);
