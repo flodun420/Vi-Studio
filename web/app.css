@@ -2072,11 +2072,12 @@ html #assistant-layout > .chat-panel { display: flex; flex-direction: column; ba
 .chat-column { display: flex; flex: 1 1 0; flex-direction: column; box-sizing: border-box; width: 100%; max-width: 900px; min-width: 0; min-height: 0; margin-inline: auto; }
 /* An empty conversation: Vi waits in the middle. */
 #app #assistant-layout .chat-column:has(> #chat-messages > .empty-state) > #vx-face:not(.vx-small) { --face: clamp(150px, 28dvh, 260px); align-self: center; margin: auto 0 0; }
-.chat-column > #chat-messages:has(> .empty-state) { flex: 0 0 auto; margin-bottom: auto; padding-left: 0; text-align: center; }
+.chat-column > #chat-messages:has(> .empty-state) { flex: 0 0 auto; margin-bottom: auto; padding-inline: 0; scrollbar-gutter: auto; text-align: center; }
 .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 /* The Assistant's message bar is the Dashboard's (dashboard.css); it stays in view, dimmed, while recording. */
 html #composer.dashboard-compose { width: 100%; margin: 8px 0 0; }
 html #composer.dashboard-compose #message-input { flex: 1 0 100%; min-height: 40px; max-height: clamp(56px, 20dvh, 200px); overflow-y: auto; }
+html #composer.dashboard-compose #send-button { margin-left: auto; }
 html #composer.dashboard-compose.voice-recording { display: flex; }
 html #composer.dashboard-compose #vi-talk[aria-pressed=true] { background: color-mix(in srgb, var(--vi-accent) 30%, transparent); }
 

@@ -257,7 +257,7 @@
 @media(min-height:566px) and (min-width:761px) {
  @container(min-width:640px) {
   #app #assistant-layout .chat-panel #vx-face:not(.vx-small) {margin-bottom:calc(-26px - var(--face))}
-  #app #assistant-layout .chat-panel #vx-face:not(.vx-small)+#chat-messages {padding-left:calc(clamp(120px,18dvh,190px) + 14px)}
+  #app #assistant-layout .chat-panel #vx-face:not(.vx-small)+#chat-messages:not(:has(>.empty-state)) {padding-left:calc(clamp(120px,18dvh,190px) + 14px)}
  }
 }
 

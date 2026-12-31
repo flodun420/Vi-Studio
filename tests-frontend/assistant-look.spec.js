@@ -229,3 +229,23 @@ test('The message field has its own line, above the other controls of the bar',a
  await expect(page.locator('#vi-add')).toBeFocused();
  await page.screenshot({path:'artifacts/aurora-step-6-field.png'});
 });
+
+test('Send is at the right edge of the bar',async({page})=>{
+ for(const width of [1920,1600,1093,700,450]){
+  await page.setViewportSize({width,height:900});await page.waitForTimeout(150);
+  const [bar,send,talk]=await Promise.all(['#composer','#send-button','#vi-talk'].map(s=>box(page.locator(s))));
+  const gap=bar.x+bar.width-send.x-send.width;
+  expect(gap,width+' inside').toBeGreaterThanOrEqual(4);expect(gap,width+' at the edge').toBeLessThanOrEqual(12);
+  if(width>1000)expect(Math.abs(send.y-talk.y),width+' same line').toBeLessThanOrEqual(1);
+ }
+});
+
+test('The first words of an empty conversation are centred under Vi',async({page})=>{
+ const text=()=>page.locator('#chat-messages .empty-state').evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();return {x:b.x,width:b.width,y:b.y}});
+ for(const [width,height] of [[1920,1080],[1600,1000],[1366,768],[700,900]]){
+  await page.setViewportSize({width,height});await page.waitForTimeout(150);
+  const [t,f,c]=[await text(),await box(page.locator('#vx-face')),await box(page.locator('.chat-column'))];
+  expect(Math.abs(t.x+t.width/2-c.x-c.width/2),width+' column').toBeLessThanOrEqual(3);
+  expect(Math.abs(t.x+t.width/2-f.x-f.width/2),width+' Vi').toBeLessThanOrEqual(3);
+ }
+});
