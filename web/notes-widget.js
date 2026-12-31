@@ -79,7 +79,7 @@ function bindNotes(){
  quick.classList.add('action-icon');quick.innerHTML=iconSvg('quick');quick.title='Quick Note';quick.setAttribute('aria-label','Quick Note');
  const logButton=$('#vx-toggle');if(logButton)bar.append(logButton);
  vi.title='Vi · contextual widget';vi.setAttribute('aria-label','Vi');vi.replaceChildren(viBadge());
- const box=document.createElement('section');box.id='pocket-panel';box.hidden=true;box.setAttribute('aria-label','Quick Note');app.append(box);
+ const box=document.createElement('section');box.id='pocket-panel';box.dataset.space='writer';box.hidden=true;box.setAttribute('aria-label','Quick Note');app.append(box);
  box.innerHTML=`<header><strong class="note-hidden-title">Quick Note</strong><button title="Minimize" aria-label="Minimize">${iconSvg('x')}</button></header>
  <section class="capture"><input maxlength="160" placeholder="Title (optional)" aria-label="Note title">
  <textarea placeholder="Capture an idea…" aria-label="Quick note text" maxlength="500000"></textarea>
@@ -95,7 +95,7 @@ function bindNotes(){
 
  // Interactive Markdown preview for Quick Note drafts and saved notes.
  const askBox=document.createElement('section');
- askBox.id='ask-vi-panel';askBox.hidden=true;askBox.setAttribute('aria-label','Vi');
+ askBox.id='ask-vi-panel';askBox.dataset.space='assistant';askBox.hidden=true;askBox.setAttribute('aria-label','Vi');
  askBox.append(box.querySelector('header').cloneNode(true),chat);
  askBox.querySelector('strong').textContent='Vi';chat.hidden=false;app.append(askBox);window.viEarMount?.();
 
@@ -511,7 +511,7 @@ function bindNotes(){
   }catch(e){toast(e.message)}
  }
  function createNoteWindow(){
-  const panel=document.createElement('section');panel.className='pocket-note';panel.setAttribute('aria-label','Quick Note window');
+  const panel=document.createElement('section');panel.className='pocket-note';panel.dataset.space='writer';panel.setAttribute('aria-label','Quick Note window');
   const head=document.createElement('header'),heading=document.createElement('strong');
   const notes=noteButton('','My notes','notes'),add=noteButton('','New note','fileAdd'),forward=noteButton('','Continue to Quick Note','x'),close=noteButton('','Close note','x');
   heading.className='pocket-note-title';notes.className='pocket-browse action-icon';close.dataset.noteClose='';add.dataset.noteNew='';forward.innerHTML=forwardIcon;
