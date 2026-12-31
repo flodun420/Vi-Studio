@@ -74,7 +74,7 @@ function reportView(){
 }
 function body(){
  return '<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>Pictures</h2>'+
-  '<button class="gm-btn primary" data-pic="import" '+(busy?'disabled':'')+'>Import pictures</button>'+
+  '<button class="gm-btn'+(report?.filled.length||report&&Object.keys(report.clash).length?'':' primary')+'" data-pic="import" '+(busy?'disabled':'')+'>Import pictures</button>'+
   '<input type="file" hidden multiple accept="'+TYPES+'" data-pic-import aria-label="Picture files"></div>'+
   '<p class="gm-muted">Name a file after its place, for example dnd.jpg. JPEG, PNG or WebP, 8 MB at most. These pictures are not in the daily backup: keep your originals.</p>'+
   reportView()+(pictures?GAMES.map(([world,,label])=>{

@@ -1109,8 +1109,6 @@ main:has(#assistant-layout){padding-top:2px}
 @media (max-width:900px){.gm-grid{grid-template-columns:1fr}}
 .gm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .gm-btn{padding:7px 12px;border:1px solid var(--line,#223248);border-radius:9px;background:var(--panel2,#142133);color:inherit;font:inherit;cursor:pointer}
-.gm-btn:hover{border-color:var(--cyan,#71e6e2)}
-.gm-btn.primary{background:linear-gradient(135deg,#2f7f8e,#5b5fb0);border-color:transparent}
 .gm-btn:disabled{opacity:.5;cursor:wait}
 .gm-btn:focus-visible,.gm-chip:focus-visible,.gm-root select:focus-visible,.gm-root input:focus-visible,.gm-root textarea:focus-visible{outline:2px solid var(--cyan,#71e6e2);outline-offset:2px}
 .gm-root input,.gm-root select,.gm-root textarea{min-width:0;padding:7px 9px;border:1px solid var(--line,#223248);border-radius:9px;background:var(--bg,#090e16);color:inherit;font:inherit}
@@ -1169,20 +1167,19 @@ main:has(#assistant-layout){padding-top:2px}
 .gm-turn blockquote p{margin:4px 0}
 .gm-turn:first-child{padding-top:16px;background:linear-gradient(180deg,#22435b47,transparent 65%)}
 .gm-suggestions{grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
-.gm-suggestions article,.sw-builder section{background:linear-gradient(150deg,#15283b,#0d1724);border-color:#30475a}
 .gm-suggestions article{display:flex;flex-direction:column;align-items:start;gap:8px}
 .gm-suggestions p,.sw-builder p{line-height:1.55;color:#c5d6e5}
-.gm-suggestions button{margin-top:auto;color:#8ce9df}
+.gm-suggestions button{margin-top:auto}
 .sw-builder{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:16px;align-items:start}
 .sw-builder input{max-width:100%;width:100%}
 .sw-builder label{min-width:0}
-.sw-face{display:block;width:100%;height:220px;object-fit:contain;background:#08121c;border-radius:10px;margin-bottom:12px}
-.sw-empty{display:grid;place-items:center;color:#8adbd6;background:radial-gradient(ellipse at center,#1d3b50,#08121c)}
-.sw-stats>div{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid #293d50}
+.sw-face{display:block;width:100%;height:220px;object-fit:contain;background:var(--vi-surface-raised);border-radius:10px;margin-bottom:12px}
+.sw-empty{display:grid;place-items:center;color:var(--vi-muted)}
+.sw-stats>div{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--vi-border)}
 .sw-stats span{margin-right:auto;text-transform:uppercase;letter-spacing:.06em;font-size:12px}
-.sw-stats small,.sw-stats b{color:#92eee0}
+.sw-stats small,.sw-stats b{color:var(--vi-text)}
 .sw-stats button{padding:3px 9px}
-.sw-stats>div:nth-child(7){margin-top:12px;border-top:1px solid #669591}
+.sw-stats>div:nth-child(7){margin-top:12px;border-top:1px solid var(--vi-border)}
 .gm-ledger{background:#0b1521;border-top:2px solid #43596f;padding:12px 16px}
 .gm-ledger .gm-log{display:block;height:clamp(110px,16vh,205px);overflow:auto;resize:vertical;min-height:80px;margin:6px 0;padding-right:6px}
 .gm-ledger .gm-log li{border:0;border-bottom:1px solid #263644;border-radius:0;padding:5px 0;line-height:1.45}
@@ -1205,9 +1202,9 @@ dialog.gm-galaxy{width:94vw;height:91dvh;max-width:96vw;max-height:96dvh;margin:
 .gm-galaxy .gm-position::after{content:'';position:absolute;left:50%;top:calc(100% + 18px);transform:translate(-50%,-50%);width:14px;height:14px;background:#7dffee;border:3px solid #051620;border-radius:50%;box-shadow:0 0 0 2px #84ffec,0 0 16px #2ceaca}
 .gm-galaxy .map-tools button[aria-pressed=true]{color:#87ffed;border-color:#76eddf}
 .sw-brief{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
-.sw-brief label{display:grid;align-content:start;gap:8px;color:#d9e7f2}
+.sw-brief label{display:grid;align-content:start;gap:8px;color:var(--vi-text)}
 .sw-brief select{width:100%}
-.sw-block h4{margin:0 0 12px;color:var(--cyan,#71e6e2);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.sw-block h4{margin:0 0 12px;color:var(--vi-muted);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
 .sw-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 .sw-fields .sw-wide{grid-column:1/-1}
 .sw-fields .gm-period{display:grid;grid-template-columns:subgrid}
@@ -1229,7 +1226,6 @@ dialog.gm-galaxy{width:94vw;height:91dvh;max-width:96vw;max-height:96dvh;margin:
 .gm-version{font-size:12px;font-weight:600;letter-spacing:.04em;border:1px solid #335764;border-radius:6px;color:#90e6dc;padding:3px 7px;white-space:nowrap}
 .gm-classes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:12px}
 .gm-classes button{padding-inline:6px}
-.gm-root .gm-btn[aria-pressed=true]{border-color:#71e6e2;color:#96f4e4;background:#15363f}
 .gm-root .gm-tabs{margin-left:auto;gap:6px}
 .gm-root .gm-journal-toggle{display:none}
 .gm-session{grid-template-columns:var(--gm-left,24%) 14px minmax(0,1fr);grid-template-areas:"journal leftGrip story";gap:14px 0}
@@ -1273,10 +1269,10 @@ dialog.gm-galaxy{width:94vw;height:91dvh;max-width:96vw;max-height:96dvh;margin:
 .gm-story .gm-turn:first-child{background:none}
 .gm-story .gm-turn:last-child{border-bottom:0}
 .gm-story .gm-turn:last-child .gm-action{color:#f3cd81;font-weight:600}
-.sw-builder.sw-old .sw-face{width:min(100%,224px);height:auto;aspect-ratio:3/4;object-fit:cover;object-position:center 30%;margin:0 auto 4px;box-shadow:0 0 0 1px #385468}
+.sw-builder.sw-old .sw-face{width:min(100%,224px);height:auto;aspect-ratio:3/4;object-fit:cover;object-position:center 30%;margin:0 auto 4px;box-shadow:0 0 0 1px var(--vi-border)}
 .sw-old .gm-form{align-content:start}
 .sw-old .gm-form :is(textarea,select){width:100%;max-width:100%}
-.sw-old .gm-budget b{color:#92eee0}
+.sw-old .gm-budget b{color:var(--vi-text)}
 .sw-old .sw-stats button{min-width:30px}
 .sw-old .sw-stats small{min-width:2ch;text-align:right}
 .sw-old .sw-stats>div{flex-wrap:wrap}
@@ -1284,7 +1280,7 @@ dialog.gm-galaxy{width:94vw;height:91dvh;max-width:96vw;max-height:96dvh;margin:
 .gm-period select{width:min(100%,360px)}
 .sw-brief .gm-period select{width:100%}
 .gm-period p{margin:12px 0 0;line-height:1.55;max-width:96ch}
-.gm-period b,.gm-recommended{color:var(--cyan,#71e6e2)}
+.gm-period b,.gm-recommended{color:var(--vi-text)}
 .gm-period b{margin-right:6px}
 .gm-classes [data-role="custom"]{grid-column:1/-1}
 .gm-exam-row{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line,#223248)}
@@ -1317,13 +1313,13 @@ dialog.gm-galaxy{width:94vw;height:91dvh;max-width:96vw;max-height:96dvh;margin:
 .gm-setting-grid :is(input,textarea,select,fieldset){min-width:0;max-width:100%;box-sizing:border-box}
 .gm-setting-grid fieldset{display:grid;gap:10px}
 .gm-setting-grid textarea{resize:vertical;line-height:1.55}
-.gm-setting-actions{position:sticky;bottom:0;background:#101b29;border:1px solid #2c4056;padding:12px;border-radius:12px;z-index:2}
+.gm-setting-actions{position:sticky;bottom:0;border:1px solid var(--vi-border);padding:12px;border-radius:12px;z-index:2}
 .gm-suggestions article{overflow-wrap:anywhere}
 .gm-root .gm-sortable{position:relative;cursor:grab;transition:border-color .15s,background .15s}
 .gm-sortable h3{padding-right:26px}
 .gm-sortable .gm-grip{position:absolute;top:14px;right:16px;opacity:.62;font-size:21px}
 .gm-sortable.gm-lift{opacity:.55}
-.gm-root .gm-drop,.gm-sortable:focus-visible{outline:2px solid #70e4d7;outline-offset:2px}
+.gm-root .gm-drop,.gm-sortable:focus-visible{outline:2px solid var(--vi-accent);outline-offset:2px}
 .gm-root .gm-sortable>.gm-row{margin-top:auto;flex-wrap:wrap}
 .gm-root .gm-draft{margin:12px auto;width:min(100%,800px);max-width:800px;box-sizing:border-box}
 .gm-draft :is(input,textarea){width:100%;min-width:0;box-sizing:border-box;line-height:1.55}
@@ -1462,19 +1458,10 @@ html,body{height:100%;margin:0}
 
 .gm-setting-card-actions{align-items:center}
 .gm-card-options{position:relative}
-.gm-card-options>summary{list-style:none;cursor:pointer;border:1px solid #34465d;border-radius:7px;padding:2px 9px;color:#b9ccdf;font-size:19px;line-height:1.4}
+.gm-card-options>summary{list-style:none;cursor:pointer;border:1px solid var(--vi-border);border-radius:var(--vi-radius-control);padding:2px 9px;color:var(--vi-muted);font-size:19px;line-height:1.4}
 .gm-card-options>summary::-webkit-details-marker{display:none}
-.gm-card-options>div{position:absolute;bottom:calc(100% + 5px);right:0;z-index:5;display:grid;gap:4px;padding:6px;min-width:90px;background:#142133;border:1px solid #34465d;border-radius:8px;box-shadow:0 6px 20px #0006}
+.gm-card-options>div{position:absolute;bottom:calc(100% + 5px);right:0;z-index:5;display:grid;gap:4px;padding:6px;min-width:90px;background:var(--vi-float);border:1px solid var(--vi-border);border-radius:var(--vi-radius-control);box-shadow:0 6px 20px #0006}
 
-/* Shared game card actions */
-.gm-root .gm-suggestions .gm-card,.gm-root .gm-campaign-grid .gm-card{
- background:#142133;border-color:#34465d;border-radius:10px;
-}
-.gm-root .gm-card .gm-btn[data-act="open"]{
- color:#08252b;background:#79ded7;border-color:#79ded7;
-}
-.gm-root .gm-card .gm-btn:is([data-act="edit-run"],[data-act="edit-stock"],[data-act="edit-setting"]){color:#fff;background:#223248}
-.gm-root .gm-card .gm-btn:is([data-act="del"],[data-act="hide-stock"],[data-act="delete-setting"]){color:#ff8794;background:#39212c;border-color:#75414e}
 #vi-dock #wt-detail.workspace-watcher{padding-bottom:18px}
 #vi-dock #wt-detail.workspace-watcher.watcher-sized{height:var(--watcher-height)!important}
 #vi-dock .workspace-watcher .workspace-watcher-resize{
@@ -1736,8 +1723,6 @@ html,body{height:100%;margin:0}
 #vx-log .vx-modes{flex-wrap:wrap}
 .quick-note-link{width:32px;height:32px;padding:5px;flex:none;color:#a6e5df}
 .quick-note-link svg{width:16px;height:16px}
-.gm-root .gm-btn:is([data-act="era"],[data-act="preset"],[data-act="use-setting"]){font:inherit;color:inherit;padding:7px 12px;border:1px solid var(--line,#223248);border-radius:9px;background:var(--panel2,#142133)}
-.gm-root .gm-btn:is([data-act="era"],[data-act="preset"],[data-act="use-setting"]):hover{border-color:var(--cyan,#71e6e2)}
 .gm-root .gm-campaign-grid .gm-card-options{margin-left:auto}
 .gm-root .gm-card-options:not([open])>div{display:none}
 @media(max-width:1050px){#studio-clock{white-space:normal;width:62px;font-size:11px;line-height:1.1;text-align:center}}
@@ -1785,16 +1770,6 @@ html,body{height:100%;margin:0}
  flex:0 0 30px;width:30px;min-width:30px;height:30px;padding:0!important;margin:0;
 }
 #vx-log .vx-shell-controls button svg{width:16px;height:16px}
-/* Game Master primary actions */
-.gm-root .gm-btn.primary,.gm-root .gm-card .gm-btn[data-act="open"],
-.gm-root .gm-setting-card-actions .gm-btn:is([data-act="preset"],[data-act="use-setting"]){
- background:linear-gradient(135deg,#2f7f8e,#5b5fb0);
- border:1px solid transparent;color:#fff;
-}
-.gm-root .gm-btn.primary:hover,.gm-root .gm-card .gm-btn[data-act="open"]:hover,
-.gm-root .gm-setting-card-actions .gm-btn:is([data-act="preset"],[data-act="use-setting"]):hover{
- filter:brightness(1.13);
-}
 /* Assistant and Writer creation buttons */
 #assistant-layout .chat-head :is(#new-project,#new-chat,#resume-vi-widget){
  width:27px;min-width:27px;height:27px;min-height:27px;flex:0 0 27px;padding:0;
@@ -1824,33 +1799,6 @@ html,body{height:100%;margin:0}
 /* Writer actions */
 #notes .desk>article>footer:has(.writer-save){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #notes .desk>article>footer:has(.writer-save) #ws{margin-right:auto}
-/* The same outlined surface as Choose era. */
-.gm-root .gm-btn:is([data-act="new"],[data-act="open"],[data-act="role-player"],[data-act="role-gm"],[data-act="hero"],[data-act="host-start"]),
-.gm-root .gm-setting-card-actions .gm-btn:is([data-act="preset"],[data-act="use-setting"]){
- font:inherit;color:#e4edf7;background:#142133;border:1px solid #78dce0;border-radius:9px;padding:7px 12px;filter:none
-}
-.gm-root .gm-btn:is([data-act="new"],[data-act="open"],[data-act="role-player"],[data-act="role-gm"],[data-act="hero"],[data-act="host-start"]):hover,
-.gm-root .gm-setting-card-actions .gm-btn:is([data-act="preset"],[data-act="use-setting"]):hover{
- background:#1b303e;border-color:#a6f1f0;color:#fff;filter:none
-}
-.gm-root .gm-card .gm-btn[data-act="open"]{
- color:#e4edf7;background:#142133;border:1px solid #78dce0;border-radius:9px;filter:none
-}
-.gm-root .gm-card .gm-btn[data-act="open"]:hover{background:#1b303e;border-color:#a6f1f0;color:#fff}
-/* Game Master · outlined actions, with emphasis on hover */
-.gm-root .gm-btn,.gm-root .gm-card .gm-btn[data-act="open"],
-.gm-root .gm-setting-card-actions .gm-btn:is([data-act="preset"],[data-act="use-setting"]){
- background:#142133!important;color:#e4edf7!important;border:1px solid #34465d!important;
- border-radius:9px;filter:none!important
-}
-.gm-root .gm-btn:hover,.gm-root .gm-card .gm-btn[data-act="open"]:hover,
-.gm-root .gm-setting-card-actions .gm-btn:is([data-act="preset"],[data-act="use-setting"]):hover{
- background:#142133!important;border-color:#78dce0!important;color:#e4edf7!important
-}
-.gm-root .gm-btn:is([data-act="new"],[data-act="host-start"],[data-act="save-setting"]){
- background:linear-gradient(135deg,#2f7f8e,#5b5fb0)!important;color:#fff!important;border-color:transparent!important
-}
-.gm-root .gm-btn:is([data-act="new"],[data-act="host-start"],[data-act="save-setting"]):hover{filter:brightness(1.12)!important}
 #notes [data-wact="close"].action-icon svg{width:16px;height:16px}
 /* Quick Note Save */
 :is(#pocket-panel,.pocket-note) [data-note-save]{
@@ -1874,11 +1822,6 @@ html,body{height:100%;margin:0}
 :is(#pocket-panel,.pocket-note)>header [aria-label="Continue to Quick Note"]{order:9}
 :is(#pocket-panel,.pocket-note)>header [aria-label="Minimize"],#ask-vi-panel>header [aria-label="Minimize"]{order:10}
 #ask-vi-panel>header .widget-text-size{margin-left:auto}
-/* Start Game uses the same primary treatment as Open GM Session. */
-.gm-root .gm-btn[data-act="begin"],.gm-root .gm-btn[data-act="create"]{
- background:linear-gradient(135deg,#2f7f8e,#5b5fb0)!important;color:#fff!important;border-color:transparent!important
-}
-.gm-root .gm-btn[data-act="begin"]:hover,.gm-root .gm-btn[data-act="create"]:hover{filter:brightness(1.12)!important}
 :is(#pocket-panel,.pocket-note)>header [aria-label="Continue to Quick Note"]{order:8}
 :is(#pocket-panel,.pocket-note)>header .widget-text-size{order:9;margin-left:0}
 :is(#pocket-panel,.pocket-note) .capture textarea,:is(#pocket-panel,.pocket-note) .pocket-library>textarea{

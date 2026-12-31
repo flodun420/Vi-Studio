@@ -643,8 +643,8 @@ function adventureBrief(f){
  const top='<div class="gm-top"><button class="gm-btn" data-act="eras">← Settings</button><h2>'+esc(f.era[0])+' · Your adventure</h2></div>'+stepBar(f);
  const role=id=>f.answers.role?' aria-pressed="'+(f.answers.role===id)+'"':'';
  if(!f.roleChosen)return top+resetLine(f)+'<p class="gm-muted">Choose who controls the story.</p><div class="gm-list gm-suggestions">'+
-   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn primary" data-act="role-player"'+role('player')+'>Play as player</button></article>'+
-   '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn primary" data-act="role-gm"'+role('gm')+'>Run the game</button></article></div>';
+   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn gm-choice" data-act="role-player"'+role('player')+'>Play as player</button></article>'+
+   '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn gm-choice" data-act="role-gm"'+role('gm')+'>Run the game</button></article></div>';
  const host=f.answers.role==='gm';
  const select=(label,id,values,current)=>'<label>'+label+'<select data-brief="'+id+'">'+opt(values,current)+'</select></label>';
  const ask=(...ids)=>ids.map(wanted=>{
@@ -740,7 +740,7 @@ function bindCardDrag(el){
  })
 }
 const tile=(kind,i)=>`<article class="gm-card gm-sortable" draggable="true" tabindex="0" data-gm-stack="${kind}" data-gm-index="${i}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"><span class="gm-grip" title="Drag to reorder · Alt + ← / →">⠿</span>`;
-const libraryButton=(act,id,label)=>`<button class="gm-btn${label==='New Game'?' primary':''}" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
+const libraryButton=(act,id,label)=>`<button class="gm-btn" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
 function presets(){
  const hidden=gmCards.filter(([id])=>changes(id).hidden);
  return '<div class="gm-list gm-suggestions gm-setting-list">'+cards().map((x,i)=>tile('world',i)+
@@ -1377,7 +1377,7 @@ function vHome(){
  return '<header class="gm-home-head"><h1>Game Master</h1><div class="gm-row gm-game-files">'+
  '<button class="gm-btn" data-act="export-game" aria-label="Export" title="Export"'+disabled(!S.campaigns.length)+'>'+gmIcon('export')+'</button>'+
  '<button class="gm-btn" data-act="import" aria-label="Import" title="Import">'+gmIcon('import')+'</button><input type="file" data-file accept="application/json,text/markdown,.json,.md,.markdown" hidden>'+
- '<details class="gm-settings-menu" data-game-settings '+(gameSettingsExpanded?'open':'')+'><summary class="gm-btn">'+gmIcon('settings')+'<span>Game settings</span>'+gmIcon('down')+'</summary>'+launchBar()+'</details><button class="gm-btn primary" data-act="new">'+gmIcon('add')+'<span>New campaign</span></button></div></header>'+msg()+
+ '<details class="gm-settings-menu" data-game-settings '+(gameSettingsExpanded?'open':'')+'><summary class="gm-btn">'+gmIcon('settings')+'<span>Game settings</span>'+gmIcon('down')+'</summary>'+launchBar()+'</details><button class="gm-btn'+(last?'':' primary')+'" data-act="new">'+gmIcon('add')+'<span>New campaign</span></button></div></header>'+msg()+
  '<div class="gm-home-grid"><section class="gm-last"><h2>Last played</h2>'+
  (last?resumeCard(last):'<div class="gm-card gm-empty"><p>No campaign played yet.</p><span>Choose a game to begin.</span></div>')+'</section>'+
  '<section class="gm-home-settings"><details class="gm-settings-fold" data-settings-fold '+(settingsExpanded?'open':'')+'><summary>Games <span>'+cards().length+'</span></summary><button class="gm-btn" data-act="add-setting">'+gmIcon('add')+'<span>Add game</span></button>'+presets()+'</details></section>'+

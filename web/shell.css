@@ -477,19 +477,25 @@
 /* Vi Studio 1.6 · Game Master. Shared palette, local campaign library. */
 #gm-root {--gm-gap:12px;gap:14px;color:var(--vi-text);font-size:13px}
 #gm-root.gm-home-page {max-width:1460px;width:100%;position:static}
-#gm-root :is(.gm-card,.gm-rulebox,.gm-check,.gm-recap) {background:var(--vi-surface);border:1px solid var(--vi-border);border-radius:8px;box-shadow:none}
+#gm-root :is(.gm-card,.gm-rulebox,.gm-check,.gm-recap) {background:var(--vi-surface);border:1px solid var(--vi-border);border-radius:var(--vi-radius-panel);box-shadow:none}
 #gm-root .gm-card {padding:14px;min-width:0}
 #gm-root .gm-card h3 {font-size:15px;line-height:1.35;font-weight:600;letter-spacing:0;overflow-wrap:anywhere}
 #gm-root .gm-muted {color:var(--vi-muted)}
-#gm-root .gm-btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid #304554;background:#142230;color:#d4e4ef;border-radius:6px;font-size:12px;line-height:1.35;white-space:normal;box-sizing:border-box}
+#gm-root .gm-btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 12px;border:1px solid var(--vi-border);background:var(--vi-surface-raised);color:var(--vi-text);border-radius:var(--vi-radius-control);font-size:12px;line-height:1.35;white-space:normal;box-sizing:border-box;transition:border-color var(--vi-fast),background-color var(--vi-fast)}
 #gm-root .gm-btn svg {flex:none;width:15px;height:15px}
-#gm-root .gm-btn:not(:disabled):hover {border-color:#69c4c6;background:#1a303d;color:#e5f7f6}
-#gm-root .gm-btn.primary,#gm-root .gm-btn[data-act=new],#gm-root .gm-btn[data-act=begin],#gm-root .gm-btn[data-act=create] {background:#9be5e5!important;border-color:#9be5e5!important;color:#10212c!important;font-weight:600}
-/* app.css outlines every button with !important, so the selected look needs it too. */
-#gm-root .gm-btn[aria-pressed=true] {border-color:#71e6e2!important;background:#1d4d57!important;color:#b9fff5!important;box-shadow:inset 0 0 0 1px #71e6e266}
+#gm-root .gm-btn:not(:disabled):hover {border-color:var(--vi-accent)}
+/* One filled button a view: its main action. A choice between equals is only ringed. */
+#gm-root .gm-btn.primary {background:var(--vi-accent);border-color:var(--vi-accent);color:var(--vi-on-accent);font-weight:600}
+#gm-root .gm-btn.primary:not(:disabled):hover {filter:brightness(1.08)}
+#gm-root .gm-btn.gm-choice {border-color:var(--vi-accent)}
+#gm-root .gm-btn[aria-pressed=true] {border-color:var(--vi-accent);background:color-mix(in srgb,var(--vi-accent) 16%,var(--vi-surface-raised));color:var(--vi-accent)}
+#gm-root .gm-btn:is([data-act=del],[data-act=hide-stock],[data-act=delete-setting]) {color:var(--vi-error)}
 #gm-root .gm-btn:disabled {opacity:.45;cursor:not-allowed}
 #gm-root .gm-btn:focus-visible,#gm-root summary:focus-visible,#gm-root button:focus-visible {outline:2px solid var(--vi-accent);outline-offset:2px}
-#gm-root :is(input,textarea,select) {border:1px solid #2e4354;border-radius:6px;background:#0e1925;color:var(--vi-text);padding:7px 9px;min-width:0}
+#gm-root :is(input,textarea,select) {border:1px solid var(--vi-border);border-radius:var(--vi-radius-control);background:var(--vi-surface-raised);color:var(--vi-text);padding:7px 9px;min-width:0}
+#gm-root .gm-muted {color:var(--vi-muted)}
+#gm-root .gm-err {color:var(--vi-error)}
+#gm-root .gm-ok {color:var(--vi-success)}
 #gm-root .gm-wide {width:100%}
 #gm-root .gm-home-head,#gm-root .gm-session-head {display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap;border-bottom:1px solid var(--vi-border);padding:3px 0 13px}
 #gm-root h1 {font-size:26px;font-weight:600;line-height:1.2;margin:0;letter-spacing:-.02em}
@@ -519,7 +525,7 @@
 #gm-root .gm-campaigns {margin:0;padding:0}
 #gm-root .gm-campaign-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:8px;margin:10px 0 0;align-items:stretch}
 #gm-root .gm-campaign-grid .gm-card {display:flex;flex-direction:row;align-items:center;gap:12px;aspect-ratio:auto;min-height:0;padding:11px 12px;overflow:visible}
-#gm-root .gm-campaign-art,#gm-root .gm-setting-art {display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:6px;border:1px solid #37465b;background:#1b273d;color:#a8b8ea;overflow:hidden}
+#gm-root .gm-campaign-art,#gm-root .gm-setting-art {display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:6px;border:1px solid var(--vi-border);background:var(--vi-surface-raised);color:var(--vi-muted);overflow:hidden}
 #gm-root .gm-campaign-art svg,#gm-root .gm-setting-art svg {width:24px;height:24px}
 #gm-root .gm-campaign-art img,#gm-root .gm-setting-art img {width:100%;height:100%;object-fit:cover;margin:0;display:block;border-radius:0}
 #gm-root .gm-campaign-copy {flex:1;min-width:0}
@@ -528,13 +534,13 @@
 #gm-root .gm-campaign-date {font-size:11px;color:var(--vi-muted)}
 #gm-root .gm-campaign-grid .gm-row {margin:0;flex:none;gap:6px;padding-right:15px}
 #gm-root .gm-campaign-grid .gm-card .gm-grip {right:5px;top:50%;transform:translateY(-50%);font-size:14px}
-#gm-root .gm-card-options summary {min-height:30px;min-width:30px;display:grid;place-items:center;border:1px solid #304554;background:#142230;border-radius:6px;cursor:pointer}
+#gm-root .gm-card-options summary {min-height:30px;min-width:30px;display:grid;place-items:center;border:1px solid var(--vi-border);background:var(--vi-surface-raised);border-radius:var(--vi-radius-control);cursor:pointer}
 #gm-root .gm-card-options[open] {z-index:3}
-#gm-root .gm-card-options[open]>div {min-width:100px;border-radius:7px;border-color:#354c5d;background:#182735;padding:6px;box-shadow:0 8px 20px #0006}
+#gm-root .gm-card-options[open]>div {min-width:100px;border-radius:var(--vi-radius-control);border-color:var(--vi-border);background:var(--vi-float);padding:6px;box-shadow:0 8px 20px #0006}
 #gm-root .gm-launch {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 #gm-root .gm-launch h3,#gm-root .gm-launch>label:first-of-type,#gm-root .gm-launch>.gm-launch-pair,#gm-root .gm-launch>small {grid-column:1/-1}
 #gm-root .gm-launch h3 {margin:0 0 3px}
-#gm-root .gm-launch label {display:grid;gap:5px;font-size:11px;color:#aabccc}
+#gm-root .gm-launch label {display:grid;gap:5px;font-size:11px;color:var(--vi-muted)}
 #gm-root .gm-launch select {width:100%;max-width:100%;font-size:12px;min-height:32px}
 #gm-root .gm-launch-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:10px}
 #gm-root .gm-launch small {font-size:11px;line-height:1.5;margin:0}
@@ -616,7 +622,7 @@
 #gm-root .gm-check {border-color:#548a91;background:#172b36}
 #gm-root .gm-setting-grid,.gm-root .sw-builder {gap:12px}
 #gm-root .sw-builder section,#gm-root:not(.gm-home-page) .gm-suggestions article {background:var(--vi-surface);border-color:var(--vi-border)}
-#gm-root .gm-setting-actions {background:var(--vi-float);border-color:var(--vi-border);border-radius:7px}
+#gm-root .gm-setting-actions {background:var(--vi-float);border-color:var(--vi-border);border-radius:var(--vi-radius-panel)}
 #gm-root .gm-top h2 {font-size:21px;line-height:1.3}
 #gm-root .gm-map-thumb:not([src]) {display:none}
 @container gm (max-width: 1030px) {
@@ -655,7 +661,7 @@
 #gm-root .gm-settings-menu {position:relative}
 #gm-root .gm-settings-menu>summary {list-style:none;cursor:pointer}
 #gm-root .gm-settings-menu>summary::-webkit-details-marker {display:none}
-#gm-root .gm-settings-menu[open]>summary {border-color:#69c4c6;color:#a8e8e5}
+#gm-root .gm-settings-menu[open]>summary {border-color:var(--vi-accent)}
 #gm-root .gm-settings-menu[open]>.gm-launch {position:absolute;background:var(--vi-float);right:0;top:calc(100% + 8px);width:min(360px,calc(100vw - 32px));z-index:10;box-shadow:0 10px 24px #0006}
 #gm-root .gm-game-files {flex-wrap:wrap}
 #app.studio-shell #vi-dock #studio-power #vi-quit {color:#ff7587}
@@ -853,3 +859,14 @@
 #gm-root .gm-launch>.gm-banner>.gm-picture,#gm-root .gm-launch>.gm-banner>img {aspect-ratio:3/1}
 #gm-root .gm-banner img {min-height:0}
 #gm-root .sw-brief .gm-banner {max-width:420px}
+
+/* The steps of a new game, under the title in every view of the creation. */
+#gm-root .gm-steps ol {display:flex;flex-wrap:wrap;gap:4px;margin:12px 0;padding:0;list-style:none}
+#gm-root .gm-steps li {display:flex;align-items:center;gap:4px}
+#gm-root .gm-steps li+li::before {content:'→';color:var(--vi-muted)}
+#gm-root .gm-step {min-height:30px;padding:4px 12px;border:1px solid transparent;border-radius:var(--vi-radius-control);background:none;color:var(--vi-muted);font:inherit;font-size:13px}
+#gm-root .gm-step.is-done {color:var(--vi-text);cursor:pointer}
+#gm-root .gm-step.is-done:hover {border-color:var(--vi-accent)}
+#gm-root .gm-step.is-current {border-color:var(--vi-accent);background:color-mix(in srgb,var(--vi-accent) 16%,transparent);color:var(--vi-text);font-weight:600}
+#gm-root .gm-reset {margin:0 0 10px;color:var(--vi-muted)}
+#gm-root .gm-pic-place>.gm-row {margin:0}

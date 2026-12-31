@@ -1,5 +1,6 @@
 import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
+import {contrasts} from './contrast.js';
 
 // The Game Master home: the last game first, then the games, then the campaigns. Pictures are drawn here.
 const KEY='vi-studio-gm-v1',CAMPAIGNS='/api/game-master/campaigns',PICTURES='/api/gm-pictures';
@@ -115,7 +116,7 @@ async function onPicture(page){
  const shot=(await card.screenshot()).toString('base64');await hide.evaluate(n=>n.remove());
  return page.evaluate(async([shot,texts])=>{
   const image=await createImageBitmap(new Blob([Uint8Array.from(atob(shot),c=>c.charCodeAt(0))],{type:'image/png'}));
-  const canvas=new OffscreenCanvas(image.width,image.height),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+  const canvas=Object.assign(document.createElement('canvas'),{width:image.width,height:image.height}),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
   const light=rgb=>{const [r,g,b]=rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
   return texts.map(t=>{
    const fg=light(t.color.match(/[\d.]+/g).slice(0,3).map(Number));
@@ -150,4 +151,59 @@ test('Forty campaigns and a very long name do not break the layout',async({page}
   expect((await resume(page).boundingBox()).height).toBeLessThan(560);
  }
  await page.screenshot({path:'artifacts/aurora-step-9-home-700.png'});
+});
+
+// The Aurora look: amber accent, one filled button at most, readable text.
+const colors=page=>page.evaluate(()=>{
+ const read=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data].join()};
+ const value=name=>read(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
+ return {accent:value('--vi-accent'),raised:value('--vi-surface-raised'),
+  buttons:[...document.querySelectorAll('#gm-root .gm-btn')].filter(n=>n.getClientRects().length&&!n.closest('details:not([open])>:not(summary)'))
+   .map(n=>[n.textContent.trim()||n.getAttribute('aria-label'),read(getComputedStyle(n).backgroundColor)])};
+});
+async function look(page,name,filled){
+ await page.mouse.move(0,0);await page.waitForTimeout(350);
+ const c=await colors(page);
+ expect(c.accent,'accent').toBe('235,166,107,255');
+ expect(c.buttons.filter(([,bg])=>bg===c.accent).map(([text])=>text),name+' filled').toEqual(filled);
+ expect((await contrasts(page,'#gm-root *')).filter(x=>x.ratio<4.5).map(x=>x.text+' '+x.ratio.toFixed(2)),name+' contrast').toEqual([]);
+}
+const act=(page,name)=>page.locator('#gm-root [data-act="'+name+'"]').first();
+const draw=page=>page.route('**/api/game-master',r=>r.request().postDataJSON()?.op==='start'?r.continue():r.fulfill({json:{models:[]}}));
+
+test('Home, eras, role, story, character and Your start are amber and readable',async({page})=>{
+ await page.unrouteAll();await draw(page);
+ await open(page,[campaign(1)],{current:null});await look(page,'home',['Continue']);
+ await clear(page);await open(page);await look(page,'home without a campaign',['New campaign']);
+ await page.locator('#gm-root [data-act="preset"][data-id="starwars"]').click();await look(page,'eras',[]);
+ await page.locator('#gm-root article',{hasText:'Old Republic'}).locator('[data-act="era"]').click();await look(page,'role',[]);
+ await act(page,'role-player').click();await look(page,'story',['Create character →']);
+ await page.locator('[data-brief="provider"]').selectOption('ollama');
+ await act(page,'hero').click();await look(page,'character',['Your start →']);
+ // The last field and the last button can be brought above the floating buttons.
+ for(const last of [page.locator('#gm-root [data-brief="motivation"]'),act(page,'begin-blind')]){
+  await last.evaluate(n=>n.scrollIntoView({block:'end'}));
+  await page.locator('#main-content').evaluate(n=>n.scrollBy(0,80));
+  const box=await last.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(768-50);
+ }
+ await page.locator('[data-hero]').fill('Ona Vesh');await act(page,'begin').click();
+ await expect(page.locator('[data-start-line]')).toHaveCount(6);await look(page,'your start',['Start game']);
+ await page.screenshot({path:'artifacts/aurora-step-9-your-start.png'});
+});
+
+test('The Pictures page is amber, with its row buttons centred',async({page})=>{
+ await give(page,'starwars','#c00');await open(page);
+ await page.locator('#gm-root [data-game-settings]>summary').click();
+ await page.locator('#gm-root [data-act="pictures-open"]').click();
+ await expect(page.locator('.gm-pictures-page')).toBeVisible();await look(page,'pictures',['Import pictures']);
+ const place=page.locator('.gm-pictures-page [data-slot="starwars"]'),card=await place.boundingBox();
+ for(const name of ['Change picture','Remove picture']){
+  const button=place.getByRole('button',{name}),box=await button.boundingBox();
+  expect(Math.abs(box.y+box.height/2-card.y-card.height/2),name+' centred').toBeLessThanOrEqual(2);
+  expect((await colors(page)).buttons.find(([text])=>text===name)[1],name).toBe((await colors(page)).raised);
+ }
+ const file=await page.evaluate(()=>Object.assign(document.createElement('canvas'),{width:8,height:8}).toDataURL('image/png').split(',')[1]);
+ await page.locator('[data-pic-import]').setInputFiles({name:'starwars.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')});
+ await expect(page.getByRole('button',{name:'Save choices'})).toBeVisible();await look(page,'pictures with choices',['Save choices']);
+ await page.screenshot({path:'artifacts/aurora-step-9-pictures.png'});
 });

@@ -139,7 +139,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 8. Game Master pictures
   - `gmPictures.html({world,era,period},{large,cover})` (`web/gm-pictures.js`) draws any picture; `gameBanner()` in `web/game-master.js` wraps it (empty when pictures are off). Steps 9 and 10 use `{large:true}` for the resume card and the session banner, with a campaign's `setup.world`, `setup.era[0]` and `setup.profile.period`.
   - Campaigns and covers are shared through the server: a test clears them first (`gm-pictures.spec.js`). The open `Game settings` menu covers the game cards, so close it before clicking `New Game`. Whole suite: 792 passed and 1 skipped, plus `assistant-answers` failing once under load and passing alone.
-- [ ] 9. Game Master home and creation
+- [x] 9. Game Master home and creation
+  - Step 10: the shared Game Master button, field and card rules (end and top of `#gm-root` in `web/shell.css`) are amber and use the shared values; only `.primary` is filled, one per view. The session still has its old panel colors. `Resume` on the home is now `Continue` (inventory, `movedTo`).
+  - `gameBanner(world,era,period,cover,large)` draws the session banner; `creationSteps(f)` gives the steps. Found, not changed: in `Edit campaign` the Gender list shows single letters (`pickFor` with `genders`, plain strings).
 - [ ] 10. Game Master session
 - [ ] 11. Writer
 - [ ] 12. Settings and Builder
