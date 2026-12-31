@@ -149,3 +149,110 @@ test('Focus opened while the microphone starts: one take',async({page})=>{
  await enter(page);await page.evaluate(()=>fake.go());await listening(page);
  expect(await counts(page)).toMatchObject({opened:1,takes:1});expect(await live(page)).toBe(1);
 });
+
+const word=(page,text)=>expect(focus(page).getByRole('status')).toHaveText(text);
+const space=page=>page.keyboard.press('Space');
+
+test('Space throws the take away, then listens again',async({page})=>{
+ await begin(page);await enter(page);await page.waitForTimeout(300);
+ await space(page);await word(page,'Microphone off');
+ expect(await talking(page)).toBe(true);await expect.poll(()=>live(page)).toBe(0);
+ await page.waitForTimeout(500);expect(await counts(page)).toMatchObject({opened:1,takes:1,transcribe:0,chat:0});
+ await space(page);await listening(page);await word(page,'Listening');
+ expect(await counts(page)).toMatchObject({opened:2,takes:2,transcribe:0,chat:0});expect(await live(page)).toBe(1);
+});
+
+test('Space while the microphone starts: muted, and no track left open',async({page})=>{
+ await page.evaluate(()=>{fake.delay=new Promise(r=>fake.go=r)});
+ await page.locator('#vi-talk').click();await expect.poll(()=>mode(page)).toBe('starting');
+ await enter(page);await space(page);await word(page,'Microphone off');
+ // Pressed again before the first request is answered: only the second one records.
+ await space(page);await space(page);
+ await page.evaluate(()=>fake.go());await page.waitForTimeout(400);
+ expect(await talking(page)).toBe(true);await expect(focus(page)).toBeVisible();expect(await live(page)).toBe(0);
+ await space(page);await listening(page);expect(await live(page)).toBe(1);expect((await counts(page)).takes).toBe(1);
+});
+
+test('Muted and listening again before the first request is answered: one take',async({page})=>{
+ await page.evaluate(()=>{fake.delay=new Promise(r=>fake.go=r)});
+ await page.locator('#vi-talk').click();await expect.poll(()=>mode(page)).toBe('starting');
+ await enter(page);await space(page);await word(page,'Microphone off');await space(page);
+ await page.evaluate(()=>fake.go());await listening(page);await page.waitForTimeout(300);
+ expect((await counts(page)).takes).toBe(1);await expect.poll(()=>live(page)).toBe(1);expect(await talking(page)).toBe(true);
+});
+
+test('Space while Vi thinks or speaks: the answer goes on, then Vi waits',async({page})=>{
+ hold={chat:gate()};
+ await begin(page);await enter(page);await say(page);await expect.poll(()=>sent.chat).toBe(1);
+ await word(page,'Thinking');await space(page);await expect(focus(page).getByRole('status')).toContainText('Microphone off');
+ hold.chat.open();await speaking(page);await expect(focus(page).getByRole('status')).toContainText('Speaking');
+ await space(page);await space(page);
+ await finish(page);await word(page,'Microphone off');await page.waitForTimeout(400);
+ expect(await counts(page)).toMatchObject({takes:1,plays:1});expect(await talking(page)).toBe(true);
+ await space(page);await listening(page);expect((await counts(page)).takes).toBe(2);
+});
+
+test('Muted and back on during an answer: Vi listens when it ends, once',async({page})=>{
+ hold={speech:gate()};
+ await begin(page);await enter(page);await say(page);await expect.poll(()=>sent.speech).toBe(1);
+ await space(page);await word(page,'Thinking · Microphone off');await space(page);await word(page,'Thinking');await page.waitForTimeout(300);
+ expect((await counts(page)).takes).toBe(1);
+ hold.speech.open();await speaking(page);await space(page);await space(page);
+ expect((await counts(page)).takes).toBe(1);
+ await finish(page);await listening(page);expect((await counts(page)).takes).toBe(2);
+});
+
+test('Space on a focused button presses that button, and a held key counts once',async({page})=>{
+ await begin(page);await enter(page);
+ await focus(page).getByRole('button',{name:'Leave focus'}).focus();await space(page);
+ await expect(focus(page)).toHaveCount(0);expect(await mode(page)).toBe('recording');
+ await enter(page);
+ await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
+ await word(page,'Microphone off');
+ // The same with the button itself.
+ const button=focus(page).getByRole('button',{name:'Unmute'});await button.focus();
+ await page.keyboard.down('Enter');await page.keyboard.down('Enter');await page.keyboard.down('Enter');await page.keyboard.up('Enter');
+ await listening(page);await expect(focus(page).getByRole('button',{name:'Mute',exact:true})).toBeFocused();
+ // A click leaves the keyboard where it was: Space still mutes.
+ await page.evaluate(()=>document.querySelector('#voice-focus').focus());
+ await focus(page).getByRole('button',{name:'Mute',exact:true}).click();await word(page,'Microphone off');
+ await space(page);await listening(page);
+});
+
+test('A click on Vi stops the voice and listens once, even on a double click',async({page})=>{
+ await begin(page);await enter(page);
+ const vi=focus(page).getByRole('button',{name:'Interrupt Vi'});
+ await vi.click({force:true});expect(await mode(page)).toBe('recording');expect((await counts(page)).takes).toBe(1);
+ await say(page);await speaking(page);
+ await vi.dblclick();await listening(page);await page.waitForTimeout(300);
+ expect(await counts(page)).toMatchObject({opened:2,takes:2,plays:1});expect(await live(page)).toBe(1);
+ expect(await page.evaluate(()=>state.audio)).toBe(null);
+ // Muted: the voice stops, the microphone stays off.
+ await say(page);await speaking(page);await space(page);await vi.click();
+ await word(page,'Microphone off');await page.waitForTimeout(300);
+ expect((await counts(page)).takes).toBe(2);expect(await live(page)).toBe(0);
+});
+
+test('Sound in the room never interrupts Vi: the microphone is closed',async({page})=>{
+ await begin(page);await enter(page);await say(page);await speaking(page);
+ expect(await live(page)).toBe(0);await page.evaluate(()=>fake.volume(.5));await page.waitForTimeout(600);
+ await speaking(page);expect((await counts(page)).takes).toBe(1);
+});
+
+test('Leaving Focus while muted keeps the chat muted, and the banner brings it back',async({page})=>{
+ await begin(page);await expect(page.locator('#talk-unmute')).toBeHidden();
+ await enter(page);await space(page);await leave(page);
+ const banner=page.locator('#talk-banner');
+ await expect(banner).toContainText('Microphone off');expect(await talking(page)).toBe(true);
+ await banner.getByRole('button',{name:'Unmute'}).click();await listening(page);
+ await expect(banner).not.toContainText('Microphone off');await expect(page.locator('#talk-unmute')).toBeHidden();
+ // A new voice chat never starts muted.
+ await enter(page);await space(page);await leave(page);await page.locator('#talk-exit').click();
+ await begin(page);await expect(banner).not.toContainText('Microphone off');
+});
+
+test('Recording by hand while muted is listening again',async({page})=>{
+ await begin(page);await enter(page);await space(page);await leave(page);
+ await page.locator('#voice-record').focus();await page.keyboard.press('Enter');await listening(page);
+ await expect(page.locator('#talk-banner')).not.toContainText('Microphone off');
+});
