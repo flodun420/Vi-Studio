@@ -36,13 +36,27 @@ INVENTORY_SHOTS=artifacts/some-folder VI_TEST_PORT=<new port> PLAYWRIGHT_BROWSER
 
 ## Graphics card (RTX 2060, 6144 MB)
 
-**Not measured yet.** Vi Studio and Ollama were not running on 2026-12-31. To do on Flo's PC before step 2, with the look of revision `e720b11`:
+Measured on 2026-12-31 on Flo's PC, in the order old, new, new, old. Each version was read once a second for 2 × 30 seconds at rest and 2 × 30 seconds during an answer. "Old" is revision `e720b11`, "new" is step 1 (`c10d931`).
 
-| Measure, 60 seconds each | Load, median | Load, max | Memory, median | Memory, max |
-|---|---|---|---|---|
-| Dashboard at rest, untouched for one minute | missing | missing | missing | missing |
-| During one long local answer | missing | missing | missing | missing |
+| Measure | Look | Load, median | Load, max | Memory, median | Memory, max |
+|---|---|---|---|---|---|
+| Dashboard at rest, untouched | old | 13 % | 19 % | 991 MB | 1101 MB |
+| Dashboard at rest, untouched | new | 12 % | 29 % | 995 MB | 1008 MB |
+| During one long local answer | old | 95 % | 96 % | 4742 MB | 4747 MB |
+| During one long local answer | new | 95 % | 96 % | 4744 MB | 4745 MB |
 
-To record with them: address, model, message, window size, widgets shown.
+The two passes of each version have the same median load. Step 1 changes nothing that can be measured: -1 point and +4 MB at rest. The highest loads at rest are single seconds (19 % once, 29 % once). The model wrote 59 to 60 tokens per second with both looks.
 
-Proposed accepted difference, **not agreed yet**: +2 points of load at rest, +100 MB of memory outside pictures.
+**Accepted difference, given by Flo on 2026-12-31:** at most +2 points of load at rest and +100 MB of memory, outside pictures. Compare medians with the "old" rows, so at most 15 % and 1091 MB at rest.
+
+How it was measured, to be kept the same next time:
+
+- Brave in a full-screen window of 2048 × 1152 points (scale 1.25), visible and in front, with a new empty profile.
+- An empty Vi Studio on `127.0.0.1:8778`, so the default Dashboard: Weather, Writer, LouLou Tracker, Daily Briefing, Culture Corn, Planner, Tasks, Game Master, Quick Note, My Games. Flo uses `http://127.0.0.1:8776`, with other widgets.
+- Open WebUI running. Without it Vi is grey and still, and the load at rest falls to 1 or 2 %: such a measure is worth nothing.
+- Model `gemma3:4b`, 4096 tokens of context, fixed seed, asked directly to Ollama: the text did not scroll in the page. Message: "Write a very detailed story of at least 2000 words about a lighthouse keeper who finds a map. Do not stop early."
+- Flo's usual browser stayed open; its share is in every row. No other model and no test suite was running.
+
+The scripts are in `backups/aurora-step-1/measure/` (not in git).
+
+Not measured: Flo's own widgets and data, and an answer appearing word by word in the page.

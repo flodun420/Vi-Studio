@@ -116,7 +116,7 @@ Made in step 1, in `web/design-system.css`:
 ## Progress
 
 - [x] 1. Baseline and foundation
-  - Before step 2: the graphics card measures of `baseline.md` are missing. Take them with the old look (`e720b11`); ask Flo for the address, the local model and the accepted difference.
+  - Graphics card measured on 2026-12-31, old look and step 1: no difference. Figures, method and the accepted difference (+2 points at rest, +100 MB) are in `baseline.md`.
   - The shared values are in `web/design-system.css`. The top and bottom bars still have their old colors (`--shell-bg` in `web/shell.css`). Run `inventory.spec.js` after each change.
 - [ ] 2. Navigation and floating buttons
 - [ ] 3. Dashboard
