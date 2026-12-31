@@ -207,3 +207,16 @@ test('The Pictures page is amber, with its row buttons centred',async({page})=>{
  await expect(page.getByRole('button',{name:'Save choices'})).toBeVisible();await look(page,'pictures with choices',['Save choices']);
  await page.screenshot({path:'artifacts/aurora-step-9-pictures.png'});
 });
+
+test('Edit campaign shows whole genders, and repairs one saved as its first letter',async({page})=>{
+ const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).campaigns.map(c=>c.sheet.gender),KEY);
+ const edit=async id=>{await page.locator('#gm-root [data-act="edit-run"][data-id="'+id+'"]').first().evaluate(b=>b.click());return page.locator('[data-draft-key="gender"]')};
+ const done=()=>page.locator('[data-act="commit-draft"]').click();
+ await open(page,[campaign(1,{sheet:sheet('Ona 1',{gender:'Female'})}),campaign(2,{sheet:sheet('Ona 2',{gender:'N'})}),campaign(3,{sheet:sheet('Ona 3')})]);
+ let list=await edit('c1');
+ await expect(list.locator('option')).toHaveText(['Female','Male','Non-binary','Agender','Unspecified']);
+ await expect(list).toHaveValue('Female');await list.selectOption('Agender');await done();
+ list=await edit('c2');await expect(list).toHaveValue('Non-binary');await done();
+ list=await edit('c3');await expect(list).toHaveValue('Unspecified');await done();
+ expect(await saved()).toEqual(['Agender','Non-binary','Unspecified']);
+});

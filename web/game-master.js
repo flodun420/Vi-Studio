@@ -760,7 +760,7 @@ function draftView(){
  '<div class="gm-row">'+pickFor('language','Language',[['English','English'],['Français','Français']])+pickFor('provider','Narrator',narratorList)+'</div><small>One shared sheet · d20 · no setting saved</small>':
  inputFor('name',stockMode?'Setting name':'Campaign title',100)+
  (stockMode?inputFor('description','World & atmosphere',1600,true)+inputFor('opening','Opening instructions',600,true):
- inputFor('character','Character or group name',60)+inputFor('bio','Biography',1200,true)+(ui.view==='runEdit'?pickFor('gender','Gender',genders)+
+ inputFor('character','Character or group name',60)+inputFor('bio','Biography',1200,true)+(ui.view==='runEdit'?pickFor('gender','Gender',genders.map(g=>[g,g]))+
  '<div>'+portrait(x.photo)+'<label>Portrait · JPEG / PNG<input type="file" accept="image/jpeg,image/png" data-edit-photo></label><button class="gm-btn" data-act="remove-photo">Remove portrait</button></div>':'')+inputFor('location','Current location',240)+inputFor('objective','Active objective',400))+
  inputFor('rules','Narrator instructions & house rules',1500,true,'Story guidance. The existing dice system stays active.')+
  '<div class="gm-row">'+pickFor('tone','Tone',tones)+pickFor('duration','Length',durations)+'</div>'+(stockMode?coverField(x)+atlasField(x):'')+
@@ -799,7 +799,7 @@ function catalogAction(a,id){
   if(saveStock(id,{...changes(id),hidden:a==='hide-stock'})&&quick.world===id)quick.world='custom';
  }else if(a==='edit-run'){
   const c=S.campaigns.find(v=>v.id===id);if(!c)return;
-  ui.draft={id,name:c.name,character:c.sheet.name,bio:c.sheet.bio||'',gender:c.sheet.gender||'Unspecified',photo:c.sheet.photo||'',location:gameState(c).location,objective:gameState(c).objective,rules:c.directives||'',tone:c.setup?.tone||'epic',duration:c.setup?.duration||'campaign',lines:c.setup?.lines||'',veils:c.setup?.veils||''};ui.view='runEdit'
+  ui.draft={id,name:c.name,character:c.sheet.name,bio:c.sheet.bio||'',gender:wholeGender(c.sheet.gender),photo:c.sheet.photo||'',location:gameState(c).location,objective:gameState(c).objective,rules:c.directives||'',tone:c.setup?.tone||'epic',duration:c.setup?.duration||'campaign',lines:c.setup?.lines||'',veils:c.setup?.veils||''};ui.view='runEdit'
  }else if(a==='commit-draft'){
   if(ui.draft?.loading)return;
   if(ui.view==='instant')return quickGame(x);
@@ -828,6 +828,8 @@ function portrait(value){
 const oldClasses=['bounty_hunter','smuggler','agent','mechanic','thief','republic_medic','sith','jedi'];
 const speciesList=['Aqualish','Bith','Chiss','Droid','Ewok','Geonosian','Gungan','Human','Hutt','Jawa','Kaminoan','Mon Calamari','Rodian',"Twi'lek",'Wookiee','Zabrak'];
 const genders=['Female','Male','Non-binary','Agender','Unspecified'];
+// Edit campaign once saved the first letter only.
+const wholeGender=v=>genders.find(g=>g[0]===v)||v||'Unspecified';
 const prices=[0,1,2,3,4,5,6,8,10,13,16];
 // The same class can carry another name in another period.
 const periodClass=(f,a)=>a.id==='agent'?{...a,...periodFor(f)?.agent}:a;
