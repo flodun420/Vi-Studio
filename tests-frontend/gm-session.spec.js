@@ -111,3 +111,95 @@ test('A session never shows what is hidden, except in the two closed drawers of 
  await act(page,'edit-run','hidden').evaluate(b=>b.click());await expect(page.locator('[data-draft-key="name"]')).toBeVisible();
  expect(await page.locator('body').innerHTML()).not.toContain('Zorblax');
 });
+
+/* The banner */
+async function give(page,slot,color){
+ const [data,thumb]=await page.evaluate(color=>['image/png','image/jpeg'].map(type=>{
+  const c=Object.assign(document.createElement('canvas'),{width:640,height:360}),x=c.getContext('2d');
+  x.fillStyle=color;x.fillRect(0,0,640,360);return c.toDataURL(type).split(',')[1];
+ }),color);
+ const r=await page.request.post(PICTURES,{data:{op:'set',slot,data,thumb},headers:{Origin:new URL(page.url()).origin}});
+ expect(r.ok()).toBe(true);
+}
+const head=page=>page.locator('.gm-session-head');
+const picture=page=>head(page).locator('.gm-picture');
+const long='The rain hammers the hangar roof while the dock guild argues over the missing crate. '.repeat(20).slice(0,1600);
+
+test('The banner shows the picture of the period, the campaign, its period and the role',async({page})=>{
+ await give(page,'starwars','#00c');await give(page,'starwars-mandalorian-wars','#c00');
+ await play(page,[campaign('one'),campaign('gm',{setup:{world:'starwars',era:['Old Republic'],profile:{role:'gm',period:"Revan's Empire",provider:'ollama'}},hostPlayers:[],hostTurns:[]})]);
+ await expect(picture(page).locator('img')).toHaveAttribute('src',/starwars-mandalorian-wars(?!.*thumb=1)/);
+ await expect(head(page).getByRole('heading',{name:'Night run one'})).toBeVisible();
+ await expect(head(page)).toContainText('Mandalorian Wars · Player');
+ expect((await head(page).boundingBox()).height).toBeGreaterThan(110);
+ // The same picture stays in place when the session is drawn again.
+ await picture(page).evaluate(x=>{x.dataset.kept='yes'});await act(page,'rules').click();
+ await expect(picture(page)).toHaveAttribute('data-kept','yes');
+ // No picture for this period nor its era: the game's.
+ await act(page,'home').click();await enter(page,'gm');
+ await expect(picture(page).locator('img')).toHaveAttribute('src',/pictures\/starwars\?/);
+ await expect(head(page)).toContainText("Revan's Empire · Game Master");
+});
+
+test('The banner folds to its title line, for this campaign only, and stays folded',async({page})=>{
+ await play(page,[campaign('one'),campaign('two')]);
+ const fold=head(page).getByRole('button',{name:'Collapse banner',exact:true});
+ await expect(fold).toHaveAttribute('aria-expanded','true');await fold.click();
+ const unfold=head(page).getByRole('button',{name:'Expand banner',exact:true});
+ await expect(unfold).toHaveAttribute('aria-expanded','false');await expect(unfold).toBeFocused();
+ await expect(picture(page)).toHaveCount(0);
+ await expect(head(page).getByRole('heading',{name:'Night run one'})).toBeVisible();
+ expect((await head(page).boundingBox()).height).toBeLessThan(70);
+ expect((await saved(page,'one')).panelFolds).toEqual({Banner:true});
+ await home(page);await enter(page,'one');await expect(unfold).toBeVisible();await expect(picture(page)).toHaveCount(0);
+ await act(page,'home').click();await enter(page,'two');await expect(fold).toBeVisible();await expect(picture(page)).toBeVisible();
+ expect((await saved(page,'two')).panelFolds).toBeUndefined();
+ await act(page,'home').click();await enter(page,'one');await unfold.click();await expect(picture(page)).toBeVisible();
+});
+
+test('The hero of the next period gets the next picture',async({page})=>{
+ await give(page,'starwars-mandalorian-wars','#c00');await give(page,'starwars-revans-empire','#0c0');
+ const c=campaign('war');c.worldState={...c.worldState,time:{...c.worldState.time,done:[{id:'malachor',result:'happened'}]}};
+ await play(page,[c]);
+ await expect(picture(page).locator('img')).toHaveAttribute('src',/mandalorian-wars/);
+ await act(page,'carry-hero').click();await expect(page.locator('[data-start-line]').first()).toBeVisible();
+ await act(page,'start-play').click();
+ await expect(picture(page).locator('img')).toHaveAttribute('src',/revans-empire/);
+});
+
+test('An old campaign gets the picture of its game, or the gradient',async({page})=>{
+ const old=[campaign('bare',{setup:undefined}),campaign('noera',{setup:{world:'starwars'}}),campaign('gone',{setup:{world:'gone',era:['Lost'],profile:{period:'Lost'}}})];
+ await play(page,old);
+ for(const c of old){
+  await expect(picture(page).locator('svg')).toBeVisible();await expect(picture(page).locator('img')).toHaveCount(0);
+  await expect(head(page).getByRole('heading',{name:c.name})).toBeVisible();
+  await act(page,'home').click();await enter(page,old[(old.indexOf(c)+1)%3].id);
+ }
+ await give(page,'starwars','#00c');await home(page);
+ for(const id of ['bare','noera']){
+  await enter(page,id);await expect(picture(page).locator('img')).toHaveAttribute('src',/pictures\/starwars\?/);await act(page,'home').click();
+ }
+});
+
+test('With the pictures switched off the session has its title line only',async({page})=>{
+ await give(page,'starwars','#00c');const asked=[];
+ await page.evaluate(()=>window.viAppearance.set({pictures:false}));
+ page.on('request',r=>{if(r.url().includes('/api/gm-pictures'))asked.push(r.url())});
+ await play(page,[campaign('one')]);
+ await expect(head(page).getByRole('heading',{name:'Night run one'})).toBeVisible();
+ await expect(head(page).locator('.gm-banner')).toHaveCount(0);await expect(head(page).locator('[data-act="banner"]')).toHaveCount(0);
+ expect((await head(page).boundingBox()).height).toBeLessThan(70);expect(asked).toEqual([]);
+});
+
+test('With the banner open, the last narration and the action field are visible together',async({page})=>{
+ await play(page,[campaign('one',{scene:[turn(1),turn(2,{narration:long})]})]);
+ await expect(picture(page)).toBeVisible();
+ const [story,field,dock,narration]=await Promise.all(['.gm-story','[data-gm-draft="action"]','#vi-dock','.gm-turn:last-child .gm-narration'].map(s=>page.locator(s).first().boundingBox()));
+ const lines=Math.min(story.y+story.height,narration.y+narration.height)-Math.max(story.y,narration.y);
+ // At least four lines of the story, then the field, above the floating buttons, without scrolling.
+ await page.screenshot({path:'artifacts/aurora-step-10-player-1366.png'});
+ expect(lines).toBeGreaterThan(100);
+ expect(field.y).toBeGreaterThanOrEqual(story.y+story.height);
+ expect(field.y+field.height).toBeLessThanOrEqual(dock.y);
+ await expect(act(page,'play')).toBeInViewport({ratio:1});
+});

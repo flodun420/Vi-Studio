@@ -1340,7 +1340,7 @@ async function skipTime(c,days){
 function worldPanel(c){
   const st=gameState(c);
   const label=({dnd:'Siege',middle:'Peril',starwars:'Alert',cyberpunk:'Exposure',scifi:'Storm',mystery:'Pressure',horror:'Dread'})[c.setup?.world || 'starwars'];
-  return '<section class="gm-card gm-world"><h3>Campaign state</h3>'+clockView(c)+(canCarry(c)?'<button class="gm-btn primary gm-wide" data-act="carry-hero"'+disabled(ui.playing)+'>Continue one year later, in Revan’s Empire</button>':'')+
+  return '<section class="gm-card gm-world"><h3>Campaign state</h3>'+clockView(c)+(canCarry(c)?'<button class="gm-btn gm-choice gm-wide" data-act="carry-hero"'+disabled(ui.playing)+'>Continue one year later, in Revan’s Empire</button>':'')+
     '<p>'+esc(st.location || 'Location to discover')+'</p>'+
     '<h4>Active objective</h4><p>'+esc(st.objective || 'Play to discover an objective.')+'</p>'+
     '<h4>'+label+' · '+st.clock+'/6</h4><meter aria-label="'+label+'" min="0" max="6" value="'+st.clock+'"></meter>'+
@@ -1909,7 +1909,7 @@ function combatPanel(c){
  const plan=c.intent;
  const enemies=plan?.enemies || c.enemies || [];
  const status=enemies.map(e=>esc(e.name)+' · '+e.hp+' HP').join(' / ');
- if(c.resolved) return '<div class="gm-check">'+status+' <button class="gm-btn" data-act="resolve-again"'+disabled(ui.playing)+'>Continue narration</button></div>';
+ if(c.resolved) return '<div class="gm-check">'+status+' <button class="gm-btn primary" data-act="resolve-again"'+disabled(ui.playing)+'>Continue narration</button></div>';
  if(!plan) return status?'<p>'+status+'</p>':'';
  const target=plan.attack?'<select aria-label="Target" data-target>'+opt(enemies.flatMap((e,i)=>e.hp?[[i,e.name]]:[]),plan.target)+'</select>':'';
  return `<div class="gm-check"><p>${esc(plan.action)}</p>${status}<div class="gm-row">${target}
@@ -2492,7 +2492,7 @@ function hostView(c){
     (gmProvider()!=='ollama'?'<p class="gm-muted">Cloud requests send campaign context to the configured provider and may incur charges.</p>':'')+
     (ui.playerSupport===false?'<p class="gm-err">The server does not support AI players yet. Fully restart Vi Studio after installing this update.</p>':
      !ui.loadingModels&&!model?'<p class="gm-muted">No model available. Refresh models or change provider. You can still write your scene below.</p>':'')+
-    (!players.length?'<p>Generate the AI party from your setup, or let the model create it.</p><button class="gm-btn primary" data-act="host-players"'+disabled(!ready)+'>Generate players</button> <button class="gm-btn" data-act="host-manual"'+disabled(waiting)+'>Create players manually</button>':
+    (!players.length?'<p>Generate the AI party from your setup, or let the model create it.</p><button class="gm-btn'+(c.hostManual?'':' primary')+'" data-act="host-players"'+disabled(!ready)+'>Generate players</button> <button class="gm-btn" data-act="host-manual"'+disabled(waiting)+'>Create players manually</button>':
       '')+
     tools.replace('</details></details>','</details>')+rollTools+'<details><summary>World controls</summary>'+stateField('location','Current location',st.location)+stateField('objective','Active objective',st.objective)+'</details></details>'+
     (last?'<details><summary>Last player decisions</summary>'+last.decisions.map((v,i)=>'<p><b>'+esc(players[i]?.name||'Player')+'</b> · '+esc(v.action)+' <small>'+esc(v.reason)+'</small></p>').join('')+'</details>':'')+
@@ -2503,7 +2503,7 @@ function hostView(c){
     '<p class="gm-muted">Record the NPC response, defense and consequences here. This is passed to the players with the scene.</p>'+
     [0,1,2,3].map(i=>field('choice'+i,'Choice '+(i+1),600,1)).join('')+
     '<p class="gm-muted">Each AI player chooses one option or invents a fifth. You decide the consequences.</p>'+
-    '<button class="gm-btn primary" data-act="host-decide"'+disabled(!ready||!players.length)+'>Ask players</button>'+
+    '<button class="gm-btn'+(players.length?' primary':'')+'" data-act="host-decide"'+disabled(!ready||!players.length)+'>Ask players</button>'+
     (waiting?'<p>Players are thinking…</p>':'')+
     (ui.hostHistory && c.hostTurns?.length?'<h4>Session history</h4>'+c.hostTurns.slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.narration)+'</p>'+t.decisions.map((v,i)=>'<p>'+esc(players[i]?.name||'Player')+' · '+esc(v.action)+'</p>').join('')+'</article>').join(''):'')+
     '</section>';
@@ -2741,14 +2741,14 @@ function sceneView(c){
   const recap=c.recap?'<p class="gm-recap">'+esc(readableScene(c.recap))+'</p>':'';
   const checkBanner=checkInfo?'<div class="gm-check"><b>'+esc(checkInfo.npc || c.sheet.name)+' · '+esc(checks(c).find(sk=>sk.id===checkInfo.skill)?.name)+' · '+formula+(isDn(c.sheet.system)?diceTarget(c.sheet,checkInfo.skill,checkInfo.dc,checkInfo.npc):'DC '+(systems[c.sheet.system]?.dc||PACK.dc)[checkInfo.dc])+'</b> · '+esc(checkInfo.stakes)+(c.sheet.system==='dd5'?'<select data-r="mode" aria-label="Story roll mode">'+opt([['','Normal'],['adv','Advantage'],['dis','Disadvantage']],ui.mode)+'</select>':'')+' <button class="gm-btn primary" data-act="story-roll"'+disabled(ui.busy || waiting)+'>Roll check</button>'+(checkInfo.action?'<button class="gm-btn" data-act="cancel-test"'+disabled(ui.busy)+'>Cancel</button>':'')+'</div>':'';
   const speech=last&&gmPreference('speech')==='manual'?'<button class="gm-btn gm-icon-btn" data-act="read-scene" aria-label="Read latest scene aloud" title="Read latest scene aloud">'+gmIcon('listen')+'</button><button class="gm-btn gm-icon-btn" data-act="stop-scene" aria-label="Stop narration audio" title="Stop narration audio">'+gmIcon('stop')+'</button>':'';
-  const storyActions='<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules" aria-expanded="'+Boolean(ui.rules)+'" aria-controls="gm-rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting || ui.busy)+'>Pause</button><button class="gm-btn" data-act="rewind" title="Rewind the last narration and keep dice rolls"'+disabled(!last?.previousState || waiting || ui.busy || c.intent || c.resolved)+'>Rewind</button><button class="gm-btn gm-export-action" data-act="episode">Export Markdown</button>'+speech+'</div>';
+  const storyActions='<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules" aria-expanded="'+Boolean(ui.rules)+'" aria-controls="gm-rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting || ui.busy)+'>Pause</button><button class="gm-btn" data-act="rewind" title="Rewind the last narration and keep dice rolls"'+disabled(!last?.previousState || waiting || ui.busy || c.intent || c.resolved)+'>Rewind</button><button class="gm-btn gm-export-action" data-act="episode">Export Markdown</button>'+speech+clockView(c)+'</div>';
   const turns=story.slice(-6).map(turn=>'<div class="gm-turn">'+
     (turn.action?'<p class="gm-action">'+esc(turn.action)+'</p>':'')+
     '<p class="gm-narration">'+esc(readableScene(turn.narration)).replace(/\*([^*]+)\*/g,'<em>$1</em>')+'</p>'+ (turn.dialogue || []).map(line=>'<blockquote><strong>'+esc(line.npc.replace(/^world\.npcs\./i,''))+'</strong><p>'+esc(readableScene(line.line))+'</p></blockquote>').join('')+'</div>').join('')+(waiting&&gmProvider()==='claude'?'<div class="gm-turn"><p class="gm-narration" data-live-scene aria-live="off">'+esc(readableScene(ui.draft||''))+'</p></div>':'');
   return '<section class="gm-card gm-scene"><div class="gm-scene-head"><h3>Scene</h3>'+
     '<select data-provider aria-label="Game Master provider"'+disabled(waiting)+'>'+opt(narratorList,gmProvider())+'</select>'+
     '<select data-gm-model aria-label="Game Master model"'+disabled(gmProvider()==='auto')+'>'+opt([['','Choose a model'],...(ui.models || []).map(m=>[m,m])],model || '')+'</select>'+
-    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Campaign context goes to the selected Open WebUI model. Provider charges may apply.</p>':gmProvider()==='claude'?'<p class="gm-muted">Campaign context goes to Anthropic. Each scene is billed to your account.'+spendText(c)+'</p>':'')+storyActions+clockView(c)+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'.'+spendText(c)+'</p>':'')+recap+
+    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Campaign context goes to the selected Open WebUI model. Provider charges may apply.</p>':gmProvider()==='claude'?'<p class="gm-muted">Campaign context goes to Anthropic. Each scene is billed to your account.'+spendText(c)+'</p>':'')+storyActions+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'.'+spendText(c)+'</p>':'')+recap+
     (ui.modelError?'<p class="gm-err" role="status">'+esc(ui.modelError)+'</p>':'')+
     (!ui.loadingModels && !ui.modelError && ui.models?.length===0?(gmProvider()==='gemini'?'<p class="gm-muted">No chat model found in Open WebUI. Check Assistant and refresh.</p>':gmProvider()==='claude'?'<p class="gm-muted">No Claude model is available for this API key.</p>':'<p class="gm-muted">Install a local Ollama model to play with the GM.</p>'):'')+
     (ui.rules?'<section class="gm-rulebox" id="gm-rules"><h4>Game rules</h4><p>'+rulesText(c)+'</p></section>':'')+
@@ -2759,7 +2759,7 @@ function sceneView(c){
     (last&&!localTurn&&last.choices?.length?'<div class="gm-choices" aria-label="Suggested actions">'+last.choices.map((choice,i)=>
       '<button class="gm-btn" data-act="choice" data-index="'+i+'"'+disabled(!canPlay)+'><span class="gm-choice-key" aria-hidden="true">'+(i+1)+'</span><span>'+esc(choice)+'</span></button>').join('')+'</div>':'')+
     '<div class="gm-row gm-note gm-action-bar"><textarea data-gm-draft="action" aria-label="Free action" title="Enter to play · Shift+Enter for a new line" rows="2" maxlength="1600" '+(opening?'hidden disabled':'')+' placeholder="What do you do?">'+esc(draft.action || '')+'</textarea>'+
-    '<button class="gm-btn primary" data-act="play"'+disabled(!canPlay)+'>'+
+    '<button class="gm-btn'+(checkInfo||c.intent||c.resolved||c.downfall||c.sheet.hp===0?'':' primary')+'" data-act="play"'+disabled(!canPlay)+'>'+
     (waiting?'GM is writing…':last?'Play action':opening?'Generate introduction':'Start scene')+'</button>'+
     (last&&!localTurn?'<button class="gm-btn" data-act="delay"'+disabled(!canPlay)+'>Wait · +1 tension</button>':'')+'</div></section>';
 }
@@ -3007,7 +3007,7 @@ function vPlay(){
     '<div class="gm-row"><select aria-label="Roll for" data-r="roller">'+opt([['',sh.name],...participants.map(n=>[n.name,n.name])],ui.roller)+'</select><select data-r="skill" aria-label="Skill">'+opt(checks(c).map(s=>[s.id,s.name+' '+fmt(ui.roller?(r?3:0):mod(sh,s.id))]),ui.skill)+'</select>'+
     '<select data-r="dc" aria-label="Difficulty">'+opt(Object.keys(PACK.dc).map(k=>[k,dcLabel(k)+' ('+(r?.dc||PACK.dc)[k]+')']),ui.dc)+'</select>'+
     (r&&sh.system!=='dd5'?'':'<select data-r="mode" aria-label="Mode">'+opt([['','Normal'],['adv','Advantage'],['dis','Disadvantage']],ui.mode)+'</select>')+
-    '<button class="gm-btn primary" data-act="roll"'+disabled(ui.busy || ui.playing || c.intent || c.resolved)+'>Roll</button></div></section>';
+    '<button class="gm-btn" data-act="roll"'+disabled(ui.busy || ui.playing || c.intent || c.resolved)+'>Roll</button></div></section>';
   const tab=activeLeft(),right=activeRight();
   const map='<section class="gm-card gm-map-panel" data-panel-key="Map">'+mapInfo(c)+'</section>';
   const stateOn=c.panels?.state??!(root?.clientWidth<610), logOn=c.panels?.log??!(root?.clientWidth<610);
@@ -3027,8 +3027,21 @@ function vPlay(){
   const content={history,character,npcs:npcPanel,inventory,map,cheats:adjustments+dice}[tab];
   const sidebar=content?'<aside class="gm-col gm-panel" aria-label="'+viewTabs[tab]+'">'+content+'</aside>':'';
   const rightContent=(right==='map'?map:right==='history'?history: '')+(stateOn?worldPanel(c):'')+(logOn?logView(c):'');
-  return '<header class="gm-session-head"><button class="gm-btn gm-back" data-act="home">'+gmIcon('back')+'<span>Campaigns</span></button><div class="gm-session-name"><h1>'+esc(c.name)+'</h1><small>'+esc(c.setup?.profile?.period||c.setup?.era?.[0]||(c.setup?worldOf(c)[0]:PACK.name))+' · '+(hosted(c)?'Game Master':'Player')+'</small></div></header>'+tabs+msg()+
-    '<div class="gm-grid gm-session'+(rightContent?' has-panel':'')+(sidebar?' show-log':' no-left')+'">'+sidebar+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(rightContent?'<aside class="gm-col gm-left">'+rightContent+'</aside>':'')+'</div>'}
+  return sessionHead(c)+tabs+msg()+
+    '<div class="gm-session">'+sidebar+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(rightContent?'<aside class="gm-col gm-left">'+rightContent+'</aside>':'')+'</div>'}
+// The title line of the session, under the picture of its period unless the player folded it.
+function sessionHead(c){
+ const setup=c.setup||{},own=setup.setting?setup.setting.cover:coverOf(setup.world);
+ const shut=Boolean(c.panelFolds?.Banner),art=gameBanner(setup.world,setup.era?.[0],setup.profile?.period,own,true),name=(shut?'Expand':'Collapse')+' banner';
+ return '<header class="gm-session-head'+(art&&!shut?' has-picture':'')+'">'+(shut?'':art)+'<div class="gm-session-bar"><button class="gm-btn gm-back" data-act="home">'+gmIcon('back')+'<span>Campaigns</span></button>'+
+  '<div class="gm-session-name"><h1>'+esc(c.name)+'</h1><small>'+esc(setup.profile?.period||setup.era?.[0]||(c.setup?worldOf(c)[0]:PACK.name))+' · '+(hosted(c)?'Game Master':'Player')+'</small></div>'+
+  (art?'<button type="button" class="gm-btn gm-panel-fold" data-act="banner" aria-expanded="'+!shut+'" aria-label="'+name+'" title="'+name+'">'+gmIcon(shut?'down':'up')+'</button>':'')+'</div></header>';
+}
+function foldBanner(c){
+ const before=c.panelFolds;c.panelFolds={...before,Banner:!before?.Banner};
+ if(!save('Banner fold'))c.panelFolds=before;
+ render();root.querySelector('[data-act="banner"]')?.focus();
+}
 function arrangePanels(c){
  const session=root?.querySelector('.gm-session');if(!session)return;
  const character=session.querySelector('.gm-panel'), world=session.querySelector('.gm-left'), center=session.querySelector('.gm-play');
@@ -3100,6 +3113,7 @@ function arrangeSessionButtons(){
 function render(){
   if(!root)return;
   const offsets=Object.fromEntries([...root.querySelectorAll('.gm-arranged')].map(col=>[col.dataset.side,col.scrollTop]));
+  const centerTop=root.querySelector('.gm-play')?.scrollTop||0,asked=Boolean(root.querySelector('.gm-check')),picture=root.querySelector('.gm-session-head .gm-picture');
   const v=ui.view==='play'&&!cur()?'home':ui.view,at=v==='new'&&ui.hero?creationSteps(ui.hero).find(x=>x.state==='current').id:'';
   // A new view, or a new step of the creation, is read from its top.
   const changed=root.dataset.gmView!==v||root.dataset.gmStep!==at;root.dataset.gmStep=at;if(v!=='play')stopGMSpeech();
@@ -3109,6 +3123,9 @@ function render(){
   settingsExpanded=root.querySelector('[data-settings-fold]')?.open??settingsExpanded;
   root.classList.toggle('gm-home-page',v==='home');root.dataset.gmView=v;root.dataset.gmVersion='15.1.2';
   root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='pictures'?gmPictures.open():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
+  // The same picture stays in place: drawn again, it would blink at each turn.
+  const next=root.querySelector('.gm-session-head .gm-picture');
+  if(picture&&next?.dataset.picture===picture.dataset.picture)next.replaceWith(picture);
   hydrateMapThumbs();
   const campaigns=root.querySelector('[data-campaigns]');
   const gameSettings=root.querySelector('[data-game-settings]');if(gameSettings)gameSettings.ontoggle=()=>{if(gameSettings.isConnected)gameSettingsExpanded=gameSettings.open};
@@ -3121,7 +3138,11 @@ function render(){
   const log=root.querySelector('.gm-ledger .gm-log');
   if(log) log.scrollTop=log.scrollHeight;
   if(story) story.scrollTop=story.scrollHeight;
+  const center=root.querySelector('.gm-play');
+  if(center&&!changed)center.scrollTop=centerTop;
   if(changed)root.closest('#main-content')?.scrollTo(0,0);
+  // A check that just came up is waiting for the player.
+  else if(!asked)root.querySelector('.gm-check')?.scrollIntoView({block:'nearest'});
 }
 
 /* actions */
@@ -3345,6 +3366,7 @@ async function onClick(e){
     if(!secretAbout(c,action)&&planAction(c,action)) return;
     return playTurn(c,action);
   }
+  if(a==='banner')return foldBanner(c);
   if(a==='journal'||a==='state-toggle'){
     const k=a==='journal'?'log':'state', old=c.panels;
     c.panels={...old,[k]:!(old?.[k]??!(root.clientWidth<610))};

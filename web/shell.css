@@ -497,7 +497,7 @@
 #gm-root .gm-err {color:var(--vi-error)}
 #gm-root .gm-ok {color:var(--vi-success)}
 #gm-root .gm-wide {width:100%}
-#gm-root .gm-home-head,#gm-root .gm-session-head {display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap;border-bottom:1px solid var(--vi-border);padding:3px 0 13px}
+#gm-root .gm-home-head,#gm-root .gm-session-bar {display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap;border-bottom:1px solid var(--vi-border);padding:3px 0 13px}
 #gm-root h1 {font-size:26px;font-weight:600;line-height:1.2;margin:0;letter-spacing:-.02em}
 #gm-root .gm-home-head .gm-game-files {margin:0 0 0 auto;gap:7px}
 #gm-root .gm-home-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -560,19 +560,26 @@
 #gm-root .gm-setting-list .gm-grip {right:16px;top:16px;font-size:15px;padding:0 5px;border-radius:6px;background:var(--vi-float);opacity:.9}
 #gm-root .gm-cover-edit {display:flex;align-items:center;gap:10px}
 #gm-root .gm-cover-edit img {width:84px;height:55px;object-fit:cover;border-radius:5px}
-#gm-root .gm-session-head {padding-bottom:8px}
+/* The title line of a session, laid on a dark veil when the picture of its period is shown. */
+#gm-root .gm-session-bar {flex-wrap:nowrap;padding:3px 0 8px}
+#gm-root .gm-session-bar .gm-panel-fold {min-width:32px;min-height:32px;padding:3px;flex:none}
+#gm-root .gm-session-head.has-picture {position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:clamp(116px,17vh,210px);overflow:hidden;border:1px solid var(--vi-border);border-radius:var(--vi-radius-panel)}
+#gm-root .has-picture>.gm-banner {position:absolute;inset:0}
+#gm-root .has-picture>.gm-banner>.gm-picture {height:100%;aspect-ratio:auto;border-radius:0}
+#gm-root .has-picture .gm-picture>svg {transform:translateY(-27px)}
+#gm-root .has-picture>.gm-session-bar {position:relative;padding:8px 14px;border:0;background:color-mix(in srgb,var(--vi-bg) 84%,transparent)}
 #gm-root .gm-session-name {flex:1;min-width:0}
 #gm-root .gm-session-name h1 {font-size:21px;overflow-wrap:anywhere}
 #gm-root .gm-session-name small {color:var(--vi-muted)}
 #gm-root .gm-tabs {margin:0;gap:6px;justify-content:center;padding:0}
 #gm-root .gm-tabs .gm-btn {min-height:30px;font-size:12px}
 #gm-root[data-gm-view=play] {max-width:100%;width:100%;gap:10px}
-#gm-root[data-gm-view=play] .gm-session.gm-arranged-grid {
+#gm-root .gm-session {
  display:grid;grid-template-columns:var(--gm-left,21%) 8px minmax(0,1fr) 8px var(--gm-right,24%);grid-template-areas:"journal leftGrip story rightGrip panel";gap:0;align-items:start
 }
-#gm-root[data-gm-view=play] .gm-session.gm-no-character {grid-template-columns:minmax(0,1fr) 8px var(--gm-right,24%);grid-template-areas:"story rightGrip panel"}
-#gm-root[data-gm-view=play] .gm-session.gm-no-world {grid-template-columns:var(--gm-left,21%) 8px minmax(0,1fr);grid-template-areas:"journal leftGrip story"}
-#gm-root[data-gm-view=play] .gm-session.gm-no-character.gm-no-world {grid-template-columns:minmax(0,1fr);grid-template-areas:"story"}
+#gm-root .gm-session.gm-no-character {grid-template-columns:minmax(0,1fr) 8px var(--gm-right,24%);grid-template-areas:"story rightGrip panel"}
+#gm-root .gm-session.gm-no-world {grid-template-columns:var(--gm-left,21%) 8px minmax(0,1fr);grid-template-areas:"journal leftGrip story"}
+#gm-root .gm-session.gm-no-character.gm-no-world {grid-template-columns:minmax(0,1fr);grid-template-areas:"story"}
 #gm-root .gm-arranged:empty {display:none!important}
 #gm-root .gm-session .gm-arranged {gap:10px;max-height:calc(100dvh - var(--shell-height) - var(--dock-space) - 92px);min-height:0!important;overflow:auto;scrollbar-width:thin;padding:0 1px}
 #gm-root .gm-session .gm-split {width:8px;min-height:100px;align-self:stretch}
@@ -585,55 +592,69 @@
 #gm-root .gm-panel-body {display:grid;gap:6px;padding-top:10px;min-width:0}
 #gm-root .gm-panel-body[hidden] {display:none!important}
 #gm-root .gm-panel-body :is(p,h4) {margin:3px 0;line-height:1.5;font-size:12px}
-#gm-root .gm-panel-body h4 {color:#b4cad8;font-weight:600;margin-top:8px}
+#gm-root .gm-panel-body h4 {color:var(--vi-muted);font-weight:600;margin-top:8px}
+#gm-root .gm-panel-body h3 {margin:8px 0 0;font-size:13px}
 #gm-root .gm-panel-body .sw-face {width:min(100%,420px);margin:0 auto 6px}
 #gm-root .gm-panel-body .gm-stat {margin-top:5px;line-height:1.35}
 #gm-root .gm-panel-body .sw-stats>div {padding:5px 0;gap:5px}
-#gm-root .gm-panel-body .sw-stats span {text-transform:none;letter-spacing:0;font-size:12px;color:#abbfd0}
-#gm-root .gm-panel-body .sw-stats small,#gm-root .gm-panel-body .sw-stats b {color:#a1e2df}
+#gm-root .gm-panel-body .sw-stats span {text-transform:none;letter-spacing:0;font-size:12px;color:var(--vi-muted)}
 #gm-root .gm-panel-body .gm-meter {margin:0;height:6px}
 #gm-root .gm-panel-body .gm-row {gap:5px;margin:4px 0 0}
 #gm-root .gm-panel-body .gm-btn {font-size:11px;min-height:28px;padding:5px 8px}
 #gm-root .gm-panel-body .gm-note textarea {min-width:0;flex:1;max-width:100%}
 #gm-root .gm-panel-body .gm-log {height:180px;min-height:80px;margin:2px 0;max-height:38vh}
 #gm-root .gm-panel-body .gm-log li {font-size:11px}
-#gm-root .gm-panel-body .gm-log b {color:#a4d5e0}
-#gm-root .gm-panel-body .gm-inv li {gap:5px;font-size:12px;padding:3px 0;border-bottom:1px solid #253747}
-#gm-root .gm-session .gm-play .gm-scene {padding:13px;overflow:hidden}
+#gm-root .gm-panel-body .gm-inv li {gap:5px;font-size:12px;padding:3px 0;border-bottom:1px solid var(--vi-border)}
+#gm-root .gm-time {color:var(--vi-muted)}
+#gm-root .gm-session .gm-play .gm-scene {padding:13px}
 #gm-root .gm-scene-head {gap:7px;min-width:0;padding-bottom:9px;border-bottom:1px solid var(--vi-border)}
-#gm-root .gm-scene-head h3 {flex:1 1 100%;font-size:16px;font-weight:600}
+#gm-root .gm-scene-head h3 {font-size:16px;font-weight:600}
 #gm-root .gm-scene-head select {font-size:12px;max-width:100%;padding:5px 7px;min-height:30px}
 #gm-root .gm-scene-head label {display:flex;align-items:center;gap:5px;font-size:11px;color:var(--vi-muted);flex-wrap:wrap}
 #gm-root .gm-session-actions {gap:5px;margin:9px 0}
-#gm-root .gm-icon-btn {width:29px;height:29px;min-width:29px;min-height:29px;padding:4px!important;border-radius:5px}
+#gm-root .gm-session-actions .gm-time {order:1;margin:0 6px}
+#gm-root .gm-session-actions :is(.gm-export-action,[data-act=read-scene],[data-act=stop-scene]) {order:2}
+#gm-root .gm-icon-btn {width:29px;height:29px;min-width:29px;min-height:29px;padding:4px!important;border-radius:10px}
 #gm-root .gm-icon-btn svg {width:15px;height:15px}
-#gm-root .gm-story {padding:0 15px;min-height:200px;max-height:43vh;margin:12px 0;background:#0e1823;border:1px solid #293d4b;border-radius:7px}
-#gm-root .gm-turn {padding:13px 0;background:none;border-color:#2b3c4b}
+/* The story has no frame of its own: its card is enough. */
+#gm-root .gm-story {padding:0 4px;min-height:200px;max-height:43vh;margin:0 0 10px;border-radius:var(--vi-radius-control)}
+#gm-root .gm-turn {max-width:78ch;margin-inline:auto;padding:13px 0;border-color:var(--vi-border);font-size:16px}
 #gm-root .gm-turn:last-child {border-bottom:0}
-#gm-root .gm-turn p {font-size:14px;line-height:1.8}
-#gm-root .gm-turn .gm-action {padding:8px 10px;border-radius:5px;background:#182d38;color:#b0e4e1;font-size:13px}
-#gm-root .gm-turn blockquote {background:#132231;border-color:#596491;border-radius:4px;padding-block:6px}
-#gm-root .gm-turn blockquote strong {font-size:12px;color:#c0c6eb}
-#gm-root .gm-choices {gap:6px;margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
-#gm-root .gm-choices button {display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:8px;padding:8px 9px}
-#gm-root .gm-choice-key {flex:none;width:20px;height:20px;border-radius:4px;display:grid;place-items:center;font-size:11px;border:1px solid #375264;color:#a3d8d8}
-#gm-root .gm-action-bar {border-top:1px solid #2a4050;padding-top:10px;align-items:flex-end;gap:7px}
+#gm-root .gm-turn p {line-height:1.7}
+#gm-root .gm-turn .gm-action {padding:8px 12px;border-radius:var(--vi-radius-control);background:var(--vi-surface-raised);color:var(--vi-muted);line-height:1.5}
+#gm-root .gm-turn blockquote {border-color:var(--vi-muted);padding-block:2px}
+#gm-root .gm-turn blockquote strong {font-size:13px;color:var(--vi-muted)}
+#gm-root .gm-choices {gap:6px;margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+#gm-root .gm-choices button {display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:8px;padding:7px 9px}
+#gm-root .gm-choice-key {flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px;border:1px solid var(--vi-border);color:var(--vi-muted)}
+#gm-root .gm-action-bar {padding-top:10px;align-items:flex-end;gap:7px}
 #gm-root .gm-action-bar textarea {min-width:min(100%,180px);flex:1 1 200px;min-height:60px;line-height:1.5;resize:vertical}
-#gm-root .gm-check {border-color:#548a91;background:#172b36}
+#gm-root .gm-check {background:var(--vi-surface-raised);border-radius:var(--vi-radius-control)}
+/* Wide enough: the session fills the page. Each column scrolls, and the action field stays in sight. */
+@media (min-width:1121px) and (min-height:640px) {
+ #gm-root[data-gm-view=play] {display:flex;flex-direction:column;height:calc(100dvh - var(--shell-height) - var(--dock-space) - 26px)}
+ #gm-root[data-gm-view=play]>* {flex:none}
+ #gm-root[data-gm-view=play]>.gm-session {flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr)}
+ #gm-root .gm-session .gm-arranged {max-height:100%}
+ #gm-root .gm-session .gm-play {display:block;height:100%;min-height:0;overflow:auto;scrollbar-width:thin;border-radius:var(--vi-radius-panel)}
+ #gm-root .gm-play>.gm-scene:not(.gm-form) {display:flex;flex-direction:column;min-height:100%;padding-bottom:0}
+ #gm-root .gm-scene:not(.gm-form)>* {flex:none}
+ #gm-root .gm-scene:not(.gm-form)>.gm-story {flex:1 1 0;min-height:130px;max-height:none}
+ #gm-root .gm-scene:not(.gm-form)>.gm-action-bar {position:sticky;bottom:0;z-index:1;margin:10px -13px 0;padding:10px 13px 12px;background:var(--vi-float);border-top:1px solid var(--vi-border);border-radius:0 0 calc(var(--vi-radius-panel) - 1px) calc(var(--vi-radius-panel) - 1px)}
+ #gm-root .gm-play>.gm-card+.gm-card {margin-top:10px}
+}
 #gm-root .gm-setting-grid,.gm-root .sw-builder {gap:12px}
 #gm-root .sw-builder section,#gm-root:not(.gm-home-page) .gm-suggestions article {background:var(--vi-surface);border-color:var(--vi-border)}
 #gm-root .gm-setting-actions {background:var(--vi-float);border-color:var(--vi-border);border-radius:var(--vi-radius-panel)}
 #gm-root .gm-top h2 {font-size:21px;line-height:1.3}
 #gm-root .gm-map-thumb:not([src]) {display:none}
-@container gm (max-width: 1030px) {
- #gm-root[data-gm-view=play] .gm-session.gm-arranged-grid {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"story story" "journal panel";gap:10px}
- #gm-root[data-gm-view=play] .gm-session.gm-no-character {grid-template-areas:"story story" "panel panel"}
- #gm-root[data-gm-view=play] .gm-session.gm-no-world {grid-template-areas:"story story" "journal journal"}
- #gm-root[data-gm-view=play] .gm-session.gm-no-character.gm-no-world {grid-template-areas:"story story"}
+/* Narrower: the story first, then the panels, in one page. */
+@media (max-width:1120px) {
+ #gm-root .gm-session {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"story story" "journal panel";gap:10px}
+ #gm-root .gm-session.gm-no-character {grid-template-columns:minmax(0,1fr);grid-template-areas:"story" "panel"}
+ #gm-root .gm-session.gm-no-world {grid-template-columns:minmax(0,1fr);grid-template-areas:"story" "journal"}
  #gm-root .gm-session .gm-split {display:none}
  #gm-root .gm-session .gm-arranged {max-height:none;overflow:visible}
-}
-@container gm (max-width: 850px) {
 }
 @container gm (max-width: 580px) {
  #gm-root .gm-home-head h1 {flex:1 1 100%}
@@ -641,22 +662,18 @@
  #gm-root .gm-campaign-grid .gm-card {flex-wrap:wrap}
  #gm-root .gm-campaign-copy {flex:1 1 65%}
  #gm-root .gm-campaign-grid .gm-row {margin-left:auto}
- #gm-root .gm-session-head .gm-session-name {flex:1 1 58%;order:1}
- #gm-root[data-gm-view=play] .gm-session.gm-arranged-grid {grid-template-columns:minmax(0,1fr);grid-template-areas:"story" "journal" "panel"}
- #gm-root[data-gm-view=play] .gm-session.gm-no-character {grid-template-areas:"story" "panel"}
- #gm-root[data-gm-view=play] .gm-session.gm-no-world {grid-template-areas:"story" "journal"}
- #gm-root[data-gm-view=play] .gm-session.gm-no-character.gm-no-world {grid-template-areas:"story"}
- #gm-root .gm-story {padding:0 10px;max-height:50vh}
+ #gm-root .gm-session {grid-template-columns:minmax(0,1fr);grid-template-areas:"story" "journal" "panel"}
+ #gm-root .gm-story {max-height:50vh}
 }
 @media (prefers-reduced-motion:reduce) {#gm-root * {transition:none!important}}
 /* Temporarily expose an empty drop target while a panel is being moved. */
-#gm-root .gm-session.gm-dragging-panels .gm-arranged:empty {display:flex!important;min-height:110px!important;border:1px dashed #527983;border-radius:8px;background:#142431}
-#gm-root[data-gm-view=play] .gm-session.gm-dragging-panels {grid-template-columns:var(--gm-left,21%) 8px minmax(0,1fr) 8px var(--gm-right,24%);grid-template-areas:"journal leftGrip story rightGrip panel"}
-@container gm (max-width: 1030px) {
- #gm-root[data-gm-view=play] .gm-session.gm-dragging-panels {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"story story" "journal panel";gap:10px}
+#gm-root .gm-session.gm-dragging-panels .gm-arranged:empty {display:flex!important;min-height:110px!important;border:1px dashed var(--vi-accent);border-radius:var(--vi-radius-panel);background:var(--vi-surface)}
+#gm-root .gm-session.gm-dragging-panels {grid-template-columns:var(--gm-left,21%) 8px minmax(0,1fr) 8px var(--gm-right,24%);grid-template-areas:"journal leftGrip story rightGrip panel"}
+@media (max-width:1120px) {
+ #gm-root .gm-session.gm-dragging-panels {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"story story" "journal panel"}
 }
 @container gm (max-width: 580px) {
- #gm-root[data-gm-view=play] .gm-session.gm-dragging-panels {grid-template-columns:minmax(0,1fr);grid-template-areas:"story" "journal" "panel"}
+ #gm-root .gm-session.gm-dragging-panels {grid-template-columns:minmax(0,1fr);grid-template-areas:"story" "journal" "panel"}
 }
 #gm-root .gm-settings-menu {position:relative}
 #gm-root .gm-settings-menu>summary {list-style:none;cursor:pointer}
