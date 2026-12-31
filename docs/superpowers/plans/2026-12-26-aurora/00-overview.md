@@ -118,7 +118,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 1. Baseline and foundation
   - Graphics card measured on 2026-12-31, old look and step 1: no difference. Figures, method and the accepted difference (+2 points at rest, +100 MB) are in `baseline.md`.
   - The shared values are in `web/design-system.css`. The top and bottom bars still have their old colors (`--shell-bg` in `web/shell.css`). Run `inventory.spec.js` after each change.
-- [ ] 2. Navigation and floating buttons
+- [x] 2. Navigation and floating buttons
+  - `--dock-space` (`web/shell.css`, on `:root` because the music and Logs windows are outside `#app`) is 50px, 90px under 520px wide, set by media queries only. Scripts read it with `dockSpace()` (`web/app.js`). End a page or a window above it, never with a fixed number.
+  - The Dashboard lost its own background, which drew the bars again: it now shows the common glow. The tiles and the message bar keep their old colors, for step 3. `tests-frontend/floating.spec.js` checks the buttons at every width.
 - [ ] 3. Dashboard
 - [ ] 4. Vault
 - [ ] 5. Windows

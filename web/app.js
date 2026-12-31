@@ -1504,7 +1504,7 @@ const dockPrefs=(()=>{
 // What the floating buttons take at the bottom of the window: see --dock-space in shell.css.
 const dockSpace=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-space'))||0;
 // Under this width, the monitor is one icon: the same limit as in shell.css.
-const smallMonitor=matchMedia('(max-width:820px)');
+const smallMonitor=globalThis.matchMedia?matchMedia('(max-width:820px)'):{matches:false};
 let watcherBusy=false,watcherPrompt='',watchEpoch=0;
 function shortReadings(data){
  const all=(data.metrics||[]).map(meterValue).filter(Boolean);
@@ -1620,7 +1620,7 @@ function bindWatcher(){
  grip.ondblclick=()=>{dockPrefs.height=260;dockSize();dockPrefs.save()};
  grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();dockPrefs.height=Math.max(128,detail.offsetHeight+(e.key==='ArrowUp'?16:-16));dockSize();dockPrefs.save()}};
  window.addEventListener('resize',dockSize);
- smallMonitor.addEventListener('change',updateMonitorLabel);
+ smallMonitor.addEventListener?.('change',updateMonitorLabel);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dockPrefs.mode==='expanded'&&!$('dialog[open]')&&!$('#watcher-mode-menu:not([hidden])')&&$('#vx-log')?.hidden)collapse()});
  window.viCore.track('watcher',$('#watcher-open'),'aria-expanded');
  telemetryModule=window.viCore.register('telemetry',{

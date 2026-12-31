@@ -146,7 +146,7 @@ test('A browser that blocks sound reads the briefing at the first click',async({
  await page.evaluate(()=>sessionStorage.clear());await page.reload();
  await expect(page.locator('#toast')).toContainText('Click anywhere to hear the Daily Briefing.');
  expect(asked.speech).toBe(1);
- await page.locator('.topbar').click({position:{x:5,y:5}});
+ await page.mouse.click(5,5);
  await expect.poll(()=>asked.speech).toBe(2);
 });
 
