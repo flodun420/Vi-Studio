@@ -267,6 +267,12 @@ function useWorld(id){
  const prefs=changes(id);
  if(prefs.name)Object.assign(quick,{tone:prefs.tone,duration:prefs.duration,lines:prefs.lines,veils:prefs.veils});
 }
+// The picture of a game, an era or a period; a setting's own cover stands in until there is one.
+const coverOf=id=>changes(id).cover||settingsList().find(x=>x.id===id)?.cover;
+function gameBanner(world,era,period,own=coverOf(world)){
+ if(!window.viAppearance.get().pictures)return '';
+ return '<span class="gm-banner">'+gmPictures.html({world,era,period},{cover:own})+'</span>';
+}
 let selectedDefaults=false;
 function launchBar(){
  if(!selectedDefaults){useWorld(quick.world);selectedDefaults=true}
@@ -274,6 +280,7 @@ function launchBar(){
  if(!choices.some(row=>row[0]===quick.world))quick.world=choices[0]?.[0]||'custom';
  return '<section class="gm-card gm-launch" aria-label="Game settings"><h3>Game settings</h3>'+
  '<label>Setting<select data-quick="world">'+opt(choices,quick.world)+'</select></label>'+
+ gameBanner(quick.world)+
  '<div class="gm-row gm-launch-pair"><label>Tone<select data-quick="tone">'+opt(tones,quick.tone)+'</select></label>'+
  '<label>Length<select data-quick="duration">'+opt(durations,quick.duration)+'</select></label></div>'+
  '<label>Default narrator<select data-gm-default="provider">'+opt(narratorList,gmPreference('provider'))+'</select></label>'+
@@ -281,7 +288,7 @@ function launchBar(){
  gmProfilePicker(false)+'<label>Auto routing<select data-gm-routing>'+opt([['cloud','Cloud first'],['local','Local first'],['local-only','Local only']],gmAutoOrder())+'</select></label>'+
  '<label>Narration audio<select data-gm-default="speech">'+opt([['manual','Read aloud on demand'],['off','Disabled']],gmPreference('speech'))+'</select></label>'+
  '<small class="gm-muted">Narrator and language defaults apply to new games. Profile, routing and audio are global. Choose the model and rules in your campaign.</small>'+
- '<div class="gm-row"><button class="gm-btn" data-act="pictures-open">Pictures</button></div>'+
+ '<div class="gm-row gm-pictures-link"><button class="gm-btn" data-act="pictures-open">Pictures</button></div>'+
  '<h4>Star Wars · Old Republic</h4><div class="gm-row"><button class="gm-btn" data-act="contexts-open">Starting situations</button><button class="gm-btn" data-act="exam-open">Test narrators</button></div>'+
  '</section>';
 }
@@ -631,7 +638,7 @@ function adventureBrief(f){
  // A drawn start decides where and how a dossier game opens.
  const drawn=!host&&!f.system&&periodFor(f)?.dossier;
  return top+'<section class="gm-card sw-brief"><div class="gm-top"><h3>'+(host?'Game Master setup':'Player setup')+'</h3><button class="gm-btn" data-act="role-back">Change role</button></div>'+
- block('The story',(f.system?'<div class="gm-period"><b>'+esc(f.era[1])+'</b><p>'+esc(f.era[2])+'</p><p>'+systems[f.system].rules+'</p></div>':periodPicker(f))+
+ block('The story',gameBanner(f.world||'starwars',f.era[0],f.answers.period,f.setting?f.setting.cover:undefined)+(f.system?'<div class="gm-period"><b>'+esc(f.era[1])+'</b><p>'+esc(f.era[2])+'</p><p>'+systems[f.system].rules+'</p></div>':periodPicker(f))+
   select('Story tone','tone',tones,f.answers.tone||quick.tone)+select('Campaign length','duration',durations,f.answers.duration||quick.duration)+
   ask('focus',...(drawn?[]:['setting','pace']))+(host?area('Adventure premise','motivation',400,3,'Optional'):''))+
  block('Your place in it',(host?select('Number of AI players','partySize',[1,2,3,4].map(n=>[String(n),String(n)]),f.answers.partySize||'1')+
@@ -718,7 +725,7 @@ const libraryButton=(act,id,label)=>`<button class="gm-btn${label==='New Game'?'
 function presets(){
  const hidden=gmCards.filter(([id])=>changes(id).hidden);
  return '<div class="gm-list gm-suggestions gm-setting-list">'+cards().map((x,i)=>tile('world',i)+
- `<div class="gm-setting-art gm-world-${esc(x.id)}">${gmCover(x.cover)||gmIcon('book')}</div><div class="gm-setting-copy"><h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+(narrativeModes[x.system]?.[0]||'Custom rules')+'</small>'}<p>${esc(x.description.slice(0,240))}</p></div><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
+ `<div class="gm-setting-art gm-world-${esc(x.id)}">${gmPictures.html({world:x.id},{cover:x.cover})||gmIcon('book')}</div><div class="gm-setting-copy"><h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+(narrativeModes[x.system]?.[0]||'Custom rules')+'</small>'}<p>${esc(x.description.slice(0,240))}</p></div><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
  (hidden.length?'<details class="gm-card"><summary>Restore built-in settings</summary><div class="gm-row">'+hidden.map(([id,name])=>libraryButton('restore-stock',id,esc(changes(id).name||name))).join('')+'</div></details>':'');
 }
 function inputFor(k,label,max=160,multi=false,hint=''){
@@ -881,10 +888,10 @@ function stats(sh,editing=false,left=0){if(sh.system)return realmStats(sh,editin
 function creation(){
  const f=ui.hero;
  if(!f.era&&pathsByWorld[f.world])return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · ${worlds[f.world][0]}</h2></div>
- <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card"><h3>${title}</h3><small>${date}</small><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
+ <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card">${gameBanner(f.world,title)}<h3>${title}</h3><small>${date}</small><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
  if(!f.era) return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · Star Wars</h2></div>
  <h3>Choose an era</h3><div class="gm-list gm-suggestions">${eras.map(([era,hook],i)=>
- `<article class="gm-card"><h3>${era}</h3><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
+ `<article class="gm-card">${gameBanner('starwars',era)}<h3>${era}</h3><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
  if(!f.ready)return adventureBrief(f);
  const sh=heroSheet(f);
  return `<div class="gm-top"><button class="gm-btn" data-act="brief">← Your adventure</button><h2>${esc(f.era[0])} · ${esc(f.answers.period)}</h2></div>${msg()}

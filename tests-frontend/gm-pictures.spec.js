@@ -4,6 +4,14 @@ import {test,expect} from '@playwright/test';
 
 // Game Master pictures, all drawn here by a canvas. Nothing leaves the computer.
 const API='/api/gm-pictures';
+const KEY='vi-studio-gm-v1',CAMPAIGNS='/api/game-master/campaigns';
+// Campaigns and covers are shared through the server: every test starts without any.
+async function clear(page){
+ await page.evaluate(async path=>{
+  for(const x of (await (await fetch(path)).json()).items)if(!x.deleted)
+   await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'delete',id:x.id,rev:x.rev})});
+ },CAMPAIGNS);
+}
 const NAMES=`starwars starwars-old-republic starwars-mandalorian-wars starwars-revans-empire starwars-galactic-cold-war
 starwars-galactic-republic starwars-high-republic starwars-galactic-crisis starwars-clone-wars starwars-galactic-empire
 starwars-imperial-consolidation starwars-age-of-rebellion starwars-galactic-civil-war starwars-new-republic
@@ -48,7 +56,8 @@ test.beforeEach(async({page})=>{
  problems=[];outside=[];page.on('pageerror',e=>problems.push(e.message));
  await page.route('**/api/game-master',r=>r.fulfill({json:{models:[]}}));
  await page.setViewportSize({width:1600,height:1000});await page.goto('/');
- await expect(page.locator('#vi-pocket')).toBeVisible();await empty(page);
+ await expect(page.locator('#vi-pocket')).toBeVisible();await empty(page);await clear(page);
+ await page.evaluate(key=>localStorage.removeItem(key),KEY);
  const origin=new URL(page.url()).origin;
  page.on('request',r=>{const url=new URL(r.url());if(/^https?:$/.test(url.protocol)&&url.origin!==origin)outside.push(url.href)});
  await game(page);
@@ -56,7 +65,7 @@ test.beforeEach(async({page})=>{
 // The tests share one database: leave no picture behind.
 test.afterEach(async({page})=>{
  await page.unrouteAll({behavior:'ignoreErrors'});await empty(page);
- await page.evaluate(()=>localStorage.removeItem('vi.appearance'));
+ await page.evaluate(key=>{localStorage.removeItem('vi.appearance');localStorage.removeItem(key)},KEY);await clear(page);
  expect(problems).toEqual([]);expect(outside).toEqual([]);
 });
 
@@ -157,4 +166,122 @@ test('a large picture gets a small copy of 640 pixels',async({page})=>{
  expect((await look('cyberpunk')).size).toEqual([320,200]);
  // Transparent parts sit on the night color, #090A14.
  large.corner.forEach((value,i)=>expect(Math.abs(value-[9,10,20][i])).toBeLessThan(6));
+});
+
+// The picture follows the choice.
+const source=async(page,locator)=>await locator.locator('.gm-picture img').first().getAttribute('src');
+const from=(slot,rev,thumb=true)=>new RegExp('/api/gm-pictures/'+slot+'\\?rev='+rev[slot]+(thumb?'&thumb=1':'')+'$');
+async function three(page){
+ for(const [slot,color] of [['starwars','#c00'],['starwars-old-republic','#0c0'],['starwars-clone-wars','#00c']])await give(page,slot,color);
+ await game(page);return stored(page);
+}
+const launch=page=>settings(page).locator('.gm-banner img');
+const card=(page,id)=>page.locator('#gm-root .gm-setting-card-actions [data-id="'+id+'"]').first().locator('xpath=ancestor::article');
+const era=(page,name)=>page.locator('#gm-root article',{has:page.getByRole('heading',{name,exact:true})});
+async function brief(page,name){
+ await page.locator('#gm-root [data-act="preset"][data-id="starwars"]').click();
+ await era(page,name).locator('[data-act="era"]').click();
+ await page.locator('#gm-root [data-act="role-player"]').click();
+}
+const banner=page=>page.locator('#gm-root .sw-brief .gm-banner img');
+
+test('Game settings and the game cards show the chosen game',async({page})=>{
+ await expect(card(page,'dnd').locator('.gm-picture svg')).toHaveCount(1);
+ const rev=await three(page);await openSettings(page);
+ await expect(launch(page)).toHaveAttribute('src',from('starwars',rev));
+ await expect(card(page,'starwars').locator('img')).toHaveAttribute('src',from('starwars',rev));
+ await expect(card(page,'starwars').locator('img')).toHaveAttribute('loading','lazy');
+ await expect(card(page,'starwars').locator('img')).toHaveAttribute('alt','');
+ await settings(page).getByRole('combobox',{name:'Setting'}).selectOption('dnd');
+ await expect(launch(page)).toHaveCount(0);
+ await expect(settings(page).locator('.gm-banner svg')).toHaveCount(1);
+ for(const id of ['dnd','middle','cyberpunk'])await expect(card(page,id).locator('.gm-picture.gm-world-'+id+' svg')).toHaveCount(1);
+});
+
+test('the era choice and the story period change the picture',async({page})=>{
+ const rev=await three(page);
+ await page.locator('#gm-root [data-act="preset"][data-id="starwars"]').click();
+ for(const [name,slot] of [['Old Republic','starwars-old-republic'],['Galactic Republic','starwars'],['New Republic','starwars']])
+  expect(await source(page,era(page,name))).toMatch(from(slot,rev));
+ await era(page,'Galactic Republic').locator('[data-act="era"]').click();
+ await page.locator('#gm-root [data-act="role-player"]').click();
+ const period=page.locator('[data-brief="period"]');
+ await period.selectOption('The Clone Wars');await expect(banner(page)).toHaveAttribute('src',from('starwars-clone-wars',rev));
+ await period.selectOption('The High Republic');await expect(banner(page)).toHaveAttribute('src',from('starwars',rev));
+ await page.locator('#gm-root [data-act="eras"]').click();
+ await era(page,'Old Republic').locator('[data-act="era"]').click();
+ await page.locator('#gm-root [data-act="role-player"]').click();
+ // A period without a picture shows its era's.
+ await expect(banner(page)).toHaveAttribute('src',from('starwars-old-republic',rev));
+});
+
+test('the editions, periods and settings of the other games have their own place',async({page})=>{
+ await give(page,'dnd-3-5','#c00');await give(page,'middle-earth','#0c0');await game(page);const rev=await stored(page);
+ await page.locator('#gm-root [data-act="preset"][data-id="dnd"]').click();
+ expect(await source(page,era(page,'D&D 3.5'))).toMatch(from('dnd-3-5',rev));
+ await expect(era(page,'D&D 5e').locator('.gm-picture.gm-world-dnd svg')).toHaveCount(1);
+ await page.locator('#gm-root [data-act="home"]').click();
+ await page.locator('#gm-root [data-act="preset"][data-id="middle"]').click();
+ expect(await source(page,era(page,'The Long Twilight'))).toMatch(from('middle-earth',rev));
+ await era(page,'The Long Twilight').locator('[data-act="era"]').click();
+ await page.locator('#gm-root [data-act="role-player"]').click();
+ await expect(banner(page)).toHaveAttribute('src',from('middle-earth',rev));
+});
+
+test('an old cover is used until a new picture replaces it',async({page})=>{
+ const cover='data:image/jpeg;base64,'+(await draw(page,'#cc0',32,18,'image/jpeg')).toString('base64');
+ await page.evaluate(([key,cover])=>localStorage.setItem(key,JSON.stringify({v:1,campaigns:[],settings:[],current:null,catalog:{starwars:{cover}}})),[KEY,cover]);
+ await game(page);await openSettings(page);
+ await expect(launch(page)).toHaveAttribute('src',cover);await expect(card(page,'starwars').locator('img')).toHaveAttribute('src',cover);
+ await give(page,'starwars','#c00');await game(page);const rev=await stored(page);
+ await expect(card(page,'starwars').locator('img')).toHaveAttribute('src',from('starwars',rev));
+ await post(page,{op:'remove',slot:'starwars'});await game(page);
+ await expect(card(page,'starwars').locator('img')).toHaveAttribute('src',cover);
+});
+
+test('an old campaign, or names that no longer exist, get a picture or the gradient',async({page})=>{
+ await three(page);
+ const found=await page.evaluate(async()=>{
+  await gmPictures.load();
+  return [{},{world:'starwars'},{world:'starwars',period:'The Clone Wars'},{world:'starwars',era:'Galactic Empire',period:'Gone'},
+   {world:'starwars',era:'Old Republic',period:'Gone'},{world:'starwars',era:'Gone',period:'Gone'},{world:'gone'},{world:'custom'}].map(c=>gmPictures.slotFor(c));
+ });
+ expect(found).toEqual(['starwars','starwars','starwars','starwars','starwars-old-republic','starwars',null,null]);
+ expect(await page.evaluate(()=>gmPictures.html({world:'starwars'},{large:true}))).not.toContain('thumb=1');
+});
+
+test('with the pictures switched off none is shown or asked for',async({page})=>{
+ await three(page);const asked=[];
+ await page.evaluate(()=>viAppearance.set({pictures:false}));
+ page.on('request',r=>{if(r.url().includes('/api/gm-pictures'))asked.push(r.url())});
+ await game(page);await openSettings(page);
+ await expect(card(page,'starwars').locator('svg').first()).toBeVisible();
+ await settings(page).locator('summary').click();
+ await page.locator('#gm-root [data-act="preset"][data-id="starwars"]').click();
+ await era(page,'Old Republic').locator('[data-act="era"]').click();
+ await page.locator('#gm-root [data-act="role-player"]').click();
+ await expect(page.locator('#gm-root .sw-brief')).toBeVisible();
+ await expect(page.locator('#gm-root img[src*="gm-pictures"]')).toHaveCount(0);expect(asked).toEqual([]);
+});
+
+test('no secret of a campaign reaches a picture',async({page})=>{
+ await three(page);
+ const secrets=['SECRET-OBJECTIVE','SECRET-CARD','SECRET-GOAL'];
+ const html=await page.evaluate(async([a,b,c])=>{
+  await gmPictures.load();
+  const campaign={setup:{world:'starwars',era:['Old Republic'],profile:{period:'Mandalorian Wars'},objective:a},
+   gm_only:{cards:[b],npcs:[{goal:c}]}};
+  return gmPictures.html({world:campaign.setup.world,era:campaign.setup.era[0],period:campaign.setup.profile.period,...campaign},{large:true});
+ },secrets);
+ for(const secret of secrets)expect(html).not.toContain(secret);
+ await brief(page,'Old Republic');
+ const attributes=await page.locator('#gm-root .gm-picture').evaluateAll(all=>all.map(x=>x.outerHTML).join(''));
+ expect(attributes).toContain('starwars-old-republic');expect(attributes).not.toMatch(/SECRET|title=/);
+});
+
+test('the picture stays small enough to leave the choices in view',async({page})=>{
+ await three(page);await page.setViewportSize({width:1366,height:768});await openSettings(page);
+ expect((await launch(page).boundingBox()).height).toBeLessThanOrEqual(130);
+ await settings(page).locator('summary').click();await brief(page,'Old Republic');
+ expect((await banner(page).boundingBox()).width).toBeLessThanOrEqual(421);
 });

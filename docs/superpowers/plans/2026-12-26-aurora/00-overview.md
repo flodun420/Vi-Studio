@@ -136,7 +136,9 @@ Made in step 1, in `web/design-system.css`:
 - [x] 7. Voice focus
   - `web/voice-focus.js` (`viFocus`) covers the page with every other child of `<body>` inert, except dialogs and `#toast`; `talkState()`, `muteTalk()`, `unmuteTalk()` and `interruptTalk()` are in `web/app.js`. An error ends the chat and stays written in Focus until the next action. `tests-frontend/voice-focus.spec.js` checks it; whole suite: 777 passed, 1 skipped.
   - Tried live by Flo on 2026-12-31 with the real microphone: it works. Speaking over Vi does not stop it, a click on Vi does; Flo declined an interruption by voice. After a microphone error the message bar works again at once (Flo, 2026-12-31); on the Dashboard the message then stands above the bar.
-- [ ] 8. Game Master pictures
+- [x] 8. Game Master pictures
+  - `gmPictures.html({world,era,period},{large,cover})` (`web/gm-pictures.js`) draws any picture; `gameBanner()` in `web/game-master.js` wraps it (empty when pictures are off). Steps 9 and 10 use `{large:true}` for the resume card and the session banner, with a campaign's `setup.world`, `setup.era[0]` and `setup.profile.period`.
+  - Campaigns and covers are shared through the server: a test clears them first (`gm-pictures.spec.js`). The open `Game settings` menu covers the game cards, so close it before clicking `New Game`. Whole suite: 792 passed and 1 skipped, plus `assistant-answers` failing once under load and passing alone.
 - [ ] 9. Game Master home and creation
 - [ ] 10. Game Master session
 - [ ] 11. Writer
