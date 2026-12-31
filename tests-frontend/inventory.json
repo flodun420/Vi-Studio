@@ -1084,7 +1084,7 @@
   {"role":"button","name":"Queue","shortcut":""}
 ],
 "Game Master, memory": [
-  {"role":"button","name":"×","shortcut":""},
+  {"role":"button","name":"×","shortcut":"","movedTo":{"place":"Game Master, memory","name":"Close"}},
   {"role":"textbox","name":"Pinned facts · one per line","shortcut":""},
   {"role":"textbox","name":"Future consequence","shortcut":""},
   {"role":"spinbutton","name":"Turns until due","shortcut":""},

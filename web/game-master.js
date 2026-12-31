@@ -2003,7 +2003,7 @@ function visibleFacts(c,facts){
 }
 function npcRoster(c){
  const dialog=document.createElement('dialog');dialog.className='gm-memory gm-galaxy';
- dialog.innerHTML='<article><header><strong>NPC relationships</strong><button class="gm-btn">×</button></header><section></section></article>';
+ dialog.innerHTML='<article><header><strong>NPC relationships</strong><button class="gm-btn gm-close" aria-label="Close">'+iconSvg('x')+'</button></header><section></section></article>';
  const list=dialog.querySelector('section');
  for(const npc of gameState(c).npcs||[]){
   const card=document.createElement('div'),title=document.createElement('h3');
@@ -2020,7 +2020,7 @@ function npcRoster(c){
 function editMemory(c){
  if(!c)return;
  const dialog=document.createElement('dialog');dialog.className='gm-memory gm-galaxy';
- dialog.innerHTML='<article><header><strong>Campaign memory</strong><button class="gm-btn" data-close>×</button></header>'+
+ dialog.innerHTML='<article><header><strong>Campaign memory</strong><button class="gm-btn gm-close" data-close aria-label="Close">'+iconSvg('x')+'</button></header>'+
  '<p>Automatic records follow your actions and changes. Pin up to 12 facts for the narrator.</p>'+
  '<label>Pinned facts · one per line<textarea rows="7" maxlength="2400"></textarea></label>'+
  '<h3>Recent records</h3><section></section><footer><button class="gm-btn" data-save>Save memory</button></footer></article>';
@@ -2322,7 +2322,7 @@ async function openGalaxy(c,initialId){
  const dialog=document.createElement('dialog');
  dialog.className='gm-galaxy'+(initialId?' gm-map-full':'');dialog.dataset.location=gameState(c).location||'';
  dialog.setAttribute('aria-label','Map library');
- dialog.innerHTML='<article><header><strong>Maps · '+esc(gameState(c).location||'Current location')+'</strong><button class="gm-btn" aria-label="Close">×</button></header>'+
+ dialog.innerHTML='<article><header><strong>Maps · '+esc(gameState(c).location||'Current location')+'</strong><button class="gm-btn gm-close" aria-label="Close">'+iconSvg('x')+'</button></header>'+
  '<div class="map-library"><label>Map type<select></select></label><label>Saved maps<select></select></label>'+
  '<label class="gm-btn">Add map<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label>'+
  '<button class="gm-btn" data-remove>Remove selected</button></div><div class="map-tools"></div><small role="status"></small><section></section></article>';

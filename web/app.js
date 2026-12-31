@@ -44,7 +44,7 @@ function louSummary(data){const due=data.reminders.filter(e=>e.moment<=louNow())
 function louEntryValue(e){return e.kind==='walk'?louDuration(e.value):e.kind==='meal'?e.value+' g':e.kind==='weight'?e.value+' kg':e.kind==='mood'?louMoods[e.value-1]:e.done?'Done':'Reminder'}
 function louOpen(onClose,add){
  const dialog=document.createElement('dialog');dialog.className='lou-dialog';dialog.dataset.space='loulou';dialog.setAttribute('aria-labelledby','lou-title');
- dialog.innerHTML='<header class="lou-header"><div><span class="eyebrow">PERSONAL DASHBOARD</span><h2 id="lou-title">LouLou Tracker</h2></div><div class="lou-actions"><a class="button secondary" href="/api/loulou/export.csv" download>Export CSV</a><button type="button" class="button secondary" data-lou-close aria-label="Close LouLou Tracker">×</button></div></header><div class="lou-content"><p role="status">Loading…</p></div>';
+ dialog.innerHTML='<header class="lou-header"><div><span class="eyebrow">PERSONAL DASHBOARD</span><h2 id="lou-title">LouLou Tracker</h2></div><div class="lou-actions"><a class="button secondary" href="/api/loulou/export.csv" download>Export CSV</a><button type="button" class="button secondary" data-lou-close aria-label="Close LouLou Tracker">'+iconSvg('x')+'</button></div></header><div class="lou-content"><p role="status">Loading…</p></div>';
  document.body.append(dialog);dialog.showModal();
  const host=dialog.querySelector('.lou-content');let selected=louNow().slice(0,10),view='today',data=null,edit=null,request=null,busy=false,timer=null;
  dialog.querySelector('[data-lou-close]').onclick=()=>dialog.close();

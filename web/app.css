@@ -1770,7 +1770,7 @@ html,body{height:100%;margin:0}
 #ask-vi-panel .presence>div{flex:1;min-width:0}
 #ask-vi-panel .presence{padding:2px 6px}
 /* Studio 3.0.1 */
-#app #ask-vi-panel .studio-vi-head{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;padding:4px 10px}
+#app #ask-vi-panel .studio-vi-head{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;padding:4px 12px}
 #app #ask-vi-panel .studio-vi-head .mini-vi{flex:0 0 46px;height:46px}
 #app #ask-vi-panel .studio-vi-head strong{flex:1}
 #app #ask-vi-panel .studio-vi-head button{width:30px;height:30px;flex:0 0 30px;padding:0;display:grid;place-items:center}
@@ -2086,13 +2086,30 @@ html :is(#pocket-panel,.pocket-note,#ask-vi-panel,#vx-log,#music-panel,.pl-dialo
   border-color: var(--vi-border);
 }
 /* One close button: quiet until the pointer or the keyboard reaches it. */
-html :is(#pocket-panel header button[aria-label=Minimize],#ask-vi-panel header button[aria-label=Minimize],.pocket-note header [data-note-close],#vx-log #vx-hide,#music-panel [data-mp=close],.pl-dialog [data-pl=close],.lou-dialog [data-lou-close],.widget-dialog > header > button,.vi-global-search header > button,.dialog-card .dialog-heading .icon-button) {
+html :is(#pocket-panel header button[aria-label=Minimize],#ask-vi-panel header button[aria-label=Minimize],.pocket-note header [data-note-close],#vx-log #vx-hide,#music-panel [data-mp=close],.pl-dialog [data-pl=close],.lou-dialog [data-lou-close],.widget-dialog > header > button,.vi-global-search header > button,.dialog-card .dialog-heading .icon-button,#notes #wsearch header button,dialog .gm-close) {
   color: var(--vi-muted) !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   border-radius: var(--vi-radius-control) !important;
 }
-html :is(#pocket-panel header button[aria-label=Minimize],#ask-vi-panel header button[aria-label=Minimize],.pocket-note header [data-note-close],#vx-log #vx-hide,#music-panel [data-mp=close],.pl-dialog [data-pl=close],.lou-dialog [data-lou-close],.widget-dialog > header > button,.vi-global-search header > button,.dialog-card .dialog-heading .icon-button):hover {
+html :is(#pocket-panel header button[aria-label=Minimize],#ask-vi-panel header button[aria-label=Minimize],.pocket-note header [data-note-close],#vx-log #vx-hide,#music-panel [data-mp=close],.pl-dialog [data-pl=close],.lou-dialog [data-lou-close],.widget-dialog > header > button,.vi-global-search header > button,.dialog-card .dialog-heading .icon-button,#notes #wsearch header button,dialog .gm-close):hover {
   color: var(--vi-text) !important;
   background: var(--vi-surface-raised) !important;
 }
+/* The same click area and icon for each cross; a tile window keeps its word `Close`. */
+html :is(#pocket-panel header button[aria-label=Minimize],#ask-vi-panel header button[aria-label=Minimize],.pocket-note header [data-note-close],#vx-log #vx-hide,#music-panel [data-mp=close],.pl-dialog [data-pl=close],.lou-dialog [data-lou-close],.vi-global-search header > button,.dialog-card .dialog-heading .icon-button,#notes #wsearch header button,dialog .gm-close) {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 !important;
+}
+html :is(#pocket-panel header button[aria-label=Minimize],#ask-vi-panel header button[aria-label=Minimize],.pocket-note header [data-note-close],#music-panel [data-mp=close],.pl-dialog [data-pl=close],.lou-dialog [data-lou-close],.vi-global-search header > button,.dialog-card .dialog-heading .icon-button,#notes #wsearch header button,dialog .gm-close) svg { width: 16px; height: 16px; }
+/* The Vi window's controls keep the header's margin, with the common icon button. */
+html #ask-vi-panel .companion { padding: 8px 12px 12px; }
+html #ask-vi-panel .companion footer button, html #ask-vi-panel [data-vi-edit] { width: 30px; min-width: 30px; height: 30px; flex: 0 0 30px; padding: 0; border-radius: 8px; }
+html #ask-vi-panel .companion footer button svg { width: 16px; height: 16px; }

@@ -859,7 +859,7 @@ function setupNotes(){
  }
  const searchDialog=document.createElement('dialog');
  searchDialog.id='wsearch';searchDialog.setAttribute('aria-label','Writer search');
- searchDialog.innerHTML='<header><input aria-label="Search Writer" type="search" placeholder="Search projects, files and notes…" autocomplete="off"><button type="button" aria-label="Close search">×</button></header><div class="wresults"></div>';
+ searchDialog.innerHTML='<header><input aria-label="Search Writer" type="search" placeholder="Search projects, files and notes…" autocomplete="off"><button type="button" aria-label="Close search">'+iconSvg('x')+'</button></header><div class="wresults"></div>';
  root.append(searchDialog);
  const query=searchDialog.querySelector('input'),results=searchDialog.querySelector('.wresults');
  searchDialog.querySelector('button').onclick=()=>searchDialog.close();

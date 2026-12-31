@@ -1,4 +1,5 @@
 /* global noteGuard */
+import fs from 'node:fs';
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
 import {openHome} from './dashboard-settings.js';
@@ -29,6 +30,12 @@ async function look(page,locator,name,selector){
 // One close button everywhere: quiet until it is under the pointer, ringed with the accent from the keyboard.
 async function closeLook(page,button,name){
  await page.mouse.move(0,0);
+ // Every close cross is the same icon on the same click area; a button that says `Close` keeps its word.
+ if((await button.innerText()).trim()!=='Close'){
+  const size=await button.evaluate(n=>{const r=n.getBoundingClientRect(),i=n.querySelector('svg')?.getBoundingClientRect();return [r.width,r.height,i?.width,i?.height]});
+  if(name!=='Logs')expect(size,name+' close size').toEqual([30,30,16,16]);
+  else expect(size.slice(0,2),name+' close size').toEqual([30,30]);
+ }
  const s=await button.evaluate(n=>{const c=getComputedStyle(n);return {radius:c.borderTopLeftRadius,bg:c.backgroundColor,border:c.borderTopColor,color:c.color}});
  expect(s.radius,name+' close radius').toBe('14px');
  expect([await rgb(page,s.bg),await rgb(page,s.border)].map(v=>v.split(',')[3]),name+' close quiet').toEqual(['0','0']);
@@ -148,6 +155,8 @@ test('Writer dialogs share the window look',async({page})=>{
  await page.evaluate(id=>noteGuard.openNote(id),note.id);await expect(page.locator('#notes [aria-label=Title]')).toHaveValue(title);
  await page.evaluate(()=>{const d=document.createElement('dialog');d.id='zz-probe';d.innerHTML='<header><h2>Probe</h2></header><p>Text</p>';document.querySelector('#notes').append(d);d.showModal()});
  await look(page,page.locator('#zz-probe'),'Writer dialog','#zz-probe');
+ await page.evaluate(()=>{const d=document.querySelector('#zz-probe');d.close();d.remove();document.querySelector('#wsearch').showModal()});
+ await closeLook(page,page.locator('#wsearch').getByRole('button',{name:'Close search'}),'Writer search');
 });
 
 test('The dock windows stay opaque and keep their accent over every page',async({page})=>{
@@ -162,5 +171,27 @@ test('The dock windows stay opaque and keep their accent over every page',async(
    if(color)await accent(page,panel,color,route+' '+name);
    await dock(page,name).click();await expect(panel).toBeHidden();
   }
+ }
+});
+
+test('No window writes its close cross as text',()=>{
+ const written=['planner','app','global-search','writer','game-master'].flatMap(name=>(fs.readFileSync(new URL('../web/'+name+'.js',import.meta.url),'utf8').match(/<button[^>]*(data-close|data-lou-close|data-pl="close"|aria-label="Close[^"]*"|class="gm-btn")[^>]*>×/g)||[]).map(x=>name+': '+x));
+ expect([...written,...(fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8').match(/<button[^>]*>×/g)||[])]).toEqual([]);
+});
+
+test('Vi: its controls keep the header\'s margin, down to the smallest width',async({page})=>{
+ for(const width of [440,280]){
+  await page.addInitScript(width=>width<440&&localStorage.setItem('vi.pocket.size.vi',JSON.stringify({width,height:500})),width);
+  await start(page);await dock(page,'Vi').click();const vi=page.locator('#ask-vi-panel');await expect(vi).toBeVisible();await page.waitForTimeout(350);
+  const m=await vi.evaluate(p=>{const box=p.getBoundingClientRect(),pad=parseFloat(getComputedStyle(p.querySelector('header')).paddingLeft);
+   const edges=[...p.querySelectorAll('.companion :is([aria-label="Command presets"],[aria-label="Message Vi"],footer)')].filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return [Math.round(r.left-box.left-1),Math.round(box.right-r.right-1)]});
+   const buttons=[...p.querySelectorAll('.companion footer button')].filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect(),i=n.querySelector('svg').getBoundingClientRect();return [r.width,r.height,i.width,r.left>=box.left+pad,r.right<=box.right-pad]});
+   return {width:Math.round(box.width),pad,edges,buttons,over:p.scrollWidth-p.clientWidth}});
+  expect(m.width,'window width').toBe(width);expect(m.pad,'header margin').toBe(12);
+  expect(m.edges,width+' margins').toEqual([[12,12],[12,12],[12,12]]);
+  expect(m.buttons.length).toBeGreaterThan(2);
+  for(const b of m.buttons)expect(b,width+' buttons').toEqual([30,30,16,true,true]);
+  expect(m.over,width+' overflow').toBeLessThanOrEqual(0);
+  await page.screenshot({path:'artifacts/aurora-step-6-vi-'+width+'.png'});
  }
 });
