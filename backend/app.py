@@ -1752,7 +1752,7 @@ class Handler(BaseHTTPRequestHandler):
             locked=getattr(store,"mode",None)=="encrypted_vault" and vault and vault.exists and not vault.unlocked
             return self.json_response(200,{"locked":bool(locked),"ready":False if locked else bool(store.get("open-webui")),"entry_greeting":self.state.entry_greeting()})
         if self.path == "/api/build":
-            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.2.15","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
+            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.3.0","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
         if self.path in ("/", "/index.html"):
             return self.static("index.html", "text/html; charset=utf-8")
         if self.path in ("/app.css", "/design-system.css", "/shell.css", "/dashboard.css", "/music.css", "/planner.css", "/voice-focus.css", "/global-search.js"):
