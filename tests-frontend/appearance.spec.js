@@ -59,6 +59,19 @@ test('The shared colors, and the page in the background color',async({page})=>{
  expect(await page.evaluate(()=>getComputedStyle(document.body).color)).toBe(rgb('#e9ebf5'));
 });
 
+test('Every control of the six pages has the rounded corners of Aurora',async({page})=>{
+ await start(page);
+ for(const route of PAGES){
+  await go(page,route);
+  if(route==='assistant')await expect(page.locator('#vi-history-panel [data-history-tab=chats]')).toBeVisible();
+  expect(await page.locator('button,select,textarea,input:not([type=checkbox],[type=range],[type=color],[type=file])').evaluateAll(all=>all.filter(n=>{
+    // A control without a border or a background has no corner to see.
+    const s=getComputedStyle(n);return n.checkVisibility({visibilityProperty:true})&&(s.borderTopWidth!=='0px'||s.backgroundColor!=='rgba(0, 0, 0, 0)');
+   })
+   .map(n=>[n.id||n.getAttribute('aria-label')||n.className,getComputedStyle(n).borderTopLeftRadius]).filter(([,radius])=>!radius.includes('%')&&parseFloat(radius)<12)),route).toEqual([]);
+ }
+});
+
 test('Text on a filled accent is always dark, on the six pages',async({page})=>{
  await start(page);
  const on=await value(page,'--vi-on-accent');
