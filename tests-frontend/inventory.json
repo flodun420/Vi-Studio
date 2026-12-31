@@ -953,7 +953,7 @@
   {"role":"button","name":"Starting situations","shortcut":""},
   {"role":"button","name":"Test narrators","shortcut":""},
   {"role":"button","name":"New campaign","shortcut":""},
-  {"role":"button","name":"Resume","shortcut":""},
+  {"role":"button","name":"Resume","shortcut":"","movedTo":{"place":"Game Master, home","name":"Continue"}},
   {"role":"summary","name":"Saved campaigns *","shortcut":""},
   {"role":"button","name":"Continue","shortcut":""},
   {"role":"summary","name":"Campaign options","shortcut":""},

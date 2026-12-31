@@ -494,24 +494,30 @@
 #gm-root .gm-home-head,#gm-root .gm-session-head {display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap;border-bottom:1px solid var(--vi-border);padding:3px 0 13px}
 #gm-root h1 {font-size:26px;font-weight:600;line-height:1.2;margin:0;letter-spacing:-.02em}
 #gm-root .gm-home-head .gm-game-files {margin:0 0 0 auto;gap:7px}
-#gm-root .gm-home-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,390px);align-items:start;gap:24px}
-#gm-root .gm-home-main,#gm-root .gm-home-settings {display:grid;gap:22px;align-content:start;min-width:0}
-#gm-root .gm-home-main h2,#gm-root .gm-home-main>details>summary,#gm-root .gm-home-settings>details>summary {margin:0 0 10px;font-size:15px;font-weight:600;color:var(--vi-text)}
+#gm-root .gm-home-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#gm-root .gm-home-main {display:grid;gap:22px;align-content:start;min-width:0}
+#gm-root .gm-home-settings,#gm-root .gm-last {min-width:0}
+#gm-root .gm-last h2,#gm-root .gm-home-main>details>summary,#gm-root .gm-home-settings>details>summary {margin:0 0 10px;font-size:15px;font-weight:600;color:var(--vi-text)}
 #gm-root .gm-home-main>details>summary,#gm-root .gm-home-settings>details>summary {display:flex;align-items:center;cursor:pointer;gap:8px;list-style:none;padding:7px 0;border-bottom:1px solid var(--vi-border)}
 #gm-root .gm-home-main>details>summary::before,#gm-root .gm-home-settings>details>summary::before {content:'';border-right:1.5px solid var(--vi-muted);border-bottom:1.5px solid var(--vi-muted);width:6px;height:6px;transform:rotate(-45deg);margin:0 4px 0 2px}
 #gm-root .gm-home-main>details[open]>summary::before,#gm-root .gm-home-settings>details[open]>summary::before {transform:rotate(45deg)}
 #gm-root .gm-home-main>details>summary span,#gm-root .gm-home-settings>details>summary span {margin-left:auto;font-size:12px;color:var(--vi-muted);font-weight:500}
 #gm-root .gm-empty {min-height:76px;color:var(--vi-muted);padding:18px;text-align:left;grid-column:1/-1}
 #gm-root .gm-empty p {margin:0 0 4px;color:var(--vi-text)}
-#gm-root .gm-resume-card {display:flex;align-items:center;gap:14px;background:#122231;border-left:3px solid #75d7d2;padding:16px;flex-wrap:wrap}
-#gm-root .gm-resume-card .gm-campaign-art {width:72px;height:72px}
-#gm-root .gm-resume-copy {flex:1 1 170px;min-width:0}
-#gm-root .gm-resume-copy h3 {font-size:18px;margin:0 0 5px}
-#gm-root .gm-resume-copy p {margin:5px 0;line-height:1.5;overflow-wrap:anywhere}
-#gm-root .gm-resume-copy small {color:var(--vi-muted)}
-#gm-root .gm-resume-card>.gm-btn {margin-left:auto;flex:none}
+#gm-root .gm-card.gm-resume-card {display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden;padding:0;border-radius:var(--vi-radius-panel)}
+#gm-root .gm-resume-card:has(>.gm-banner) {min-height:230px}
+#gm-root .gm-resume-card>.gm-banner {position:absolute;inset:0}
+#gm-root .gm-resume-card>.gm-banner>.gm-picture,#gm-root .gm-resume-card>.gm-banner>img {width:100%;height:100%;aspect-ratio:auto;border-radius:0;border:0}
+#gm-root .gm-resume-veil {position:relative;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;background:color-mix(in srgb,var(--vi-bg) 84%,transparent)}
+#gm-root .gm-resume-veil .gm-campaign-art {width:72px;height:72px}
+#gm-root .gm-resume-copy {flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+#gm-root .gm-resume-copy h3 {font-size:19px;margin:0 0 2px}
+#gm-root .gm-resume-copy p {margin:2px 0;line-height:1.45}
+#gm-root .gm-resume-said {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#gm-root .gm-resume-copy :is(.gm-muted,small) {color:var(--vi-muted)}
+#gm-root .gm-resume-veil>.gm-btn {margin-left:auto;flex:none}
 #gm-root .gm-campaigns {margin:0;padding:0}
-#gm-root .gm-campaign-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0 0}
+#gm-root .gm-campaign-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:8px;margin:10px 0 0;align-items:stretch}
 #gm-root .gm-campaign-grid .gm-card {display:flex;flex-direction:row;align-items:center;gap:12px;aspect-ratio:auto;min-height:0;padding:11px 12px;overflow:visible}
 #gm-root .gm-campaign-art,#gm-root .gm-setting-art {display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:6px;border:1px solid #37465b;background:#1b273d;color:#a8b8ea;overflow:hidden}
 #gm-root .gm-campaign-art svg,#gm-root .gm-setting-art svg {width:24px;height:24px}
@@ -532,18 +538,20 @@
 #gm-root .gm-launch select {width:100%;max-width:100%;font-size:12px;min-height:32px}
 #gm-root .gm-launch-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:10px}
 #gm-root .gm-launch small {font-size:11px;line-height:1.5;margin:0}
-#gm-root .gm-settings-fold>.gm-wide {margin-bottom:8px}
-#gm-root .gm-setting-list {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-#gm-root .gm-setting-list .gm-card {min-height:0;aspect-ratio:auto;display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:8px;padding:10px;background:var(--vi-surface);overflow:visible}
-#gm-root .gm-setting-art {width:42px;height:42px;background:#152b37;color:#99d9d7}
-#gm-root .gm-world-dnd,#gm-root .gm-world-cyberpunk {background:#202940;color:#b1afea}
-#gm-root .gm-setting-copy {min-width:0;padding-right:12px}
-#gm-root .gm-setting-copy h3 {margin:1px 0 3px;padding:0;color:var(--vi-text)!important;font-size:14px}
-#gm-root .gm-setting-copy p {margin:0;font-size:11px;line-height:1.45;color:#a8bacb;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* Add game stands on the line of the Games title, so the first cards stay in view. */
+#gm-root .gm-settings-fold {position:relative}
+#gm-root .gm-settings-fold>.gm-btn {position:absolute;right:0;top:0}
+#gm-root .gm-home-settings>.gm-settings-fold>summary span {margin-left:4px}
+#gm-root .gm-setting-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;align-items:stretch}
+#gm-root .gm-setting-list .gm-card {min-height:0;aspect-ratio:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--vi-surface);border-radius:var(--vi-radius-panel);overflow:visible}
+#gm-root .gm-setting-art {width:100%;height:auto;aspect-ratio:5/2;border-radius:var(--vi-radius-control);background:var(--vi-surface-raised);color:var(--vi-muted)}
+#gm-root .gm-setting-art .gm-picture {width:100%;height:100%;border:0}
+#gm-root .gm-setting-copy {min-width:0}
+#gm-root .gm-setting-copy h3 {margin:1px 0 3px;padding:0;color:var(--vi-text)!important;font-size:15px}
+#gm-root .gm-setting-copy p {margin:0;font-size:12px;line-height:1.45;color:var(--vi-muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #gm-root .gm-setting-copy small {font-size:11px;color:var(--vi-muted)}
-#gm-root .gm-setting-card-actions {grid-column:2;display:flex;margin:0;gap:6px}
-#gm-root .gm-setting-card-actions .gm-btn,#gm-root .gm-setting-card-actions summary {min-height:26px;font-size:11px;padding:4px 8px}
-#gm-root .gm-setting-list .gm-grip {right:8px;top:8px;font-size:15px}
+#gm-root .gm-setting-card-actions {display:flex;margin:auto 0 0;gap:6px}
+#gm-root .gm-setting-list .gm-grip {right:16px;top:16px;font-size:15px;padding:0 5px;border-radius:6px;background:var(--vi-float);opacity:.9}
 #gm-root .gm-cover-edit {display:flex;align-items:center;gap:10px}
 #gm-root .gm-cover-edit img {width:84px;height:55px;object-fit:cover;border-radius:5px}
 #gm-root .gm-session-head {padding-bottom:8px}
@@ -620,11 +628,8 @@
  #gm-root .gm-session .gm-arranged {max-height:none;overflow:visible}
 }
 @container gm (max-width: 850px) {
- #gm-root .gm-home-grid {grid-template-columns:minmax(0,1fr);gap:18px}
- #gm-root .gm-home-settings {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 }
 @container gm (max-width: 580px) {
- #gm-root .gm-home-settings {grid-template-columns:minmax(0,1fr)}
  #gm-root .gm-home-head h1 {flex:1 1 100%}
  #gm-root .gm-home-head .gm-game-files {margin:0}
  #gm-root .gm-campaign-grid .gm-card {flex-wrap:wrap}

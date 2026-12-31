@@ -269,9 +269,9 @@ function useWorld(id){
 }
 // The picture of a game, an era or a period; a setting's own cover stands in until there is one.
 const coverOf=id=>changes(id).cover||settingsList().find(x=>x.id===id)?.cover;
-function gameBanner(world,era,period,own=coverOf(world)){
+function gameBanner(world,era,period,own=coverOf(world),large=false){
  if(!window.viAppearance.get().pictures)return '';
- return '<span class="gm-banner">'+gmPictures.html({world,era,period},{cover:own})+'</span>';
+ return '<span class="gm-banner">'+gmPictures.html({world,era,period},{large,cover:own})+'</span>';
 }
 let selectedDefaults=false;
 function launchBar(){
@@ -1339,20 +1339,27 @@ function campaignCard(c,i){
  '<details class="gm-card-options"><summary aria-label="Campaign options" title="Campaign options">⋯</summary><div>'+libraryButton('edit-run',c.id,'Edit')+
  (archived?'':libraryButton('archive-run',c.id,'Archive'))+libraryButton('del',c.id,'Delete')+'</div></details></div></article>';
 }
+// The last game, large: its picture, and what is needed to pick it up again, on a dark veil.
+function resumeCard(c){
+ const setup=c.setup||{},own=setup.setting?setup.setting.cover:coverOf(setup.world);
+ const said=readableScene(c.scene?.at(-1)?.narration||c.hostTurns?.at(-1)?.narration).replace(/\s+/g,' ').slice(0,180);
+ return '<article class="gm-card gm-resume-card">'+gameBanner(setup.world,setup.era?.[0],setup.profile?.period,own,true)+
+  '<div class="gm-resume-veil">'+campaignArt(c)+'<div class="gm-resume-copy"><h3>'+esc(c.name)+'</h3><p class="gm-muted">'+campaignSummary(c)+'</p><p class="gm-resume-said">'+esc(said||gameState(c).objective||'Ready for the next turn.')+'</p><small>'+esc(campaignDateLabel(c))+'</small></div>'+
+  '<button class="gm-btn primary" data-act="resume">Continue '+gmIcon('right')+'</button></div></article>';
+}
 function vHome(){
  const last=latest(),active=activeCampaigns(),archived=S.campaigns.filter(c=>c.archivedAt);
  return '<header class="gm-home-head"><h1>Game Master</h1><div class="gm-row gm-game-files">'+
  '<button class="gm-btn" data-act="export-game" aria-label="Export" title="Export"'+disabled(!S.campaigns.length)+'>'+gmIcon('export')+'</button>'+
  '<button class="gm-btn" data-act="import" aria-label="Import" title="Import">'+gmIcon('import')+'</button><input type="file" data-file accept="application/json,text/markdown,.json,.md,.markdown" hidden>'+
  '<details class="gm-settings-menu" data-game-settings '+(gameSettingsExpanded?'open':'')+'><summary class="gm-btn">'+gmIcon('settings')+'<span>Game settings</span>'+gmIcon('down')+'</summary>'+launchBar()+'</details><button class="gm-btn primary" data-act="new">'+gmIcon('add')+'<span>New campaign</span></button></div></header>'+msg()+
- '<div class="gm-home-grid"><div class="gm-home-main"><section class="gm-last"><h2>Last played</h2>'+
- (last?'<article class="gm-card gm-resume-card">'+campaignArt(last)+'<div class="gm-resume-copy"><h3>'+esc(last.name)+'</h3><p class="gm-muted">'+campaignSummary(last)+'</p><p>'+esc(readableScene(last.scene?.at(-1)?.narration||last.hostTurns?.at(-1)?.narration).replace(/\s+/g,' ').slice(0,180)||gameState(last).objective||'Ready for the next turn.')+'</p><small>'+esc(campaignDateLabel(last))+'</small></div><button class="gm-btn primary" data-act="resume">Resume '+gmIcon('right')+'</button></article>':
- '<div class="gm-card gm-empty"><p>No campaign played yet.</p><span>Choose a setting to begin.</span></div>')+'</section>'+
- '<details class="gm-campaigns" data-campaigns '+(campaignsExpanded?'open':'')+'><summary>Saved campaigns <span>'+active.length+'</span></summary><div class="gm-campaign-grid">'+
+ '<div class="gm-home-grid"><section class="gm-last"><h2>Last played</h2>'+
+ (last?resumeCard(last):'<div class="gm-card gm-empty"><p>No campaign played yet.</p><span>Choose a game to begin.</span></div>')+'</section>'+
+ '<section class="gm-home-settings"><details class="gm-settings-fold" data-settings-fold '+(settingsExpanded?'open':'')+'><summary>Games <span>'+cards().length+'</span></summary><button class="gm-btn" data-act="add-setting">'+gmIcon('add')+'<span>Add game</span></button>'+presets()+'</details></section>'+
+ '<div class="gm-home-main"><details class="gm-campaigns" data-campaigns '+(campaignsExpanded?'open':'')+'><summary>Saved campaigns <span>'+active.length+'</span></summary><div class="gm-campaign-grid">'+
  (S.campaigns.map((c,i)=>!c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No saved campaigns.</p>')+'</div></details>'+
  '<details class="gm-campaigns gm-archives" data-archives '+(archivesExpanded?'open':'')+'><summary>Archived campaigns <span>'+archived.length+'</span></summary><div class="gm-campaign-grid">'+
- (S.campaigns.map((c,i)=>c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No archived campaigns.</p>')+'</div></details></div>'+
- '<aside class="gm-home-settings"><details class="gm-settings-fold" data-settings-fold '+(settingsExpanded?'open':'')+'><summary>Games <span>'+cards().length+'</span></summary><button class="gm-btn gm-wide" data-act="add-setting">'+gmIcon('add')+'<span>Add game</span></button>'+presets()+'</details></aside></div>';
+ (S.campaigns.map((c,i)=>c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No archived campaigns.</p>')+'</div></details></div></div>';
 }
 function vNew(){
   if(ui.hero) return creation();
