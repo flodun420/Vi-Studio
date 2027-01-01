@@ -43,6 +43,7 @@ PROBLEMS = {
     "day": "{}'s daily limit is reached. Try again tomorrow.",
     "gone": "{} no longer has this work.",
     "size": "{} sent too much data.",
+    "busy": "{} is busy. Try again in a moment.",
 }
 NEXT, LOCK = {}, threading.Lock()     # when each site may be asked again
 
@@ -115,8 +116,8 @@ def _reason(site, error):
             body = b""
         # OMDb gives the same code for a wrong key and for its daily limit.
         return "day" if site == "OMDb" and b"limit" in body.lower() else "key"
-    if site == "MusicBrainz" and code == 503:      # how it says that it is busy
-        return "slow"
+    if site == "MusicBrainz" and code == 503:      # the whole site is busy, not this computer
+        return "busy"
     return {404: "gone", 420: "slow", 429: "slow"}.get(code, "silent")
 
 
@@ -134,8 +135,9 @@ def request(url, *, body=None, secret=False, picture=False):
     else:
         site, seconds = SITES[host]
         limit, opener = MAX_REPLY, KEYED if secret else PLAIN
-    # MusicBrainz often turns a request away for a moment: it is asked again, at its own pace.
-    for left in (2, 1, 0) if site == "MusicBrainz" else (0,):
+    # MusicBrainz often turns requests away, several in a row, when it is overloaded: it is asked again, less and
+    # less often, for about 12 s.
+    for wait in (1, 2, 3, 3, 3, 0) if site == "MusicBrainz" else (0,):
         if site:
             _pace(host, seconds)
         reason, code = "", None
@@ -148,8 +150,9 @@ def request(url, *, body=None, secret=False, picture=False):
             reason, code = _reason(site, error), getattr(error, "code", None)
             if isinstance(error, urllib.error.HTTPError):
                 error.close()
-        if not (left and code == 503):
+        if not (wait and code == 503):
             break
+        time.sleep(wait)
     # Raised here, outside "except": the first error, which knows the address, would stay attached to this one.
     if reason and picture:
         raise SourceError("The picture is larger than 8 MB." if reason == "size" else "The picture could not be downloaded.")
@@ -447,16 +450,42 @@ def _front(source_id, size):
     return f"https://coverartarchive.org/release-group/{source_id}/front-{size}"
 
 
+def _words(typed):
+    """Each word may be in the title or in the name of the artist: "Kind of Blue Miles Davis" finds the album.
+    Quoted one by one, none is read as a command of the search."""
+    words = [word for word in typed.split() if any(c.isalnum() for c in word)][:12] or [typed]
+    quoted = ('"' + word.replace("\\", "\\\\").replace('"', '\\"') + '"' for word in words)
+    return " AND ".join(f"(releasegroup:{word} OR artist:{word})" for word in quoted)
+
+
+def _groups(query):
+    data = _brainz("release-group", query=query, limit=100)
+    return data["release-groups"], data.get("count", 0)
+
+
 def _brainz_search(kind, query, year, keys):
-    # A release group is an album, whatever its pressings. The title stays one phrase of the search.
-    phrase = 'releasegroup:"' + query.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    asked = [f"{phrase} AND firstreleasedate:{year}", phrase] if year else [phrase]
-    for text in asked:      # a year is often one off
-        rows = _brainz("release-group", query=text, limit=10)["release-groups"]
+    # A release group is an album, whatever its pressings.
+    words = _words(query)
+    for text in [f"{words} AND firstreleasedate:{year}", words] if year else [words]:      # a year is often one off
+        rows, count = _groups(text)
         if rows:
             break
-    return [_item(row["id"], row["title"], row.get("first-release-date"), _credit(row), row.get("primary-type"),
-                  _front(row["id"], 250), _front(row["id"], 500)) for row in rows]
+    if count > len(rows):       # an artist of many releases: the albums that matter may not be among these
+        try:
+            rows = _groups(f"{text} AND primarytype:album AND NOT secondarytype:*")[0] + rows
+        except (SourceError, KeyError, ValueError):
+            pass
+    rows = list({row["id"]: row for row in rows}.values())
+    # Studio albums first, then the best known: the one with the most pressings.
+    rows.sort(key=lambda row: (row.get("primary-type") != "Album" or bool(row.get("secondary-types")),
+                               -(row.get("count") or 0)))
+    out = []
+    for row in rows:
+        title, artist = row["title"], _credit(row)
+        out.append(_item(row["id"], title, row.get("first-release-date"), artist, row.get("primary-type"),
+                         _front(row["id"], 250), _front(row["id"], 500),
+                         [artist, f"{title} {artist}", f"{artist} {title}"]))
+    return out
 
 
 def _pressing(releases):
@@ -470,8 +499,12 @@ def _pressing(releases):
 
 def _brainz_card(kind, source_id, keys):
     group = _brainz(f"release-group/{source_id}", inc="artists genres")
-    release = _pressing(_brainz("release", **{"release-group": source_id, "inc": "labels media",
-                                               "status": "official", "limit": 25}).get("releases") or [])
+    release, warning = {}, ""
+    try:        # only the label and the tracks come from there: the card opens without them
+        release = _pressing(_brainz("release", **{"release-group": source_id, "inc": "labels media",
+                                                   "status": "official", "limit": 25}).get("releases") or [])
+    except (SourceError, AttributeError, TypeError, ValueError):
+        warning = "The label and the number of tracks could not be read."
     labels = (_line((row.get("label") or {}).get("name")) for row in release.get("label-info") or [])
     label = next((name for name in labels if name and name != "[no label]"), "")
     tracks = sum(_size(medium.get("track-count")) or 0 for medium in release.get("media") or [])
@@ -480,7 +513,7 @@ def _brainz_card(kind, source_id, keys):
     genres = ["hip-hop" if name == "hip hop" else name for name in genres] + list(group.get("secondary-types") or [])
     return {"title": _line(group["title"]), "year": _year(group.get("first-release-date")),
             "genres": _genres(genres, kind, known_only=True),
-            "link": f"https://musicbrainz.org/release-group/{source_id}",
+            "link": f"https://musicbrainz.org/release-group/{source_id}", "warning": warning,
             "fields": {"artist": _credit(group), "label": label, "tracks": _size(tracks)}
             }, _front(source_id, 500)
 

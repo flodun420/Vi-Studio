@@ -525,12 +525,12 @@ def _details(state, data):
     """A filled card, not saved. Its picture is already kept, so that the page can show it."""
     kind = _kind(data)
     raw, address = culture_sources.details(kind, data.get("source"), data.get("source_id"), _keys(state))
-    work, warning = clean(raw, kind), ""
+    work, warning = clean(raw, kind), raw.get("warning", "")
     if address:
         try:
             work["cover"] = culture_pictures.download(state, address)
         except culture_sources.SourceError:
-            warning = "The picture could not be downloaded."
+            warning = f"{warning} The picture could not be downloaded.".strip()
     return {"work": work, "warning": warning}
 
 

@@ -635,3 +635,16 @@ test.describe('Look and access of the views',()=>{
   await expect(dialog(page)).toBeVisible();
  });
 });
+
+test('Albums are counted in the timeline, the stats and What\u2019s next?',async({page})=>{
+ const albums=[work(20,'music','Heard',{year:1959,status:'done',finished:'2021',rating:9,times:1,owned:['CD']}),work(21,'music','Waiting',{year:1973,owned:['Vinyl'],fields:{artist:'Made up band'}})];
+ await open(page,{hash:'#timeline',...server({all:albums})});
+ await expect(view(page,'timeline').locator('.key')).toHaveText('Music');
+ await tabs(page,'Stats').click();
+ await expect(view(page,'stats').locator('.line').first()).toContainText('Music1');
+ await page.evaluate(()=>{window.location.hash='draw'});
+ await kind(page,'Music').click();
+ await expect(page.locator('#dcount')).toHaveText('1 work to discover');
+ await page.getByRole('button',{name:'Draw a work'}).click();
+ await expect(page.locator('#won')).toContainText('Album · 1973 · Made up band',{timeout:10000});
+});

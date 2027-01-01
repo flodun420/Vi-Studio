@@ -394,7 +394,7 @@ const figures=page=>body(page).locator('.dw-stats div');
 
 test('Large counts what is finished by type and shows two shelves of two pictures',async({page})=>{
  await sized(page,'large',{get:()=>only([severance({cover:COVER}),heat(),piranesi(),...finishedOnes()])});
- await expect(figures(page)).toHaveText(['Films2','Series1','Books1','Comics1']);
+ await expect(figures(page)).toHaveText(['Films2','Series1','Books1','Comics1','Music0']);
  await expect(body(page)).toContainText('In progress');
  await expect(body(page)).toContainText('Last finished');
  expect(await covers(page)).toEqual(['Severance','Heat','Recent film','A book']);
@@ -433,7 +433,7 @@ test('A cover of Large opens its card, and Add opens the search; an empty collec
  await dialog(page).getByRole('button',{name:'Close'}).click();
  answer=only([]);
  await page.reload();
- await expect(figures(page)).toHaveText(['Films0','Series0','Books0','Comics0']);
+ await expect(figures(page)).toHaveText(['Films0','Series0','Books0','Comics0','Music0']);
  await expect(body(page).locator('.dw-covers')).toHaveCount(0);
  await expect(body(page)).toContainText('What you watch and read shows here.');
  await whole(page);
@@ -592,4 +592,18 @@ test('Quest Log closes as before: its window does not ask its page',async({page}
   await shut();
   await expect(games).toHaveCount(0,{timeout:500});
  }
+});
+
+test('Large fits its five figures, in a wide font too, and counts albums',async({page})=>{
+ await wide(page);
+ const heard=work(20,'music','Heard',{status:'done',finished:'2021'});
+ await sized(page,'large',{get:()=>only([heard,...finishedOnes()])});
+ await expect(figures(page)).toHaveText(['Films2','Series1','Books1','Comics1','Music1']);
+ expect(await cut(body(page).locator('.dw-stats'))).toBeLessThanOrEqual(0);
+ await whole(page);
+});
+
+test('The sleeve of an album is shown whole on the tile',async({page})=>{
+ await sized(page,'large',{get:()=>only([work(20,'music','Playing',{status:'doing',cover:COVER})])});
+ expect(await body(page).locator('.dw-covers img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
 });

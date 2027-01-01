@@ -398,3 +398,15 @@ test.describe('Adding',()=>{
   expect(ops(posts,'add')).toEqual([]);
  });
 });
+
+test('A pasted list adds albums, with their formats',async({page})=>{
+ const posts=await openList(page,{},{type:'Music'});
+ await expect(bulk(page).getByRole('group',{name:'Owned'}).getByRole('button')).toHaveText(['CD','Vinyl','Cassette','Digital file']);
+ await bulk(page).getByRole('group',{name:'Owned'}).getByRole('button',{name:'CD'}).click();
+ await bulk(page).getByLabel('Titles, one per line').fill('Made up album (1994)');
+ await find(page).click();
+ await adding(page).click();
+ await expect(bulk(page)).toContainText('1 work added.');
+ expect(ops(posts,'search')[0].kind).toBe('music');
+ expect(ops(posts,'add')[0].work).toEqual(card('music','Made up album',{year:1994,status:'done',owned:['CD']}));
+});

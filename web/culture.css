@@ -1,5 +1,5 @@
 /* Culture Corn: what it adds to the stylesheet of Quest Log, which is loaded first. */
-:root{--k-film:#e263a6;--k-series:#3f8cf3;--k-book:#d98a12;--k-comic:#35a45c}
+:root{--k-film:#e263a6;--k-series:#3f8cf3;--k-book:#d98a12;--k-comic:#35a45c;--k-music:#14a3ad}
 textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
 
 /* A second line under each title: the year tells two works of the same name apart. */
@@ -8,6 +8,7 @@ textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
 .card .cap b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .box .st{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .box img{background:var(--deep)}      /* a transparent picture hides the drawn cover too */
+.square img,.square.thumb img,#tip.square img{object-fit:contain}   /* albums */
 .pre{display:flex;gap:8px;align-items:center;color:var(--mute);font-weight:600}.pre .field{color:var(--ink);font-weight:400}
 .box:has(.bn) .st{max-width:calc(100% - 58px)}
 .tbl td{overflow-wrap:anywhere}
