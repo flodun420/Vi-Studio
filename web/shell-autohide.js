@@ -1,4 +1,4 @@
-// The Dashboard's bars: out of sight until the pointer nears their edge or they are in use. shell.css hides them.
+// The top and bottom bars: out of sight until the pointer nears their edge or they are in use. shell.css hides them.
 (()=>{
  const NEAR=38,LEAVE=400;
  // Buttons that open a window, not a menu: the window stays, the bar may leave.
@@ -27,7 +27,7 @@
  }
  function hide(bar){clearTimeout(bar.timer);bar.timer=0;app.removeAttribute(bar.name)}
  function update(){
-  const auto=media.matches&&html.dataset.space==='dashboard';
+  const auto=media.matches;
   if(auto)app.dataset.bars='auto';else delete app.dataset.bars;
   for(const bar of bars){
    if(!auto)hide(bar);

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {unfold} from './unfold.js';
 
-// The bars of the Dashboard: out of sight until the pointer comes near their edge.
+// The bars of every page: out of sight until the pointer comes near their edge.
 const writer=page=>page.locator('.nav-item[data-route=writer]');
 const monitor=page=>page.locator('#watcher-open');
 const center=page=>page.mouse.move(720,500);
@@ -103,18 +104,59 @@ test('The message field moves up while the bottom bar shows',async({page})=>{
  await expect.poll(async()=>(await field.boundingBox()).y).toBe(before.y);
 });
 
-test('Elsewhere the bars stay as they are',async({page})=>{
+const PAGES=['dashboard','assistant','writer','game-master','library','settings'];
+// Opens a page from the top bar, then leaves the pointer in the middle.
+const open=async(page,route)=>{
  await page.mouse.move(720,10);
- await page.locator('.nav-item[data-route=assistant]').click();
- await center(page);await pause(page);
- await expect(writer(page)).toBeInViewport({ratio:1});
- await expect(monitor(page)).toBeInViewport({ratio:1});
- await page.locator('.nav-item[data-route=dashboard]').click();
+ await page.locator('.nav-item[data-route='+route+']').click();
  await center(page);
- await hidden(page);
+ await expect(page.locator('html')).toHaveAttribute('data-space',route);
+};
+
+test('On every page the bars are out of sight, and a narrow window keeps them',async({page})=>{
+ for(const route of PAGES){
+  await open(page,route);
+  await expect(writer(page),route).not.toBeInViewport();
+  await expect(monitor(page),route).not.toBeInViewport();
+  await page.mouse.move(720,995);
+  await expect(monitor(page),route).toBeInViewport({ratio:1});
+  await center(page);
+ }
  await page.setViewportSize({width:600,height:900});
  await expect(writer(page)).toBeInViewport({ratio:1});
  await expect(monitor(page)).toBeInViewport({ratio:1});
+});
+
+test('Away from the Dashboard the page stays clear of the edges that call a bar',async({page})=>{
+ for(const route of PAGES.slice(1)){
+  await open(page,route);
+  const {top,bottom}=await page.locator('#view').evaluate(n=>{const m=n.closest('main'),c=getComputedStyle(m),r=m.getBoundingClientRect();return {top:r.top+parseFloat(c.paddingTop),bottom:innerHeight-r.bottom+parseFloat(c.paddingBottom)}});
+  expect(top,route).toBeGreaterThanOrEqual(38);
+  expect(bottom,route).toBeGreaterThanOrEqual(38);
+ }
+});
+
+test('No page draws a scrollbar, and a long page still scrolls',async({page})=>{
+ await page.setViewportSize({width:1200,height:620});
+ for(const route of PAGES){
+  await open(page,route);
+  const widths=await page.evaluate(()=>[...document.querySelectorAll('*')].filter(n=>n.clientWidth&&/auto|scroll/.test(getComputedStyle(n).overflowY)).map(n=>getComputedStyle(n).scrollbarWidth));
+  expect(widths.filter(w=>w!=='none'),route).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollHeight-innerHeight),route).toBe(0);
+ }
+ await open(page,'settings');
+ await unfold(page);
+ await center(page);
+ await page.mouse.wheel(0,400);
+ await expect.poll(()=>page.locator('#main-content').evaluate(n=>n.scrollTop)).toBeGreaterThan(0);
+});
+
+test('Writer leaves room between its sidebar and the projects',async({page})=>{
+ await open(page,'writer');
+ const side=page.locator('#notes .wtree'),hub=page.locator('#book .hub');
+ await expect(hub).toBeVisible();
+ const a=await side.boundingBox(),b=await hub.boundingBox();
+ expect(b.x-(a.x+a.width)).toBeGreaterThanOrEqual(32);
 });
 
 test('While Vi Ear listens or stands by, its dot stays at the bottom edge',async({page})=>{

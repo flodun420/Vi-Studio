@@ -9,7 +9,7 @@ A Dashboard arranged the way Flo wants it, with less on screen, and frequent act
 ## Goals
 
 - Widgets can be placed anywhere on the Dashboard, gaps included.
-- The top and bottom icon bars stay out of sight on the Dashboard until wanted.
+- The top and bottom icon bars stay out of sight until wanted.
 - Date opens the calendar; time opens a timer.
 - Quicker LouLou, Tasks, Weather, Daily Briefing.
 - "My Games" is called "Quest Log".
@@ -18,7 +18,7 @@ A Dashboard arranged the way Flo wants it, with less on screen, and frequent act
 ## Non-goals
 
 - No free pixel placement and no overlapping tiles.
-- No hiding of the bars on other pages.
+- (Changed the same day, Flo's request after trying: the bars hide on every page, not only on the Dashboard.)
 - No timer over other applications of the PC, and none when Vi Studio is closed.
 - No change to the games spreadsheet, the separate "Mes Jeux" app, widget ids, API routes or database tables of games.
 - No autostart, no new dependency, no new cloud key.
@@ -43,7 +43,7 @@ Placement:
 - New layout key `vi.dashboard.layout.v3`, built from `v2` the first time. `v2` and `v1` are never written again.
 
 ### Bars
-- Dashboard only, with a mouse, at 701 px of width or more. Elsewhere the bars are as today.
+- Every page, with a mouse, at 701 px of width or more. Away from the Dashboard the page stays 40 px clear of both edges.
 - They lie over the page and take no room. A bar shows when the pointer is within 38 px (about 1 cm) of its edge, or has keyboard focus.
 - It stays while the pointer is on it, while one of its menus or the Watcher is open, then leaves after 400 ms.
 - The message bar moves up while the bottom bar shows, so nothing is covered.

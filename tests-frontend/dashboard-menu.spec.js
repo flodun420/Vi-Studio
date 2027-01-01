@@ -71,6 +71,8 @@ test('The three sizes are chosen with the keyboard and kept after a reload',asyn
 });
 
 test('Every Move entry works with the keyboard and keeps the focus on the tile',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await ready(page);
  expect(await order(page,'left')).toEqual(['weather','writer','loulou','briefing']);
  await choose(page,'Writer','Earlier');
@@ -181,6 +183,8 @@ async function hold(page,id,x,y){
 }
 
 test('A tile is dragged from a side to the other and under Vi, with a marker where it arrives',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await ready(page);
  const marker=page.locator('.dw-drop');
  await expect(marker).toBeHidden();

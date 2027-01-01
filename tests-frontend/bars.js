@@ -1,6 +1,6 @@
 import {expect} from '@playwright/test';
 
-// On the Dashboard the bars are hidden until the pointer nears their edge: go there as a user does.
+// The bars are hidden until the pointer nears their edge: go there as a user does.
 export async function showBar(page,edge){
  if(!await page.evaluate(()=>document.querySelector('#app')?.dataset.bars==='auto'))return;
  const size=page.viewportSize();
@@ -15,10 +15,10 @@ export async function press(target){
  await target.click();
 }
 
-// Opens a page from the top bar. Back on the Dashboard, the pointer leaves so the bar hides again.
+// Opens a page from the top bar, then the pointer leaves so the bar hides again.
 export async function go(page,route){
  await press(page.locator('#primary-nav [data-route="'+route+'"]'));
- if(route!=='dashboard'||await page.locator('.shell-header>i[aria-expanded]').count())return;
+ if(await page.locator('.shell-header>i[aria-expanded]').count())return;
  const size=page.viewportSize();
  await page.mouse.move(size.width/2,size.height/2);
  await expect(page.locator('#app[data-top-bar]')).toHaveCount(0);

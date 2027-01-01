@@ -275,3 +275,5 @@
 /* The message bar moves up while the bottom bar shows. */
 #app.studio-shell[data-bars=auto] .daily-bar {bottom:0;transition:bottom var(--vi-fast)}
 #app.studio-shell[data-bars=auto][data-bottom-bar] .daily-bar {bottom:var(--bar-lift,var(--dock-space))}
+/* Away from the Dashboard the page stays clear of the 38 px that call a bar, or the bar would cover what is clicked. */
+#app.studio-shell[data-bars=auto]>.workspace:has(#main-content)>#main-content:not(:has(.daily-dashboard)) {--shell-height:40px;--dock-space:40px;padding-block:40px}

@@ -31,6 +31,8 @@ test.afterEach(async({page})=>{
 });
 
 test('The widgets are tiles around Vi, at their default sizes',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await openHome(page);
  await expect(page.locator('.daily-widget')).toHaveCount(10);
  // Both columns are full here: Quest Log and Culture Corn wait in Customize.

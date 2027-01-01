@@ -109,6 +109,8 @@ test('A locked vault says to unlock it',async({page})=>{
 });
 
 test('At 1440 × 1000 the new widget leaves Vi its size: both columns are full, it waits in Customize',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await serve(page);
  await openHome(page);
  await expect(tile(page)).toBeHidden();
@@ -163,7 +165,7 @@ test('A first visit in a low window does not add a column that would shrink Vi o
 });
 
 test('With both sides full the new widget waits in Customize, and a saved choice is kept',async({page})=>{
- await page.setViewportSize({width:1440,height:732});
+ await page.setViewportSize({width:1440,height:628});
  await seed(page,[medium('writer','left'),medium('loulou','left'),medium('planner','right'),medium('tasks','right')]);
  await serve(page);
  await openHome(page);

@@ -50,6 +50,8 @@ test.beforeEach(async({page})=>{errors=[];page.on('pageerror',e=>errors.push(e.m
 test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'});expect(errors).toEqual([])});
 
 test('Customize is an icon that opens the gallery, and the + Add tile lasts as long as it',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await ready(page);
  await expect(customize(page)).toHaveAttribute('title','Customize');
  await expect(customize(page)).toHaveText('');
@@ -88,6 +90,8 @@ test('Customize is an icon that opens the gallery, and the + Add tile lasts as l
 });
 
 test('The gallery lies over Vi: the tiles and + Add stay in sight and usable',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await ready(page);
  await customize(page).click();
  const panel=await rect(gallery(page)),add=await rect(addTile(page));
@@ -178,6 +182,8 @@ test('A widget added goes to the side that has room',async({page})=>{
 });
 
 test('With no room anywhere, Add is refused and nothing changes',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  const large=(id,side,extra)=>({id,size:'large',side,...extra});
  const hidden=id=>({id,hidden:true});
  await seed(page,[large('weather','left'),large('planner','right'),large('tasks','below'),large('game','left',{hidden:true}),...['writer','loulou','briefing','note'].map(hidden)]);

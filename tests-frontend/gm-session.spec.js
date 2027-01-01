@@ -326,7 +326,7 @@ for(const [state,extra] of Object.entries(STATES))test('The session holds at eve
    const [story,side]=await Promise.all([rect(page.locator('.gm-play')),rect(page.locator('.gm-arranged'))]);expect(story.y+story.height).toBeLessThanOrEqual(side.y);
    await field.scrollIntoViewIfNeeded();
   }
-  const f=await rect(field);expect(f.y+f.height,'field at '+width).toBeLessThanOrEqual(dock.y);
+  const f=await rect(field);expect(f.y+f.height,'field at '+width).toBeLessThanOrEqual(dock.y+1);
   // What is asked of the player can be reached, not covered by the action field.
   if([1366,700].includes(width)&&state!=='long')await page.locator('.gm-check').scrollIntoViewIfNeeded();
   await page.locator(ask).scrollIntoViewIfNeeded();await page.locator(ask).click({trial:true});

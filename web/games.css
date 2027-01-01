@@ -268,3 +268,5 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 /* Asked for in the settings of Vi Studio, which copies it here. */
 html[data-motion=reduced] *,html[data-motion=reduced] *::before,html[data-motion=reduced] *::after,
 html[data-motion=reduced]::view-transition-group(*),html[data-motion=reduced]::view-transition-old(*),html[data-motion=reduced]::view-transition-new(*){animation:none!important;transition:none!important}
+/* No scrollbar is drawn, as everywhere in Vi Studio. */
+*{scrollbar-width:none!important}

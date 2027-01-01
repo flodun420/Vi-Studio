@@ -186,6 +186,8 @@ test('The gallery previews an example while the collection is empty',async({page
 });
 
 test('At 1440 × 1000 the newcomer leaves Vi its size: both columns are full, it waits in Customize',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await serve(page);
  await openHome(page);
  await expect(tile(page)).toBeHidden();
@@ -195,7 +197,7 @@ test('At 1440 × 1000 the newcomer leaves Vi its size: both columns are full, it
 });
 
 test('With room on a side, it arrives in Small and Vi keeps its size with or without it',async({page})=>{
- await page.setViewportSize({width:1440,height:732});
+ await page.setViewportSize({width:1440,height:628});
  // Quest Log is saved, so it is no newcomer: only Culture Corn is placed.
  const saved=[medium('writer','left'),medium('planner','right'),medium('tasks','right'),{id:'games',size:'small',side:'right',hidden:true}];
  const rows=[...saved,...OTHERS.filter(id=>!saved.some(r=>r.id===id)).map(id=>({id,hidden:true}))];
