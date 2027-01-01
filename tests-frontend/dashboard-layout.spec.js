@@ -50,7 +50,7 @@ test('the default layout keeps one column on each side and Vi at its full size',
  expect(at(result,'tasks')).toEqual([1160,216]);
  expect(at(result,'game')).toEqual([1160,432]);
  expect(at(result,'note')).toEqual([1160,648]);
- expect(result.vi).toEqual({x:285,y:145,width:810,height:439});
+ expect(result.vi).toEqual({x:285,y:36,width:810,height:439});
  expect(result.fits).toBe(true);
  expect(result.contentHeight).toBe(708);
  expect(problems(result,DEFAULT_TILES,1380)).toEqual([]);
@@ -75,25 +75,25 @@ test('a Large widget takes two columns and the others fill the first free places
 
 test('Vi shrinks between two wide sides and keeps the height of the greeting',async({page})=>{
  const result=await pack(page,[tile('l','large','left'),tile('r','large','right')]);
- expect(result.vi).toEqual({x:464,y:242,width:452,height:245});
+ expect(result.vi).toEqual({x:464,y:60,width:452,height:245});
  expect(result.fits).toBe(true);
 });
 
 test('an empty side gives its room to Vi',async({page})=>{
  const result=await pack(page,DEFAULT_TILES.filter(t=>t.side==='left'));
- expect(result.vi).toEqual({x:401,y:145,width:810,height:439});
+ expect(result.vi).toEqual({x:401,y:36,width:810,height:439});
 });
 
-test('without any widget, Vi is centred',async({page})=>{
+test('without any widget, Vi is centred, in the upper part',async({page})=>{
  const result=await pack(page,[]);
- expect(result).toEqual({tiles:[],vi:{x:285,y:145,width:810,height:439},fits:true,contentHeight:636});
+ expect(result).toEqual({tiles:[],vi:{x:285,y:36,width:810,height:439},fits:true,contentHeight:527});
 });
 
 test('widgets under Vi sit at the bottom of the free middle columns',async({page})=>{
  const tiles=[...DEFAULT_TILES,...many('u',3,'small','below')];
  const result=await pack(page,tiles);
  expect([at(result,'u0'),at(result,'u1'),at(result,'u2')]).toEqual([[348,720],[580,720],[812,720]]);
- expect(result.vi).toEqual({x:285,y:109,width:810,height:439});
+ expect(result.vi).toEqual({x:285,y:27,width:810,height:439});
  expect(result.fits).toBe(true);
  expect(problems(result,tiles,1380)).toEqual([]);
 });

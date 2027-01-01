@@ -42,4 +42,5 @@ test('The locked vault notice opens the card that holds the password',async({pag
  await page.getByRole('tab',{name:'Appearance',exact:true}).click();
  await page.locator('#vault-notice button').click();
  await expect(page.locator('#vault-password')).toBeFocused();
+ await page.unrouteAll({behavior:'ignoreErrors'});
 });

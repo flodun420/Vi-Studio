@@ -50,9 +50,14 @@ jobs:
       - run: python3 -m pip install cryptography
       - run: bash scripts/npm.sh run test:backend
 
+  # The whole suite takes more than 15 minutes on one machine: each part runs on its own, with its own database.
   frontend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,12 +77,12 @@ jobs:
       # Ubuntu 24.04 blocks the user namespaces that Chromium's sandbox needs.
       - name: Allow the Chromium sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: bash scripts/npm.sh run test:frontend
+      - run: bash scripts/test-frontend.sh --shard=${{ matrix.part }}/3
       - name: Upload failure traces
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.part }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

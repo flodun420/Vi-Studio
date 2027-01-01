@@ -45,7 +45,9 @@ async function fakeVoice(page){
  }});
 }
 
-test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'})});
+// The tests share one database: leave no made-up model behind.
+const forget=async page=>{const r=await page.request.post('/api/settings',{data:{selected_model:''},headers:{Origin:new URL(page.url()).origin}});expect(r.ok()).toBe(true)};
+test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'});await forget(page)});
 
 test('The wake word lowers the music without pausing it',async({page})=>{
  const ear=await playMusic(page);

@@ -219,7 +219,11 @@ function setupNotes(){
   root.classList.toggle('tree-closed',!treeOpen);
   const inNotes=isNoteFolder(node(here));
   const primary=inNotes?'notes':screen==='folder'||screen==='edit'&&here?'projects':screen==='edit'?(active?.meta.imported||active?.meta.attachment?'resources':'notes'):screen;
-  const nav=(action,label,icon)=>'<button type="button" class="writer-nav-link" data-wact="'+action+'" '+(primary===action?'aria-current="page"':'')+'>'+icon+'<span>'+label+'</span></button>';
+  const counts=libraryCounts();
+  const nav=(action,label,icon)=>{
+   const [n,noun]=counts[action]||[],many=noun&&n.toLocaleString('en-US')+' '+(n===1?noun:noun+'s');
+   return '<button type="button" class="writer-nav-link" data-wact="'+action+'" '+(primary===action?'aria-current="page" ':'')+(noun?'aria-label="'+esc(label+', '+many)+'"':'')+'>'+icon+'<span>'+label+'</span>'+(noun?'<small class="writer-count" aria-hidden="true">'+n.toLocaleString('en-US')+'</small>':'')+'</button>';
+  };
   const branch=(parent,depth,seen=new Set(),kind,pick)=>{
    if(depth>32)return '';
    let html='';
@@ -245,8 +249,8 @@ function setupNotes(){
   };
   const panelLabel=treeOpen?'Collapse Writer sidebar':'Expand Writer sidebar';
   const toggleButton='<button type="button" class="writer-tree-toggle" data-tree-panel aria-label="'+panelLabel+'" aria-expanded="'+treeOpen+'" aria-controls="writer-navigation" title="'+panelLabel+'">'+iconSvg(treeOpen?'left':'right')+'</button>';
-  tree.innerHTML='<header class="writer-tree-head">'+(treeOpen?'<strong>Workspace</strong>':'')+toggleButton+'</header><div id="writer-navigation" class="tree-list" '+(treeOpen?'':'hidden')+'>'+
-   (treeOpen?nav('hub','Overview',line27('dashboard'))+
+  tree.innerHTML=(treeOpen?'':'<header class="writer-tree-head">'+toggleButton+'</header>')+'<div id="writer-navigation" class="tree-list" '+(treeOpen?'':'hidden')+'>'+
+   (treeOpen?'<div class="tree-row writer-projects-root">'+nav('hub','Overview',line27('dashboard'))+toggleButton+'</div>'+
    '<div class="tree-row writer-projects-root"><button type="button" aria-label="Expand or collapse Quick Notes" data-tree-toggle="notes" aria-expanded="'+expanded.has('notes')+'">'+iconSvg(expanded.has('notes')?'down':'right')+'</button>'+nav('notes','Quick Notes',iconSvg('notes'))+'</div>'+
    (expanded.has('notes')?noteTree():'')+
    '<div class="tree-row writer-projects-root"><button type="button" aria-label="Expand or collapse projects" data-tree-toggle="projects" aria-expanded="'+expanded.has('projects')+'">'+iconSvg(expanded.has('projects')?'down':'right')+'</button>'+nav('projects','Projects',iconSvg('folder'))+'</div>'+
@@ -331,31 +335,45 @@ function setupNotes(){
    root.querySelector('#book [data-wact=color][data-wid="'+id+'"]')?.focus();
   });
  }
- function row(a,b,c,id){
+ // `facts` sit in their own columns and describe the row, outside its name.
+ function row(a,b,c,id,facts=[]){
  const holder=isUniverse(node(id))?'removeUniverse':isNoteFolder(node(id))?'removeNoteFolder':'',title=holder?'Delete folder '+b:'Move '+b+' to Trash';
  // An outline that does not exist yet carries its project's id: it is no folder.
  const item=a==='outline'?null:itemOf(id),colorable=a==='folder'||a==='edit'&&!isImported(item)&&(inQuickNotes(item)||item.color);
- return '<div class="witem"'+colorAttributes(item?.color)+'><button class="line" data-wact="'+a+'" data-wid="'+esc(id)+'"><span class="writer-row-icon">'+iconSvg(a==='folder'||a==='unpause'?'folder':'file')+'</span><b>'+esc(b)+'</b><small>'+esc(c)+'</small><span class="writer-row-arrow" aria-hidden="true">'+iconSvg('right')+'</span></button>'+(colorable?colorButton(item):'')+(a==='outline'?'':'<button class="wdelete" data-wact="'+(holder||(a==='edit'?'removeDoc':'removeFolder'))+'" data-wid="'+esc(id)+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">×</button>')+'</div>'
+ return '<div class="witem"'+colorAttributes(item?.color)+'><button class="line" data-wact="'+a+'" data-wid="'+esc(id)+'"'+(facts.length?' aria-describedby="'+facts.map(([kind])=>'wrow-'+kind+'-'+id).join(' ')+'"':'')+'><span class="writer-row-icon">'+iconSvg(a==='folder'||a==='unpause'?'folder':'file')+'</span><b>'+esc(b)+'</b><small>'+esc(c)+'</small>'+facts.map(([kind,text])=>'<span class="writer-row-'+kind+'" id="wrow-'+kind+'-'+esc(id)+'" aria-hidden="true">'+esc(text)+'</span>').join('')+'<span class="writer-row-arrow" aria-hidden="true">'+iconSvg('right')+'</span></button>'+(colorable?colorButton(item):'')+(a==='outline'?'':'<button class="wdelete" data-wact="'+(holder||(a==='edit'?'removeDoc':'removeFolder'))+'" data-wid="'+esc(id)+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">×</button>')+'</div>'
  }
  const docRow=d=>row('edit',label(d),[d.type,where(d.node),d.words.toLocaleString()+' words',d.status==='Active'?'':d.status,d.goal?Math.min(100,Math.round(d.words/d.goal*100))+'%':''].filter(Boolean).join(' · '),d.id);
  const empty='<p class="dim writer-empty">Nothing here yet.</p>';
  function message(e){if(dialog.open)q('error').textContent=e.message;else toast(e.message)}
- async function refresh(){const r=await call('catalog');if(!r.nodes||!r.docs)throw Error('Restart the Vi Studio server to load Writer 3.2.');nodes=r.nodes;docs=r.docs;links=graph();treeRender();binFolders=r.binFolders||[];library=r.library||{};marks=r.marks||[];fileLinks=r.fileLinks||[];fileProjects=r.fileProjects||[]}
+ async function refresh(){const r=await call('catalog');if(!r.nodes||!r.docs)throw Error('Restart the Vi Studio server to load Writer 3.2.');nodes=r.nodes;docs=r.docs;links=graph();binFolders=r.binFolders||[];library=r.library||{};marks=r.marks||[];fileLinks=r.fileLinks||[];fileProjects=r.fileProjects||[];treeRender()}
+ // What each entry of the sidebar holds.
+ function libraryCounts(){
+  return {notes:[docs.filter(d=>visible(d)&&inQuickNotes(d)&&!isImported(d)).length,'note'],
+   projects:[projectNodes().filter(n=>!n.meta.paused).length,'project'],
+   resources:[docs.filter(d=>visible(d)&&isImported(d)).length,'file'],
+   archive:[docs.filter(d=>!d.deleted&&d.status!=='Active').length+projectNodes().filter(n=>n.meta.paused).length,'item'],
+   trash:[docs.filter(d=>d.deleted).length+binFolders.length,'item']};
+ }
+ const wordCount=n=>n.toLocaleString('en-US')+' '+(n===1?'word':'words');
+ // When a project's documents last changed; 0 while it has none.
+ const changed=id=>Math.max(0,...docs.filter(d=>!d.deleted&&project(d.node)?.id===id).map(d=>d.updated||0));
  function hub(){
  const recent=docs.filter(d=>visible(d)&&!isImported(d)&&(d.words||d.title||d.rev>1)).slice(0,5),last=recent[0];
- const count=(n,singular,plural=singular+'s')=>n.toLocaleString()+' '+(n===1?singular:plural);
- const cards=[
- ['notes','Quick Notes',count(docs.filter(d=>visible(d)&&inQuickNotes(d)&&!isImported(d)).length,'note'),iconSvg('notes')],
- ['projects','Projects',count(projectNodes().filter(n=>!n.meta.paused).length,'project'),iconSvg('folder')],
- ['resources','World & Files',count(docs.filter(d=>visible(d)&&isImported(d)).length,'file'),iconSvg('file')],
- ['archive','Archive',count(docs.filter(d=>!d.deleted&&d.status!=='Active').length+projectNodes().filter(n=>n.meta.paused).length,'item'),iconSvg('folder')],
- ['trash','Trash',count(docs.filter(d=>d.deleted).length+binFolders.length,'item'),iconSvg('clear')]];
- const meta=d=>esc(where(d.node)+' · '+count(d.words,'word'));
+ const meta=d=>esc(where(d.node)+' · '+wordCount(d.words));
+ const projects=projectNodes().filter(n=>!n.meta.paused).map(n=>[n,changed(n.id)]).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n])=>n);
  book.innerHTML='<section class="hub"><header class="writer-hub-head"><h1>Writer</h1>'+btn('new','New note')+btn('project','New project','','main')+'</header>'+
   '<section class="writer-continue"><div class="writer-section-title"><h2>Continue writing</h2></div>'+
-  (last?'<button type="button" class="writer-resume" data-wact="resume" data-wid="'+esc(last.id)+'"'+colorAttributes(last.color)+'><span class="writer-resume-icon">'+iconSvg('file')+'</span><span class="writer-resume-name"><strong>'+esc(label(last))+'</strong><small>'+meta(last)+'</small></span></button>':'<div class="writer-blank"><p>No documents yet.</p>'+btn('new','Create a note')+'</div>')+'</section>'+
-  '<section class="writer-collections"><h2>Library</h2><div class="tiles">'+cards.map(([a,t,h,icon])=>'<button type="button" data-wact="'+a+'"><span class="writer-tile-icon">'+icon+'</span><span class="writer-tile-info"><strong>'+t+'</strong><small>'+esc(h)+'</small></span>'+iconSvg('right')+'</button>').join('')+'</div></section>'+
+  (last?'<button type="button" class="writer-resume" data-wact="resume" data-wid="'+esc(last.id)+'" aria-label="'+esc(label(last))+' '+meta(last)+'" aria-describedby="wextract"'+colorAttributes(last.color)+'><span class="writer-resume-icon">'+iconSvg('file')+'</span><span class="writer-resume-name"><strong>'+esc(label(last))+'</strong><small>'+meta(last)+'</small><span class="writer-extract" id="wextract" hidden></span></span></button>':'<div class="writer-blank"><p>No documents yet.</p>'+btn('new','Create a note')+'</div>')+'</section>'+
+  (projects.length?'<section class="writer-recent-projects"><h2>Recent projects</h2><div>'+projects.map(p=>'<button type="button" data-wact="folder" data-wid="'+esc(p.id)+'"'+colorAttributes(p.color)+'>'+iconSvg('folder')+'<span><strong>'+esc(p.name)+'</strong><small>'+esc(p.kind)+'</small></span></button>').join('')+'</div></section>':'')+
   (recent.length>1?'<section class="writer-recent"><h2>Recently edited</h2><div>'+recent.slice(1).map(d=>'<button type="button" data-wact="edit" data-wid="'+esc(d.id)+'"'+colorAttributes(d.color)+'>'+iconSvg('file')+'<span><strong>'+esc(label(d))+'</strong><small>'+meta(d)+'</small></span>'+iconSvg('right')+'</button>').join('')+'</div></section>':'')+'</section>';
+ if(last)showExtract(last.id,q('extract'));
+ }
+ // The end of the text, read after the card is up. A read that fails leaves the card as it is.
+ async function showExtract(id,el){
+  try{
+   const {note}=await call('get',{id}),text=viEmphasis.plain(String(note.body).slice(-2000)).replace(/\s+/g,' ').trim();
+   if(el.isConnected&&text){el.textContent=[...text].slice(-300).join('').trim();el.hidden=false}
+  }catch{}
  }
  function browse(){
  const p=project(here),names={projects:'Projects',resources:'World & Files',archive:'Archive',trash:'Trash',notes:'Quick Notes',folder:node(here)?.name};
@@ -414,7 +432,11 @@ function setupNotes(){
   return html+documents.filter(d=>d!==outline||id!==here).map(docRow).join('');
  }
  function projectRow(p){
-  return row('folder',p.name,[p.meta.collection,p.kind,docs.filter(d=>project(d.node)?.id===p.id&&visible(d)).length+' documents'].filter(Boolean).join(' · '),p.id)
+  const all=docs.filter(d=>project(d.node)?.id===p.id&&visible(d)),at=changed(p.id);
+  const date=at?new Date(at/1e6):null;
+  return row('folder',p.name,[p.meta.collection,p.kind,all.length+' documents'].filter(Boolean).join(' · '),p.id,
+   [['words',wordCount(all.filter(d=>!resources.includes(d.type)).reduce((a,d)=>a+d.words,0))],
+    ['date',date?date.toLocaleDateString('en-US',{month:'short',day:'numeric',...(date.getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})}):'']])
  }
  function rows(){
  const currentProject=project(here);
@@ -437,12 +459,14 @@ function setupNotes(){
   for(const p of ordered(projectNodes().filter(n=>n.meta.paused&&match(n.name)),true))if(!filter||filter==='Paused')html+=row('unpause',p.name,'Paused · Restore project',p.id);
  }
  if(screen==='projects'){
-  if(!filter&&!scope)for(const u of universes().filter(u=>match(u.name)))html+=row('folder',u.name,'Folder · '+projectNodes().filter(n=>universeOf(n)===u&&!n.meta.paused).length+' projects',u.id);
+  const folders=!filter&&!scope?universes().filter(u=>match(u.name)):[];
+  if(folders.length)html+='<h2>Folders</h2>';
+  for(const u of folders)html+=row('folder',u.name,'Folder · '+projectNodes().filter(n=>universeOf(n)===u&&!n.meta.paused).length+' projects',u.id);
   let lastKind;
   // A search also finds projects that live inside a folder.
   for(const p of ordered(projectNodes().filter(n=>match(n.name+' '+(n.meta.collection||''))&&(term||!universeOf(n))),true).sort((a,b)=>formats.indexOf(a.kind)-formats.indexOf(b.kind))){
    if(p.meta.paused||filter&&filter!==p.kind||scope&&p.meta.collection!==scope)continue;
-   if(lastKind!==p.kind){html+='<h2 style="font-size:1.125rem">'+esc(projectCategories[p.kind]||p.kind)+'</h2>';lastKind=p.kind}
+   if(lastKind!==p.kind){html+='<h2>'+esc(projectCategories[p.kind]||p.kind)+'</h2>';lastKind=p.kind}
    html+=projectRow(p)
   }
  }
@@ -859,7 +883,7 @@ function setupNotes(){
  }
  const searchDialog=document.createElement('dialog');
  searchDialog.id='wsearch';searchDialog.setAttribute('aria-label','Writer search');
- searchDialog.innerHTML='<header><input aria-label="Search Writer" type="search" placeholder="Search projects, files and notes…" autocomplete="off"><button type="button" aria-label="Close search">×</button></header><div class="wresults"></div>';
+ searchDialog.innerHTML='<header><input aria-label="Search Writer" type="search" placeholder="Search projects, files and notes…" autocomplete="off"><button type="button" aria-label="Close search">'+iconSvg('x')+'</button></header><div class="wresults"></div>';
  root.append(searchDialog);
  const query=searchDialog.querySelector('input'),results=searchDialog.querySelector('.wresults');
  searchDialog.querySelector('button').onclick=()=>searchDialog.close();
@@ -1106,7 +1130,7 @@ function setupNotes(){
  if(k==='Character'){
   q('b').closest('article').classList.add('sheetArticle');
   sheet()
- }else{if(fields[k].length)details();requestAnimationFrame(()=>q('b')?.focus())}
+ }else{if(fields[k].length&&localStorage.getItem('vi.writer.detailsFolded')!=='1')details();requestAnimationFrame(()=>q('b')?.focus())}
  wireEditor();bindOptions();
  if(m.attachment){const a=document.createElement('button');a.type='button';a.textContent='View / download '+m.attachment;a.dataset.wact='asset';a.dataset.wid=n.id;q('b').before(a)}
  if(active.note.id&&m.attachment)q('side').hidden=true;
@@ -1533,7 +1557,7 @@ function setupNotes(){
   article.onkeydown=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&document.fullscreenElement===article)document.exitFullscreen()};
  }
  function side(title,inner){
- drawerId++;const el=q('side');el.hidden=false;el.innerHTML='<header><b>'+esc(title)+'</b>'+btn('close','×')+'</header>'+inner;
+ drawerId++;const el=q('side');el.hidden=false;delete el.dataset.kind;el.innerHTML='<header><b>'+esc(title)+'</b>'+btn('close','×')+'</header>'+inner;
  }
  // A novel or short story scene has no stage: it asks what prose needs.
  const proseScene=['Characters present','Point of view','Date and time','Scene goal'];
@@ -1542,7 +1566,7 @@ function setupNotes(){
  const type=active.meta.type||'Text',names=fieldsFor(type,project(here)?.kind);
  side(type+' details',names.map((f,i)=>'<label>'+f+btn('copyField','Copy','wfield'+i,'w-copy-field')+'<textarea id="wfield'+i+'" aria-label="'+esc(f)+'" maxlength="2500" rows="3"></textarea></label>').join('')+'<label>Word goal<input id="wtarget" type="number" min="0" max="10000000"></label>');
  names.forEach((f,i)=>{const a=q('field'+i);a.value=active.meta[f]||'';a.oninput=()=>{active.meta[f]=a.value;dirty()}});
- q('target').value=active.meta.goal||'';q('target').oninput=()=>{active.meta.goal=Math.min(10000000,Math.max(0,Math.floor(+q('target').value)));dirty();counts()}
+ q('side').dataset.kind='details';q('target').value=active.meta.goal||'';q('target').oninput=()=>{active.meta.goal=Math.min(10000000,Math.max(0,Math.floor(+q('target').value)));dirty();counts()}
  }
  function references(target){
  const files=docs.filter(d=>d.id===target||here&&project(d.node)?.id===project(here)?.id&&resources.includes(d.type)&&visible(d)&&d.id!==active.note.id);
@@ -1568,7 +1592,14 @@ function setupNotes(){
  }
 
  const navigation=[];
+ // Where each list was scrolled, so that Back returns to the same place.
+ const places=new Map();
+ function scroller(){
+  for(let e=book;e;e=e.parentElement)if(e.scrollHeight>e.clientHeight&&/auto|scroll/.test(getComputedStyle(e).overflowY))return e;
+  return document.scrollingElement;
+ }
  async function go(to,id='',back=false){
+ if(screen!=='edit')places.set(screen+'|'+here,scroller().scrollTop);
  if(!await save())return;
  await refresh();
  if(to==='folder'&&id&&!node(id))throw Error('Folder unavailable.');
@@ -1582,6 +1613,7 @@ function setupNotes(){
  }
  active=r;here=d?d.node:to==='folder'?id:'';if(here){expanded.add('projects');path(here).forEach(n=>expanded.add(n.id));const u=universeOf(path(here)[0]);if(u)expanded.add(u.id);}screen=to;root.dataset.screen=screen;treeRender();scope=filter=term='';hits.clear();searchId++;drawerId++;
  if(to==='hub')hub();else if(d)editor();else browse()
+ if(!d)scroller().scrollTop=back&&places.get(to+'|'+here)||0;
  }
  async function spoken(fn){while(busy)await new Promise(ok=>setTimeout(ok,50));await run(fn)}
  async function run(fn){
@@ -1678,7 +1710,7 @@ function setupNotes(){
  if(a==='cancel'){dialog.close();return}
  // Handled by the dialog button itself; it must not be read as a screen name.
  if(a==='deleteChoice')return;
- if(a==='close'){drawerId++;q('side').hidden=true;q('b').focus();return}
+ if(a==='close'){drawerId++;if(q('side').dataset.kind==='details')localStorage.setItem('vi.writer.detailsFolded','1');q('side').hidden=true;q('b').focus();return}
 
  if(a==='emptyTrash')return form('Empty Trash?', '<p>All documents and folders in Trash will be permanently deleted. This cannot be undone.</p>','Empty Trash',async()=>{
   await call('emptyTrash',{confirm:true});
@@ -1763,7 +1795,7 @@ function setupNotes(){
  if(a==='new'&&here&&!isNoteFolder(node(here)))return addToProject();
  if(a==='resource')return newDoc(true);
  if(a==='add')return form('New folder',nameBox(),'Create',async()=>['folder',(await call('folder',{node:here,name:q('name').value})).node]);
- const actions={project:wizard,manage:organize,details,transfer,refs:references,linkedFiles,versionHistory,fileBatch:organizeFiles,ai};
+ const actions={project:wizard,manage:organize,details:()=>{localStorage.removeItem('vi.writer.detailsFolded');details()},transfer,refs:references,linkedFiles,versionHistory,fileBatch:organizeFiles,ai};
  if(actions[a])return actions[a]();
  run(async()=>{
  if(a==='recover'){await call('recover',{id,rev:docs.find(d=>d.id===id).rev});toast('Restored to original location.');return go('trash')}

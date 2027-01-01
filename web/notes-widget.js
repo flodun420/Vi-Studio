@@ -79,7 +79,7 @@ function bindNotes(){
  quick.classList.add('action-icon');quick.innerHTML=iconSvg('quick');quick.title='Quick Note';quick.setAttribute('aria-label','Quick Note');
  const logButton=$('#vx-toggle');if(logButton)bar.append(logButton);
  vi.title='Vi · contextual widget';vi.setAttribute('aria-label','Vi');vi.replaceChildren(viBadge());
- const box=document.createElement('section');box.id='pocket-panel';box.hidden=true;box.setAttribute('aria-label','Quick Note');app.append(box);
+ const box=document.createElement('section');box.id='pocket-panel';box.dataset.space='writer';box.hidden=true;box.setAttribute('aria-label','Quick Note');app.append(box);
  box.innerHTML=`<header><strong class="note-hidden-title">Quick Note</strong><button title="Minimize" aria-label="Minimize">${iconSvg('x')}</button></header>
  <section class="capture"><input maxlength="160" placeholder="Title (optional)" aria-label="Note title">
  <textarea placeholder="Capture an idea…" aria-label="Quick note text" maxlength="500000"></textarea>
@@ -95,7 +95,7 @@ function bindNotes(){
 
  // Interactive Markdown preview for Quick Note drafts and saved notes.
  const askBox=document.createElement('section');
- askBox.id='ask-vi-panel';askBox.hidden=true;askBox.setAttribute('aria-label','Vi');
+ askBox.id='ask-vi-panel';askBox.dataset.space='assistant';askBox.hidden=true;askBox.setAttribute('aria-label','Vi');
  askBox.append(box.querySelector('header').cloneNode(true),chat);
  askBox.querySelector('strong').textContent='Vi';chat.hidden=false;app.append(askBox);window.viEarMount?.();
 
@@ -511,7 +511,7 @@ function bindNotes(){
   }catch(e){toast(e.message)}
  }
  function createNoteWindow(){
-  const panel=document.createElement('section');panel.className='pocket-note';panel.setAttribute('aria-label','Quick Note window');
+  const panel=document.createElement('section');panel.className='pocket-note';panel.dataset.space='writer';panel.setAttribute('aria-label','Quick Note window');
   const head=document.createElement('header'),heading=document.createElement('strong');
   const notes=noteButton('','My notes','notes'),add=noteButton('','New note','fileAdd'),forward=noteButton('','Continue to Quick Note','x'),close=noteButton('','Close note','x');
   heading.className='pocket-note-title';notes.className='pocket-browse action-icon';close.dataset.noteClose='';add.dataset.noteNew='';forward.innerHTML=forwardIcon;
@@ -537,7 +537,7 @@ function bindNotes(){
   const {width,height}=host.panel.getBoundingClientRect();
   const edge=box.hidden?innerWidth-14:box.getBoundingClientRect().left-12;
   host.panel.style.left=Math.max(4,edge-width-step)+'px';
-  host.panel.style.top=Math.max(4,innerHeight-height-52-step)+'px';
+  host.panel.style.top=Math.max(4,innerHeight-height-dockSpace()-step)+'px';
   host.panel.style.right=host.panel.style.bottom='auto';
   host.panel.addEventListener('pointerdown',()=>controls.raise());
   host.controls=controls;controls.raise();dockState();
@@ -1022,7 +1022,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
  let drag,resize;
  function setSize(width,height){
   box.style.width=Math.max(Math.min(280,innerWidth-12),Math.min(width,innerWidth-12))+'px';
-  box.style.height=Math.max(Math.min(190,innerHeight-60),Math.min(height,innerHeight-60))+'px';
+  box.style.height=Math.max(Math.min(190,innerHeight-dockSpace()-8),Math.min(height,innerHeight-dockSpace()-8))+'px';
   box.classList.add('pocket-sized');
  }
  function restoreSize(){
@@ -1070,7 +1070,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
   if(box.hidden)return;const r=box.getBoundingClientRect();
   if(x===undefined&&!box.style.left)return;
   box.style.left=Math.max(4,Math.min(x??r.left,innerWidth-r.width-4))+'px';
-  box.style.top=Math.max(4,Math.min(y??r.top,innerHeight-r.height-46))+'px';
+  box.style.top=Math.max(4,Math.min(y??r.top,innerHeight-r.height-dockSpace()))+'px';
   box.style.bottom=box.style.right='auto'
  }
  head.onpointerdown=e=>{if(e.target.closest('button,.mini-vi'))return;drag={x:e.clientX,y:e.clientY,all:together(e)};for(const one of drag.all)one.start();head.setPointerCapture(e.pointerId)};
@@ -1079,7 +1079,7 @@ const mark=()=>s.metadata.push({model:modelId,effect:window.viContext.effects(ac
   // The group stops together at the edges, so the windows keep their arrangement.
   const rects=drag.all.map(one=>one.at()),within=(value,low,high)=>Math.max(Math.min(0,low),Math.min(value,Math.max(0,high)));
   const dx=within(e.clientX-drag.x,Math.max(...rects.map(r=>4-r.left)),Math.min(...rects.map(r=>innerWidth-r.width-4-r.left)));
-  const dy=within(e.clientY-drag.y,Math.max(...rects.map(r=>4-r.top)),Math.min(...rects.map(r=>innerHeight-r.height-46-r.top)));
+  const dy=within(e.clientY-drag.y,Math.max(...rects.map(r=>4-r.top)),Math.min(...rects.map(r=>innerHeight-r.height-dockSpace()-r.top)));
   for(const one of drag.all)one.to(dx,dy);
  };
  if(mode==='note')head.title='Drag to move · Hold Shift to move every Quick Note window';

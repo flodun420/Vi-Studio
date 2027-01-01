@@ -21,7 +21,7 @@ export default [
         sessionStorage: "readonly", HTMLTextAreaElement: "readonly", URLSearchParams: "readonly",
         encodeURIComponent: "readonly", atob: "readonly", TextDecoder: "readonly",
         Option: "readonly", Audio: "readonly", process: "readonly",
-        innerHeight: "readonly", innerWidth: "readonly", location: "readonly", Element: "readonly", OfflineAudioContext: "readonly", getComputedStyle: "readonly", MutationObserver: "readonly", matchMedia: "readonly", createImageBitmap: "readonly", FileReader: "readonly", AbortController: "readonly", TextEncoder: "readonly", btoa: "readonly", indexedDB: "readonly", prompt: "readonly", File: "readonly"
+        innerHeight: "readonly", innerWidth: "readonly", location: "readonly", Element: "readonly", CustomEvent: "readonly", OfflineAudioContext: "readonly", getComputedStyle: "readonly", MutationObserver: "readonly", matchMedia: "readonly", createImageBitmap: "readonly", FileReader: "readonly", AbortController: "readonly", TextEncoder: "readonly", btoa: "readonly", indexedDB: "readonly", prompt: "readonly", File: "readonly"
       }
     },
     rules: { "no-undef": "error", "no-unreachable": "error", "no-duplicate-imports": "error" }
@@ -36,10 +36,14 @@ export default [
     languageOptions: {
       globals: { briefingReset: "writable", ...shared([
         "$ $$ api toast state viFx viBackendOnline render louOpen louRead louWrite louNow louShift louSummary readableScene composerParts openGamesSettings openCultureSettings",
-        "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk",
+        "playbackEpoch stopAssistantAudio playAssistantAudio bindVoiceRecorder bindComposerKeys bindAttachments beginTalk endTalk updateModelSelects persistModel",
         "viTypedCommand createChat renderMessages sendMessage placeDrawer confirmAction"
       ].join(" ")) }
     }
+  },
+  {
+    files: ["web/voice-focus.js"],
+    languageOptions: { sourceType: "script", globals: shared("$ state talkMode talkState endTalk muteTalk unmuteTalk interruptTalk viFx") }
   },
   {
     files: ["web/dashboard-layout.js", "web/widget-blocks.js", "web/dashboard-widgets.js"],
@@ -60,7 +64,7 @@ export default [
         ...shared("$ api toast state viFx iconSvg iconButton iconButtonLabel widgetActionIcon viBadge confirmAction copyMessage noticeNode projectAllowsTalk sendTurn"),
         ...shared("serviceUI workspacePanelStack createChat refreshModels shownModels renderMessages loadChats activeProject historyTab"),
         ...shared("talkMode endTalk stopAssistantAudio voiceRequests voiceDecision watchSpeechEnd"),
-        ...shared("paintColor viTypedCommand studioShortcut viShortcut reviewStudioCommand"),
+        ...shared("paintColor viTypedCommand studioShortcut viShortcut reviewStudioCommand dockSpace"),
         noteGuard: "readonly", quickFolder: "writable"
       }
     }
@@ -88,7 +92,11 @@ export default [
     languageOptions: { sourceType: "script", globals: shared("addEventListener $ $$ esc num plural cmp option calm KIND works queue choices pref shown inKind isOwned finishedYear by view label called card rove send toast sheet box kindColor") }
   },
   {
+    files: ["web/gm-pictures.js"],
+    languageOptions: { sourceType: "script", globals: shared("api toast confirmAction addEventListener") }
+  },
+  {
     files: ["web/game-master.js"],
-    languageOptions: { globals: shared("api toast viFx gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
+    languageOptions: { globals: shared("gmPictures api toast viFx iconSvg gmAutoOrder state imageViewer playbackEpoch stopAssistantAudio playAssistantAudio readableScene") }
   }
 ];

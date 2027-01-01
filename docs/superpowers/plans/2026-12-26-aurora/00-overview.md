@@ -115,16 +115,42 @@ Made in step 1, in `web/design-system.css`:
 
 ## Progress
 
-- [ ] 1. Baseline and foundation
-- [ ] 2. Navigation and floating buttons
-- [ ] 3. Dashboard
-- [ ] 4. Vault
-- [ ] 5. Windows
-- [ ] 6. Assistant
-- [ ] 7. Voice focus
-- [ ] 8. Game Master pictures
-- [ ] 9. Game Master home and creation
-- [ ] 10. Game Master session
-- [ ] 11. Writer
-- [ ] 12. Settings and Builder
-- [ ] 13. Final check
+- [x] 1. Baseline and foundation
+  - Graphics card measured on 2026-12-31, old look and step 1: no difference. Figures, method and the accepted difference (+2 points at rest, +100 MB) are in `baseline.md`.
+  - The shared values are in `web/design-system.css`. The top and bottom bars still have their old colors (`--shell-bg` in `web/shell.css`). Run `inventory.spec.js` after each change.
+- [x] 2. Navigation and floating buttons
+  - `--dock-space` (`web/shell.css`, on `:root` because the music and Logs windows are outside `#app`) is 50px, 90px under 520px wide, set by media queries only. Scripts read it with `dockSpace()` (`web/app.js`). End a page or a window above it, never with a fixed number.
+  - The Dashboard lost its own background, which drew the bars again: it now shows the common glow. The tiles and the message bar keep their old colors, for step 3. `tests-frontend/floating.spec.js` checks the buttons at every width.
+- [x] 3. Dashboard
+  - Tiles use `--widget-color` (`web/dashboard.css`), neutral at rest; no filled button in a tile. The gallery, tile menu, Weather and Briefing windows are opaque `--vi-float`. `tests-frontend/dashboard-look.spec.js` checks them.
+  - `composerParts.start` is now the `Add` menu and `composerParts.model` the model select: step 6 reuses both. A tile also has a button named `Add` (Culture Corn), so scope tests to the message bar.
+- [x] 4. Vault
+  - `viFlight()` (`web/app.js`) flies the sign-in V to `.daily-hologram` with `#app` at opacity 0; step 5 must not give `#app` an opacity or a transform of its own. `#entry-eye` shows the password.
+  - A window added in step 5 is not seen during the flight. `tests-frontend/entry-transition.spec.js` and `entry-screen.spec.js` check the screen.
+- [x] 5. Windows
+  - One block at the end of `web/app.css` gives every window the float surface, the 20px radius and one close button; `games.css` writes the shared values again, and `dashboard.js` copies `data-motion` and `data-panels` into the frames. `tests-frontend/windows-look.spec.js`, `windows-frames.spec.js` and `windows-behaviour.spec.js` check them.
+  - Step 6: the Assistant's `.ask-`/`.vi-message` colors changed with Vi's window; Logs docked in the Assistant too. Present behaviour pinned, not changed: a note window loses its place after a reload, and the Logs window's title is hidden, so only its edges move it.
+- [x] 6. Assistant
+  - `.chat-column` (at most 900px) holds the head, Vi, the messages and the bar; step 7 opens Focus from `#talk-banner`, inside it. The bar is `.dashboard-compose` with `#assistant-model`; its styles are at the end of `web/app.css`, checked by `tests-frontend/assistant-look.spec.js`.
+  - Left as found: tables show as lines of text; the message field has its own line, first in the bar (Flo, 2026-12-31); `dashboard-tiles` and `vicontext20` failed once under load. Every spec shares one database, as on GitHub: reset `selected_model` after a test that chooses a model, and never rerun `writer-icons` on a used port (it imports the same picture). Whole suite on one database after step 6: 746 passed, 1 skipped.
+- [x] 7. Voice focus
+  - `web/voice-focus.js` (`viFocus`) covers the page with every other child of `<body>` inert, except dialogs and `#toast`; `talkState()`, `muteTalk()`, `unmuteTalk()` and `interruptTalk()` are in `web/app.js`. An error ends the chat and stays written in Focus until the next action. `tests-frontend/voice-focus.spec.js` checks it; whole suite: 777 passed, 1 skipped.
+  - Tried live by Flo on 2026-12-31 with the real microphone: it works. Speaking over Vi does not stop it, a click on Vi does; Flo declined an interruption by voice. After a microphone error the message bar works again at once (Flo, 2026-12-31); on the Dashboard the message then stands above the bar.
+- [x] 8. Game Master pictures
+  - `gmPictures.html({world,era,period},{large,cover})` (`web/gm-pictures.js`) draws any picture; `gameBanner()` in `web/game-master.js` wraps it (empty when pictures are off). Steps 9 and 10 use `{large:true}` for the resume card and the session banner, with a campaign's `setup.world`, `setup.era[0]` and `setup.profile.period`.
+  - Campaigns and covers are shared through the server: a test clears them first (`gm-pictures.spec.js`). The open `Game settings` menu covers the game cards, so close it before clicking `New Game`. Whole suite: 792 passed and 1 skipped, plus `assistant-answers` failing once under load and passing alone.
+- [x] 9. Game Master home and creation
+  - Step 10: the shared Game Master button, field and card rules (end and top of `#gm-root` in `web/shell.css`) are amber and use the shared values; only `.primary` is filled, one per view. The session still has its old panel colors. `Resume` on the home is now `Continue` (inventory, `movedTo`).
+  - `gameBanner(world,era,period,cover,large)` draws the session banner; `creationSteps(f)` gives the steps. Found, not changed: in `Edit campaign` the Gender list shows single letters (`pickFor` with `genders`, plain strings).
+- [x] 10. Game Master session
+  - From 1121px wide and 640px high the session fills the page: each column scrolls and the action field stays in sight; narrower, one page with the story first. `sessionHead(c)` draws the banner, `c.panelFolds.Banner` folds it. A session redraw keeps the picture and the scroll of `.gm-play`. `tests-frontend/gm-session.spec.js` checks it all, secrets first.
+  - Step 11: only one `.primary` a view also holds in a session (a pending check takes it from `Play action`). `tests/gm_live.cjs` runs `game-master.js` in Node with a made-up `window`: a new global read while drawing must be added there.
+- [x] 11. Writer
+  - The counts are in the sidebar (`libraryCounts`, `web/writer.js`), the home reads the last text after it is drawn, and Writer's colors are the shared values; the folded scene details are kept in `vi.writer.detailsFolded`. `tests-frontend/writer-look.spec.js` checks it; whole suite: 848 passed, 1 skipped.
+  - Step 12: `#notes .line span` (in `web/app.css`) is gone; a selector with `:not(.danger)` is not a danger rule. The nav buttons are named `Projects, 3 projects`, so match them by `data-wact` or by the start of the name.
+- [x] 12. Settings and Builder
+  - A card's value is `foldValue(card,text)` (`web/app.js`), drawn by CSS from `data-value`, so a summary's text and name stay its title; give it only fixed words, counts or a date. The search reads titles, labels and help texts (`SEARCHED`, `UNSEARCHED`). `tests-frontend/settings-look.spec.js` checks it, privacy first.
+  - Step 13: the tabs now move with up and down arrows. Old rules of `.settings-group`, `.settings-tablist` and `.builder-layout` are gone; `settings()` still draws the groups that `organizeSettingsTabs` takes apart.
+- [x] 13. Final check
+  - Measures in `baseline.md`: within the agreed limit. Live try closed by Flo on 2027-01-01, after corrections to the Game Master home and session, the width of Assistant and Writer, and the place of Vi.
+  - Left aside: a longer waiting line for the server (`request_queue_size`), and the words "Choose a edition" (Dungeons & Dragons).

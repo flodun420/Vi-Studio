@@ -62,7 +62,8 @@ test('Vi shrinks when a side needs two columns, then takes its size again',async
  await expect.poll(()=>dimensions(page,'weather')).toEqual(SIZE.large);
  await expect.poll(()=>width(page)).toBeLessThan(700);
  await expect.poll(()=>overlaps(page)).toEqual([]);
- const small=await width(page);
+ // Vi is still moving when the tiles are in place: its size counts once it no longer changes.
+ let small;await expect.poll(async()=>{const before=await width(page);await page.waitForTimeout(250);small=await width(page);return small===before}).toBe(true);
  await page.reload();
  await expect(tile(page,'weather')).toHaveAttribute('data-size','large');
  await expect.poll(()=>width(page)).toBe(small);
