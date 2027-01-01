@@ -21,7 +21,7 @@
 | 5 | `05-bars.md` | Sonnet 5.6 · Medium | [x] |
 | 6 | `06-calendar-timer.md` | Sonnet 5.6 · Medium | [x] |
 | 7 | `07-grid-engine.md` | Opus 5.6 · Medium | [x] |
-| 8 | `08-grid-dashboard.md` | Opus 5.6 · Medium | [ ] |
+| 8 | `08-grid-dashboard.md` | Opus 5.6 · Medium | [x] |
 
 Message to paste in a new conversation (change the number):
 
