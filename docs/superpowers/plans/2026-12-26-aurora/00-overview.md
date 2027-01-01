@@ -151,4 +151,6 @@ Made in step 1, in `web/design-system.css`:
 - [x] 12. Settings and Builder
   - A card's value is `foldValue(card,text)` (`web/app.js`), drawn by CSS from `data-value`, so a summary's text and name stay its title; give it only fixed words, counts or a date. The search reads titles, labels and help texts (`SEARCHED`, `UNSEARCHED`). `tests-frontend/settings-look.spec.js` checks it, privacy first.
   - Step 13: the tabs now move with up and down arrows. Old rules of `.settings-group`, `.settings-tablist` and `.builder-layout` are gone; `settings()` still draws the groups that `organizeSettingsTabs` takes apart.
-- [ ] 13. Final check
+- [x] 13. Final check
+  - Measures in `baseline.md`: within the agreed limit. Live try closed by Flo on 2027-01-01, after corrections to the Game Master home and session, the width of Assistant and Writer, and the place of Vi.
+  - Left aside: a longer waiting line for the server (`request_queue_size`), and the words "Choose a edition" (Dungeons & Dragons).
