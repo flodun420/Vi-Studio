@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {unfold} from './unfold.js';
+import {contrasts} from './contrast.js';
 
 const save=async(page,entry_greetings)=>expect((await page.request.post('/api/settings',{headers:{Origin:new URL(page.url()).origin},data:{entry_greetings}})).ok()).toBeTruthy();
 
@@ -51,4 +52,45 @@ test('The unlock screen greets with the text set in Settings → Vi Core',async(
  await lockedScreen(page);
  await expect(page.locator('#vi-entry h1')).toHaveText('Welcome back, Flo');
  expect(errors).toEqual([]);
+});
+
+const unlockRoute=(page,status=200)=>page.route('**/api/vault/unlock',route=>route.fulfill({status,json:status===200?{}:{error:{message:'Refused'}}}));
+
+test('The unlock screen has its parts, an accent button and readable text, and fits a small window',async({page})=>{
+ await page.setViewportSize({width:700,height:600});
+ await lockedScreen(page);
+ const screen=page.locator('#vi-entry'),go=screen.getByRole('button',{name:'Unlock'});
+ await expect(screen.locator('#entry-face svg')).toBeVisible();
+ await expect(screen.locator('h1')).not.toBeEmpty();
+ for(const part of [screen.getByLabel('Vault password'),go,screen.getByRole('button',{name:'Show password'}),screen.locator('summary',{hasText:'Local services'})])await expect(part).toBeInViewport({ratio:1});
+ expect(await go.evaluate(b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b).color,getComputedStyle(b).backgroundImage])).toEqual(['rgb(147, 133, 248)','rgb(9, 10, 20)','none']);
+ expect(await screen.evaluate(s=>[s.scrollWidth-s.clientWidth,s.scrollHeight-s.clientHeight])).toEqual([0,0]);
+ await screen.locator('summary').click();
+ const found=await contrasts(page,'#vi-entry *');
+ expect(found.length).toBeGreaterThanOrEqual(5);
+ expect(found.filter(f=>f.ratio<4.5)).toEqual([]);
+});
+
+test('The eye shows and hides the password, keeps the text, and the field is hidden again once sent',async({page})=>{
+ await lockedScreen(page);
+ let release;const gate=new Promise(done=>release=done);
+ await page.route('**/api/vault/unlock',async route=>{await gate;await route.fulfill({status:403,json:{error:{message:'Refused'}}})});
+ const field=page.locator('#entry-key'),eye=page.locator('#entry-eye');
+ await field.fill('made-up-zeph-pass');
+ await expect(eye).toHaveAccessibleName('Show password');await expect(eye).toHaveAttribute('aria-pressed','false');
+ await eye.click();
+ await expect(field).toHaveAttribute('type','text');await expect(field).toHaveValue('made-up-zeph-pass');await expect(field).toBeFocused();
+ await expect(eye).toHaveAccessibleName('Hide password');await expect(eye).toHaveAttribute('aria-pressed','true');
+ await eye.click();
+ await expect(field).toHaveAttribute('type','password');await expect(field).toBeFocused();
+ await eye.click();await field.press('Enter');
+ await expect(field).toHaveAttribute('type','password');await expect(eye).toHaveAttribute('aria-pressed','false');
+ release();
+ await expect(page.locator('#entry-note')).toHaveText('Could not unlock. Check your vault password.');
+});
+
+test('Enter unlocks',async({page})=>{
+ await lockedScreen(page);await unlockRoute(page);
+ await page.locator('#entry-key').fill('made-up-zeph-pass');await page.locator('#entry-key').press('Enter');
+ await expect(page.locator('#vi-entry')).toHaveCount(0);
 });

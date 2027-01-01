@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 try:
-    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
+    from . import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures, gm_pictures
     from .common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, folded, local_ollama, now_iso
     from .credentials import CredentialStore, EncryptedCredentialVault
     from .game_master import game_master_call, gm_claude_catalog
@@ -31,7 +31,7 @@ try:
     from .web_search import enrich_sources, public_page, us_summary, vi_web_search, web_followup
     from .writer import writer_call
 except ImportError:
-    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures
+    import gm_checks, gm_claude, vi_core, vi_context, loulou, music, planner, gm_store, ear, voice_commands, reminders, capture, backup, vi_behaviour, story_check, games, culture, culture_pictures, gm_pictures
     from common import OLLAMA, OPEN_WEBUI, KOKORO, VI_BRIDGE, AppError, ModelSwitchRequired, clean_color, folded, local_ollama, now_iso
     from credentials import CredentialStore, EncryptedCredentialVault
     from game_master import game_master_call, gm_claude_catalog
@@ -1784,10 +1784,10 @@ class Handler(BaseHTTPRequestHandler):
             locked=getattr(store,"mode",None)=="encrypted_vault" and vault and vault.exists and not vault.unlocked
             return self.json_response(200,{"locked":bool(locked),"ready":False if locked else bool(store.get("open-webui")),"entry_greeting":self.state.entry_greeting()})
         if self.path == "/api/build":
-            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.2.15","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
+            return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.3.0","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
         if self.path in ("/", "/index.html"):
             return self.static("index.html", "text/html; charset=utf-8")
-        if self.path in ("/app.css", "/design-system.css", "/shell.css", "/dashboard.css", "/music.css", "/planner.css", "/global-search.js"):
+        if self.path in ("/app.css", "/design-system.css", "/shell.css", "/dashboard.css", "/music.css", "/planner.css", "/voice-focus.css", "/global-search.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8" if self.path.endswith(".js") else "text/css; charset=utf-8")
         if self.path in ("/music.js", "/planner.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
@@ -1797,7 +1797,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
-        if self.path in ("/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard-layout.js", "/widget-blocks.js", "/dashboard-widgets.js", "/dashboard.js", "/game-master.js"):
+        if self.path in ("/appearance.js", "/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard-layout.js", "/widget-blocks.js", "/dashboard-widgets.js", "/dashboard.js", "/voice-focus.js", "/gm-pictures.js", "/game-master.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/games.html":
             return self.static("games.html", "text/html; charset=utf-8")
@@ -1863,6 +1863,15 @@ class Handler(BaseHTTPRequestHandler):
                     raise AppError(exc.status, "culture", str(exc)) from exc
             if self.path.startswith("/api/games/cover/"):
                 return self.cover(games.cover_image(self.state, self.path.removeprefix("/api/games/cover/")))
+            if self.path == "/api/gm-pictures":
+                return self.json_response(200, gm_pictures.read(self.state))
+            if self.path.startswith("/api/gm-pictures/"):
+                address = urlparse(self.path)
+                slot, query = address.path.removeprefix("/api/gm-pictures/"), parse_qs(address.query)
+                # Only the current revision is served: the page may keep it for good.
+                current = gm_pictures.read(self.state)["pictures"].get(slot)
+                found = current and query.get("rev") == [current] and gm_pictures.image(self.state, slot, query.get("thumb") == ["1"])
+                return self.cover(found or None)
             if self.path == "/api/culture/export.csv":
                 try:
                     raw = culture.export_csv(self.state)
@@ -2038,6 +2047,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json_response(200, games.change(self.state, data))
                 except games.GamesError as exc:
                     raise AppError(exc.status, "games", str(exc)) from exc
+            if self.path == "/api/gm-pictures":
+                try:
+                    return self.json_response(200, gm_pictures.change(self.state, data))
+                except gm_pictures.PictureError as exc:
+                    raise AppError(exc.status, "gm_pictures", str(exc)) from exc
             if self.path == "/api/culture":
                 try:
                     return self.json_response(200, culture.change(self.state, data))

@@ -17,11 +17,11 @@ test.beforeEach(async({page})=>{
 });
 test.afterEach(()=>expect(errors).toEqual([]));
 const open=async page=>{await page.reload();await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
-const nav=(page,name)=>page.locator('#writer-navigation').getByRole('button',{name,exact:true}).click();
+const nav=(page,name)=>page.locator('#writer-navigation').getByRole('button',{name:new RegExp('^'+name+', ')}).click();
 
 // Buttons that are the name of a place, a document or a version keep their text. All the others are icons.
 const worded=page=>page.evaluate(()=>[...document.querySelectorAll('#notes button')].filter(b=>b.checkVisibility()&&/\p{L}/u.test(b.innerText)
- &&!b.closest('#writer-navigation,.tiles,.writer-recent,nav,.witem .line,#wversions')&&!b.matches('.writer-resume,.line')).map(b=>b.innerText.trim()));
+ &&!b.closest('#writer-navigation,.writer-recent,.writer-recent-projects,nav,.witem .line,#wversions')&&!b.matches('.writer-resume,.line')).map(b=>b.innerText.trim()));
 const unnamed=page=>page.evaluate(()=>[...document.querySelectorAll('#notes button.action-icon')].filter(b=>b.checkVisibility()&&(!b.title||!b.getAttribute('aria-label')||!b.querySelector('svg *'))).map(b=>b.outerHTML.slice(0,120)));
 async function onlyIcons(page,where){
  await expect.poll(()=>worded(page),where).toEqual([]);

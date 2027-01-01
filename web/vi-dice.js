@@ -13,7 +13,7 @@
   const SIDES = [4, 6, 8, 10, 12, 20, 100];
   const rnd = n => { const m = Math.floor(4294967296 / n) * n; let x; do { x = crypto.getRandomValues(new Uint32Array(1))[0]; } while (x >= m); return x % n + 1; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => window.viAppearance.reduced();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function parse(expr) {

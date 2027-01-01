@@ -14,7 +14,7 @@
   const SIDES = [4, 6, 8, 10, 12, 20, 100];
   const rnd = n => { const m = Math.floor(4294967296 / n) * n; let x; do { x = crypto.getRandomValues(new Uint32Array(1))[0]; } while (x >= m); return x % n + 1; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = () => window.viAppearance.reduced();
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function parse(expr) {
@@ -267,6 +267,12 @@ function useWorld(id){
  const prefs=changes(id);
  if(prefs.name)Object.assign(quick,{tone:prefs.tone,duration:prefs.duration,lines:prefs.lines,veils:prefs.veils});
 }
+// The picture of a game, an era or a period; a setting's own cover stands in until there is one.
+const coverOf=id=>changes(id).cover||settingsList().find(x=>x.id===id)?.cover;
+function gameBanner(world,era,period,own=coverOf(world),large=false){
+ if(!window.viAppearance.get().pictures)return '';
+ return '<span class="gm-banner">'+gmPictures.html({world,era,period},{large,cover:own})+'</span>';
+}
 let selectedDefaults=false;
 function launchBar(){
  if(!selectedDefaults){useWorld(quick.world);selectedDefaults=true}
@@ -274,6 +280,7 @@ function launchBar(){
  if(!choices.some(row=>row[0]===quick.world))quick.world=choices[0]?.[0]||'custom';
  return '<section class="gm-card gm-launch" aria-label="Game settings"><h3>Game settings</h3>'+
  '<label>Setting<select data-quick="world">'+opt(choices,quick.world)+'</select></label>'+
+ gameBanner(quick.world)+
  '<div class="gm-row gm-launch-pair"><label>Tone<select data-quick="tone">'+opt(tones,quick.tone)+'</select></label>'+
  '<label>Length<select data-quick="duration">'+opt(durations,quick.duration)+'</select></label></div>'+
  '<label>Default narrator<select data-gm-default="provider">'+opt(narratorList,gmPreference('provider'))+'</select></label>'+
@@ -281,6 +288,7 @@ function launchBar(){
  gmProfilePicker(false)+'<label>Auto routing<select data-gm-routing>'+opt([['cloud','Cloud first'],['local','Local first'],['local-only','Local only']],gmAutoOrder())+'</select></label>'+
  '<label>Narration audio<select data-gm-default="speech">'+opt([['manual','Read aloud on demand'],['off','Disabled']],gmPreference('speech'))+'</select></label>'+
  '<small class="gm-muted">Narrator and language defaults apply to new games. Profile, routing and audio are global. Choose the model and rules in your campaign.</small>'+
+ '<div class="gm-row gm-pictures-link"><button class="gm-btn" data-act="pictures-open">Pictures</button></div>'+
  '<h4>Star Wars · Old Republic</h4><div class="gm-row"><button class="gm-btn" data-act="contexts-open">Starting situations</button><button class="gm-btn" data-act="exam-open">Test narrators</button></div>'+
  '</section>';
 }
@@ -499,7 +507,7 @@ function editorView(){
  <small>${systems[x.system].rules} The HP cost applies to player story checks only.</small>
  <div class="gm-row">${select('tone','Tone',tones)}${select('duration','Length',durations)}</div>${field('rules')}<label>Starting situations · one per line<textarea data-template="contexts" maxlength="12000" rows="4" placeholder="One is drawn for each new game. Optional.">${esc(x.contexts||'')}</textarea></label>${atlasField(x)}</section>
  <section class="gm-card gm-form"><h3>Playable classes</h3>${x.roles.map(role).join('')}<button class="gm-btn" data-act="add-job"${disabled(x.roles.length>=20)}>+ Add class</button></section></div>
- <div class="gm-setting-actions">${msg()}<div class="gm-row"><button class="gm-btn" data-act="try-setting">Play once</button><button class="gm-btn primary" data-act="save-setting">${x.id?'Save changes':'Save setting'}</button><small>Saved settings appear on this device. Existing sessions keep their own rules.</small></div></div>`;
+ <div class="gm-setting-actions">${msg()}<div class="gm-row"><button class="gm-btn" data-act="try-setting">Play once</button><button class="gm-btn primary" data-act="save-setting">${x.id?'Save changes':'Save setting'}</button>${libraryButton('home','','Cancel')}<small>Saved settings appear on this device. Existing sessions keep their own rules.</small></div></div>`;
 }
 function validSetting(x){
  const r=systems.free20;
@@ -517,6 +525,13 @@ function startSetting(x){
   lastSituation=pick;setting.opening=[setting.opening,pick].filter(Boolean).join(' ');
  }
  ui.hero={world:'custom',setting,system:x.system,name:'',arch:'job0',era:[x.name,x.period||'Custom adventure',x.description],species:entries(x.origins)[0]||'Human',answers:{...newGMAnswers(),period:x.period||'Custom adventure',tone:setting.tone||quick.tone,duration:setting.duration||quick.duration}};
+ const kept=ui.kept;ui.kept=null;
+ if(kept&&kept.setting.id===x.id){
+  const {setting:_,era,system,roleChosen,ready,...mine}=kept;
+  Object.assign(ui.hero,mine,{answers:{...ui.hero.answers,...kept.answers,period:ui.hero.answers.period}});
+  if(!classesFor(ui.hero).some(a=>a.id===ui.hero.arch))ui.hero.arch='job0';
+  fitSpecies(ui.hero);
+ }
  ui.view='new';ui.express=false;render();
 }
 function jobList(f){
@@ -599,6 +614,17 @@ for(const [id,name,base,skills,summary] of [["republic_pathfinder", "Republic Pa
  AR.push({...parent,id,name,gear,summary,oldOnly:true,skill_ranks:Object.fromEntries(skills.map((k,i)=>[k,i===2?1:2])),trait:{...parent.trait,name,text:summary}});
  PRIO[id]=PRIO[base];
 }
+// The steps of a new game. The first one carries the name the game gives its choice.
+const firstStep=f=>f.setting?'Setting':({middle:'Period',dnd:'Edition',cyberpunk:'Setting'})[f.world]||'Era';
+function creationSteps(f){
+ const hosting=f.roleChosen&&f.answers?.role==='gm';
+ const list=[['era',firstStep(f)],['role','Role'],['story','Story'],...(hosting?[]:[['character','Character']])];
+ const at=!f.era?0:f.ready?3:f.roleChosen?2:1;
+ return list.map(([id,label],i)=>({id,label,state:i<at?'done':i===at?'current':'next'}));
+}
+const stepBar=f=>'<nav class="gm-steps" aria-label="Steps"><ol>'+creationSteps(f).map(x=>
+ '<li><button class="gm-step is-'+x.state+'" data-act="step" data-id="'+x.id+'"'+(x.state==='current'?' aria-current="step"':'')+disabled(x.state!=='done')+'>'+x.label+'</button></li>').join('')+'</ol></nav>';
+const resetLine=f=>f.reset?'<p class="gm-reset" role="status">'+esc(f.reset)+'</p>':'';
 function periodPicker(f){
  const p=periodFor(f);
  if(!p)return '';
@@ -614,10 +640,11 @@ const prompts=[
  ['language','Narration language',['English','Français']]
 ];
 function adventureBrief(f){
- const top='<div class="gm-top"><button class="gm-btn" data-act="eras">← Settings</button><h2>'+esc(f.era[0])+' · Your adventure</h2></div>';
- if(!f.roleChosen)return top+'<p class="gm-muted">Choose who controls the story.</p><div class="gm-list gm-suggestions">'+
-   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn primary" data-act="role-player">Play as player</button></article>'+
-   '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn primary" data-act="role-gm">Run the game</button></article></div>';
+ const top='<div class="gm-top"><button class="gm-btn" data-act="eras">← Settings</button><h2>'+esc(f.era[0])+' · Your adventure</h2></div>'+stepBar(f);
+ const role=id=>f.answers.role?' aria-pressed="'+(f.answers.role===id)+'"':'';
+ if(!f.roleChosen)return top+resetLine(f)+'<p class="gm-muted">Choose who controls the story.</p><div class="gm-list gm-suggestions">'+
+   '<article class="gm-card"><h3>I am the Player</h3><p>Create your character. The AI narrates and runs NPCs. Write your own actions or use cloud suggestions.</p><button class="gm-btn gm-choice" data-act="role-player"'+role('player')+'>Play as player</button></article>'+
+   '<article class="gm-card"><h3>I am the Game Master</h3><p>Write the scenes and consequences. AI players decide what their characters do.</p><button class="gm-btn gm-choice" data-act="role-gm"'+role('gm')+'>Run the game</button></article></div>';
  const host=f.answers.role==='gm';
  const select=(label,id,values,current)=>'<label>'+label+'<select data-brief="'+id+'">'+opt(values,current)+'</select></label>';
  const ask=(...ids)=>ids.map(wanted=>{
@@ -629,8 +656,8 @@ function adventureBrief(f){
  const block=(title,fields)=>'<div class="sw-block" role="group" aria-label="'+title+'"><h4>'+title+'</h4><div class="sw-fields">'+fields+'</div></div>';
  // A drawn start decides where and how a dossier game opens.
  const drawn=!host&&!f.system&&periodFor(f)?.dossier;
- return top+'<section class="gm-card sw-brief"><div class="gm-top"><h3>'+(host?'Game Master setup':'Player setup')+'</h3><button class="gm-btn" data-act="role-back">Change role</button></div>'+
- block('The story',(f.system?'<div class="gm-period"><b>'+esc(f.era[1])+'</b><p>'+esc(f.era[2])+'</p><p>'+systems[f.system].rules+'</p></div>':periodPicker(f))+
+ return top+resetLine(f)+'<section class="gm-card sw-brief"><div class="gm-top"><h3>'+(host?'Game Master setup':'Player setup')+'</h3><button class="gm-btn" data-act="role-back">Change role</button></div>'+
+ block('The story',gameBanner(f.world||'starwars',f.era[0],f.answers.period,f.setting?f.setting.cover:undefined)+(f.system?'<div class="gm-period"><b>'+esc(f.era[1])+'</b><p>'+esc(f.era[2])+'</p><p>'+systems[f.system].rules+'</p></div>':periodPicker(f))+
   select('Story tone','tone',tones,f.answers.tone||quick.tone)+select('Campaign length','duration',durations,f.answers.duration||quick.duration)+
   ask('focus',...(drawn?[]:['setting','pace']))+(host?area('Adventure premise','motivation',400,3,'Optional'):''))+
  block('Your place in it',(host?select('Number of AI players','partySize',[1,2,3,4].map(n=>[String(n),String(n)]),f.answers.partySize||'1')+
@@ -713,11 +740,11 @@ function bindCardDrag(el){
  })
 }
 const tile=(kind,i)=>`<article class="gm-card gm-sortable" draggable="true" tabindex="0" data-gm-stack="${kind}" data-gm-index="${i}" aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"><span class="gm-grip" title="Drag to reorder · Alt + ← / →">⠿</span>`;
-const libraryButton=(act,id,label)=>`<button class="gm-btn${label==='New Game'?' primary':''}" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
+const libraryButton=(act,id,label)=>`<button class="gm-btn" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
 function presets(){
  const hidden=gmCards.filter(([id])=>changes(id).hidden);
  return '<div class="gm-list gm-suggestions gm-setting-list">'+cards().map((x,i)=>tile('world',i)+
- `<div class="gm-setting-art gm-world-${esc(x.id)}">${gmCover(x.cover)||gmIcon('book')}</div><div class="gm-setting-copy"><h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+(narrativeModes[x.system]?.[0]||'Custom rules')+'</small>'}<p>${esc(x.description.slice(0,240))}</p></div><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
+ `<div class="gm-setting-art gm-world-${esc(x.id)}">${gmPictures.html({world:x.id},{cover:x.cover})||gmIcon('book')}${overText(esc(x.description.slice(0,240)))}</div><div class="gm-setting-copy"><h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+(narrativeModes[x.system]?.[0]||'Custom rules')+'</small>'}</div><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
  (hidden.length?'<details class="gm-card"><summary>Restore built-in settings</summary><div class="gm-row">'+hidden.map(([id,name])=>libraryButton('restore-stock',id,esc(changes(id).name||name))).join('')+'</div></details>':'');
 }
 function inputFor(k,label,max=160,multi=false,hint=''){
@@ -733,12 +760,12 @@ function draftView(){
  '<div class="gm-row">'+pickFor('language','Language',[['English','English'],['Français','Français']])+pickFor('provider','Narrator',narratorList)+'</div><small>One shared sheet · d20 · no setting saved</small>':
  inputFor('name',stockMode?'Setting name':'Campaign title',100)+
  (stockMode?inputFor('description','World & atmosphere',1600,true)+inputFor('opening','Opening instructions',600,true):
- inputFor('character','Character or group name',60)+inputFor('bio','Biography',1200,true)+(ui.view==='runEdit'?pickFor('gender','Gender',genders)+
+ inputFor('character','Character or group name',60)+inputFor('bio','Biography',1200,true)+(ui.view==='runEdit'?pickFor('gender','Gender',genders.map(g=>[g,g]))+
  '<div>'+portrait(x.photo)+'<label>Portrait · JPEG / PNG<input type="file" accept="image/jpeg,image/png" data-edit-photo></label><button class="gm-btn" data-act="remove-photo">Remove portrait</button></div>':'')+inputFor('location','Current location',240)+inputFor('objective','Active objective',400))+
  inputFor('rules','Narrator instructions & house rules',1500,true,'Story guidance. The existing dice system stays active.')+
  '<div class="gm-row">'+pickFor('tone','Tone',tones)+pickFor('duration','Length',durations)+'</div>'+(stockMode?coverField(x)+atlasField(x):'')+
  (stockMode?'<small>These defaults apply to new games. Original eras, classes and dice stay available.</small><div class="gm-row">'+libraryButton('branch-stock',x.id,'Create custom variant')+libraryButton('reset-stock',x.id,'Reset defaults')+'</div>':'<small>Updates future turns. Past scenes and rolls stay unchanged.</small>');
- return `<div class="gm-top">${libraryButton(q?'full-form':'home','',q?'← Add setting':'← Campaigns')}<h2>${q?'Quick setting':stockMode?'Edit setting':'Edit campaign'}</h2></div><section class="gm-form gm-card gm-draft">${content}${msg()}<div class="gm-row"><button class="gm-btn primary" data-act="commit-draft">${q?'Start adventure':'Save changes'}</button>${q?libraryButton('expand-quick','','Continue in full editor'):''}</div></section>`
+ return `<div class="gm-top">${libraryButton(q?'full-form':'home','',q?'← Add setting':'← Campaigns')}<h2>${q?'Quick setting':stockMode?'Edit setting':'Edit campaign'}</h2></div><section class="gm-form gm-card gm-draft">${content}${msg()}<div class="gm-row gm-draft-actions"><button class="gm-btn primary" data-act="commit-draft">${q?'Start adventure':'Save changes'}</button>${libraryButton('home','','Cancel')}${q?libraryButton('expand-quick','','Continue in full editor'):''}</div></section>`
 }
 function quickGame(x){
  if(!cloudConsent(x.provider))return;
@@ -772,7 +799,7 @@ function catalogAction(a,id){
   if(saveStock(id,{...changes(id),hidden:a==='hide-stock'})&&quick.world===id)quick.world='custom';
  }else if(a==='edit-run'){
   const c=S.campaigns.find(v=>v.id===id);if(!c)return;
-  ui.draft={id,name:c.name,character:c.sheet.name,bio:c.sheet.bio||'',gender:c.sheet.gender||'Unspecified',photo:c.sheet.photo||'',location:gameState(c).location,objective:gameState(c).objective,rules:c.directives||'',tone:c.setup?.tone||'epic',duration:c.setup?.duration||'campaign',lines:c.setup?.lines||'',veils:c.setup?.veils||''};ui.view='runEdit'
+  ui.draft={id,name:c.name,character:c.sheet.name,bio:c.sheet.bio||'',gender:wholeGender(c.sheet.gender),photo:c.sheet.photo||'',location:gameState(c).location,objective:gameState(c).objective,rules:c.directives||'',tone:c.setup?.tone||'epic',duration:c.setup?.duration||'campaign',lines:c.setup?.lines||'',veils:c.setup?.veils||''};ui.view='runEdit'
  }else if(a==='commit-draft'){
   if(ui.draft?.loading)return;
   if(ui.view==='instant')return quickGame(x);
@@ -801,6 +828,8 @@ function portrait(value){
 const oldClasses=['bounty_hunter','smuggler','agent','mechanic','thief','republic_medic','sith','jedi'];
 const speciesList=['Aqualish','Bith','Chiss','Droid','Ewok','Geonosian','Gungan','Human','Hutt','Jawa','Kaminoan','Mon Calamari','Rodian',"Twi'lek",'Wookiee','Zabrak'];
 const genders=['Female','Male','Non-binary','Agender','Unspecified'];
+// Edit campaign once saved the first letter only.
+const wholeGender=v=>genders.find(g=>g[0]===v)||v||'Unspecified';
 const prices=[0,1,2,3,4,5,6,8,10,13,16];
 // The same class can carry another name in another period.
 const periodClass=(f,a)=>a.id==='agent'?{...a,...periodFor(f)?.agent}:a;
@@ -877,16 +906,18 @@ function stats(sh,editing=false,left=0){if(sh.system)return realmStats(sh,editin
  return '<div class="sw-stats">'+rows.join('')+Object.entries(defenses(sh)).map(([k,v],i)=>
   '<div><span>'+k+'</span><b>'+(i<2?v:fmt(v))+'</b></div>').join('')+'</div>';
 }
+// The text of a game or an era, laid over its picture on hover or focus.
+function overText(text){return '<div class="gm-over"><p>'+text+'</p></div>'}
 function creation(){
  const f=ui.hero;
- if(!f.era&&pathsByWorld[f.world])return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · ${worlds[f.world][0]}</h2></div>
- <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card"><h3>${title}</h3><small>${date}</small><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
- if(!f.era) return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · Star Wars</h2></div>
- <h3>Choose an era</h3><div class="gm-list gm-suggestions">${eras.map(([era,hook],i)=>
- `<article class="gm-card"><h3>${era}</h3><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
+ if(!f.era&&pathsByWorld[f.world])return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · ${worlds[f.world][0]}</h2></div>${stepBar(f)}
+ <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions gm-eras">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card"><div class="gm-pick">${gameBanner(f.world,title)}${overText(hook)}${gmPictures.control({world:f.world,era:title})}</div><h3>${title}</h3><small>${date}</small><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
+ if(!f.era) return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · Star Wars</h2></div>${stepBar(f)}
+ <h3>Choose an era</h3><div class="gm-list gm-suggestions gm-eras">${eras.map(([era,hook],i)=>
+ `<article class="gm-card"><div class="gm-pick">${gameBanner('starwars',era)}${overText(hook)}${gmPictures.control({world:'starwars',era})}</div><h3>${era}</h3><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
  if(!f.ready)return adventureBrief(f);
  const sh=heroSheet(f);
- return `<div class="gm-top"><button class="gm-btn" data-act="brief">← Your adventure</button><h2>${esc(f.era[0])} · ${esc(f.answers.period)}</h2></div>${msg()}
+ return `<div class="gm-top"><button class="gm-btn" data-act="brief">← Your adventure</button><h2>${esc(f.era[0])} · ${esc(f.answers.period)}</h2></div>${stepBar(f)}${msg()}
  <div class="sw-builder sw-old"><section class="gm-card gm-form">
  ${portrait(f.photo)||'<div class="sw-face sw-empty">Portrait</div>'}
  <label>JPEG / PNG<input type="file" accept="image/jpeg,image/png" data-photo></label>
@@ -995,9 +1026,15 @@ function startView(){
   return '<article class="gm-card gm-start-line'+(gone?' is-removed':'')+'" data-start-line="'+id+'"><div><h3>'+esc(id==='memory'?v.title:label)+'</h3>'+(gone?'<p class="gm-muted">Removed. The narrator decides.</p>':text(id,v))+'</div><div class="gm-row">'+
    (gone?button('start-remove','Put back'):button('start-keep','Keep',' aria-pressed="'+kept+'"')+button('start-change','Change')+button('start-list',open?'Hide choices':'See all choices',' aria-expanded="'+open+'"')+button('start-remove','Remove'))+'</div>'+choices+'</article>';
  }).join(''):d.loading?'<p class="gm-muted" role="status">Drawing your start…</p>':'';
- return '<div class="gm-top"><button class="gm-btn" data-act="start-back"'+busy+'>← '+(d.back?'Campaign':'Character')+'</button><h2>Your start · '+esc(d.sheet.name)+'</h2></div>'+msg()+
+ return '<div class="gm-top"><button class="gm-btn" data-act="start-back"'+busy+'>← '+(d.back?'Campaign':'Character')+'</button><h2>Your start · '+esc(d.sheet.name)+'</h2></div>'+(d.back?'':stepBar(ui.hero))+msg()+
   '<p class="gm-muted">Your notes and your biography always come first. Keep what you like, change or remove the rest.</p>'+rows+
   '<div class="gm-row">'+(d.start?'<button class="gm-btn" data-act="start-reroll"'+busy+'>Change everything not kept</button>':'')+'<button class="gm-btn primary" data-act="start-play"'+busy+'>Start game</button></div>';
+}
+// What the new choice could not keep, said in one line.
+function keptChoices(f,before){
+ f.picked=true;
+ const lost=before?[before.species!==f.species&&'species',before.class!==f.arch&&'class',before.system!==f.system&&'ability scores'].filter(Boolean):[];
+ f.reset=lost.length?'Reset for this choice: '+lost.join(', ')+'.':'';
 }
 function startAction(a,id,pick){
  const d=ui.start;if(!d||d.loading)return;
@@ -1305,7 +1342,7 @@ async function skipTime(c,days){
 function worldPanel(c){
   const st=gameState(c);
   const label=({dnd:'Siege',middle:'Peril',starwars:'Alert',cyberpunk:'Exposure',scifi:'Storm',mystery:'Pressure',horror:'Dread'})[c.setup?.world || 'starwars'];
-  return '<section class="gm-card gm-world"><h3>Campaign state</h3>'+clockView(c)+(canCarry(c)?'<button class="gm-btn primary gm-wide" data-act="carry-hero"'+disabled(ui.playing)+'>Continue one year later, in Revan’s Empire</button>':'')+
+  return '<section class="gm-card gm-world"><h3>Campaign state</h3>'+clockView(c)+(canCarry(c)?'<button class="gm-btn gm-choice gm-wide" data-act="carry-hero"'+disabled(ui.playing)+'>Continue one year later, in Revan’s Empire</button>':'')+
     '<p>'+esc(st.location || 'Location to discover')+'</p>'+
     '<h4>Active objective</h4><p>'+esc(st.objective || 'Play to discover an objective.')+'</p>'+
     '<h4>'+label+' · '+st.clock+'/6</h4><meter aria-label="'+label+'" min="0" max="6" value="'+st.clock+'"></meter>'+
@@ -1331,20 +1368,27 @@ function campaignCard(c,i){
  '<details class="gm-card-options"><summary aria-label="Campaign options" title="Campaign options">⋯</summary><div>'+libraryButton('edit-run',c.id,'Edit')+
  (archived?'':libraryButton('archive-run',c.id,'Archive'))+libraryButton('del',c.id,'Delete')+'</div></details></div></article>';
 }
+// The last game, large: its picture, and what is needed to pick it up again, on a dark veil.
+function resumeCard(c){
+ const setup=c.setup||{},own=setup.setting?setup.setting.cover:coverOf(setup.world);
+ const said=readableScene(c.scene?.at(-1)?.narration||c.hostTurns?.at(-1)?.narration).replace(/\s+/g,' ').trim(),brief=said.length>320?said.slice(0,321).replace(/[\s.,;:!?]*\s\S*$/,'')+'…':said;
+ return '<article class="gm-card gm-resume-card">'+gameBanner(setup.world,setup.era?.[0],setup.profile?.period,own,true)+
+  '<div class="gm-resume-veil">'+campaignArt(c)+'<div class="gm-resume-copy"><h3>'+esc(c.name)+'</h3><p class="gm-muted">'+campaignSummary(c)+'</p><p class="gm-resume-said">'+esc(brief||gameState(c).objective||'Ready for the next turn.')+'</p><small>'+esc(campaignDateLabel(c))+'</small></div>'+
+  '<button class="gm-btn primary" data-act="resume">Continue '+gmIcon('right')+'</button></div></article>';
+}
 function vHome(){
  const last=latest(),active=activeCampaigns(),archived=S.campaigns.filter(c=>c.archivedAt);
  return '<header class="gm-home-head"><h1>Game Master</h1><div class="gm-row gm-game-files">'+
  '<button class="gm-btn" data-act="export-game" aria-label="Export" title="Export"'+disabled(!S.campaigns.length)+'>'+gmIcon('export')+'</button>'+
  '<button class="gm-btn" data-act="import" aria-label="Import" title="Import">'+gmIcon('import')+'</button><input type="file" data-file accept="application/json,text/markdown,.json,.md,.markdown" hidden>'+
- '<details class="gm-settings-menu" data-game-settings '+(gameSettingsExpanded?'open':'')+'><summary class="gm-btn">'+gmIcon('settings')+'<span>Game settings</span>'+gmIcon('down')+'</summary>'+launchBar()+'</details><button class="gm-btn primary" data-act="new">'+gmIcon('add')+'<span>New campaign</span></button></div></header>'+msg()+
- '<div class="gm-home-grid"><div class="gm-home-main"><section class="gm-last"><h2>Last played</h2>'+
- (last?'<article class="gm-card gm-resume-card">'+campaignArt(last)+'<div class="gm-resume-copy"><h3>'+esc(last.name)+'</h3><p class="gm-muted">'+campaignSummary(last)+'</p><p>'+esc(readableScene(last.scene?.at(-1)?.narration||last.hostTurns?.at(-1)?.narration).replace(/\s+/g,' ').slice(0,180)||gameState(last).objective||'Ready for the next turn.')+'</p><small>'+esc(campaignDateLabel(last))+'</small></div><button class="gm-btn primary" data-act="resume">Resume '+gmIcon('right')+'</button></article>':
- '<div class="gm-card gm-empty"><p>No campaign played yet.</p><span>Choose a setting to begin.</span></div>')+'</section>'+
- '<details class="gm-campaigns" data-campaigns '+(campaignsExpanded?'open':'')+'><summary>Saved campaigns <span>'+active.length+'</span></summary><div class="gm-campaign-grid">'+
+ '<details class="gm-settings-menu" data-game-settings '+(gameSettingsExpanded?'open':'')+'><summary class="gm-btn">'+gmIcon('settings')+'<span>Game settings</span>'+gmIcon('down')+'</summary>'+launchBar()+'</details><button class="gm-btn'+(last?'':' primary')+'" data-act="new">'+gmIcon('add')+'<span>New campaign</span></button></div></header>'+msg()+
+ '<div class="gm-home-grid"><section class="gm-last"><h2>Last played</h2>'+
+ (last?resumeCard(last):'<div class="gm-card gm-empty"><p>No campaign played yet.</p><span>Choose a game to begin.</span></div>')+'</section>'+
+ '<section class="gm-home-settings"><details class="gm-settings-fold" data-settings-fold '+(settingsExpanded?'open':'')+'><summary>Games <span>'+cards().length+'</span></summary><button class="gm-btn" data-act="add-setting">'+gmIcon('add')+'<span>Add game</span></button>'+presets()+'</details></section>'+
+ '<div class="gm-home-main"><details class="gm-campaigns" data-campaigns '+(campaignsExpanded?'open':'')+'><summary>Saved campaigns <span>'+active.length+'</span></summary><div class="gm-campaign-grid">'+
  (S.campaigns.map((c,i)=>!c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No saved campaigns.</p>')+'</div></details>'+
  '<details class="gm-campaigns gm-archives" data-archives '+(archivesExpanded?'open':'')+'><summary>Archived campaigns <span>'+archived.length+'</span></summary><div class="gm-campaign-grid">'+
- (S.campaigns.map((c,i)=>c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No archived campaigns.</p>')+'</div></details></div>'+
- '<aside class="gm-home-settings"><details class="gm-settings-fold" data-settings-fold '+(settingsExpanded?'open':'')+'><summary>Games <span>'+cards().length+'</span></summary><button class="gm-btn gm-wide" data-act="add-setting">'+gmIcon('add')+'<span>Add game</span></button>'+presets()+'</details></aside></div>';
+ (S.campaigns.map((c,i)=>c.archivedAt?campaignCard(c,i):'').join('')||'<p class="gm-muted gm-empty">No archived campaigns.</p>')+'</div></details></div></div>';
 }
 function vNew(){
   if(ui.hero) return creation();
@@ -1500,7 +1544,7 @@ function gmProvider(){
 const gmShown=models=>models.filter(m=>!(state.hiddenModels||[]).includes(m));
 // The list is filtered when loaded, so a new choice means loading it again.
 // The rules engine is also loaded without a page, by the parity tests.
-document.addEventListener?.('vi:models-shown',()=>{ui.models=undefined});
+document.addEventListener?.('vi:models-shown',()=>{ui.models=undefined;if(route()==='game-master'&&ui.view==='play'&&cur())loadGMModels()});
 async function loadGMModels(refresh=false){
   const provider=gmProvider();
   const request=Symbol();
@@ -1867,7 +1911,7 @@ function combatPanel(c){
  const plan=c.intent;
  const enemies=plan?.enemies || c.enemies || [];
  const status=enemies.map(e=>esc(e.name)+' · '+e.hp+' HP').join(' / ');
- if(c.resolved) return '<div class="gm-check">'+status+' <button class="gm-btn" data-act="resolve-again"'+disabled(ui.playing)+'>Continue narration</button></div>';
+ if(c.resolved) return '<div class="gm-check">'+status+' <button class="gm-btn primary" data-act="resolve-again"'+disabled(ui.playing)+'>Continue narration</button></div>';
  if(!plan) return status?'<p>'+status+'</p>':'';
  const target=plan.attack?'<select aria-label="Target" data-target>'+opt(enemies.flatMap((e,i)=>e.hp?[[i,e.name]]:[]),plan.target)+'</select>':'';
  return `<div class="gm-check"><p>${esc(plan.action)}</p>${status}<div class="gm-row">${target}
@@ -1962,8 +2006,8 @@ function memoryPanel(dialog,c){
   check.onchange=()=>check.checked?closed.add(x.id):closed.delete(x.id);
   line.append(check,document.createTextNode(' Resolved · '+(x.due?'Due turn '+x.due:'Turn '+x.turn)+' · '+x.text+(x.payment?' · Paid '+(c.paidCommitments?.[x.id]||0)+' / '+x.payment.amount:'')));box.append(document.createElement('br'));
  }
- const note=row('input','');note.placeholder='Future consequence';note.maxLength=180;
- const delay=row('input','');delay.type='number';delay.min=1;delay.max=100;delay.value=1;delay.setAttribute('aria-label','Turns until due');
+ const note=row('input','');note.className='vi-input';note.placeholder='Future consequence';note.maxLength=180;
+ const delay=row('input','');delay.className='vi-input';delay.type='number';delay.min=1;delay.max=100;delay.value=1;delay.setAttribute('aria-label','Turns until due');
  row('small','Turns until due · 1 means next turn');
  const history=row('details','');const title=document.createElement('summary');title.textContent='Timeline · '+v.timeline.length;history.append(title);
  for(const x of v.timeline.reverse()){const line=document.createElement('p');line.textContent='#'+x.turn+' · '+x.text;history.append(line)}
@@ -2003,7 +2047,7 @@ function visibleFacts(c,facts){
 }
 function npcRoster(c){
  const dialog=document.createElement('dialog');dialog.className='gm-memory gm-galaxy';
- dialog.innerHTML='<article><header><strong>NPC relationships</strong><button class="gm-btn">×</button></header><section></section></article>';
+ dialog.innerHTML='<article><header><strong>NPC relationships</strong><button class="gm-btn gm-close" aria-label="Close">'+iconSvg('x')+'</button></header><section></section></article>';
  const list=dialog.querySelector('section');
  for(const npc of gameState(c).npcs||[]){
   const card=document.createElement('div'),title=document.createElement('h3');
@@ -2020,7 +2064,7 @@ function npcRoster(c){
 function editMemory(c){
  if(!c)return;
  const dialog=document.createElement('dialog');dialog.className='gm-memory gm-galaxy';
- dialog.innerHTML='<article><header><strong>Campaign memory</strong><button class="gm-btn" data-close>×</button></header>'+
+ dialog.innerHTML='<article><header><strong>Campaign memory</strong><button class="gm-btn gm-close" data-close aria-label="Close">'+iconSvg('x')+'</button></header>'+
  '<p>Automatic records follow your actions and changes. Pin up to 12 facts for the narrator.</p>'+
  '<label>Pinned facts · one per line<textarea rows="7" maxlength="2400"></textarea></label>'+
  '<h3>Recent records</h3><section></section><footer><button class="gm-btn" data-save>Save memory</button></footer></article>';
@@ -2322,7 +2366,7 @@ async function openGalaxy(c,initialId){
  const dialog=document.createElement('dialog');
  dialog.className='gm-galaxy'+(initialId?' gm-map-full':'');dialog.dataset.location=gameState(c).location||'';
  dialog.setAttribute('aria-label','Map library');
- dialog.innerHTML='<article><header><strong>Maps · '+esc(gameState(c).location||'Current location')+'</strong><button class="gm-btn" aria-label="Close">×</button></header>'+
+ dialog.innerHTML='<article><header><strong>Maps · '+esc(gameState(c).location||'Current location')+'</strong><button class="gm-btn gm-close" aria-label="Close">'+iconSvg('x')+'</button></header>'+
  '<div class="map-library"><label>Map type<select></select></label><label>Saved maps<select></select></label>'+
  '<label class="gm-btn">Add map<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label>'+
  '<button class="gm-btn" data-remove>Remove selected</button></div><div class="map-tools"></div><small role="status"></small><section></section></article>';
@@ -2450,7 +2494,7 @@ function hostView(c){
     (gmProvider()!=='ollama'?'<p class="gm-muted">Cloud requests send campaign context to the configured provider and may incur charges.</p>':'')+
     (ui.playerSupport===false?'<p class="gm-err">The server does not support AI players yet. Fully restart Vi Studio after installing this update.</p>':
      !ui.loadingModels&&!model?'<p class="gm-muted">No model available. Refresh models or change provider. You can still write your scene below.</p>':'')+
-    (!players.length?'<p>Generate the AI party from your setup, or let the model create it.</p><button class="gm-btn primary" data-act="host-players"'+disabled(!ready)+'>Generate players</button> <button class="gm-btn" data-act="host-manual"'+disabled(waiting)+'>Create players manually</button>':
+    (!players.length?'<p>Generate the AI party from your setup, or let the model create it.</p><button class="gm-btn'+(c.hostManual?'':' primary')+'" data-act="host-players"'+disabled(!ready)+'>Generate players</button> <button class="gm-btn" data-act="host-manual"'+disabled(waiting)+'>Create players manually</button>':
       '')+
     tools.replace('</details></details>','</details>')+rollTools+'<details><summary>World controls</summary>'+stateField('location','Current location',st.location)+stateField('objective','Active objective',st.objective)+'</details></details>'+
     (last?'<details><summary>Last player decisions</summary>'+last.decisions.map((v,i)=>'<p><b>'+esc(players[i]?.name||'Player')+'</b> · '+esc(v.action)+' <small>'+esc(v.reason)+'</small></p>').join('')+'</details>':'')+
@@ -2461,7 +2505,7 @@ function hostView(c){
     '<p class="gm-muted">Record the NPC response, defense and consequences here. This is passed to the players with the scene.</p>'+
     [0,1,2,3].map(i=>field('choice'+i,'Choice '+(i+1),600,1)).join('')+
     '<p class="gm-muted">Each AI player chooses one option or invents a fifth. You decide the consequences.</p>'+
-    '<button class="gm-btn primary" data-act="host-decide"'+disabled(!ready||!players.length)+'>Ask players</button>'+
+    '<button class="gm-btn'+(players.length?' primary':'')+'" data-act="host-decide"'+disabled(!ready||!players.length)+'>Ask players</button>'+
     (waiting?'<p>Players are thinking…</p>':'')+
     (ui.hostHistory && c.hostTurns?.length?'<h4>Session history</h4>'+c.hostTurns.slice().reverse().map(t=>'<article class="gm-card"><p>'+esc(t.narration)+'</p>'+t.decisions.map((v,i)=>'<p>'+esc(players[i]?.name||'Player')+' · '+esc(v.action)+'</p>').join('')+'</article>').join(''):'')+
     '</section>';
@@ -2699,25 +2743,25 @@ function sceneView(c){
   const recap=c.recap?'<p class="gm-recap">'+esc(readableScene(c.recap))+'</p>':'';
   const checkBanner=checkInfo?'<div class="gm-check"><b>'+esc(checkInfo.npc || c.sheet.name)+' · '+esc(checks(c).find(sk=>sk.id===checkInfo.skill)?.name)+' · '+formula+(isDn(c.sheet.system)?diceTarget(c.sheet,checkInfo.skill,checkInfo.dc,checkInfo.npc):'DC '+(systems[c.sheet.system]?.dc||PACK.dc)[checkInfo.dc])+'</b> · '+esc(checkInfo.stakes)+(c.sheet.system==='dd5'?'<select data-r="mode" aria-label="Story roll mode">'+opt([['','Normal'],['adv','Advantage'],['dis','Disadvantage']],ui.mode)+'</select>':'')+' <button class="gm-btn primary" data-act="story-roll"'+disabled(ui.busy || waiting)+'>Roll check</button>'+(checkInfo.action?'<button class="gm-btn" data-act="cancel-test"'+disabled(ui.busy)+'>Cancel</button>':'')+'</div>':'';
   const speech=last&&gmPreference('speech')==='manual'?'<button class="gm-btn gm-icon-btn" data-act="read-scene" aria-label="Read latest scene aloud" title="Read latest scene aloud">'+gmIcon('listen')+'</button><button class="gm-btn gm-icon-btn" data-act="stop-scene" aria-label="Stop narration audio" title="Stop narration audio">'+gmIcon('stop')+'</button>':'';
-  const storyActions='<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules" aria-expanded="'+Boolean(ui.rules)+'" aria-controls="gm-rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting || ui.busy)+'>Pause</button><button class="gm-btn" data-act="rewind" title="Rewind the last narration and keep dice rolls"'+disabled(!last?.previousState || waiting || ui.busy || c.intent || c.resolved)+'>Rewind</button><button class="gm-btn gm-export-action" data-act="episode">Export Markdown</button>'+speech+'</div>';
+  const storyActions='<div class="gm-row gm-session-actions"><button class="gm-btn" data-act="rules" aria-expanded="'+Boolean(ui.rules)+'" aria-controls="gm-rules">Rules</button><button class="gm-btn" data-act="pause"'+disabled(waiting || ui.busy)+'>Pause</button><button class="gm-btn" data-act="rewind" title="Rewind the last narration and keep dice rolls"'+disabled(!last?.previousState || waiting || ui.busy || c.intent || c.resolved)+'>Rewind</button><button class="gm-btn gm-export-action" data-act="episode">Export Markdown</button>'+speech+clockView(c)+'</div>';
   const turns=story.slice(-6).map(turn=>'<div class="gm-turn">'+
     (turn.action?'<p class="gm-action">'+esc(turn.action)+'</p>':'')+
     '<p class="gm-narration">'+esc(readableScene(turn.narration)).replace(/\*([^*]+)\*/g,'<em>$1</em>')+'</p>'+ (turn.dialogue || []).map(line=>'<blockquote><strong>'+esc(line.npc.replace(/^world\.npcs\./i,''))+'</strong><p>'+esc(readableScene(line.line))+'</p></blockquote>').join('')+'</div>').join('')+(waiting&&gmProvider()==='claude'?'<div class="gm-turn"><p class="gm-narration" data-live-scene aria-live="off">'+esc(readableScene(ui.draft||''))+'</p></div>':'');
   return '<section class="gm-card gm-scene"><div class="gm-scene-head"><h3>Scene</h3>'+
     '<select data-provider aria-label="Game Master provider"'+disabled(waiting)+'>'+opt(narratorList,gmProvider())+'</select>'+
     '<select data-gm-model aria-label="Game Master model"'+disabled(gmProvider()==='auto')+'>'+opt([['','Choose a model'],...(ui.models || []).map(m=>[m,m])],model || '')+'</select>'+
-    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Campaign context goes to the selected Open WebUI model. Provider charges may apply.</p>':gmProvider()==='claude'?'<p class="gm-muted">Campaign context goes to Anthropic. Each scene is billed to your account.'+spendText(c)+'</p>':'')+storyActions+clockView(c)+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'.'+spendText(c)+'</p>':'')+recap+
+    gmProfilePicker(waiting)+'<button class="gm-btn" data-act="models"'+disabled(ui.loadingModels)+'>Refresh models</button></div>'+(gmProvider()==='gemini'?'<p class="gm-muted">Campaign context goes to the selected Open WebUI model. Provider charges may apply.</p>':gmProvider()==='claude'?'<p class="gm-muted">Campaign context goes to Anthropic. Each scene is billed to your account.'+spendText(c)+'</p>':'')+storyActions+(gmProvider()==='auto'?'<p class="gm-muted">Automatic fallback · '+esc(c.lastNarrator||'No narrator used yet')+'.'+spendText(c)+'</p>':'')+
     (ui.modelError?'<p class="gm-err" role="status">'+esc(ui.modelError)+'</p>':'')+
     (!ui.loadingModels && !ui.modelError && ui.models?.length===0?(gmProvider()==='gemini'?'<p class="gm-muted">No chat model found in Open WebUI. Check Assistant and refresh.</p>':gmProvider()==='claude'?'<p class="gm-muted">No Claude model is available for this API key.</p>':'<p class="gm-muted">Install a local Ollama model to play with the GM.</p>'):'')+
     (ui.rules?'<section class="gm-rulebox" id="gm-rules"><h4>Game rules</h4><p>'+rulesText(c)+'</p></section>':'')+
-    '<div class="gm-story" tabindex="0" aria-label="Scene narration">'+(turns || (opening?'<p class="gm-muted">'+(waiting?'The GM is writing your introduction…':'Choose a model and start your introduction.')+'</p>':'<p class="gm-muted">Start the scene or describe what your character does.</p>'))+'</div>'+
+    '<div class="gm-story" tabindex="0" aria-label="Scene narration">'+recap+(turns || (opening?'<p class="gm-muted">'+(waiting?'The GM is writing your introduction…':'Choose a model and start your introduction.')+'</p>':'<p class="gm-muted">Start the scene or describe what your character does.</p>'))+'</div>'+
     (waiting?'<div class="gm-generation" role="progressbar" aria-label="Narrator generating"><span></span></div>':'')+
     '<div class="gm-row"><button type="button" class="gm-btn" data-act="undo-action" title="Undo the last action and its consequences. Cancel any planned action first."'+disabled(waiting || ui.busy || c.intent || !c.undoSteps?.length)+'>↶ Undo action</button><button type="button" class="gm-btn" data-act="continue-story" title="Continue the scene without taking an action"'+disabled(!canPlay||!last)+'>Continue</button>'+pauseView(c,canPlay)+'</div>'+
     checkBanner+combatPanel(c)+((c.sheet.hp===0||c.downfall)&&dossierGame(c)?'<div class="gm-check"><b>'+(c.downfall?esc(c.downfall):'Your character is down.')+'</b> <button class="gm-btn primary" data-act="downfall"'+disabled(!model||waiting||ui.busy)+'>What happens next</button></div>':c.sheet.hp===0?'<p class="gm-err">Incapacitated · recover vitality in Cheats before acting.</p>':'')+
     (last&&!localTurn&&last.choices?.length?'<div class="gm-choices" aria-label="Suggested actions">'+last.choices.map((choice,i)=>
       '<button class="gm-btn" data-act="choice" data-index="'+i+'"'+disabled(!canPlay)+'><span class="gm-choice-key" aria-hidden="true">'+(i+1)+'</span><span>'+esc(choice)+'</span></button>').join('')+'</div>':'')+
     '<div class="gm-row gm-note gm-action-bar"><textarea data-gm-draft="action" aria-label="Free action" title="Enter to play · Shift+Enter for a new line" rows="2" maxlength="1600" '+(opening?'hidden disabled':'')+' placeholder="What do you do?">'+esc(draft.action || '')+'</textarea>'+
-    '<button class="gm-btn primary" data-act="play"'+disabled(!canPlay)+'>'+
+    '<button class="gm-btn'+(checkInfo||c.intent||c.resolved||c.downfall||c.sheet.hp===0?'':' primary')+'" data-act="play"'+disabled(!canPlay)+'>'+
     (waiting?'GM is writing…':last?'Play action':opening?'Generate introduction':'Start scene')+'</button>'+
     (last&&!localTurn?'<button class="gm-btn" data-act="delay"'+disabled(!canPlay)+'>Wait · +1 tension</button>':'')+'</div></section>';
 }
@@ -2965,7 +3009,7 @@ function vPlay(){
     '<div class="gm-row"><select aria-label="Roll for" data-r="roller">'+opt([['',sh.name],...participants.map(n=>[n.name,n.name])],ui.roller)+'</select><select data-r="skill" aria-label="Skill">'+opt(checks(c).map(s=>[s.id,s.name+' '+fmt(ui.roller?(r?3:0):mod(sh,s.id))]),ui.skill)+'</select>'+
     '<select data-r="dc" aria-label="Difficulty">'+opt(Object.keys(PACK.dc).map(k=>[k,dcLabel(k)+' ('+(r?.dc||PACK.dc)[k]+')']),ui.dc)+'</select>'+
     (r&&sh.system!=='dd5'?'':'<select data-r="mode" aria-label="Mode">'+opt([['','Normal'],['adv','Advantage'],['dis','Disadvantage']],ui.mode)+'</select>')+
-    '<button class="gm-btn primary" data-act="roll"'+disabled(ui.busy || ui.playing || c.intent || c.resolved)+'>Roll</button></div></section>';
+    '<button class="gm-btn" data-act="roll"'+disabled(ui.busy || ui.playing || c.intent || c.resolved)+'>Roll</button></div></section>';
   const tab=activeLeft(),right=activeRight();
   const map='<section class="gm-card gm-map-panel" data-panel-key="Map">'+mapInfo(c)+'</section>';
   const stateOn=c.panels?.state??!(root?.clientWidth<610), logOn=c.panels?.log??!(root?.clientWidth<610);
@@ -2985,8 +3029,21 @@ function vPlay(){
   const content={history,character,npcs:npcPanel,inventory,map,cheats:adjustments+dice}[tab];
   const sidebar=content?'<aside class="gm-col gm-panel" aria-label="'+viewTabs[tab]+'">'+content+'</aside>':'';
   const rightContent=(right==='map'?map:right==='history'?history: '')+(stateOn?worldPanel(c):'')+(logOn?logView(c):'');
-  return '<header class="gm-session-head"><button class="gm-btn gm-back" data-act="home">'+gmIcon('back')+'<span>Campaigns</span></button><div class="gm-session-name"><h1>'+esc(c.name)+'</h1><small>'+esc(c.setup?.profile?.period||c.setup?.era?.[0]||(c.setup?worldOf(c)[0]:PACK.name))+' · '+(hosted(c)?'Game Master':'Player')+'</small></div></header>'+tabs+msg()+
-    '<div class="gm-grid gm-session'+(rightContent?' has-panel':'')+(sidebar?' show-log':' no-left')+'">'+sidebar+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(rightContent?'<aside class="gm-col gm-left">'+rightContent+'</aside>':'')+'</div>'}
+  return sessionHead(c)+tabs+msg()+
+    '<div class="gm-session">'+sidebar+'<section class="gm-col gm-play" aria-label="Play session">'+sceneView(c)+'</section>'+(rightContent?'<aside class="gm-col gm-left">'+rightContent+'</aside>':'')+'</div>'}
+// The title line of the session, under the picture of its period unless the player folded it.
+function sessionHead(c){
+ const setup=c.setup||{},own=setup.setting?setup.setting.cover:coverOf(setup.world);
+ const shut=Boolean(c.panelFolds?.Banner),art=gameBanner(setup.world,setup.era?.[0],setup.profile?.period,own,true),name=(shut?'Expand':'Collapse')+' banner';
+ return '<header class="gm-session-head'+(art&&!shut?' has-picture':'')+'">'+(shut?'':art)+'<div class="gm-session-bar"><button class="gm-btn gm-back" data-act="home">'+gmIcon('back')+'<span>Campaigns</span></button>'+
+  '<div class="gm-session-name"><h1>'+esc(c.name)+'</h1><small>'+esc(setup.profile?.period||setup.era?.[0]||(c.setup?worldOf(c)[0]:PACK.name))+' · '+(hosted(c)?'Game Master':'Player')+'</small></div>'+
+  (art?'<button type="button" class="gm-btn gm-panel-fold" data-act="banner" aria-expanded="'+!shut+'" aria-label="'+name+'" title="'+name+'">'+gmIcon(shut?'down':'up')+'</button>':'')+'</div></header>';
+}
+function foldBanner(c){
+ const before=c.panelFolds;c.panelFolds={...before,Banner:!before?.Banner};
+ if(!save('Banner fold'))c.panelFolds=before;
+ render();root.querySelector('[data-act="banner"]')?.focus();
+}
 function arrangePanels(c){
  const session=root?.querySelector('.gm-session');if(!session)return;
  const character=session.querySelector('.gm-panel'), world=session.querySelector('.gm-left'), center=session.querySelector('.gm-play');
@@ -3048,6 +3105,7 @@ function arrangeSessionButtons(){
  const session=root?.querySelector('.gm-session');if(!session)return;
  const rewind=root.querySelector('[data-act="rewind"]'),undo=root.querySelector('[data-act="undo-action"]'),next=root.querySelector('[data-act="continue-story"]');
  if(rewind){if(undo)rewind.after(undo);if(next)(undo||rewind).after(next)}
+ const pass=root.querySelector('.gm-pass');if(pass)root.querySelector('.gm-session-actions')?.append(pass);
  const glyphs={'host-rewind':'<path d="M9 5l-6 7 6 7M3 12h16"/>',rules:'<path d="M4 4h7v16H4zm9 0h7v16h-7z"/>',pause:'<path d="M8 5v14m8-14v14"/>',rewind:'<path d="M9 5l-6 7 6 7M3 12h16"/>','undo-action':'<path d="M9 5l-6 6 6 6M3 11h12a5 5 0 0 1 5 5"/>','continue-story':'<path d="M5 5l12 7-12 7z"/>',episode:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>'};
  for(const id of Object.keys(glyphs)){
   const b=root.querySelector('[data-act="'+id+'"]');if(!b)continue;
@@ -3058,13 +3116,19 @@ function arrangeSessionButtons(){
 function render(){
   if(!root)return;
   const offsets=Object.fromEntries([...root.querySelectorAll('.gm-arranged')].map(col=>[col.dataset.side,col.scrollTop]));
-  const v=ui.view==='play'&&!cur()?'home':ui.view,changed=root.dataset.gmView!==v;if(v!=='play')stopGMSpeech();
+  const centerTop=root.querySelector('.gm-play')?.scrollTop||0,asked=Boolean(root.querySelector('.gm-check')),picture=root.querySelector('.gm-session-head .gm-picture');
+  const v=ui.view==='play'&&!cur()?'home':ui.view,at=v==='new'&&ui.hero?creationSteps(ui.hero).find(x=>x.state==='current').id:'';
+  // A new view, or a new step of the creation, is read from its top.
+  const changed=root.dataset.gmView!==v||root.dataset.gmStep!==at;root.dataset.gmStep=at;if(v!=='play')stopGMSpeech();
   // The toggle event comes late: a menu opened just before this drawing would close.
   gameSettingsExpanded=root.querySelector('[data-game-settings]')?.open??gameSettingsExpanded;
   campaignsExpanded=root.querySelector('[data-campaigns]')?.open??campaignsExpanded;
   settingsExpanded=root.querySelector('[data-settings-fold]')?.open??settingsExpanded;
   root.classList.toggle('gm-home-page',v==='home');root.dataset.gmView=v;root.dataset.gmVersion='15.1.2';
-  root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
+  root.innerHTML=['stock','runEdit','instant'].includes(v)?draftView():v==='setting'?editorView():v==='new'?vNew():v==='start'&&ui.start?startView():v==='exam'&&ui.exam?examView():v==='pictures'?gmPictures.open():v==='contexts'&&ui.contexts?contextsView():v==='play'?vPlay():vHome();
+  // The same picture stays in place: drawn again, it would blink at each turn.
+  const next=root.querySelector('.gm-session-head .gm-picture');
+  if(picture&&next?.dataset.picture===picture.dataset.picture)next.replaceWith(picture);
   hydrateMapThumbs();
   const campaigns=root.querySelector('[data-campaigns]');
   const gameSettings=root.querySelector('[data-game-settings]');if(gameSettings)gameSettings.ontoggle=()=>{if(gameSettings.isConnected)gameSettingsExpanded=gameSettings.open};
@@ -3077,13 +3141,19 @@ function render(){
   const log=root.querySelector('.gm-ledger .gm-log');
   if(log) log.scrollTop=log.scrollHeight;
   if(story) story.scrollTop=story.scrollHeight;
+  const center=root.querySelector('.gm-play');
+  // A check waits for the player: a session opened on one shows it.
+  if(center)center.scrollTop=!changed?centerTop:root.querySelector('.gm-check')?center.scrollHeight:0;
   if(changed)root.closest('#main-content')?.scrollTo(0,0);
+  else if(!asked)root.querySelector('.gm-check')?.scrollIntoView({block:'nearest'});
 }
 
 /* actions */
 function hostedSafe(c){return !!c && hosted(c)}
 async function onClick(e){
-  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cur();
+  // The card of a game or of an era stands for its button, its other controls aside.
+  const card=e.target.closest('button,summary,input,.gm-card-options,.gm-grip')?null:e.target.closest('.gm-setting-list>article,.gm-eras>article');
+  const b=card?.querySelector('[data-act="preset"],[data-act="use-setting"],[data-act="era"]')||e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cur();
   const index=hostedSafe(c)?Math.min(Math.max(0,ui.hostCharacterIndex||0),Math.max(0,(c.hostPlayers||[]).length-1)):0;
   const sh=c&&(index&&['iadd','icustom','idel','adj'].includes(a)?c.hostPlayers[index].sheet:c.sheet);
   if(ui.busy||ui.uploading)return;
@@ -3163,14 +3233,24 @@ async function onClick(e){
     render();
     return;
   }
+  if(a==='step'){
+    const f=ui.hero,id=b.dataset.id;
+    if(ui.view==='start'){ui.view='new';ui.start=null}
+    ui.msg=null;
+    if(id==='era'&&f.setting){ui.kept=f;ui.template=cloneData(f.setting);ui.view='setting'}
+    else{if(id==='era')f.era=null;if(id==='role')f.roleChosen=false;f.ready=false}
+    render();return;
+  }
   if(a==='era'){
-    const f=ui.hero;
+    const f=ui.hero,before=f.picked&&{species:f.species,class:f.arch,system:f.system};
     f.roleChosen=false;
     f.era=(pathsByWorld[f.world]||eras)[Number(b.dataset.id)];
     if(pathsByWorld[f.world]){
       f.system=f.world==='middle'?'me':f.era[3];
       f.answers={...f.answers,language:f.answers?.language||gmPreference('language'),provider:f.answers?.provider||gmPreference('provider'),period:f.era[1],tone:f.answers?.tone||f.setting?.tone||quick.tone,duration:f.answers?.duration||f.setting?.duration||quick.duration};
-      f.species=origins(f)[0];f.arch=systems[f.system].classes[0];f.ready=false;render();return;
+      if(!before||!origins(f).includes(f.species))f.species=origins(f)[0];
+      if(!before||!classesFor(f).some(x=>x.id===f.arch))f.arch=before?classesFor(f)[0].id:systems[f.system].classes[0];
+      f.ready=false;keptChoices(f,before);render();return;
     }
     f.answers ??= newGMAnswers();
     f.answers.period=f.byEra?.[f.era[0]]||(f.era===eras[0]?periods[1]:availablePeriods(f)[0]).name;
@@ -3179,8 +3259,9 @@ async function onClick(e){
       f.attrs=preset(f.arch);
     }
     fitSpecies(f);
+    keptChoices(f,before);
   }
-  if(a==='eras'&&ui.hero.setting){ui.template=cloneData(ui.hero.setting);ui.view='setting';render();return}
+  if(a==='eras'&&ui.hero.setting){ui.kept=ui.hero;ui.template=cloneData(ui.hero.setting);ui.view='setting';render();return}
   if(a==='eras') ui.hero.era=null;
   if(a==='brief') ui.hero.ready=false;
   if(a==='role-player'||a==='role-gm'){
@@ -3234,6 +3315,8 @@ async function onClick(e){
   if(a==='host-roll')return hostRoll(c);
   if(a==='host-players')return hostedRequest(c,'players');
   if(a==='host-decide')return hostedRequest(c,'player_decision');
+  if(a==='pictures-open'){ui.view='pictures';gmPictures.enter();render();return}
+  if(a==='home'&&ui.view==='pictures'&&!await gmPictures.leave())return;
   if(a==='exam-open'){ui.view='exam';ui.exam??={dossier:periods[0].dossier,provider:'ollama',model:'',withPeriod:true,rows:[]};return examModels(ui.exam)}
   if(a==='exam-run')return runExam();
   if(a==='exam-stop'){ui.exam.stop=true;return}
@@ -3288,6 +3371,7 @@ async function onClick(e){
     if(!secretAbout(c,action)&&planAction(c,action)) return;
     return playTurn(c,action);
   }
+  if(a==='banner')return foldBanner(c);
   if(a==='journal'||a==='state-toggle'){
     const k=a==='journal'?'log':'state', old=c.panels;
     c.panels={...old,[k]:!(old?.[k]??!(root.clientWidth<610))};

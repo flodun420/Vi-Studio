@@ -75,7 +75,7 @@ test('A tile that cannot be read says so in full, in the same color everywhere',
   for(const id of ['loulou','briefing','writer','planner','tasks']){
    await expect(tile(page,id)).toHaveAttribute('data-state','error');
    for(const part of ['.dw-title','.dw-text'])expect(await whole(tile(page,id).locator(part)),size+' '+id+' '+part).toBe(true);
-   await expect(tile(page,id).locator('.dw-text')).toHaveCSS('color','rgb(255, 197, 140)');
+   await expect(tile(page,id).locator('.dw-text')).toHaveCSS('color','rgb(255, 152, 164)');
    await expect(tile(page,id).getByRole('button',{name:'Retry'})).toBeVisible();
   }
  }
@@ -125,5 +125,5 @@ test('Save note follows its field in the Large tile',async({page})=>{
 test('The chosen sources are ticked in violet',async({page})=>{
  await open(page,'briefing','medium');
  await tile(page,'briefing').getByRole('button',{name:'Open Daily Briefing'}).click();
- await expect(page.getByRole('checkbox',{name:'Agenda'})).toHaveCSS('accent-color','rgb(183, 170, 255)');
+ await expect(page.getByRole('checkbox',{name:'Agenda'})).toHaveCSS('accent-color','rgb(147, 133, 248)');
 });

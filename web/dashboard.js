@@ -611,7 +611,12 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   dialog.classList.add('page-dialog',r.id+'-dialog');frame.title=r.m.title;frame.src=page+(at||start);
   // The focus goes into the page, so that Escape is heard there.
   const view=r.window;
-  frame.onload=()=>{view.loaded=true;frame.focus()};
+  // The page in the frame follows the appearance preferences of this one.
+  const appearance=()=>{const from=document.documentElement.dataset,to=frame.contentDocument?.documentElement.dataset;
+   if(to)for(const key of ['motion','panels'])if(from[key])to[key]=from[key];else delete to[key]};
+  document.addEventListener('vi:appearance',appearance);
+  dialog.addEventListener('close',()=>document.removeEventListener('vi:appearance',appearance),{once:true});
+  frame.onload=()=>{view.loaded=true;appearance();frame.focus()};
   // Escape on the header asks like Close. It is stopped at the key: a `cancel` cannot always be refused.
   if(framedPages[r.id].asks){
    dialog.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();leaveWindow(r)}};
@@ -825,7 +830,7 @@ function dashboard(){
  const portrait=viFx.portrait.slice(viFx.portrait.indexOf("<svg"),viFx.portrait.indexOf("</svg>")+6).replaceAll("vxGradient","dashboardGradient");
  return `<div class="daily-dashboard"><header class="daily-head"><button type="button" class="dw-customize" id="dashboard-customize" aria-label="Customize" title="Customize" aria-expanded="false" aria-controls="dashboard-options"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg></button></header>
  <div class="daily-stage"><section class="daily-center" aria-label="Vi"><div class="vi-hologram vi-hologram-large daily-hologram" data-orb data-state="idle" role="img" aria-label="Vi hologram">${portrait}</div><div class="daily-greeting"><h1></h1></div></section><section id="dashboard-options" class="dashboard-gallery" aria-label="Widget gallery" hidden></section></div>
- <div class="daily-bar"><form id="dashboard-compose" class="dashboard-compose">${composerParts.start}<label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea>${composerParts.actions}</form>${composerParts.panels}</div></div>`
+ <div class="daily-bar"><form id="dashboard-compose" class="dashboard-compose">${composerParts.start}<label class="sr-only" for="dashboard-message">Message Vi</label><textarea id="dashboard-message" rows="1" maxlength="100000" placeholder="Write a message…"></textarea>${composerParts.model()}${composerParts.actions}</form>${composerParts.panels}</div></div>`
 }
 // Reads the widgets again without touching the message bar, where a draft or a recording may be under way.
 function refreshDashboardWidgets(){
@@ -838,6 +843,8 @@ function bindDashboard(){
  tileViews={};
  refreshDashboardWidgets();
  showGreeting();
+ updateModelSelects();
+ $('.composer-model',form).onchange=e=>{endTalk();persistModel(e.target).catch(err=>toast(err.message))};
  bindVoiceRecorder();bindComposerKeys();bindAttachments();$('#vi-talk').onclick=beginTalk;
  form.onsubmit=async e=>{
   e.preventDefault();const text=input.value.trim();if(!text)return;

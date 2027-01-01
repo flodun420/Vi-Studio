@@ -6,8 +6,8 @@ test('3.2 build and all six pages load without JavaScript errors', async ({page}
   page.on('response', r => { if ([401,403,404].includes(r.status())) missing.push(new URL(r.url()).pathname); });
   await page.goto('/');
   await expect(page.locator('#vi-pocket')).toBeVisible();
-  await expect(page).toHaveTitle('Vi Studio · 3.2.15');
-  expect(await page.request.get('/api/build').then(r=>r.json())).toMatchObject({studio:'3.2.15', phase:'2.10-weather', weather:true, vi_core:'1.8'});
+  await expect(page).toHaveTitle('Vi Studio · 3.3.0');
+  expect(await page.request.get('/api/build').then(r=>r.json())).toMatchObject({studio:'3.3.0', phase:'2.10-weather', weather:true, vi_core:'1.8'});
   for (const route of ['dashboard','assistant','writer','game-master','library','settings']) {
     await page.locator('.nav-item[data-route="'+route+'"]').click();
     await expect(page.locator('.nav-item[data-route="'+route+'"]')).toHaveAttribute('aria-current','page');

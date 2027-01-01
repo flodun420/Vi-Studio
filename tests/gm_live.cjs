@@ -30,7 +30,7 @@ print(json.dumps(r))`],{cwd:require('node:path').join(__dirname,'..'),input:JSON
   return result;
  };
  let live=async()=>{throw Error('No stream')};
- const ctx=vm.createContext({gmAutoOrder:()=>'cloud',state:{hiddenModels:[]},api,fetch:(...args)=>live(...args),Response,TextEncoder,TextDecoder,Uint8Array,btoa,atob,AbortController,setTimeout,clearTimeout,window:{},document:{},confirm:()=>approve,toast:()=>{},viFx:{log:(...row)=>events.push(row)},localStorage:{
+ const ctx=vm.createContext({gmAutoOrder:()=>'cloud',state:{hiddenModels:[]},api,fetch:(...args)=>live(...args),Response,TextEncoder,TextDecoder,Uint8Array,btoa,atob,AbortController,setTimeout,clearTimeout,window:{viAppearance:{get:()=>({pictures:true})}},gmPictures:{html:()=>""},document:{},confirm:()=>approve,toast:()=>{},viFx:{log:(...row)=>events.push(row)},localStorage:{
   getItem:k=>storage.get(k),setItem:(k,v)=>{if(blocked)throw Error('quota');storage.set(k,v)}
  },crypto:{getRandomValues(a){assert(faces.length,'unexpected die');a[0]=faces.shift()-1;return a}}});
  // The scene cleaner is shared with the Dashboard, so it lives in app.js.
