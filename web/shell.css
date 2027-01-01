@@ -158,6 +158,12 @@
 #app.studio-shell #vi-dock #vi-pocket #workspace-release[data-pressure=critical] {color:var(--vi-error)}
 #app.studio-shell #vi-dock #vi-pocket #workspace-release[data-pressure=medium] {color:#ffb15e}
 #app.studio-shell #studio-clock {display:flex;align-items:center;gap:6px;padding:0 10px;font-variant-numeric:tabular-nums;font-size:11px}
+/* The date and the time are two buttons that read as the clock's text. */
+#app.studio-shell #studio-clock button {
+  min-width:28px;min-height:28px;height:28px;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;
+  color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;
+}
+#app.studio-shell #studio-clock button:hover {color:var(--vi-accent)}
 #app.studio-shell #vi-dock #wt-detail.workspace-watcher {
   bottom:var(--dock-space);max-height:calc(100dvh - var(--dock-space) - 8px);background:var(--vi-float);
 }

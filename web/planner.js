@@ -18,6 +18,7 @@
  }
  // `draft` opens straight into the editor of a new event ({kind:'event',day}) or task.
  // `options.only==='tasks'` is the small window of the Tasks widget: no calendar, history or ICS.
+// `options.view==='month'` opens the calendar on the month.
  function open(api,initial,onClose,itemId,draft,options={}){
   if(document.querySelector('.pl-dialog'))return;
   const only=options.only==='tasks',name=only?'Tasks':'Planner';
@@ -26,7 +27,7 @@
   dialog.innerHTML='<header class="pl-header"><div><h2 id="pl-title">'+(only?'Tasks':'Planner &amp; Tasks')+'</h2><p>'+(only?'Your to-do list':'Your local calendar and to-do list')+'</p></div><div class="pl-actions">'+ics+'<button type="button" class="button secondary" data-pl="close" aria-label="Close '+name+'">'+iconSvg('x')+'</button></div></header><nav class="pl-nav" aria-label="Planner views"'+(only?' hidden':'')+'></nav><div class="pl-feedback" role="status" aria-live="polite"></div><div class="pl-body"></div>';
   document.body.append(dialog);dialog.showModal();
   const host=dialog.querySelector('.pl-body'),nav=dialog.querySelector('.pl-nav'),feedback=dialog.querySelector('.pl-feedback'),file=dialog.querySelector('.pl-file');
-  let tab=only||initial==='tasks'?'tasks':'calendar',view='week',selected=today(),status='open',category='',page=0,data=null,edit=null,request=null,busy=false;
+  let tab=only||initial==='tasks'?'tasks':'calendar',view=options.view==='month'?'month':'week',selected=today(),status='open',category='',page=0,data=null,edit=null,request=null,busy=false;
   const route=()=>'/api/planner?'+new URLSearchParams({day:today(),mode:tab,...(tab==='calendar'?range():{page:String(page),status,category})});
   function range(){
    if(view==='day')return {start:selected,end:shift(selected,1)};
