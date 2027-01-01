@@ -507,7 +507,7 @@ function editorView(){
  <small>${systems[x.system].rules} The HP cost applies to player story checks only.</small>
  <div class="gm-row">${select('tone','Tone',tones)}${select('duration','Length',durations)}</div>${field('rules')}<label>Starting situations · one per line<textarea data-template="contexts" maxlength="12000" rows="4" placeholder="One is drawn for each new game. Optional.">${esc(x.contexts||'')}</textarea></label>${atlasField(x)}</section>
  <section class="gm-card gm-form"><h3>Playable classes</h3>${x.roles.map(role).join('')}<button class="gm-btn" data-act="add-job"${disabled(x.roles.length>=20)}>+ Add class</button></section></div>
- <div class="gm-setting-actions">${msg()}<div class="gm-row"><button class="gm-btn" data-act="try-setting">Play once</button><button class="gm-btn primary" data-act="save-setting">${x.id?'Save changes':'Save setting'}</button><small>Saved settings appear on this device. Existing sessions keep their own rules.</small></div></div>`;
+ <div class="gm-setting-actions">${msg()}<div class="gm-row"><button class="gm-btn" data-act="try-setting">Play once</button><button class="gm-btn primary" data-act="save-setting">${x.id?'Save changes':'Save setting'}</button>${libraryButton('home','','Cancel')}<small>Saved settings appear on this device. Existing sessions keep their own rules.</small></div></div>`;
 }
 function validSetting(x){
  const r=systems.free20;
@@ -765,7 +765,7 @@ function draftView(){
  inputFor('rules','Narrator instructions & house rules',1500,true,'Story guidance. The existing dice system stays active.')+
  '<div class="gm-row">'+pickFor('tone','Tone',tones)+pickFor('duration','Length',durations)+'</div>'+(stockMode?coverField(x)+atlasField(x):'')+
  (stockMode?'<small>These defaults apply to new games. Original eras, classes and dice stay available.</small><div class="gm-row">'+libraryButton('branch-stock',x.id,'Create custom variant')+libraryButton('reset-stock',x.id,'Reset defaults')+'</div>':'<small>Updates future turns. Past scenes and rolls stay unchanged.</small>');
- return `<div class="gm-top">${libraryButton(q?'full-form':'home','',q?'← Add setting':'← Campaigns')}<h2>${q?'Quick setting':stockMode?'Edit setting':'Edit campaign'}</h2></div><section class="gm-form gm-card gm-draft">${content}${msg()}<div class="gm-row"><button class="gm-btn primary" data-act="commit-draft">${q?'Start adventure':'Save changes'}</button>${q?libraryButton('expand-quick','','Continue in full editor'):''}</div></section>`
+ return `<div class="gm-top">${libraryButton(q?'full-form':'home','',q?'← Add setting':'← Campaigns')}<h2>${q?'Quick setting':stockMode?'Edit setting':'Edit campaign'}</h2></div><section class="gm-form gm-card gm-draft">${content}${msg()}<div class="gm-row gm-draft-actions"><button class="gm-btn primary" data-act="commit-draft">${q?'Start adventure':'Save changes'}</button>${libraryButton('home','','Cancel')}${q?libraryButton('expand-quick','','Continue in full editor'):''}</div></section>`
 }
 function quickGame(x){
  if(!cloudConsent(x.provider))return;
@@ -909,10 +909,10 @@ function stats(sh,editing=false,left=0){if(sh.system)return realmStats(sh,editin
 function creation(){
  const f=ui.hero;
  if(!f.era&&pathsByWorld[f.world])return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · ${worlds[f.world][0]}</h2></div>${stepBar(f)}
- <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card">${gameBanner(f.world,title)}<h3>${title}</h3><small>${date}</small><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
+ <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions gm-eras">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card">${gameBanner(f.world,title)}${gmPictures.control({world:f.world,era:title})}<h3>${title}</h3><small>${date}</small><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
  if(!f.era) return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · Star Wars</h2></div>${stepBar(f)}
- <h3>Choose an era</h3><div class="gm-list gm-suggestions">${eras.map(([era,hook],i)=>
- `<article class="gm-card">${gameBanner('starwars',era)}<h3>${era}</h3><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
+ <h3>Choose an era</h3><div class="gm-list gm-suggestions gm-eras">${eras.map(([era,hook],i)=>
+ `<article class="gm-card">${gameBanner('starwars',era)}${gmPictures.control({world:'starwars',era})}<h3>${era}</h3><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
  if(!f.ready)return adventureBrief(f);
  const sh=heroSheet(f);
  return `<div class="gm-top"><button class="gm-btn" data-act="brief">← Your adventure</button><h2>${esc(f.era[0])} · ${esc(f.answers.period)}</h2></div>${stepBar(f)}${msg()}
@@ -3149,7 +3149,9 @@ function render(){
 /* actions */
 function hostedSafe(c){return !!c && hosted(c)}
 async function onClick(e){
-  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cur();
+  // The card of a game or of an era stands for its button, its other controls aside.
+  const card=e.target.closest('button,summary,input,.gm-card-options,.gm-grip')?null:e.target.closest('.gm-setting-list>article,.gm-eras>article');
+  const b=card?.querySelector('[data-act="preset"],[data-act="use-setting"],[data-act="era"]')||e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=cur();
   const index=hostedSafe(c)?Math.min(Math.max(0,ui.hostCharacterIndex||0),Math.max(0,(c.hostPlayers||[]).length-1)):0;
   const sh=c&&(index&&['iadd','icustom','idel','adj'].includes(a)?c.hostPlayers[index].sheet:c.sheet);
   if(ui.busy||ui.uploading)return;

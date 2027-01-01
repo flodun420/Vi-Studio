@@ -250,6 +250,22 @@ test('an old campaign, or names that no longer exist, get a picture or the gradi
  expect(await page.evaluate(()=>gmPictures.html({world:'starwars'},{large:true}))).not.toContain('thumb=1');
 });
 
+test('the picture of an era is changed on its own card',async({page})=>{
+ await game(page);await page.locator('#gm-root [data-act="preset"][data-id="starwars"]').click();
+ const names=['Old Republic','Galactic Republic','Galactic Empire','New Republic'];
+ for(const name of names)await expect(era(page,name).getByRole('button',{name:'Change picture'})).toBeVisible();
+ const one=era(page,'Galactic Empire'),picker=page.waitForEvent('filechooser');
+ await one.getByRole('button',{name:'Change picture'}).click();
+ await (await picker).setFiles({name:'any name.png',mimeType:'image/png',buffer:await draw(page,'#0c0')});
+ await expect(one.locator('.gm-picture img')).toHaveAttribute('src',/starwars-galactic-empire\?/);
+ expect(Object.keys(await stored(page))).toEqual(['starwars-galactic-empire']);
+ // The card is still there to be chosen, and the others kept their own look.
+ await expect(era(page,'New Republic').locator('.gm-picture svg')).toBeVisible();
+ await one.locator('input[type=file]').setInputFiles({name:'x.png',mimeType:'image/png',buffer:Buffer.from('not a picture')});
+ await expect(page.getByText('This file is not a JPEG, PNG or WebP image.').first()).toBeVisible();
+ expect(Object.keys(await stored(page))).toEqual(['starwars-galactic-empire']);
+});
+
 test('with the pictures switched off none is shown or asked for',async({page})=>{
  await three(page);const asked=[];
  await page.evaluate(()=>viAppearance.set({pictures:false}));

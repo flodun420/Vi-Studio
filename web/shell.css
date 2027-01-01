@@ -560,11 +560,23 @@
 #gm-root .gm-setting-art {width:100%;height:auto;aspect-ratio:5/2;border-radius:var(--vi-radius-control);background:var(--vi-surface-raised);color:var(--vi-muted)}
 #gm-root .gm-setting-art .gm-picture {width:100%;height:100%;border:0}
 #gm-root .gm-setting-copy {min-width:0}
-#gm-root .gm-setting-copy h3 {margin:1px 0 3px;padding:0;color:var(--vi-text)!important;font-size:15px}
+#gm-root .gm-setting-copy h3 {margin:1px 0 7px;padding:0;color:var(--vi-text)!important;font-size:15px}
 #gm-root .gm-setting-copy p {margin:0;font-size:12px;line-height:1.45;color:var(--vi-muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #gm-root .gm-setting-copy small {font-size:11px;color:var(--vi-muted)}
 #gm-root .gm-setting-card-actions {display:flex;margin:auto 0 0;gap:6px}
 #gm-root .gm-setting-list .gm-grip {right:16px;top:16px;font-size:15px;padding:0 5px;border-radius:6px;background:var(--vi-float);opacity:.9}
+/* A game or an era: nothing behind it, and its text comes on hover or focus, in its own place. */
+#gm-root .gm-setting-list>article.gm-card,#gm-root:not(.gm-home-page) .gm-eras>article.gm-card {position:relative;background:none;border-color:transparent;cursor:pointer}
+#gm-root :is(.gm-setting-copy,.gm-eras>article)>p {--gm-ground:color-mix(in srgb,var(--vi-bg) 30%,black);background:var(--gm-ground);box-shadow:0 0 0 5px var(--gm-ground);border-radius:2px;color:var(--vi-text);transition:opacity .15s}
+#gm-root .gm-setting-copy p {-webkit-line-clamp:3;min-height:4.35em}
+@media (hover:hover) {
+ #gm-root article:not(:hover,:focus-within)>.gm-setting-copy>p,#gm-root .gm-eras>article:not(:hover,:focus-within)>p {opacity:0}
+}
+#gm-root .gm-pic-own {position:absolute;right:20px;top:20px}
+#gm-root .gm-pic-own .gm-btn {margin:0;min-height:28px;padding:3px 10px;font-size:11px;background:var(--vi-float)}
+/* The page keeps 30 px under its content: the bar goes down to its edge. */
+#gm-root .gm-setting-actions {bottom:-30px}
+#gm-root .gm-draft-actions {position:sticky;bottom:-30px;z-index:2;margin:0 -14px -14px;padding:12px 14px;background:var(--vi-float);border-top:1px solid var(--vi-border);border-radius:0 0 var(--vi-radius-panel) var(--vi-radius-panel)}
 #gm-root .gm-cover-edit {display:flex;align-items:center;gap:10px}
 #gm-root .gm-cover-edit img {width:84px;height:55px;object-fit:cover;border-radius:5px}
 /* The title line of a session, laid on a dark veil when the picture of its period is shown. */

@@ -47,6 +47,12 @@ function html({world='starwars',era,period}={},{large=false,cover:own=''}={}){
  return '<span class="gm-picture gm-world-'+esc(world)+'" data-picture="'+esc(JSON.stringify({world,era,period,large}))+'">'+
   (slot?image(slot,large):cover(own)||icon(world))+'</span>';
 }
+// Changes the picture of one era from its own card.
+function control({world,era}){
+ if(!shown())return '';
+ const {slot,label}=GM_SLOTS.find(x=>x.world===world&&x.era===era&&!x.period);
+ return '<div class="gm-pic-own"><button type="button" class="gm-btn" data-pic="own">Change picture</button><input type="file" hidden accept="'+TYPES+'" data-pic-file="'+slot+'" aria-label="Picture for '+esc(label)+'"></div>';
+}
 // What was drawn before the list of pictures arrived gets its picture in place.
 function upgrade(){
  for(const node of document.querySelectorAll('.gm-picture[data-picture]')){
@@ -172,15 +178,16 @@ async function leave(){
  return ok;
 }
 document.addEventListener('click',event=>{
- const button=event.target.closest('.gm-pictures-page [data-pic]');if(!button)return;
+ const button=event.target.closest('.gm-pictures-page [data-pic],.gm-pic-own [data-pic]');if(!button)return;
  const action=button.dataset.pic,row=button.closest('[data-slot]');
- if(action==='import')button.parentElement.querySelector('[data-pic-import]').click();
+ if(action==='own')button.nextElementSibling.click();
+ else if(action==='import')button.parentElement.querySelector('[data-pic-import]').click();
  else if(action==='change'&&!busy)row.querySelector('[data-pic-file]').click();
  else if(action==='remove'&&!busy)remove(row.dataset.slot);
  else if(action==='choices')saveChoices();
 });
 document.addEventListener('change',event=>{
- const t=event.target;if(!t.closest('.gm-pictures-page'))return;
+ const t=event.target;if(!t.closest('.gm-pictures-page,.gm-pic-own'))return;
  if(t.matches('[data-pic-import]'))importFiles([...t.files]);
  else if(t.matches('[data-pic-file]')&&t.files[0])save(t.dataset.picFile,t.files[0]).catch(error=>toast(error.message));
  else if(t.dataset.picReplace!==undefined)report.filled[t.dataset.picReplace].replace=t.checked;
@@ -189,5 +196,5 @@ document.addEventListener('change',event=>{
 addEventListener('beforeunload',event=>{if(busy)event.preventDefault()});
 
 window.GM_SLOTS=GM_SLOTS;
-window.gmPictures={load,html,slotFor,open,enter,leave};
+window.gmPictures={load,html,control,slotFor,open,enter,leave};
 })();

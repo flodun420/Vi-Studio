@@ -102,6 +102,50 @@ test('Each game has its own icon, and a game of your own has the book',async({pa
  expect(await page.evaluate(()=>gmPictures.html({world:'mine'}))).toContain('M4 5.5A2.5');
 });
 
+test('A click on the card of a game starts a new game, its own buttons keep their work',async({page})=>{
+ await open(page,[]);const card=games(page).filter({hasText:'Star Wars'});
+ await card.locator('.gm-card-options summary').click();await expect(card.getByRole('button',{name:'Edit',exact:true})).toBeVisible();
+ await card.locator('.gm-grip').click();await expect(root(page)).toHaveAttribute('data-gm-view','home');
+ await card.locator('.gm-setting-art').click();
+ await expect(root(page).getByRole('heading',{name:'New Game · Star Wars'})).toBeVisible();
+ // The same on the card of an era.
+ await root(page).locator('article',{hasText:'Old Republic'}).locator('.gm-banner').click();
+ await expect(root(page).locator('[data-act="role-player"]')).toBeVisible();
+});
+
+test('The text of a game and of an era comes on hover or focus, on a dark ground, without moving anything',async({page})=>{
+ await open(page,[]);
+ const check=async(card,text)=>{
+  await page.mouse.move(2,300);
+  expect(await card.evaluate(x=>{const s=getComputedStyle(x);return [s.backgroundColor,s.backgroundImage]})).toEqual(['rgba(0, 0, 0, 0)','none']);
+  await expect(text).toHaveCSS('opacity','0');const before=[await card.boundingBox(),await text.boundingBox()];
+  await card.getByRole('heading').hover();await expect(text).toHaveCSS('opacity','1');
+  expect([await card.boundingBox(),await text.boundingBox()]).toEqual(before);
+  const ground=await text.evaluate(x=>getComputedStyle(x).backgroundColor.match(/[\d.]+/g).map(Number));
+  expect(Math.max(...ground.slice(0,3))).toBeLessThan(20);expect(ground[3]??1).toBeGreaterThan(.8);
+  await page.mouse.move(2,300);await expect(text).toHaveCSS('opacity','0');
+  await card.getByRole('button').last().focus();await expect(text).toHaveCSS('opacity','1');
+  await page.evaluate(()=>document.activeElement.blur());
+ };
+ const game=games(page).filter({hasText:'Star Wars'});await check(game,game.locator('.gm-setting-copy p'));
+ await game.getByRole('button',{name:'New Game'}).click();
+ const era=root(page).locator('article',{hasText:'Galactic Empire'});await check(era,era.locator('p'));
+});
+
+test('An edited setting or campaign is left without saving, from the bottom of the page too',async({page})=>{
+ await page.setViewportSize({width:1366,height:600});await open(page,[campaign(1)]);
+ const cancel=root(page).getByRole('button',{name:'Cancel',exact:true}),edit=card=>card.locator('[data-act="edit-stock"],[data-act="edit-run"]').evaluate(b=>b.click());
+ await edit(games(page).filter({hasText:'Star Wars'}));
+ await expect(root(page).getByRole('heading',{name:'Edit setting'})).toBeInViewport();
+ await expect(cancel).toBeInViewport({ratio:1});
+ await root(page).locator('[data-draft-key="name"]').fill('Changed by mistake');
+ await cancel.click();await expect(games(page).filter({hasText:'Star Wars'})).toHaveCount(1);
+ await edit(root(page).locator('.gm-campaign-grid article').first());await expect(cancel).toBeInViewport({ratio:1});
+ await cancel.click();await expect(resume(page)).toBeVisible();
+ await root(page).locator('[data-act="add-setting"]').click();await expect(cancel).toBeInViewport({ratio:1});
+ await cancel.click();await expect(resume(page)).toBeVisible();
+});
+
 test('Without a campaign, the games come first',async({page})=>{
  await open(page);
  await expect(root(page).locator('.gm-last')).toContainText('No campaign played yet.');
