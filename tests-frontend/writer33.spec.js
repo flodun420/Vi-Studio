@@ -38,6 +38,8 @@ test('A folder groups projects and keeps them when deleted',async({page})=>{
  await page.locator('#notes dialog button[type=submit]').click();
  await expect(page.locator('#notes h1')).toHaveText(novel);
  await page.locator('.writer-path').getByRole('button',{name:folder}).click();
+ // Writer takes no click while it opens a page: the title says that the folder is there.
+ await expect(page.locator('#notes h1')).toHaveText(folder);
  await expect(page.locator('#wrows')).toContainText(novel);
  await page.locator('#writer-navigation [data-wact=projects]').click();
  await expect(page.locator('#wrows')).toContainText(folder);
