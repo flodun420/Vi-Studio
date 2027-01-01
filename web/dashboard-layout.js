@@ -42,10 +42,10 @@ function boxes(spots,left,top,width){
   return {id:tile.id,x:Math.min(left+x*STEP.x,width-wide),y:top+y*STEP.y,width:wide,height:span(rows,STEP.y)};
  });
 }
-// The largest Vi that leaves room for its greeting, centred in the zone.
+// The largest Vi that leaves room for its greeting, in the middle of the zone and near its top.
 function viIn(x,y,width,height,greeting){
  const wide=Math.floor(Math.min(VI.max,width,(height-greeting)*VI.ratio)),high=Math.round(wide/VI.ratio);
- return {x:Math.round(x+(width-wide)/2),y:Math.max(0,Math.round(y+(height-high-greeting)/2)),width:wide,height:high};
+ return {x:Math.round(x+(width-wide)/2),y:Math.max(0,Math.round(y+(height-high-greeting)/8)),width:wide,height:high};
 }
 function result(tiles,placed,vi,fits,greeting){
  const byId=new Map(placed.map(box=>[box.id,box]));

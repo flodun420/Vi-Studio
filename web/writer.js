@@ -249,8 +249,8 @@ function setupNotes(){
   };
   const panelLabel=treeOpen?'Collapse Writer sidebar':'Expand Writer sidebar';
   const toggleButton='<button type="button" class="writer-tree-toggle" data-tree-panel aria-label="'+panelLabel+'" aria-expanded="'+treeOpen+'" aria-controls="writer-navigation" title="'+panelLabel+'">'+iconSvg(treeOpen?'left':'right')+'</button>';
-  tree.innerHTML='<header class="writer-tree-head">'+(treeOpen?'<strong>Workspace</strong>':'')+toggleButton+'</header><div id="writer-navigation" class="tree-list" '+(treeOpen?'':'hidden')+'>'+
-   (treeOpen?nav('hub','Overview',line27('dashboard'))+
+  tree.innerHTML=(treeOpen?'':'<header class="writer-tree-head">'+toggleButton+'</header>')+'<div id="writer-navigation" class="tree-list" '+(treeOpen?'':'hidden')+'>'+
+   (treeOpen?'<div class="tree-row writer-projects-root">'+nav('hub','Overview',line27('dashboard'))+toggleButton+'</div>'+
    '<div class="tree-row writer-projects-root"><button type="button" aria-label="Expand or collapse Quick Notes" data-tree-toggle="notes" aria-expanded="'+expanded.has('notes')+'">'+iconSvg(expanded.has('notes')?'down':'right')+'</button>'+nav('notes','Quick Notes',iconSvg('notes'))+'</div>'+
    (expanded.has('notes')?noteTree():'')+
    '<div class="tree-row writer-projects-root"><button type="button" aria-label="Expand or collapse projects" data-tree-toggle="projects" aria-expanded="'+expanded.has('projects')+'">'+iconSvg(expanded.has('projects')?'down':'right')+'</button>'+nav('projects','Projects',iconSvg('folder'))+'</div>'+

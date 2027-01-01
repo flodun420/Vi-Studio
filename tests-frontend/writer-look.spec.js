@@ -173,6 +173,16 @@ const scene=async page=>{
 const textBox=page=>page.locator('#wb').evaluate(b=>{const s=getComputedStyle(b),r=b.getBoundingClientRect(),l=parseFloat(s.paddingLeft),right=parseFloat(s.paddingRight);
  return {width:b.clientWidth-l-right,left:l,right,edge:r.right}});
 
+test('The sidebar starts with Overview, and folds from the end of that line',async({page})=>{
+ await openWriter(page);const side=page.locator('#notes .wtree'),fold=page.locator('#notes [data-tree-panel]');
+ await expect(side.getByText('Workspace',{exact:true})).toHaveCount(0);
+ const [s,o,b]=await Promise.all([side,nav(page,'hub'),fold].map(x=>x.boundingBox()));
+ expect(o.y-s.y).toBeLessThanOrEqual(14);
+ expect(Math.abs(b.y+b.height/2-o.y-o.height/2)).toBeLessThanOrEqual(2);expect(b.x).toBeGreaterThanOrEqual(o.x+o.width);
+ await fold.click();await expect(fold).toHaveAttribute('aria-expanded','false');await expect(fold).toBeFocused();await expect(nav(page,'hub')).toHaveCount(0);
+ await fold.click();await expect(nav(page,'hub')).toBeVisible();await expect(fold).toBeFocused();
+});
+
 test('The home fills the page beside the workspace, without an empty band',async({page})=>{
  await openWriter(page);
  for(const width of [1700,1420,1100]){

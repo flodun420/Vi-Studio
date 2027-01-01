@@ -39,11 +39,10 @@ test('Messages and message bar share one column, up to the history',async({page}
  }
 });
 
-test('Vi is in the middle of an empty conversation, then at the top left of the column',async({page})=>{
+test('Vi is alone in an empty conversation, then at the top left of the column',async({page})=>{
  const face=page.locator('#vx-face'),column=page.locator('.chat-column');
  let [f,c]=await Promise.all([box(face),box(column)]);
  expect(Math.abs(f.x+f.width/2-c.x-c.width/2),'centred').toBeLessThanOrEqual(3);
- expect(f.y+f.height/2,'mid height').toBeGreaterThan(c.y+c.height*.25);
  await page.screenshot({path:'artifacts/aurora-step-6-empty.png'});
  await show(page,hello);await page.waitForTimeout(200);
  [f,c]=await Promise.all([box(face),box(column)]);
@@ -241,12 +240,13 @@ test('Send is at the right edge of the bar',async({page})=>{
  }
 });
 
-test('The first words of an empty conversation are centred under Vi',async({page})=>{
- const text=()=>page.locator('#chat-messages .empty-state').evaluate(n=>{const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();return {x:b.x,width:b.width,y:b.y}});
- for(const [width,height] of [[1920,1080],[1600,1000],[1366,768],[700,900]]){
+test('An empty conversation shows Vi in its upper part, without any words',async({page})=>{
+ for(const [width,height] of [[1920,1080],[1600,1000],[1420,800],[1366,768],[700,900]]){
   await page.setViewportSize({width,height});await page.waitForTimeout(150);
-  const [t,f,c]=[await text(),await box(page.locator('#vx-face')),await box(page.locator('.chat-column'))];
-  expect(Math.abs(t.x+t.width/2-c.x-c.width/2),width+' column').toBeLessThanOrEqual(3);
-  expect(Math.abs(t.x+t.width/2-f.x-f.width/2),width+' Vi').toBeLessThanOrEqual(3);
+  await expect(page.locator('#chat-messages')).toHaveText('');
+  const [f,c,head,bar]=await Promise.all(['#vx-face','.chat-column','.chat-head','#composer'].map(s=>box(page.locator(s))));
+  expect(Math.abs(c.x+c.width/2-f.x-f.width/2),width+' centred').toBeLessThanOrEqual(3);
+  const above=f.y-head.y-head.height,below=bar.y-f.y-f.height;
+  expect(above,width+' above').toBeGreaterThanOrEqual(0);expect(below,width+' below').toBeGreaterThan(above*2);
  }
 });
