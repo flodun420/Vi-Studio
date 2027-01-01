@@ -204,6 +204,9 @@ def clean(raw, kind):
     link = _text(raw.get("link"), 500, "The link")
     if link and not re.fullmatch(r"https://\S+", link):
         raise CultureError("The link must be an https address.")
+    favorite = raw.get("favorite", False)
+    if type(favorite) is not bool:
+        raise CultureError("Favorite must be true or false.")
     return {
         "kind": kind, "title": title, "year": _optional(raw.get("year"), 1000, 2100, "Year"),
         "genres": genres, "summary": _text(raw.get("summary"), TEXT, "Summary"), "cover": cover,
@@ -216,6 +219,7 @@ def clean(raw, kind):
         "owned": list(dict.fromkeys(owned)), "source": _text(raw.get("source"), 100, "Source"),
         "source_id": _text(raw.get("source_id"), 100, "Source id"), "link": link,
         "fields": _fields(_object(raw.get("fields")), kind), "parts": _parts(raw.get("parts"), kind),
+        "favorite": favorite,
     }
 
 
@@ -269,7 +273,8 @@ def schema(db):
 
 def _view(row):
     work = json.loads(row["body"])
-    return {"id": row["id"], "rev": row["rev"], **work, "updated": row["updated"],
+    # A card stored before favorites has no such field.
+    return {"id": row["id"], "rev": row["rev"], "favorite": False, **work, "updated": row["updated"],
             "progress": progress(work), "step": step_label(work)}
 
 
@@ -296,7 +301,7 @@ def covers(state):
 
 
 EXPORT_HEADER = ("Type", "Title", "Year", "Status", "Rating", "Genres", "By", "Progress", "Owned", "Started",
-                 "Finished", "Times", "Recommended by", "Review", "Link")
+                 "Finished", "Times", "Recommended by", "Review", "Link", "Favorite")
 EXPORT_TYPES = {"film": "Film", "series": "Series", "book": "Book", "comic": "Comic"}
 EXPORT_BY = {"film": "director", "series": "creator", "book": "author", "comic": "writer"}
 
@@ -313,7 +318,8 @@ def _export_row(work):
     return [EXPORT_TYPES[work["kind"]], work["title"], work["year"] or "", CHOICES["statuses"][work["status"]],
             "" if work["rating"] is None else work["rating"], "; ".join(work["genres"]),
             fields.get(EXPORT_BY[work["kind"]], ""), work["progress"], "; ".join(work["owned"]), work["started"],
-            work["finished"], work["times"], work["recommended_by"], work["review"], work["link"]]
+            work["finished"], work["times"], work["recommended_by"], work["review"], work["link"],
+            "Yes" if work["favorite"] else ""]
 
 
 def export_csv(state):

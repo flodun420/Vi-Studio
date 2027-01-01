@@ -659,6 +659,8 @@ def work_line(work):
         states.append(f"rated {work['rating']}/10")
     if work_owned(work):
         states.append(work_owned(work))
+    if work["favorite"]:
+        states.append("favorite")
     line = f"{clip(work['title'], 120)} ({kind}): {', '.join(states)}"
     by = clip(work["fields"].get(culture.EXPORT_BY[work["kind"]]) or work["fields"].get("artist"), 80)
     review = clip(work["review"], 300)

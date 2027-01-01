@@ -97,6 +97,15 @@ progress::-moz-progress-bar{background:var(--c)}
 #chg{margin-top:12px;font-size:14px}
 .pick{border-radius:var(--vi-radius-panel)}
 
+/* favourites: a heart on the card, on the covers and spines, and the button that keeps only those */
+.heart{width:18px;height:18px;flex:none;fill:currentColor;stroke:currentColor;stroke-width:2}
+.box svg.heart{inset:auto 10px 56px auto;width:28px;height:28px;padding:5px;border-radius:999px;background:var(--dark);color:var(--k-film)}
+.spine .heart{width:14px;height:14px;margin-top:9px}
+#favorite{display:flex;align-items:center;gap:8px}
+#favorite .heart{fill:none}
+#favorite[aria-pressed=true] .heart{fill:var(--k-film);stroke:var(--k-film)}
+#fav[aria-pressed=true]{background:var(--action);color:var(--dark)}
+
 /* looking a work up */
 .dh h2{padding-left:4px}
 .ask{display:flex;gap:8px}.ask .field{flex:1;min-width:0}

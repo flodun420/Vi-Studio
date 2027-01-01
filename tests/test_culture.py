@@ -75,6 +75,15 @@ class Clean(unittest.TestCase):
         self.assertEqual(work["fields"], {**FILM_FIELDS, "director": "A. Person"})
         self.assertEqual(work["parts"], [])
 
+    def test_favorite_is_true_or_false_and_false_by_default(self):
+        self.assertIs(culture.clean({"title": "Made up"}, "film")["favorite"], False)
+        self.assertIs(culture.clean({"title": "Made up", "favorite": True}, "film")["favorite"], True)
+        for value in ("yes", 1, None):
+            with self.subTest(value):
+                with self.assertRaises(culture.CultureError) as caught:
+                    culture.clean({"title": "Made up", "favorite": value}, "film")
+                self.assertEqual(str(caught.exception), "Favorite must be true or false.")
+
     def test_duplicates_are_kept_once(self):
         work = culture.clean({"title": "Made up", "genres": ["Drama", " Comedy ", "Drama", ""],
                               "owned": ["DVD", "Blu-ray", "DVD"]}, "film")
@@ -286,6 +295,19 @@ class Library(Case):
                 self.refused(400, "Unknown action.", op=operation)
 
 
+class BeforeFavorites(Case):
+    def test_a_card_stored_without_the_field_is_listed_and_saved(self):
+        work = self.add("film")
+        with self.state.db_session() as db:
+            body = json.loads(db.execute("SELECT body FROM culture_works").fetchone()["body"])
+            del body["favorite"]
+            db.execute("UPDATE culture_works SET body=?", (json.dumps(body),))
+        old = self.work(work["id"])
+        self.assertIs(old["favorite"], False)
+        self.change(op="save", id=old["id"], rev=old["rev"], work={**old, "favorite": True})
+        self.assertIs(self.work(work["id"])["favorite"], True)
+
+
 class Queue(Case):
     def setUp(self):
         super().setUp()
@@ -400,7 +422,7 @@ class Routes(RouteCase):
 
 
 HEADER = ["Type", "Title", "Year", "Status", "Rating", "Genres", "By", "Progress", "Owned", "Started",
-          "Finished", "Times", "Recommended by", "Review", "Link"]
+          "Finished", "Times", "Recommended by", "Review", "Link", "Favorite"]
 
 
 class Export(Case):
@@ -418,10 +440,14 @@ class Export(Case):
         self.assertEqual(rows[0], HEADER)
         self.assertEqual(rows[1], ["Film", "'=1+1", "2001", "To discover", "8.5", "Drama; Comedy", "Made up director",
                                    "", "DVD; Blu-ray 4K", "", "", "0", "Made up friend", "'=Keep",
-                                   "https://example.com/made-up-film"])
+                                   "https://example.com/made-up-film", ""])
         self.assertEqual(rows[2], ["Book", "Made up book", "", "To discover", "", "", "Made up author", "", "EPUB",
-                                   "", "", "0", "", "", ""])
+                                   "", "", "0", "", "", "", ""])
         self.assertEqual(len(rows), 3)
+
+    def test_export_says_which_works_are_favorites(self):
+        self.add("film", title="Made up", favorite=True)
+        self.assertEqual(self.rows()[1][-1], "Yes")
 
     def test_rows_are_sorted_by_type_then_title(self):
         self.add("comic", title="Zeta comic")

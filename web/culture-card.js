@@ -1,6 +1,8 @@
 // Culture Corn: what a work looks like, its card, and the search that fills one in.
 // Loaded before culture.js, whose helpers and data it uses once the page runs.
 
+const HEART = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 3 12.4 3 8.8A4.8 4.8 0 0 1 12 6.500a4.8 4.8 0 0 1 9 2.300c0 3.600-2 6.700-9 12.200z"/></svg>';
+
 /* ---------- drawn covers: one pattern per type, varied by the title ---------- */
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const kindColor = kind => `--c:var(--k-${kind})`;
@@ -44,7 +46,7 @@ const READ = {
   place:v => v.trim() === "" ? 0 : READ.size(v),
   rating:v => v === "" ? null : Number(v)};
 const blank = kind => ({kind, title:"", year:null, genres:[], summary:"", cover:"", status:"todo", rating:null, review:"", recommended_by:"",
-  added:"", started:"", finished:"", times:0, owned:[], source:"", source_id:"", link:"",
+  added:"", started:"", finished:"", times:0, owned:[], source:"", source_id:"", link:"", favorite:false,
   fields:Object.fromEntries(OWN[kind].map(([f, , as]) => [f, as === "size" ? null : as === "place" ? 0 : as === "units" ? "Volume" : ""])), parts:[]});
 // What a card sends: a work without id, rev, updated, progress and step.
 const payload = w => structuredClone(Object.fromEntries(Object.keys(blank(w.kind)).map(k => [k, w[k]])));
@@ -102,6 +104,7 @@ function drawCard(){
   <div class="hero"><div><div id="cover">${box(d)}</div><button type="button" class="link" id="chg">Change picture</button></div><div class="side">
     <p class="sort" style="${kindColor(d.kind)}">${name}</p>
     ${input("i-title", "title", "Title", d.title, "word", 'maxlength="300"')}
+    <button type="button" class="btn" id="favorite">${HEART}Favorite</button>
     <div class="f"><span>Status</span><div class="seg wrap" id="s-status" role="group" aria-label="Status">${toggles("st", Object.entries(choices.statuses), v => d.status === v)}</div></div>
     ${d.kind === "film" ? "" : `<div class="place">${OWN[d.kind].filter(inTop).map(f => own(f, d)).join("")}${w && w.step ? `<button type="button" class="btn go" id="plus">${esc(w.step)}</button>` : ""}</div>`}
     ${site ? `<button type="button" class="btn" id="refresh">Update from ${esc(site)}</button>` : ""}
@@ -135,6 +138,7 @@ function paint(){
   $("#noown").textContent = d.owned.length ? "" : d.parts.some(p => p.owned) ? "Owned in part" : "Not owned";
   $$("[data-st]").forEach(b => b.setAttribute("aria-pressed", b.dataset.st === d.status));
   $$("[data-own]").forEach(b => b.setAttribute("aria-pressed", d.owned.includes(b.dataset.own)));
+  $("#favorite").setAttribute("aria-pressed", d.favorite === true);
 }
 const changed = () => { if (sheet.ask) sheet.ask = null; paint(); foot(); };
 
@@ -323,6 +327,7 @@ function bindCard(){
     else if (t.id === "plus") advance("step");
     else if (t.id === "refresh") advance("refresh");
     else if (t.id === "tonext") toggleNext();
+    else if (t.id === "favorite") { d.favorite = !d.favorite; changed(); }
     else if (t.id === "unrate") { d.rating = null; $("#i-rating").value = 0; changed(); $("#i-rating").focus(); }
     else if (t.id === "addpart") { d.parts.push({number:Math.max(0, ...d.parts.map(p => Number(p.number) || 0)) + 1, title:"", episodes:null, rating:null, owned:false}); drawParts(`#p-${d.parts.length - 1}-title`); }
     else if (s.unpart) { d.parts.splice(s.unpart, 1); drawParts("#addpart"); }

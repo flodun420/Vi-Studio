@@ -29,6 +29,40 @@ test.describe('Collection',()=>{
   expect((await reply.json()).choices).toEqual(choices);
  });
 
+ test('A heart on the card is saved, shows on cover, spine and block, and filters the collection',async({page})=>{
+  let all=works();
+  const posts=await open(page,{get:()=>({json:library({works:all})}),post:body=>{
+   all=all.map(w=>w.id===body.id?{...w,...body.work,rev:w.rev+1}:w);return {json:{...library({works:all}),id:body.id}};
+  }});
+  const heart=dialog(page).getByRole('button',{name:'Favorite',exact:true});
+  await page.locator('#out').getByRole('button',{name:'Heat, Film, 1995'}).click();
+  await expect(heart).toHaveAttribute('aria-pressed','false');
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed','true');
+  await dialog(page).getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.locator('#toast')).toHaveText('“Heat” saved');
+  expect(posts[0].work.favorite).toBe(true);
+  await dialog(page).getByRole('button',{name:'Close'}).click();
+
+  const liked=page.locator('#out').getByRole('button',{name:'Heat, Film, 1995, favorite'});
+  await expect(liked.locator('.heart')).toBeVisible();
+  await liked.click();
+  await expect(heart).toHaveAttribute('aria-pressed','true');
+  await dialog(page).getByRole('button',{name:'Close'}).click();
+
+  const only=page.getByRole('button',{name:'Favorites'});
+  await expect(only).toHaveAttribute('aria-pressed','false');
+  await only.click();
+  await expect(only).toHaveAttribute('aria-pressed','true');
+  expect(await shown(page)).toEqual([3]);
+  await expect(page.locator('#count')).toHaveText('1 of 11 works');
+  await page.getByRole('button',{name:'Shelf'}).click();
+  await expect(liked.locator('.heart')).toBeVisible();
+  await page.getByRole('button',{name:'Show all'}).click();
+  await expect(only).toHaveAttribute('aria-pressed','false');
+  expect((await shown(page)).length).toBe(11);
+ });
+
  test('The type filter changes the list and stays after a reload',async({page})=>{
   await open(page);
   await expect(page.locator('#count')).toHaveText('11 works');
@@ -443,10 +477,12 @@ test.describe('Card',()=>{
   const posts=await open(page,{get:()=>({json:library({works:works().map(w=>elsewhere&&w.id===idOf(7)?{...w,rev:2,fields:{...w.fields,episode:5}}:w)})}),post:()=>STALE});
   await openCard(page,7);
   elsewhere=true;
+  await button(page,'Favorite').click();
   await field(page,'Review').fill('Long and precious');
   await button(page,'Save').click();
   await expect(dialog(page).getByRole('alert')).toContainText('This card changed since it was opened. Reload it and try again.');
   await expect(field(page,'Review')).toHaveValue('Long and precious');
+  await expect(button(page,'Favorite')).toHaveAttribute('aria-pressed','true');
   await expect(dialog(page).getByRole('button',{name:'Open Settings'})).toHaveCount(0);
   await field(page,'Review').press('End');await page.keyboard.type('!');
   await button(page,'Reload').click();

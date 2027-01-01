@@ -18,7 +18,7 @@ const FIELDS={
 export const TODAY='2026-12-26';
 // What a card holds and sends back: everything but id, rev, updated, progress and step.
 export const card=(kind,title,{fields={},...rest}={})=>({kind,title,year:null,genres:[],summary:'',cover:'',status:'todo',rating:null,review:'',
- recommended_by:'',added:'',started:'',finished:'',times:0,owned:[],source:'',source_id:'',link:'',fields:{...FIELDS[kind],...fields},parts:[],...rest});
+ recommended_by:'',added:'',started:'',finished:'',times:0,owned:[],source:'',source_id:'',link:'',favorite:false,fields:{...FIELDS[kind],...fields},parts:[],...rest});
 // id: any small number, made into the 32 characters of a real one.
 export const idOf=n=>String(n).padStart(32,'0');
 export const work=(n,kind,title,{rev=1,updated=1798300000+n,progress='',step='',...rest}={})=>({id:idOf(n),rev,...card(kind,title,{added:'2026-12-20',...rest}),updated,progress,step});

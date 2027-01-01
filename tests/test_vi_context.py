@@ -5,7 +5,7 @@ from datetime import datetime
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from backend import app, gm_store, loulou, planner, vi_context
+from backend import app, culture, gm_store, loulou, planner, vi_context
 from tests.test_routes20 import Keys, RouteCase
 
 ALL = ["planner", "weather", "loulou", "writer", "game"]
@@ -350,3 +350,12 @@ class Core(RouteCase):
             self.call("/api/chat/web-stream", {"chat_id": chat, "model_id": "vi", "message": "actualités du jour"})
         self.assertIn("Always reply in English", self.system())
         self.assertNotIn("language of the question", self.system())
+
+
+class CultureDetails(RouteCase):
+    def test_a_favorite_work_is_said_to_be_one(self):
+        self.serve(Keys())
+        for title, favorite in (("Liked made up", True), ("Other made up", False)):
+            culture.change(self.state, {"op": "add", "work": {"kind": "film", "title": title, "favorite": favorite}})
+        lines = vi_context.READERS["culture"](self.state, "", vi_context.ROOM, "").splitlines()
+        self.assertEqual(lines, ["Liked made up (film): to discover, favorite", "Other made up (film): to discover"])
