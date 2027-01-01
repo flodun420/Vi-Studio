@@ -205,6 +205,24 @@ test('With the banner open, the last narration and the action field are visible 
  await expect(act(page,'play')).toBeInViewport({ratio:1});
 });
 
+test('A session resumed with a recap and four choices leaves most of the center to the story',async({page})=>{
+ const four=['Read the old man his letter','Look through the office ledger','Watch the freight lift for early movement','Leave to seek serum elsewhere'];
+ const recap='Previously\n· The captain answers without looking up.\n· The captain glances toward the corridor.\n· You give your word.\nDay 1 · 18:04 · Taris · Help the captain.';
+ await play(page,[campaign('one',{provider:'gemini',model:'local',recap,scene:[turn(1),turn(2,{narration:long,choices:four})]})]);await settled(page);
+ for(const [width,height,part] of [[1700,950,.45],[1366,768,.4]]){
+  await page.setViewportSize({width,height});const at=width+'x'+height;
+  const [story,center]=await Promise.all([rect(page.locator('.gm-story')),rect(page.locator('.gm-play'))]);
+  await page.screenshot({path:'artifacts/aurora-step-13-session-'+width+'.png'});
+  expect(story.height/center.height,at).toBeGreaterThan(part);
+  // One thing scrolls in the center: the story.
+  for(const s of ['.gm-play','#main-content'])expect(await page.locator(s).evaluate(x=>x.scrollHeight-x.clientHeight),s+' at '+at).toBeLessThanOrEqual(1);
+  const tops=await page.locator('.gm-choices button').evaluateAll(all=>new Set(all.map(x=>Math.round(x.getBoundingClientRect().top))).size);
+  expect(tops,at).toBe(1);
+ }
+ // The recap opens the story: it is read by going up, and takes no place from the last scene.
+ await expect(page.locator('.gm-story .gm-recap')).toContainText('You give your word.');
+});
+
 /* The three columns */
 const panels=(page,side)=>page.locator('.gm-arranged[data-side="'+side+'"]>[data-panel-key]').evaluateAll(all=>all.map(x=>x.dataset.panelKey));
 const rect=locator=>locator.first().boundingBox();
@@ -385,6 +403,7 @@ test('The session is readable and amber, with one filled button',async({page})=>
  await expect(page.locator('#gm-root .gm-btn.primary:visible')).toHaveText(['Roll d20']);
  await act(page,'home').click();await enter(page,'two');await expect(page.locator('#gm-root .gm-btn.primary:visible')).toHaveText(['Play action']);
  const text=await page.locator('.gm-narration').last().evaluate(x=>{const s=getComputedStyle(x);return [parseFloat(s.fontSize),parseFloat(s.lineHeight)/parseFloat(s.fontSize)]});
- expect(text[0]).toBeGreaterThanOrEqual(16);expect(text[1]).toBeGreaterThanOrEqual(1.5);
+ // Flo found 16 px too large beside the 12 and 13 px of the panels.
+ expect(text[0]).toBe(14);expect(text[1]).toBeGreaterThanOrEqual(1.5);
  await act(page,'banner').click();await page.screenshot({path:'artifacts/aurora-step-10-folded-1366.png'});
 });

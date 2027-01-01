@@ -253,6 +253,8 @@ test('an old campaign, or names that no longer exist, get a picture or the gradi
 test('with the pictures switched off none is shown or asked for',async({page})=>{
  await three(page);const asked=[];
  await page.evaluate(()=>viAppearance.set({pictures:false}));
+ // The page drawn before the change may still ask for its picture: it is left before listening.
+ await game(page);
  page.on('request',r=>{if(r.url().includes('/api/gm-pictures'))asked.push(r.url())});
  await game(page);await openSettings(page);
  await expect(card(page,'starwars').locator('svg').first()).toBeVisible();
