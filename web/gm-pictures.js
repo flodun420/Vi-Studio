@@ -51,7 +51,7 @@ function html({world='starwars',era,period}={},{large=false,cover:own=''}={}){
 function control({world,era}){
  if(!shown())return '';
  const {slot,label}=GM_SLOTS.find(x=>x.world===world&&x.era===era&&!x.period);
- return '<div class="gm-pic-own"><button type="button" class="gm-btn" data-pic="own">Change picture</button><input type="file" hidden accept="'+TYPES+'" data-pic-file="'+slot+'" aria-label="Picture for '+esc(label)+'"></div>';
+ return '<div class="gm-pic-own"><button type="button" class="gm-btn" data-pic="own" aria-label="Change picture" title="Change picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4ZM4 16l5-5 4 4 2.5-2.5L20 17M15 9h.01"/></svg></button><input type="file" hidden accept="'+TYPES+'" data-pic-file="'+slot+'" aria-label="Picture for '+esc(label)+'"></div>';
 }
 // What was drawn before the list of pictures arrived gets its picture in place.
 function upgrade(){

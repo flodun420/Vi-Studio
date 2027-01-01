@@ -744,7 +744,7 @@ const libraryButton=(act,id,label)=>`<button class="gm-btn" data-act="${act}" da
 function presets(){
  const hidden=gmCards.filter(([id])=>changes(id).hidden);
  return '<div class="gm-list gm-suggestions gm-setting-list">'+cards().map((x,i)=>tile('world',i)+
- `<div class="gm-setting-art gm-world-${esc(x.id)}">${gmPictures.html({world:x.id},{cover:x.cover})||gmIcon('book')}</div><div class="gm-setting-copy"><h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+(narrativeModes[x.system]?.[0]||'Custom rules')+'</small>'}<p>${esc(x.description.slice(0,240))}</p></div><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
+ `<div class="gm-setting-art gm-world-${esc(x.id)}">${gmPictures.html({world:x.id},{cover:x.cover})||gmIcon('book')}${overText(esc(x.description.slice(0,240)))}</div><div class="gm-setting-copy"><h3 class="${x.native?'gm-gold':''}">${esc(x.name)}</h3>${x.native?'':'<small>'+esc(x.period)+' · '+(narrativeModes[x.system]?.[0]||'Custom rules')+'</small>'}</div><div class="gm-row gm-setting-card-actions">${libraryButton(x.native?'preset':'use-setting',x.id,'New Game')}<details class="gm-card-options"><summary aria-label="Setting options" title="Setting options">⋯</summary><div>${libraryButton(x.native?'edit-stock':'edit-setting',x.id,'Edit')}${libraryButton(x.native?'hide-stock':'delete-setting',x.id,'Delete')}</div></details></div></article>`).join('')+'</div>'+
  (hidden.length?'<details class="gm-card"><summary>Restore built-in settings</summary><div class="gm-row">'+hidden.map(([id,name])=>libraryButton('restore-stock',id,esc(changes(id).name||name))).join('')+'</div></details>':'');
 }
 function inputFor(k,label,max=160,multi=false,hint=''){
@@ -906,13 +906,15 @@ function stats(sh,editing=false,left=0){if(sh.system)return realmStats(sh,editin
  return '<div class="sw-stats">'+rows.join('')+Object.entries(defenses(sh)).map(([k,v],i)=>
   '<div><span>'+k+'</span><b>'+(i<2?v:fmt(v))+'</b></div>').join('')+'</div>';
 }
+// The text of a game or an era, laid over its picture on hover or focus.
+function overText(text){return '<div class="gm-over"><p>'+text+'</p></div>'}
 function creation(){
  const f=ui.hero;
  if(!f.era&&pathsByWorld[f.world])return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · ${worlds[f.world][0]}</h2></div>${stepBar(f)}
- <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions gm-eras">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card">${gameBanner(f.world,title)}${gmPictures.control({world:f.world,era:title})}<h3>${title}</h3><small>${date}</small><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
+ <h3>Choose a ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</h3><div class="gm-list gm-suggestions gm-eras">${pathsByWorld[f.world].map(([title,date,hook],i)=>`<article class="gm-card"><div class="gm-pick">${gameBanner(f.world,title)}${overText(hook)}${gmPictures.control({world:f.world,era:title})}</div><h3>${title}</h3><small>${date}</small><button class="gm-btn" data-act="era" data-id="${i}">Choose ${f.world==='middle'?'period':f.world==='dnd'?'edition':'setting'}</button></article>`).join('')}</div>`;
  if(!f.era) return `<div class="gm-top"><button class="gm-btn" data-act="home">← Campaigns</button><h2>New Game · Star Wars</h2></div>${stepBar(f)}
  <h3>Choose an era</h3><div class="gm-list gm-suggestions gm-eras">${eras.map(([era,hook],i)=>
- `<article class="gm-card">${gameBanner('starwars',era)}${gmPictures.control({world:'starwars',era})}<h3>${era}</h3><p>${hook}</p><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
+ `<article class="gm-card"><div class="gm-pick">${gameBanner('starwars',era)}${overText(hook)}${gmPictures.control({world:'starwars',era})}</div><h3>${era}</h3><button class="gm-btn" data-act="era" data-id="${i}">Choose era</button></article>`).join('')}</div>`;
  if(!f.ready)return adventureBrief(f);
  const sh=heroSheet(f);
  return `<div class="gm-top"><button class="gm-btn" data-act="brief">← Your adventure</button><h2>${esc(f.era[0])} · ${esc(f.answers.period)}</h2></div>${stepBar(f)}${msg()}

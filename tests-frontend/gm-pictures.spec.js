@@ -254,6 +254,10 @@ test('the picture of an era is changed on its own card',async({page})=>{
  await game(page);await page.locator('#gm-root [data-act="preset"][data-id="starwars"]').click();
  const names=['Old Republic','Galactic Republic','Galactic Empire','New Republic'];
  for(const name of names)await expect(era(page,name).getByRole('button',{name:'Change picture'})).toBeVisible();
+ // A quiet icon: its name is for screen readers and the tooltip.
+ const icon=era(page,'Old Republic').getByRole('button',{name:'Change picture'});
+ expect((await icon.textContent()).trim()).toBe('');await expect(icon).toHaveAttribute('title','Change picture');
+ expect((await icon.boundingBox()).width).toBeLessThanOrEqual(32);
  const one=era(page,'Galactic Empire'),picker=page.waitForEvent('filechooser');
  await one.getByRole('button',{name:'Change picture'}).click();
  await (await picker).setFiles({name:'any name.png',mimeType:'image/png',buffer:await draw(page,'#0c0')});

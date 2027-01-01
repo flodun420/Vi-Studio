@@ -113,23 +113,36 @@ test('A click on the card of a game starts a new game, its own buttons keep thei
  await expect(root(page).locator('[data-act="role-player"]')).toBeVisible();
 });
 
-test('The text of a game and of an era comes on hover or focus, on a dark ground, without moving anything',async({page})=>{
+test('The text of a game and of an era comes over its picture, on a dark ground, on hover or focus',async({page})=>{
  await open(page,[]);
- const check=async(card,text)=>{
-  await page.mouse.move(2,300);
-  expect(await card.evaluate(x=>{const s=getComputedStyle(x);return [s.backgroundColor,s.backgroundImage]})).toEqual(['rgba(0, 0, 0, 0)','none']);
-  await expect(text).toHaveCSS('opacity','0');const before=[await card.boundingBox(),await text.boundingBox()];
-  await card.getByRole('heading').hover();await expect(text).toHaveCSS('opacity','1');
-  expect([await card.boundingBox(),await text.boundingBox()]).toEqual(before);
-  const ground=await text.evaluate(x=>getComputedStyle(x).backgroundColor.match(/[\d.]+/g).map(Number));
-  expect(Math.max(...ground.slice(0,3))).toBeLessThan(20);expect(ground[3]??1).toBeGreaterThan(.8);
-  await page.mouse.move(2,300);await expect(text).toHaveCSS('opacity','0');
-  await card.getByRole('button').last().focus();await expect(text).toHaveCSS('opacity','1');
+ const check=async card=>{
+  const over=card.locator('.gm-over'),picture=card.locator('.gm-picture');
+  await page.mouse.move(2,300);await expect(over).toHaveCSS('opacity','0');
+  const before=await card.boundingBox();
+  await card.getByRole('heading').hover();await expect(over).toHaveCSS('opacity','1');
+  expect(await card.boundingBox()).toEqual(before);
+  await expect(picture.locator('svg')).toHaveCSS('opacity','0');
+  const [text,image]=[await over.locator('p').boundingBox(),await picture.boundingBox()];
+  expect(text.y).toBeGreaterThanOrEqual(image.y);expect(text.y+text.height).toBeLessThanOrEqual(image.y+image.height);
+  expect(text.x).toBeGreaterThanOrEqual(image.x);expect(text.x+text.width).toBeLessThanOrEqual(image.x+image.width);
+  // Nothing of it is cut, and nothing of it is left under the title.
+  expect(await over.locator('p').evaluate(x=>x.scrollHeight-x.clientHeight)).toBeLessThanOrEqual(1);
+  expect(await card.locator('p').count()).toBe(1);
+  await page.mouse.move(2,300);await expect(over).toHaveCSS('opacity','0');
+  await card.getByRole('button').last().focus();await expect(over).toHaveCSS('opacity','1');
   await page.evaluate(()=>document.activeElement.blur());
  };
- const game=games(page).filter({hasText:'Star Wars'});await check(game,game.locator('.gm-setting-copy p'));
- await game.getByRole('button',{name:'New Game'}).click();
- const era=root(page).locator('article',{hasText:'Galactic Empire'});await check(era,era.locator('p'));
+ for(const name of ['Star Wars','Dungeons & Dragons','Middle-Earth','Cyberpunk']){
+  await check(games(page).filter({hasText:name}));
+  await games(page).filter({hasText:name}).getByRole('button',{name:'New Game'}).click();
+  const eras=root(page).locator('.gm-eras article');await expect(eras.first()).toBeVisible();
+  for(const era of await eras.all())await check(era);
+  await root(page).locator('[data-act="home"]').first().click();
+ }
+ // Without pictures there is nothing to lay it on: it is read under the title, at all times.
+ await page.evaluate(()=>window.viAppearance.set({pictures:false}));
+ await games(page).filter({hasText:'Star Wars'}).getByRole('button',{name:'New Game'}).click();
+ await page.mouse.move(2,300);await expect(root(page).locator('.gm-eras .gm-over').first()).toHaveCSS('opacity','1');
 });
 
 test('An edited setting or campaign is left without saving, from the bottom of the page too',async({page})=>{
