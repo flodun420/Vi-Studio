@@ -92,7 +92,7 @@ export default [
     languageOptions: { sourceType: "script", globals: shared("addEventListener $ $$ esc num plural cmp option calm KIND works queue choices pref shown inKind isOwned finishedYear by view label called card rove send toast sheet box kindColor shape") }
   },
   {
-    files: ["web/shell-autohide.js"],
+    files: ["web/shell-autohide.js", "web/timer.js"],
     languageOptions: { sourceType: "script" }
   },
   {

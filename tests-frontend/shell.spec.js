@@ -199,3 +199,25 @@ test('The Vi logo sits in the left corner of the conversation, beside the messag
  const [logo,messages]=await Promise.all([box(face),box(list)]);
  expect(messages.y).toBeGreaterThanOrEqual(logo.y+logo.height-1);
 });
+
+test('The date of the clock opens the Planner on the month',async({page})=>{
+ const clock=page.locator('#studio-clock');
+ await clock.getByRole('button',{name:'Open calendar',exact:true}).click();
+ const planner=page.getByRole('dialog',{name:'Planner & Tasks'});
+ await expect(planner.getByRole('button',{name:'Month',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(planner.locator('.pl-daycell')).toHaveCount(42);
+ // Closing it brings the tiles up to date.
+ const refreshed=page.waitForRequest(request=>request.url().includes('/api/planner?'));
+ await planner.getByRole('button',{name:'Close Planner'}).click();
+ await refreshed;
+});
+
+test('The clock still reorders with Alt and the arrows, from its date too',async({page})=>{
+ const button=page.locator('#studio-clock').getByRole('button',{name:'Open calendar',exact:true});
+ const place=()=>page.locator('#studio-clock').evaluate(n=>[...n.parentElement.children].indexOf(n));
+ const before=await place();
+ await button.focus();
+ await page.keyboard.press(before===0?'Alt+ArrowRight':'Alt+ArrowLeft');
+ expect(await place()).toBe(before===0?1:before-1);
+ await expect(button).toBeFocused();
+});

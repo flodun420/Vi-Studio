@@ -838,7 +838,7 @@ const tasksOnly={only:'tasks'};
  placeDashboard=watch;
  observer.observe(main);observer.observe(form);
  // Escape closes what is on top first: a window or a menu, then the gallery.
- function escape(e){if(e.key==='Escape'&&!options.hidden&&!document.querySelector('dialog[open],:popover-open'))closeGallery()}
+ function escape(e){if(e.key==='Escape'&&!options.hidden&&!document.querySelector('dialog[open],:popover-open:not(#vi-timer)'))closeGallery()}
  document.addEventListener('keydown',escape);
  return ()=>{dead=true;placeDashboard=null;briefingRedraw=null;window.viReadBriefing=null;openView?.window?.dialog.remove();window.removeEventListener('message',fromPage);clearTimeout(noticeTimer);notice.remove();marker.remove();addTile.remove();options.replaceChildren();choices.clear();for(const r of rows)r.menu.remove();observer.disconnect();cancelAnimationFrame(frame);document.removeEventListener('keydown',escape);for(const r of rows)r.life.dispose()};
 }

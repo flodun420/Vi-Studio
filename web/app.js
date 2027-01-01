@@ -2526,8 +2526,10 @@ init().catch(error=>window.viReportStartupError?.(error));
   button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="2"/><path d="M8 3v3m4-3v3m4-3v3M8 18v3m4-3v3m4-3v3M8 10h8m-8 4h8"/></svg>';
   button.title='Unload local Ollama models';button.setAttribute('aria-label','Free local model memory');
   const clock=document.createElement('time');clock.id='studio-clock';
-  const date=document.createElement('span'),time=document.createElement('span');
-  date.className='studio-date';time.className='studio-time';clock.append(date,time);
+  const part=(name,label)=>{const b=document.createElement('button');b.type='button';b.className=name;b.setAttribute('aria-label',label);b.title=label;clock.append(b);return b};
+  const date=part('studio-date','Open calendar'),time=part('studio-time','Timer');
+  date.onclick=()=>window.viPlanner.open(api,'calendar',()=>{if(state.route==='dashboard')refreshDashboardWidgets()},undefined,undefined,{view:'month'});
+  time.onclick=()=>window.viTimer?.open(time);
   const tick=()=>{const d=new Date(),two=n=>String(n).padStart(2,'0');
    const day=[two(d.getDate()),two(d.getMonth()+1),two(d.getFullYear()%100)].join('-');
    const hours=[two(d.getHours()),two(d.getMinutes()),two(d.getSeconds())].join(':');
@@ -2604,9 +2606,9 @@ function watchSpeechEnd(analyser,onEnd,isActive){
    if(id==='studio-clock'){el.tabIndex=0;el.setAttribute('aria-label','Clock · Alt+Left/Right to reorder')}
    el.addEventListener('keydown',e=>{
     if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
-    e.preventDefault();const from=order.indexOf(id),to=from+(e.key==='ArrowLeft'?-1:1);
+    e.preventDefault();const focused=document.activeElement,from=order.indexOf(id),to=from+(e.key==='ArrowLeft'?-1:1);
     if(to<0||to>=order.length)return;
-    [order[from],order[to]]=[order[to],order[from]];apply();persist();el.focus();
+    [order[from],order[to]]=[order[to],order[from]];apply();persist();focused.focus();
    });
    el.addEventListener('dragstart',e=>{dragged=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'});
    el.addEventListener('dragover',e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move'}});

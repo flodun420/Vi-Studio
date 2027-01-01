@@ -1,0 +1,26 @@
+/* The timer of the clock, over every page and window. */
+#vi-timer {
+  position:fixed;inset:auto 16px calc(var(--dock-space) + 96px) auto;margin:0;padding:0;border:0;overflow:visible;
+  background:none;color:var(--vi-text);font:13px/1.4 system-ui,sans-serif;
+}
+#vi-timer:popover-open {display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#vi-timer :is(.vt-panel,.vt-chip) {background:var(--vi-float);border:1px solid var(--vi-border);border-radius:14px}
+#vi-timer .vt-panel {display:flex;flex-direction:column;gap:10px;padding:12px;max-width:calc(100vw - 32px)}
+#vi-timer .vt-row {display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:0}
+#vi-timer label {display:flex;align-items:center;gap:6px;margin:0}
+#vi-timer input {
+  width:72px;min-height:32px;margin:0;padding:0 8px;
+  background:var(--vi-bg);color:var(--vi-text);border:1px solid var(--vi-border);border-radius:8px;font:inherit;
+}
+#vi-timer .button {min-height:32px;padding:0 10px;margin:0}
+#vi-timer .vt-error {margin:0;color:var(--vi-error)}
+#vi-timer .vt-chip {display:flex;align-items:center;gap:10px;padding:4px}
+#vi-timer [data-timer=open] {
+  min-width:76px;min-height:36px;border:0;border-radius:10px;background:none;color:var(--vi-accent);
+  font:600 18px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;
+}
+#vi-timer .vt-done {padding-left:12px;border-color:var(--vi-accent);font-weight:600}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=reduced]) #vi-timer .vt-done {animation:vt-flash 1s ease-in-out infinite}
+}
+@keyframes vt-flash {50% {box-shadow:0 0 16px var(--vi-accent)}}
