@@ -76,7 +76,7 @@ function placeForm(host,onSaved){
   if(key==='name')input.maxLength=80;else input.inputMode='decimal';
   label.append(document.createTextNode(name),input);form.append(label);
  }
- const submit=document.createElement('button');submit.textContent='Save location';
+ const submit=document.createElement('button');submit.className='button primary';submit.textContent='Save location';
  const note=document.createElement('p');note.textContent='Your coordinates are sent to Open-Meteo.';
  const error=document.createElement('p');error.className='wd-error';error.setAttribute('role','alert');
  form.append(submit,note,error);
