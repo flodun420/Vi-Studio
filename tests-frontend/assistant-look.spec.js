@@ -18,7 +18,7 @@ test.beforeEach(async({page})=>{
 const forget=async page=>{const r=await page.request.post('/api/settings',{data:{selected_model:''},headers:{Origin:new URL(page.url()).origin}});expect(r.ok()).toBe(true)};
 test.afterEach(async({page})=>{await forget(page);expect(errors).toEqual([])});
 
-test('Messages and message bar share one column of at most 900 px',async({page})=>{
+test('Messages and message bar share one column, up to the history',async({page})=>{
  await show(page,hello);
  for(const [width,height] of [[2560,1300],[1920,1080],[1366,768],[700,900]])for(const open of [true,false]){
   await page.setViewportSize({width,height});
@@ -26,7 +26,9 @@ test('Messages and message bar share one column of at most 900 px',async({page})
   await page.waitForTimeout(150);
   const [column,list,bar,panel]=await Promise.all(['.chat-column','#chat-messages','#composer','.chat-panel'].map(s=>box(page.locator(s))));
   const at=width+(open?' open':' folded');
-  expect(column.width,at+' width').toBeLessThanOrEqual(900);
+  // No empty band: the column fills its panel, and a small gap leads to the history.
+  expect(panel.width-column.width,at+' width').toBeLessThanOrEqual(32);
+  if(open&&width>900){const gap=(await box(page.locator('#vi-history-panel'))).x-column.x-column.width;expect(gap,at+' gap').toBeGreaterThanOrEqual(12);expect(gap,at+' gap').toBeLessThanOrEqual(40)}
   for(const [name,b] of [['messages',list],['bar',bar]]){
    expect(Math.abs(b.x-column.x),at+' '+name+' left').toBeLessThanOrEqual(1);
    expect(Math.abs(b.x+b.width-column.x-column.width),at+' '+name+' right').toBeLessThanOrEqual(1);
@@ -34,7 +36,6 @@ test('Messages and message bar share one column of at most 900 px',async({page})
   // Centred in the panel, and the whole panel when it is narrow.
   expect(Math.abs((column.x-panel.x)-(panel.x+panel.width-column.x-column.width)),at+' centred').toBeLessThanOrEqual(2);
   if(width===700)expect(column.width,at+' takes the width').toBeGreaterThan(width-60);
-  if(width===2560)expect(column.width,at+' full column').toBe(900);
  }
 });
 
@@ -48,8 +49,8 @@ test('Vi is in the middle of an empty conversation, then at the top left of the 
  [f,c]=await Promise.all([box(face),box(column)]);
  expect(f.x-c.x,'left of the column').toBeLessThan(16);
  expect(f.y-c.y,'top of the column').toBeLessThan(90);
- // The window's own corner stays empty.
- expect(f.x,'not in the corner').toBeGreaterThan(100);
+ // Below the title of the conversation, not in the window's own corner.
+ const head=await box(page.locator('.chat-head'));expect(f.y,'under the title').toBeGreaterThanOrEqual(head.y+head.height);
  await page.screenshot({path:'artifacts/aurora-step-6-short.png'});
 });
 

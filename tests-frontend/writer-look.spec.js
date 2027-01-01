@@ -173,6 +173,17 @@ const scene=async page=>{
 const textBox=page=>page.locator('#wb').evaluate(b=>{const s=getComputedStyle(b),r=b.getBoundingClientRect(),l=parseFloat(s.paddingLeft),right=parseFloat(s.paddingRight);
  return {width:b.clientWidth-l-right,left:l,right,edge:r.right}});
 
+test('The home fills the page beside the workspace, without an empty band',async({page})=>{
+ await openWriter(page);
+ for(const width of [1700,1420,1100]){
+  await page.setViewportSize({width,height:900});
+  const [side,hub,view]=await Promise.all(['#notes .wtree','#notes .hub','#notes'].map(s=>page.locator(s).first().boundingBox()));
+  const gap=hub.x-side.x-side.width;
+  expect(gap,'at '+width).toBeGreaterThanOrEqual(10);expect(gap,'at '+width).toBeLessThanOrEqual(48);
+  expect(view.x+view.width-hub.x-hub.width,'right at '+width).toBeLessThanOrEqual(32);
+ }
+});
+
 test('The text is centered and 760 px wide at most, the details at the right',async({page})=>{
  await page.setViewportSize({width:2560,height:1440});await scene(page);
  for(const folded of [false,true]){

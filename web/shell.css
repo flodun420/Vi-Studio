@@ -444,7 +444,6 @@
  #notes .desk>article {padding:9px}
 }
 /* Writer, Aurora: a home that leads back to the text. */
-#notes .hub {max-width:760px}
 #notes .writer-resume {align-items:flex-start;border:1px solid var(--vi-border);border-radius:var(--vi-radius-panel);background:var(--vi-surface)}
 #notes .writer-resume[data-color] {box-shadow:inset 3px 0 var(--item-color)}
 #notes .writer-extract {color:var(--vi-muted);font-size:13px;line-height:1.55;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
