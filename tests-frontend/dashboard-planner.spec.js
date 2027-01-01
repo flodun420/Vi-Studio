@@ -30,6 +30,7 @@ async function mock(page,{events=EVENTS,tasks=TASKS(),more=false}={}){
   if(request.method()==='POST'){
    const data=request.postDataJSON();state.posts.push(data);
    if(state.refuse)return route.fulfill({status:400,json:{error:{code:'planner',message:state.refuse}}});
+   if(data.op==='save'){state.tasks.unshift(task('n'+state.tasks.length,data.title,''));return route.fulfill({json:{ok:true}})}
    for(const t of state.tasks)if(t.id===data.id)t.done=Number(data.done);
    return route.fulfill({json:{ok:true,id:data.id}});
   }
@@ -85,9 +86,8 @@ test('Medium: the three next events and three tasks to tick',async({page})=>{
  await expect(tile(page,'tasks').getByRole('checkbox')).toHaveCount(3);
  await expect(tile(page,'tasks').getByRole('checkbox',{name:'Complete Water the plants',exact:true})).not.toBeChecked();
  await expect(tile(page,'tasks').locator('i')).toHaveCount(0);
- await expect(tile(page,'tasks').getByRole('button',{name:'Open tasks',exact:true})).toBeVisible();
- const box=await tile(page,'tasks').boundingBox(),button=await tile(page,'tasks').getByRole('button',{name:'Open tasks',exact:true}).boundingBox();
- expect(box.y+box.height-button.y-button.height).toBeLessThanOrEqual(18);
+ const box=await tile(page,'tasks').boundingBox(),field=await tile(page,'tasks').getByRole('textbox',{name:'New task'}).boundingBox();
+ expect(box.y+box.height-field.y-field.height).toBeLessThanOrEqual(18);
  await fits(page,'planner');await fits(page,'tasks');
  expect(state.gets).toContainEqual({mode:'calendar',day:'2026-12-25',start:'2026-12-25',end:'2027-02-05'});
  expect(state.gets).toContainEqual({mode:'tasks',day:'2026-12-25',status:'open',page:'0'});
@@ -165,7 +165,8 @@ test('Today and Upcoming say when the first page is not enough',async({page})=>{
  await tasks.getByRole('button',{name:'Upcoming',exact:true}).click();
  await expect(tasks).toContainText('Only the first 100 tasks are sorted here.');
  await fits(page,'tasks');
- await tasks.getByRole('button',{name:'Open tasks',exact:true}).click();
+ await expect(tasks.getByRole('button',{name:'Open tasks',exact:true})).toHaveCount(0);
+ await tasks.getByRole('button',{name:'Open Tasks',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Planner & Tasks'})).toBeVisible();
 });
 
@@ -210,9 +211,7 @@ test('With nothing in it, each tile invites to add something',async({page})=>{
  await open(page,null,{events:[],tasks:[]});
  await expect(tile(page,'planner')).toContainText('No upcoming events.');
  await expect(tile(page,'tasks')).toContainText('No open tasks.');
- await tile(page,'tasks').getByRole('button',{name:'+ Task',exact:true}).click();
- await expect(page.getByRole('heading',{name:'New task'})).toBeVisible();
- await page.getByRole('button',{name:'Close Planner'}).click();
+ await expect(tile(page,'tasks').getByRole('textbox',{name:'New task'})).toBeVisible();
  await tile(page,'planner').getByRole('button',{name:'+ Event',exact:true}).click();
  await expect(page.getByRole('heading',{name:'New event'})).toBeVisible();
  await fits(page,'planner');await fits(page,'tasks');
@@ -295,4 +294,38 @@ test('The month and the filter outlast the redraw of start-up, not a return to t
  await page.locator('#primary-nav [data-route=writer]').click();
  await page.locator('#primary-nav [data-route=dashboard]').click();
  await expect(planner.getByRole('group',{name:'December 2026'})).toBeVisible();
+});
+
+const newTaskField=page=>tile(page,'tasks').getByRole('textbox',{name:'New task'});
+
+test('Medium: a task is added from the tile',async({page})=>{
+ const state=await open(page);
+ await newTaskField(page).fill('Buy milk');
+ await newTaskField(page).press('Enter');
+ await newTaskField(page).press('Enter');
+ await expect(tile(page,'tasks').getByRole('list',{name:'Open tasks'}).getByRole('listitem').filter({hasText:'Buy milk'})).toHaveCount(1);
+ await expect(newTaskField(page)).toHaveValue('');
+ await expect(page.locator('#toast')).toHaveText('Task added');
+ expect(state.posts).toEqual([{op:'save',kind:'task',title:'Buy milk'}]);
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(tile(page,'tasks').getByRole('button',{name:'Open tasks',exact:true})).toHaveCount(0);
+ await expect(tile(page,'tasks').getByRole('button',{name:'+ Task',exact:true})).toHaveCount(0);
+});
+
+test('Medium: an empty title adds nothing, and a refused one stays typed',async({page})=>{
+ const state=await open(page);
+ await newTaskField(page).fill('   ');
+ await newTaskField(page).press('Enter');
+ state.refuse='Enter a title.';
+ await newTaskField(page).fill('Buy milk');
+ await newTaskField(page).press('Enter');
+ await expect(page.locator('#toast')).toHaveText('Enter a title.');
+ await expect(newTaskField(page)).toHaveValue('Buy milk');
+ expect(state.posts).toHaveLength(1);
+});
+
+test('Medium: the tile does not overflow',async({page})=>{
+ await open(page);
+ await expect(newTaskField(page)).toBeVisible();
+ await fits(page,'tasks');
 });

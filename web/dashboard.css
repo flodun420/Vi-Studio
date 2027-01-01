@@ -116,6 +116,7 @@
 .dw-forecast{display:flex;justify-content:space-between;gap:8px;list-style:none;text-align:center;font-size:12px}
 .dw-forecast li{display:grid;gap:2px}
 .dw-field{display:grid;gap:4px;font-size:12px}
+.dw-tile .dw-blocks>.dw-field:last-child{margin-top:auto}
 .dw-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--dw-line);border-radius:10px;background:var(--vi-surface);color:var(--dw-text);font:inherit;resize:none}
 
 /* Weather and Daily Briefing. */

@@ -25,7 +25,7 @@
   'open-games':'games','open-game':'games','add-game':'games','draw-game':'games','show-next':'games','play-next':'games','games-settings':'games',
   'open-culture':'culture','open-work':'culture','add-work':'culture','step-work':'culture','finish-work':'culture','other-work':'culture','draw-work':'culture','queue-work':'culture',
   'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
-  'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
+  'open-tasks':'tasks','new-task':'tasks','add-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
   '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
  };
  const permissions=new Set([...sources,...Object.values(actions)]);
@@ -136,7 +136,7 @@
   return filter==='all'?[...items].sort((a,b)=>a.done-b.done):items;
  }
  const newTask={label:'+ Task',action:'new-task',primary:true};
- const openTasks={label:'Open tasks',action:'open-tasks'};
+ const addTask={type:'field',name:'task',label:'New task',placeholder:'Add a task',maxlength:200,submit:'add-task'};
  const tasks={
   ready(data,size){
    if(size==='small')return !!data.summary;
@@ -153,8 +153,7 @@
   small:data=>text(data.summary.open?data.summary.open+' open · '+data.summary.due+' due':'No open tasks'),
   medium(data){
    const next=data.items.slice(0,3);
-   if(!next.length)return [...text('No open tasks.'),buttons(newTask,openTasks)];
-   return [{type:'list',label:'Open tasks',items:next.map(taskRow(data.today))},buttons(openTasks)];
+   return [...(next.length?[{type:'list',label:'Open tasks',items:next.map(taskRow(data.today))}]:text('No open tasks.')),addTask];
   },
   large(data){
    const rows=filtered(data).slice(0,5),partial=data.more&&(data.filter==='today'||data.filter==='upcoming');
@@ -162,7 +161,7 @@
     {type:'tabs',label:'Show',selected:data.filter,action:'filter-tasks',items:filters.map(([value,label])=>({value,label}))},
     ...(rows.length?[{type:'list',label:'Tasks',items:rows.map(taskRow(data.today))}]:text(nothing[data.filter])),
     ...(partial?text('Only the first 100 tasks are sorted here.'):[]),
-    buttons(newTask,...(partial?[openTasks]:[]))
+    buttons(newTask)
    ];
   }
  };
@@ -497,7 +496,7 @@
   {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','add-meal','add-mood'],permissions:['loulou']},
   {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:briefing,full:'open-briefing',actions:['open-briefing','read-briefing','/go assistant'],permissions:['clock','navigate']},
   {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
-  {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
+  {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','add-task','complete-task','filter-tasks'],permissions:['tasks']},
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
   {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']},
   {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','show-next','play-next','games-settings'],permissions:['games']},

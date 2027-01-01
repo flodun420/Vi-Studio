@@ -47,7 +47,7 @@ test('Planner calendar, recurrence, tasks, subtasks, archive and local persisten
  await page.screenshot({path:'artifacts/planner-tasks.png'});
  await d.getByRole('button',{name:'Close Planner'}).click();
  await page.reload();
- await tasks.getByRole('button',{name:'Open tasks',exact:true}).click();
+ await tasks.getByRole('button',{name:'Open Tasks',exact:true}).click();
  await expect(row).toContainText('1/1 subtasks');
  await row.getByRole('checkbox',{name:'Complete '+task,exact:true}).check();
  await expect(row).toHaveCount(0);

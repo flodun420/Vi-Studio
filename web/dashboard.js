@@ -343,7 +343,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   if(r.interval)r.timer=setTimeout(()=>refresh(r),r.interval*1000);
  }
  // A change in Planner or in Tasks shows in both.
- const refreshPlanner=()=>rows.filter(x=>['planner','tasks','clock'].includes(x.m.source)).forEach(refresh);
+ const refreshPlanner=()=>Promise.all(rows.filter(x=>['planner','tasks','clock'].includes(x.m.source)).map(refresh));
  const openPlanner=(tab,draft)=>window.viPlanner.open(api,tab,refreshPlanner,undefined,draft);
  // The version read with the tile goes back with it: the server refuses a spreadsheet changed since.
  async function playNext(r,key){
@@ -363,6 +363,21 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   catch(e){toast(e.message)}
   try{await refresh(r)}finally{r.busy=false}
  }
+ // A task typed in the tile, saved with no due date.
+ async function addTask(r,value){
+  const title=value.trim();
+  if(!title||r.busy)return;
+  r.busy=true;
+  for(const field of fields(r))field.readOnly=true;
+  try{
+   await api('/api/planner',{method:'POST',body:JSON.stringify({op:'save',kind:'task',title})});
+   delete tileDrafts[r.id+':task'];
+   for(const field of fields(r))field.value='';
+   toast('Task added');
+   await refreshPlanner();
+  }catch(e){toast(e.message)}
+  finally{r.busy=false;for(const field of fields(r))field.readOnly=false}
+ }
  // What a button, a box or a filter inside a tile asks for.
  async function act(r,action,value,checked){
   if(!r.m.actions.includes(action))return;
@@ -373,6 +388,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   }
   if(action==='pick-day'){Object.assign(r.view,{month:value.slice(0,7),day:value});return refresh(r)}
   if(action==='filter-tasks'){r.view.filter=value;return refresh(r)}
+  if(action==='add-task')return addTask(r,value);
   if(action==='complete-task'){
    try{await api('/api/planner',{method:'POST',body:JSON.stringify({op:'complete',id:value,done:checked})})}
    // Drawn again from what is saved, so that the box does not lie.

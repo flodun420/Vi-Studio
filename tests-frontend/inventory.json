@@ -471,7 +471,7 @@
   {"role":"button","name":"Open Tasks","shortcut":""},
   {"role":"button","name":"More actions for Tasks","shortcut":""},
   {"role":"checkbox","name":"Complete *","shortcut":""},
-  {"role":"button","name":"Open tasks","shortcut":""},
+  {"role":"textbox","name":"New task","shortcut":""},
   {"role":"button","name":"Open Game Master","shortcut":""},
   {"role":"button","name":"More actions for Game Master","shortcut":""},
   {"role":"button","name":"Resume","shortcut":""},
