@@ -18,8 +18,8 @@
 | 2 | `02-weather-briefing-quest-log.md` | Sonnet 5.6 · Medium | [x] |
 | 3 | `03-culture-timeline-favorites.md` | Sonnet 5.6 · Medium | [x] |
 | 4 | `04-culture-music.md` | Sonnet 5.6 · Medium | [x] |
-| 5 | `05-bars.md` | Sonnet 5.6 · Medium | [ ] |
-| 6 | `06-calendar-timer.md` | Sonnet 5.6 · Medium | [ ] |
+| 5 | `05-bars.md` | Sonnet 5.6 · Medium | [x] |
+| 6 | `06-calendar-timer.md` | Sonnet 5.6 · Medium | [x] |
 | 7 | `07-grid-engine.md` | Opus 5.6 · Medium | [ ] |
 | 8 | `08-grid-dashboard.md` | Opus 5.6 · Medium | [ ] |
 
