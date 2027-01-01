@@ -336,6 +336,22 @@ test.describe('Timeline',()=>{
   expect(await years(page)).toEqual(['2012','2021','none']);
  });
 
+ test('Sixty years and a year of forty fit the window, every work kept',async({page})=>{
+  const all=[...Array.from({length:40},(_,i)=>work(i+1,'film',`Film ${i}`,{year:2000,status:'done',finished:'2000',times:1})),
+   ...Array.from({length:160},(_,i)=>work(i+41,'book',`Book ${i}`,{year:1961+i%60,status:'done',finished:String(1961+i%60),times:1}))];
+  await page.setViewportSize({width:1440,height:1000});
+  await open(page,{hash:'#timeline',...server({all})});
+  await expect(view(page,'timeline').locator('[data-id]')).toHaveCount(200);
+  const box=view(page,'timeline').locator('.colsbox');
+  const [scroll,client,height]=await box.evaluate(n=>[n.scrollWidth,n.clientWidth,n.offsetHeight]);
+  expect(scroll).toBeLessThanOrEqual(client);
+  expect(height).toBeLessThanOrEqual(460);
+  // Past 24 columns only one year in five is written; the others are still read aloud.
+  const shownYears=await box.locator('.lab [aria-hidden]').allTextContents();
+  expect(shownYears.slice(0,3)).toEqual(['’65','’70','’75']);
+  await expect(box.locator('[data-year="1961"] .lab .sr')).toHaveText('1961');
+ });
+
  test('Nothing finished says so',async({page})=>{
   await open(page,{hash:'#timeline',get:()=>({json:library({works:works().filter(w=>w.status!=='done')})})});
   await expect(view(page,'timeline').getByRole('heading',{level:1})).toHaveText('Nothing finished yet');

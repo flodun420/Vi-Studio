@@ -48,9 +48,11 @@ progress::-moz-progress-bar{background:var(--c)}
 
 /* timeline: the block columns of games.css, one per year, and apart the works without a date */
 #tl{background:var(--card);border:1px solid var(--line);border-radius:var(--vi-radius-panel);padding:24px}
-.cols{padding-top:2px}
-.col{flex:0 0 38px}
+.cols{padding-top:2px;min-width:0}
+.col{flex:1 1 0;min-width:10px;max-width:56px;position:relative}
+.col .lab{display:flex;justify-content:center;white-space:nowrap;min-height:28px}
 .col.jump{margin-left:14px}
+.cols.many .col.jump{margin-left:4px}
 .undated{margin-top:22px}
 .undated h2{font-size:18px;margin-bottom:10px}.undated h2 span{font-size:14px;font-weight:400}
 .undated>div{display:flex;flex-wrap:wrap;gap:4px}

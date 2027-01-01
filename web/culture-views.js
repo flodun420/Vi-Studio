@@ -106,13 +106,18 @@ function timelineView(){
   shown = [...columns.flatMap(c => c[1]), ...undated];
   const block = w => `<button class="block ${w.status === "todo" ? "todo" : ""}" style="${kindColor(w.kind)}" data-id="${esc(w.id)}" tabindex="-1" aria-label="${label(w)}"></button>`;
   // A year without anything takes no column: the gap says that time passed.
-  const column = ([y, list], i) => `<div class="col${i && y - years[i-1] > 1 ? " jump" : ""}" data-year="${esc(y)}"><div class="top">${list.length}</div>${list.map(block).join("")}<div class="lab">${esc(y)}</div></div>`;
+  // Past 24 columns one year in five is written; the others are only read aloud.
+  const many = columns.length > 24;
+  const year = y => `<span class="sr">${esc(y)}</span>${many && y % 5 ? "" : `<span aria-hidden="true">’${esc(y.slice(2))}</span>`}`;
+  const column = ([y, list], i) => `<div class="col${i && y - years[i-1] > 1 ? " jump" : ""}" data-year="${esc(y)}"><div class="top">${list.length}</div>${list.map(block).join("")}<div class="lab">${year(y)}</div></div>`;
+  // Blocks shrink so that the tallest year stays about 360px high.
+  const tallest = Math.max(1, ...columns.map(c => c[1].length)), high = Math.min(15, Math.max(4, Math.floor(360 / tallest) - 2));
   const best = [...columns].sort((a, b) => b[1].length - a[1].length || cmp(b[0], a[0]))[0];
   $("#th").textContent = best ? past ? `${best[0]}, your biggest year: ${plural(best[1].length)} finished` : `${best[0]}, the most common release year: ${plural(best[1].length)}`
     : mine.length ? "No dated work yet" : past ? "Nothing finished yet" : "No work yet";
   $$("#axis button").forEach(b => b.setAttribute("aria-pressed", b.dataset.axis === axis));
   const legend = Object.entries(KIND).filter(([k]) => mine.some(w => w.kind === k)).map(([k, x]) => `<span><i style="${kindColor(k)}"></i>${x.many}</span>`).join("");
-  $("#tl").innerHTML = mine.length ? `<div data-rove>${years.length ? `<div class="colsbox"><div class="cols">${columns.map(column).join("")}</div></div>` : ""}
+  $("#tl").innerHTML = mine.length ? `<div data-rove>${years.length ? `<div class="colsbox"><div class="cols${many ? " many" : ""}" style="--bh:${high}px">${columns.map(column).join("")}</div></div>` : ""}
     ${undated.length ? `<div class="undated" data-year="none"><h2>No date <span class="mute">${plural(undated.length)}</span></h2><div>${undated.map(block).join("")}</div></div>` : ""}</div><div class="key">${legend}</div>` : "";
   $("#tl").hidden = !mine.length;
   rove($("#tl"));
