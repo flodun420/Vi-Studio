@@ -60,3 +60,20 @@ How it was measured, to be kept the same next time:
 The scripts are in `backups/aurora-step-1/measure/` (not in git).
 
 Not measured: Flo's own widgets and data, and an answer appearing word by word in the page.
+
+## Graphics card, end of Aurora
+
+Measured on 2027-01-01 with the same scripts, in the order old, new, new, old. "Old" is still revision `e720b11`, "new" is the end of step 13 (`b2756c4`).
+
+| Measure | Look | Load, median | Load, max | Memory, median | Memory, max |
+|---|---|---|---|---|---|
+| Dashboard at rest, untouched | old | 32 % | 43 % | 1795 MB | 1943 MB |
+| Dashboard at rest, untouched | new | 30.5 % | 44 % | 1807 MB | 1946 MB |
+| During one long local answer | old | 37 % | 44 % | 4826 MB | 4843 MB |
+| During one long local answer | new | 37 % | 38 % | 4793 MB | 4797 MB |
+
+At rest: -1.5 points and +12 MB. Within the accepted difference (+2 points, +100 MB) when both looks are compared on the same evening.
+
+**The figures cannot be compared with the first table**, so the absolute limits (15 %, 1091 MB) were not checked. The screen was in 3840 × 2160 (window of 3072 × 1728 points, scale 1.25) instead of 2560 × 1440, and other programs held more of the card. The model wrote 20 to 24 tokens per second with both looks, against 59 to 60 the first time, so it was probably not whole on the card.
+
+The median load of the old look moved from 32 % to 37 % between its two passes; the new look had 30.5 % twice. The page ignored clicks and keys during the measure: one or two arrived in each pass.
