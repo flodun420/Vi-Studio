@@ -14,7 +14,7 @@
 
 | Step | File | Model | Done |
 |---|---|---|---|
-| 1 | `01-tasks-loulou.md` | Sonnet 5.6 · Medium | [ ] |
+| 1 | `01-tasks-loulou.md` | Sonnet 5.6 · Medium | [x] |
 | 2 | `02-weather-briefing-quest-log.md` | Sonnet 5.6 · Medium | [ ] |
 | 3 | `03-culture-timeline-favorites.md` | Sonnet 5.6 · Medium | [ ] |
 | 4 | `04-culture-music.md` | Sonnet 5.6 · Medium | [ ] |
