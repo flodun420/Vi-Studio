@@ -1143,6 +1143,18 @@ test.describe('Music',()=>{
   expect(await page.locator('#hits .thumb img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
  });
 
+ test('A card that cannot be opened says why where it can be seen',async({page})=>{
+  await page.setViewportSize({width:900,height:500});
+  const many=Array.from({length:10},(_,i)=>({...OFFERED,source_id:OFFERED.source_id.slice(0,-1)+i,picture:''}));
+  await open(page,{post:body=>body.op==='search'?{json:{items:many}}:refuse(502,'MusicBrainz is busy. Try again in a moment.')});
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  const finder=page.locator('#find');
+  await finder.getByRole('button',{name:'Album',exact:true}).click();
+  await finder.getByLabel('Title').fill('Kind of Blue');await page.keyboard.press('Enter');
+  await finder.locator('[data-found="9"]').click();
+  await expect(finder.getByRole('alert')).toBeInViewport();
+ });
+
  test('The five tabs fit a narrow window',async({page})=>{
   await page.setViewportSize({width:390,height:800});
   await open(page,{get:()=>({json:library({works:[...works(),album()]})})});

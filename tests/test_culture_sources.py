@@ -862,6 +862,13 @@ class Albums(Lookup):
                                                  link=f"https://musicbrainz.org/release-group/{ALBUM}"))
         self.change(op="add", work=data["work"])
 
+    def test_a_card_opens_even_when_the_pressings_cannot_be_read(self):
+        self.answers["MusicBrainz"] = [ALBUM_GROUP, b"not an answer"]
+        data = self.details("music", "MusicBrainz", ALBUM)
+        self.assertEqual(data["warning"], "The label and the number of tracks could not be read.")
+        self.assertEqual((data["work"]["title"], data["work"]["fields"]),
+                         ("Made Up Album", {"artist": "Made Up Band & A Guest", "label": "", "tracks": None}))
+
     def test_a_label_that_stands_for_none_is_left_empty(self):
         self.answers["MusicBrainz"] = [ALBUM_GROUP, {"releases": [pressing("", "CD", [5], "[no label]")]}]
         self.assertEqual(self.details("music", "MusicBrainz", ALBUM)["work"]["fields"]["label"], "")
@@ -879,17 +886,17 @@ class Busy(unittest.TestCase):
     URL = f"https://musicbrainz.org/ws/2/release-group/{ALBUM}?fmt=json"
 
     def test_a_request_turned_away_is_asked_again(self):
-        wire = Wire(self, (503, b""), (503, b""), b"{}")
+        wire = Wire(self, *[(503, b"")] * 5, b"{}")       # refusals come in bursts
         self.assertEqual(culture_sources.request(self.URL), b"{}")
-        self.assertEqual(wire.urls(), [self.URL] * 3)
+        self.assertEqual(wire.urls(), [self.URL] * 6)
         self.assertEqual(wire.asked[0].headers, {"User-agent": "ViStudio-Culture/1.0 (personal library)"})
 
-    def test_it_gives_up_after_the_third_time(self):
-        wire = Wire(self, *[(503, b"")] * 3)
+    def test_it_gives_up_after_the_sixth_time(self):
+        wire = Wire(self, *[(503, b"")] * 6)
         with self.assertRaises(culture_sources.SourceError) as caught:
             culture_sources.request(self.URL)
-        self.assertEqual(str(caught.exception), "MusicBrainz is asking to slow down. Try again in a minute.")
-        self.assertEqual(len(wire.asked), 3)
+        self.assertEqual(str(caught.exception), "MusicBrainz is busy. Try again in a moment.")
+        self.assertEqual(len(wire.asked), 6)
 
     def test_other_sites_are_asked_once(self):
         wire = Wire(self, (503, b""))

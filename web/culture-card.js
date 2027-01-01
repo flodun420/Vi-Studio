@@ -404,10 +404,12 @@ async function search(){
 }
 async function choose(hit){
   const mine = ++asked;
-  say("#fmsg", `Opening “${hit.title}”…`);
+  // The line sits above the results: brought into view, or a click far down would seem to do nothing.
+  const told = (...line) => { say("#fmsg", ...line); $("#fmsg").scrollIntoView({block:"nearest"}); };
+  told(`Opening “${hit.title}”…`);
   const r = await send({op:"details", kind:finding, source:hit.source, source_id:hit.source_id});
   if (mine !== asked) return;
-  if (r.error) return say("#fmsg", r.error, r);
+  if (r.error) return told(r.error, r);
   say("#fmsg"); openNew(r.work, r.warning);       // the results stay below, for another choice
 }
 
