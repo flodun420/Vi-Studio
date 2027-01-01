@@ -33,6 +33,7 @@ class Clean(unittest.TestCase):
             ("empty title", {"title": "  "}, "film"),
             ("long title", {"title": "x" * 301}, "film"),
             ("unknown kind", film, "game"),
+            ("a film format on an album", {**film, "owned": ["DVD"]}, "music"),
             ("status seen", {**film, "status": "seen"}, "film"),
             ("rating too high", {**film, "rating": 10.5}, "film"),
             ("rating not a half", {**film, "rating": 8.3}, "film"),
@@ -199,6 +200,37 @@ class Progress(Case):
                 work = self.add("series", status=status)
                 self.assertEqual(work["step"], "")
                 self.refused(409, "This work is finished or dropped.", op="step", id=work["id"])
+
+
+class Music(Case):
+    """Flo's CD collection."""
+
+    def test_an_album_is_kept_with_its_fields(self):
+        work = self.add("music", year=1994, owned=["CD", "Vinyl", "Cassette", "Digital file"], genres=["Jazz"],
+                        fields={"artist": "Made up band", "label": "Made up label", "tracks": 11, "director": "x"})
+        self.assertEqual(work["fields"], {"artist": "Made up band", "label": "Made up label", "tracks": 11})
+        self.assertEqual(work["owned"], ["CD", "Vinyl", "Cassette", "Digital file"])
+        self.assertEqual((work["progress"], work["step"], work["parts"]), ("", "", []))
+        self.refused(409, "There is nothing to add one to.", op="step", id=work["id"])
+
+    def test_the_choices_of_an_album(self):
+        self.assertEqual(culture.KINDS[-1], "music")
+        self.assertEqual(culture.FORMATS["music"], ("CD", "Vinyl", "Cassette", "Digital file"))
+        self.assertEqual(culture.CHOICES["genres"]["music"], (
+            "Classical", "Electronic", "Folk", "Hip-hop", "Jazz", "Metal", "Pop", "Rock", "Soul", "Soundtrack", "World"))
+
+    def test_the_refusal_of_an_unknown_type_names_albums(self):
+        with self.assertRaises(culture.CultureError) as caught:
+            culture.clean({"title": "Made up"}, "game")
+        self.assertEqual(str(caught.exception), "Choose a film, a series, a book, a comic or an album.")
+
+    def test_vi_counts_and_names_albums(self):
+        self.add("music", title="Made up album", owned=["CD"], fields={"artist": "Made up band"})
+        self.assertIn("1 album", vi_context.overview_culture(self.state, ""))
+        line = vi_context.READERS["culture"](self.state, "which albums do I own", vi_context.ROOM, "")
+        self.assertIn("Made up album (album): to discover, owned: CD. By Made up band", line)
+        self.assertIn("culture", vi_context.requested("my CDs"))
+        self.assertIn("culture", vi_context.requested("my vinyls"))
 
 
 STALE = "This card changed since it was opened. Reload it and try again."
@@ -444,6 +476,11 @@ class Export(Case):
         self.assertEqual(rows[2], ["Book", "Made up book", "", "To discover", "", "", "Made up author", "", "EPUB",
                                    "", "", "0", "", "", "", ""])
         self.assertEqual(len(rows), 3)
+
+    def test_an_album_is_exported_by_its_artist(self):
+        self.add("music", title="Made up album", owned=["CD"], fields={"artist": "Made up band"})
+        row = self.rows()[1]
+        self.assertEqual([row[0], row[6], row[8]], ["Music", "Made up band", "CD"])
 
     def test_export_says_which_works_are_favorites(self):
         self.add("film", title="Made up", favorite=True)

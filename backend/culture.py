@@ -1,4 +1,4 @@
-"""Culture Corn: films, series, books and comics kept in Vi Studio's database.
+"""Culture Corn: films, series, books, comics and albums kept in Vi Studio's database.
 
 The network is only reached through culture_sources, and never while the database is held.
 """
@@ -20,7 +20,7 @@ else:
     import culture_pictures
     import culture_sources
 
-KINDS = ("film", "series", "book", "comic")
+KINDS = ("film", "series", "book", "comic", "music")
 STATUSES = ("todo", "doing", "done", "dropped")
 SCREEN_FORMATS = ("DVD", "Blu-ray", "Blu-ray 4K", "VHS", "Digital file", "Digital purchase")
 FORMATS = {
@@ -28,6 +28,7 @@ FORMATS = {
     "series": SCREEN_FORMATS,
     "book": ("Hardcover", "Paperback", "Pocket book", "EPUB", "PDF", "Audiobook"),
     "comic": ("Single issues", "Paperback", "Hardcover", "Omnibus", "Digital file"),
+    "music": ("CD", "Vinyl", "Cassette", "Digital file"),
 }
 
 SCREEN_GENRES = ("Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family",
@@ -45,6 +46,8 @@ CHOICES = {
                  "Science fiction", "Thriller", "Young adult"),
         "comic": ("Action", "Adventure", "Comedy", "Crime", "Drama", "Fantasy", "Historical", "Horror",
                   "Humor", "Mystery", "Romance", "Science fiction", "Slice of life", "Superhero", "Thriller"),
+        "music": ("Classical", "Electronic", "Folk", "Hip-hop", "Jazz", "Metal", "Pop", "Rock", "Soul", "Soundtrack",
+                  "World"),
     },
     "types": ("Comic", "Franco-Belgian", "Manga"),
     "units": ("Volume", "Issue"),
@@ -65,9 +68,11 @@ FIELDS = {
     "comic": (("type", "types", "Type"), ("writer", "word", "Writer"), ("artist", "word", "Artist"),
               ("publisher", "word", "Publisher"), ("unit", "units", "Counted in"), ("total", "size", "Total"),
               ("reached", "place", "Reached"), ("airing", "airing", "Airing")),
+    "music": (("artist", "word", "Artist"), ("label", "word", "Label"), ("tracks", "size", "Tracks")),
 }
 KEYS = ("omdb", "comicvine")     # optional entries of the vault
 BIGGEST = 100000
+UNKNOWN_KIND = "Choose a film, a series, a book, a comic or an album."
 STALE = "This card changed since it was opened. Reload it and try again."
 WORD = 300
 TEXT = 4000
@@ -184,7 +189,7 @@ def _parts(raw, kind):
 def clean(raw, kind):
     """A checked work, without id, rev and updated. Unknown keys are dropped."""
     if kind not in KINDS:
-        raise CultureError("Choose a film, a series, a book or a comic.")
+        raise CultureError(UNKNOWN_KIND)
     raw = _object(raw)
     title = _text(raw.get("title"), WORD, "Title")
     if not title:
@@ -302,8 +307,8 @@ def covers(state):
 
 EXPORT_HEADER = ("Type", "Title", "Year", "Status", "Rating", "Genres", "By", "Progress", "Owned", "Started",
                  "Finished", "Times", "Recommended by", "Review", "Link", "Favorite")
-EXPORT_TYPES = {"film": "Film", "series": "Series", "book": "Book", "comic": "Comic"}
-EXPORT_BY = {"film": "director", "series": "creator", "book": "author", "comic": "writer"}
+EXPORT_TYPES = {"film": "Film", "series": "Series", "book": "Book", "comic": "Comic", "music": "Music"}
+EXPORT_BY = {"film": "director", "series": "creator", "book": "author", "comic": "writer", "music": "artist"}
 
 
 def _export_cell(value):
@@ -504,7 +509,7 @@ def _keys(state):
 
 def _kind(data):
     if data.get("kind") not in KINDS:
-        raise CultureError("Choose a film, a series, a book or a comic.")
+        raise CultureError(UNKNOWN_KIND)
     return data["kind"]
 
 

@@ -59,7 +59,7 @@ QUESTIONS = {
              r"|\bgames (?:have|did) i\b|\bjeux (?:que )?j.?ai\b|\b(?:next game|prochain jeu)\b"
              r"|\bwhat (?:should|can|could) i play\b|\bwhat to play\b|\ba quoi (?:je |est.ce que je )?(?:joue|jouer|vais jouer)\b|\bquoi jouer\b",
     # Plurals only for "my": "my book" or "my film" is something the user writes. "Ma BD" is also a database.
-    "culture": r"\b" + MINE + r" (?:\w+ )?(?:films|movies|tv shows|(?<!time )series(?! (?:of|de tests?)\b)|books|comics|mangas?|livres|watch ?list|reading list)\b"
+    "culture": r"\b" + MINE + r" (?:\w+ )?(?:films|movies|tv shows|(?<!time )series(?! (?:of|de tests?)\b)|books|comics|mangas?|livres|watch ?list|reading list|cds|vinyls)\b"
                r"|\b(?:mes|nos) (?:\w+ )?(?:bds?|bandes dessinees)\b"
                r"|\b(?:which|what) (?:films?|movies?|series|tv shows?|books?|comics?|mangas?) (?:do i (?:still )?(?:own|have)"
                r"|did i (?:watch|read|see|rate|finish|drop)|have i (?:not )?(?:watched|read|seen|rated|finished|dropped)"
@@ -77,9 +77,11 @@ FINISHED = r"\b(?:finish(?:ed)?|completed|finis?|termines?)\b"
 GAME_STATUS = {"done": "finished", "todo": "to play", "free": "no story"}
 # What a question about Culture Corn asks for. Each kind also answers to its verb when no kind is named.
 WORK_KINDS = {"film": r"\b(?:films?|movies?)\b", "series": r"\b(?:series?|tv shows?)\b",
-              "book": r"\b(?:books?|livres?)\b", "comic": r"\b(?:comics?|mangas?|bds?|bandes? dessinees?)\b"}
+              "book": r"\b(?:books?|livres?)\b", "comic": r"\b(?:comics?|mangas?|bds?|bandes? dessinees?)\b",
+              "music": r"\balbums?\b"}
 WORK_VERBS = ((r"\b(?:watch(?:ing|ed)?|watch ?list|regarder?)\b", ("film", "series")),
               (r"\b(?:read(?:ing)?|reading list|unread|lire|lis)\b", ("book", "comic")))
+WORK_NOUNS = {"music": "album"}      # a kind whose own name is not the word for one work
 WORK_STATUS = {"todo": "to discover", "doing": "in progress", "done": "finished", "dropped": "dropped"}
 CONDITIONS = ((0, "clear"), (3, "partly cloudy or overcast"), (48, "fog"), (57, "drizzle"), (67, "rain"), (77, "snow"),
               (82, "rain showers"), (86, "snow showers"), (99, "thunderstorm"))
@@ -647,7 +649,7 @@ def work_owned(work):
 
 def work_line(work):
     """One line, whatever was typed or looked up. The kind and year tell two works of one title apart."""
-    kind = work["kind"] + (f", {work['year']}" if work["year"] else "")
+    kind = WORK_NOUNS.get(work["kind"], work["kind"]) + (f", {work['year']}" if work["year"] else "")
     states = [WORK_STATUS[work["status"]]]
     if work["finished"] and work["status"] == "done":
         states[0] += " " + work["finished"]
@@ -762,13 +764,14 @@ def overview_culture(state, chat):
     if not works:
         return ""
     count = Counter(w["kind"] for w in works)
-    nouns = {"film": ("film", "films"), "series": ("series", "series"), "book": ("book", "books"), "comic": ("comic", "comics")}
+    nouns = {"film": ("film", "films"), "series": ("series", "series"), "book": ("book", "books"), "comic": ("comic", "comics"),
+             "music": ("album", "albums")}
     kinds = ", ".join(f"{count[kind]} {nouns[kind][count[kind] > 1]}" for kind in culture.KINDS if count[kind])
     titles = Counter(w["title"].casefold() for w in works)
 
     def label(work, progress=""):
         twin = titles[work["title"].casefold()] > 1
-        about = [work["kind"], str(work["year"] or "")] if twin else []
+        about = [WORK_NOUNS.get(work["kind"], work["kind"]), str(work["year"] or "")] if twin else []
         about = ", ".join(filter(None, about + [progress]))
         return (clip(work["title"], 60) or "Untitled") + (f" ({about})" if about else "")
 
