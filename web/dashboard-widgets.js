@@ -419,9 +419,9 @@
  // A row whose title opens the card of the work.
  const titled=(label,w,extra)=>({type:'list',label,items:[{title:w.title,open:'open-work',value:w.id,...extra}]});
  const addWork={label:'Add',action:'add-work',primary:true};
- const workCover=w=>({file:w.cover||undefined,title:w.title,action:'open-work',value:w.id});
+ const workCover=w=>({file:w.cover||undefined,title:w.title,action:'open-work',value:w.id,...(w.kind==='music'&&{square:true})});
  const shelf=(label,works)=>({type:'covers',label,from:'culture',items:works.map(workCover)});
- const workKinds={film:['Film','Films'],series:['Series','Series'],book:['Book','Books'],comic:['Comic','Comics']};
+ const workKinds={film:['Film','Films'],series:['Series','Series'],book:['Book','Books'],comic:['Comic','Comics'],music:['Album','Music']};
  // The one thing to do with a work in progress; none at the end of a series or comic that still runs.
  function nextStep(w){
   if(w.step)return {label:w.step,action:'step-work',value:w.id};
@@ -513,7 +513,7 @@
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
   {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']},
   {id:'games',title:'Quest Log',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','show-next','play-next','games-settings'],permissions:['games']},
-  {id:'culture',title:'Culture Corn',description:'Films, series, books and comics: what you are on and what comes next.',icon:'culture',color:'orange',defaultSize:'small',defaultSide:'right',source:'culture',interval:0,content:culture,full:'open-culture',actions:['open-culture','open-work','add-work','step-work','finish-work','other-work','draw-work','queue-work'],permissions:['culture']}
+  {id:'culture',title:'Culture Corn',description:'Films, series, books, comics and music: what you are on and what comes next.',icon:'culture',color:'orange',defaultSize:'small',defaultSide:'right',source:'culture',interval:0,content:culture,full:'open-culture',actions:['open-culture','open-work','add-work','step-work','finish-work','other-work','draw-work','queue-work'],permissions:['culture']}
  ])register({sizes:[...sizes],...definition});
 
  window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});

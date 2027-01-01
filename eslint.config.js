@@ -77,7 +77,7 @@ export default [
   // So is Culture Corn. Its files share one scope: culture.js, loaded last, holds the helpers and the data.
   {
     files: ["web/culture.js"],
-    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history box hash kindColor HEART sheet dirty leave shut turn openWork openFind closeFind bindCard bulkDirty leaveBulk shutBulk bindBulk pagesDirty pageTyped typed progressView nextView timelineView statsView drawView bindViews") }
+    languageOptions: { sourceType: "script", globals: shared("addEventListener scrollTo history box hash kindColor shape HEART sheet dirty leave shut turn openWork openFind closeFind bindCard bulkDirty leaveBulk shutBulk bindBulk pagesDirty pageTyped typed progressView nextView timelineView statsView drawView bindViews") }
   },
   {
     files: ["web/culture-card.js"],
@@ -85,11 +85,11 @@ export default [
   },
   {
     files: ["web/culture-bulk.js"],
-    languageOptions: { sourceType: "script", globals: shared("$ esc num plural fold option KIND choices pref ask apply tell tip already blank payload toggles remote say finding closeFind") }
+    languageOptions: { sourceType: "script", globals: shared("$ esc num plural fold option KIND choices pref ask apply tell tip already blank payload toggles remote say finding closeFind shape") }
   },
   {
     files: ["web/culture-views.js"],
-    languageOptions: { sourceType: "script", globals: shared("addEventListener $ $$ esc num plural cmp option calm KIND works queue choices pref shown inKind isOwned finishedYear by view label called card rove send toast sheet box kindColor") }
+    languageOptions: { sourceType: "script", globals: shared("addEventListener $ $$ esc num plural cmp option calm KIND works queue choices pref shown inKind isOwned finishedYear by view label called card rove send toast sheet box kindColor shape") }
   },
   {
     files: ["web/gm-pictures.js"],

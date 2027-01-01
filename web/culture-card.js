@@ -6,6 +6,8 @@ const HEART = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d
 /* ---------- drawn covers: one pattern per type, varied by the title ---------- */
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const kindColor = kind => `--c:var(--k-${kind})`;
+// An album has a square sleeve: its picture is shown whole.
+const shape = kind => kind === "music" ? "square" : "";
 
 function art(w){
   let s = hash(w.title || "?");
@@ -20,6 +22,9 @@ function art(w){
     o += `<path fill="${L}" d="M48 ${156}l20 12-20 12z"/>`;
   } else if (w.kind === "book") {                                               // a pile of books
     for (let i = 0, y = 200; i < 6; i++) { const h = r(12, 21), x = r(8, 34); y -= h; o += `<path fill="${i % 2 ? L : D}" fill-opacity="${i % 2 ? .9 : .85}" d="M${x} ${y}h${r(88, 112)}v${h - 2}h-${r(86, 88)}z"/>`; }
+  } else if (w.kind === "music") {                                              // a disc half out of its sleeve
+    const x = r(12, 26), y = r(100, 110), size = 84, cx = x + size, cy = y + size / 2;
+    o = `<circle cx="${cx}" cy="${cy}" r="38" fill="${D}"/><circle cx="${cx}" cy="${cy}" r="12" fill="${L}"/><rect x="${x}" y="${y}" width="${size}" height="${size}" rx="3" fill="${L}" fill-opacity=".9"/><circle cx="${x + r(24, 60)}" cy="${y + r(24, 60)}" r="${r(9, 18)}" fill="${D}" fill-opacity=".8"/>`;
   } else {                                                                      // panels and a burst
     const a = r(50, 100), b = r(118, 142), x = r(55, 95), y = r(120, 150);
     o = `<path fill="${D}" d="M8 84h${a - 12}l-6 ${b - 88}H8zM${a + 4} 84H142v${b - 88}H${a - 2}zM8 ${b + 4}h134v${192 - b}H8z"/><path fill="${L}" d="M${Array.from({length:20}, (_, i) => { const t = i * Math.PI / 10, q = i % 2 ? 15 : r(26, 38); return `${x + q * Math.cos(t)} ${y + q * Math.sin(t)}`; }).join("L")}z"/>`;
@@ -27,7 +32,7 @@ function art(w){
   return `<svg viewBox="0 0 150 200" preserveAspectRatio="none" aria-hidden="true">${o}</svg>`;
 }
 // The drawn cover is always there, behind the picture: it shows while the picture loads and when it is missing.
-const box = (w, more = "") => `<div class="box" style="${kindColor(w.kind)}">${art(w)}<div class="bt"><b>${esc(w.title || "New " + KIND[w.kind].one.toLowerCase())}</b><span>${esc([by(w), w.year].filter(Boolean).join(", "))}</span></div>${w.cover ? `<img src="/api/culture/cover/${esc(w.cover)}" alt="" loading="lazy" decoding="async">` : ""}${more}${w.rating === null ? "" : `<div class="bn">${num(w.rating)}</div>`}</div>`;
+const box = (w, more = "") => `<div class="box ${shape(w.kind)}" style="${kindColor(w.kind)}">${art(w)}<div class="bt"><b>${esc(w.title || "New " + KIND[w.kind].one.toLowerCase())}</b><span>${esc([by(w), w.year].filter(Boolean).join(", "))}</span></div>${w.cover ? `<img src="/api/culture/cover/${esc(w.cover)}" alt="" loading="lazy" decoding="async">` : ""}${more}${w.rating === null ? "" : `<div class="bn">${num(w.rating)}</div>`}</div>`;
 document.addEventListener("error", e => { if (e.target.matches?.(".box img, #tip img, .thumb img")) e.target.remove(); }, true);
 
 /* ---------- the shape of a card ---------- */
@@ -37,7 +42,8 @@ const OWN = {
   film:[["director","Director"],["cast","Cast"],["runtime","Runtime (minutes)","size"],["saga","Saga"],["seen","Seen","seen"]],
   series:[["season","Season reached","place"],["episode","Episode reached","place"],["creator","Creator"],["network","Network"],["runtime","Episode length (minutes)","size"],["airing","Airing","airing"]],
   book:[["page","Page reached","place"],["pages","Pages","size"],["author","Author"],["publisher","Publisher"],["cycle","Cycle"],["cycle_number","Number in the cycle","size"]],
-  comic:[["reached","Number reached","place"],["total","Total","size"],["unit","Counted in","units"],["type","Type","types"],["writer","Writer"],["artist","Artist"],["publisher","Publisher"],["airing","Airing","airing"]]};
+  comic:[["reached","Number reached","place"],["total","Total","size"],["unit","Counted in","units"],["type","Type","types"],["writer","Writer"],["artist","Artist"],["publisher","Publisher"],["airing","Airing","airing"]],
+  music:[["artist","Artist"],["label","Label"],["tracks","Tracks","size"]]};
 const TOP = ["season","episode","page","pages","reached","total","unit"];
 // What is typed, as the server expects it. A number that is not one goes as typed: the server says what is wrong.
 const READ = {
@@ -106,7 +112,7 @@ function drawCard(){
     ${input("i-title", "title", "Title", d.title, "word", 'maxlength="300"')}
     <button type="button" class="btn" id="favorite">${HEART}Favorite</button>
     <div class="f"><span>Status</span><div class="seg wrap" id="s-status" role="group" aria-label="Status">${toggles("st", Object.entries(choices.statuses), v => d.status === v)}</div></div>
-    ${d.kind === "film" ? "" : `<div class="place">${OWN[d.kind].filter(inTop).map(f => own(f, d)).join("")}${w && w.step ? `<button type="button" class="btn go" id="plus">${esc(w.step)}</button>` : ""}</div>`}
+    ${!OWN[d.kind].some(inTop) ? "" : `<div class="place">${OWN[d.kind].filter(inTop).map(f => own(f, d)).join("")}${w && w.step ? `<button type="button" class="btn go" id="plus">${esc(w.step)}</button>` : ""}</div>`}
     ${site ? `<button type="button" class="btn" id="refresh">Update from ${esc(site)}</button>` : ""}
     ${w && w.status === "todo" ? `<button type="button" class="btn" id="tonext">${queue.includes(w.id) ? "Remove from up next" : "Add to up next"}</button>` : ""}
     <div class="f"><label for="i-rating">Rating out of 10</label><div class="note"><output id="no"></output><input type="range" id="i-rating" min="0" max="10" step="0.5" value="${d.rating ?? 0}"></div><div class="quick"><button type="button" class="link" id="unrate">No rating</button></div></div>
@@ -383,7 +389,7 @@ function drawFind(typed = ""){
   $("#ff").innerHTML = finding ? '<p class="mute">Not online, or in a hurry?</p><button class="btn" id="byhand">Write it myself</button>' : '<p class="mute">Choose a type first</p>';
 }
 function drawHits(){
-  $("#hits").innerHTML = hits.map((h, i) => `<button type="button" class="hit" data-found="${i}">${remote(h.picture)}<span><b>${esc(h.title)}</b>${h.year ? ` <span>${esc(h.year)}</span>` : ""}<br>${[h.by, h.detail].filter(Boolean).map(x => `<span class="mute">${esc(x)}</span><br>`).join("")}<small class="mute">${esc(h.source)}</small>${already(finding, h) ? '<em>Already in your collection</em>' : ""}</span></button>`).join("");
+  $("#hits").innerHTML = hits.map((h, i) => `<button type="button" class="hit" data-found="${i}">${remote(h.picture, shape(finding))}<span><b>${esc(h.title)}</b>${h.year ? ` <span>${esc(h.year)}</span>` : ""}<br>${[h.by, h.detail].filter(Boolean).map(x => `<span class="mute">${esc(x)}</span><br>`).join("")}<small class="mute">${esc(h.source)}</small>${already(finding, h) ? '<em>Already in your collection</em>' : ""}</span></button>`).join("");
 }
 async function search(){
   const {query, year} = readQuery($("#fq").value), mine = ++asked;
@@ -427,7 +433,7 @@ async function findPictures(){
   if (sheet !== s || mine !== picking) return;
   if (r.error) return say("#pmsg", r.error, r);
   pictures = r.items;       // not hits: a search may be open below this card
-  const list = pictures.map((h, i) => h.picture || h.image ? `<button type="button" data-pic="${i}">${remote(h.picture || h.image)}<b>${esc(h.title)}</b><br>${esc([h.year, h.source].filter(Boolean).join(", "))}</button>` : "").join("");
+  const list = pictures.map((h, i) => h.picture || h.image ? `<button type="button" data-pic="${i}">${remote(h.picture || h.image, shape(sheet.d.kind))}<b>${esc(h.title)}</b><br>${esc([h.year, h.source].filter(Boolean).join(", "))}</button>` : "").join("");
   $("#pics").innerHTML = list; say("#pmsg", list ? "" : "No picture found. Try another title, or choose an image.");
 }
 async function upload(file){

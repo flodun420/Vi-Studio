@@ -70,7 +70,7 @@ function matchText(row){
 }
 function altList(row, i){
   const off = pasted.adding ? "disabled" : "";
-  return `<div class="alts">${row.hits.map((h, j) => sameHit(h, row.pick) ? "" : `<button type="button" class="hit" id="bm-${i}-${j}" data-alt="${i}" data-hit="${j}" ${off}>${remote(h.picture)}<span><b>${esc(h.title)}</b>${h.year ? ` ${esc(h.year)}` : ""}<br>${[h.by, h.detail].filter(Boolean).map(x => `<span class="mute">${esc(x)}</span><br>`).join("")}<small class="mute">${esc(h.source)}</small></span></button>`).join("")}
+  return `<div class="alts">${row.hits.map((h, j) => sameHit(h, row.pick) ? "" : `<button type="button" class="hit" id="bm-${i}-${j}" data-alt="${i}" data-hit="${j}" ${off}>${remote(h.picture, shape(pasted.kind))}<span><b>${esc(h.title)}</b>${h.year ? ` ${esc(h.year)}` : ""}<br>${[h.by, h.detail].filter(Boolean).map(x => `<span class="mute">${esc(x)}</span><br>`).join("")}<small class="mute">${esc(h.source)}</small></span></button>`).join("")}
     ${row.pick ? `<button type="button" class="btn" id="bm-${i}-title" data-alt="${i}" data-hit="-1" ${off}>Only the title</button>` : ""}</div>`;
 }
 function rowHtml(row, i){

@@ -15,7 +15,8 @@ const tell = type => type === "culture:settings" ? unlessUnsaved(() => post(type
 
 /* ---------- data ---------- */
 const KIND = {film:{one:"Film", many:"Films", by:"director"}, series:{one:"Series", many:"Series", by:"creator"},
-  book:{one:"Book", many:"Books", by:"author"}, comic:{one:"Comic", many:"Comics", by:"writer"}};
+  book:{one:"Book", many:"Books", by:"author"}, comic:{one:"Comic", many:"Comics", by:"writer"},
+  music:{one:"Album", many:"Music", by:"artist"}};
 let works = [], queue = [], today = "", choices = {}, keys = {}, shown = [], ready = false;
 const NOFILT = () => ({q:"", status:"", genre:"", owned:"", fav:false});
 let F = NOFILT(), sort = ["title", 1];
@@ -28,7 +29,7 @@ const by = w => w.fields[KIND[w.kind].by];
 // A series counts as owned as soon as one of its seasons is.
 const isOwned = w => w.owned.length > 0 || w.parts.some(p => p.owned);
 const finishedYear = w => w.finished.slice(0, 4);
-const PEOPLE = ["director","cast","creator","author","writer","artist","publisher","network","saga","cycle","type"];
+const PEOPLE = ["director","cast","creator","author","writer","artist","publisher","network","saga","cycle","type","label"];
 const words = w => fold([w.title, w.year || "", ...w.genres, ...PEOPLE.map(f => w.fields[f] || ""), w.recommended_by].join(" "));
 // The title, with its year when another work has the same one.
 const called = w => w.year && works.some(o => o.id !== w.id && fold(o.title) === fold(w.title)) ? `${w.title} (${w.year})` : w.title;
@@ -94,7 +95,7 @@ function collection(){
   $("#count").textContent = active ? `${num(list.length)} of ${plural(all.length)}` : plural(list.length) + (pref.mode === "shelf" ? ", pale spine: to discover" : "");
   $("#reset").hidden = !active;
   shown = [];
-  if (!works.length) return out.innerHTML = '<div class="none"><h2>Your collection is empty.</h2><p class="mute">Films, series, books and comics: look one up, or write its card yourself.</p><button class="btn go" id="first">Add your first work</button></div>';
+  if (!works.length) return out.innerHTML = '<div class="none"><h2>Your collection is empty.</h2><p class="mute">Films, series, books, comics and music: look one up, or write its card yourself.</p><button class="btn go" id="first">Add your first work</button></div>';
   if (!list.length) return out.innerHTML = '<div class="none"><h2>No work matches.</h2><p class="mute">Nothing in your collection fits these filters.</p><button class="btn" id="clear">Show all</button></div>';
   if (pref.mode === "list") return out.innerHTML = table(list);
   const [, key, name] = GROUPS[pref.group], map = new Map();
@@ -124,7 +125,7 @@ let tt; function toast(text){
 function tip(el){
   const t = $("#tip"), w = el && works.find(w => w.id === el.dataset.id);
   if (!w) { t.hidden = true; return; }
-  t.className = w.cover ? "pic" : "";
+  t.className = w.cover ? `pic ${shape(w.kind)}` : "";
   t.innerHTML = `${w.cover ? `<img src="/api/culture/cover/${esc(w.cover)}" alt="">` : ""}<div><b>${esc(w.title)}</b>${esc([KIND[w.kind].one, w.year, by(w)].filter(Boolean).join(", "))}<br>${esc([choices.statuses[w.status], w.progress, w.rating === null ? "" : `rated ${num(w.rating)}`].filter(Boolean).join(", "))}</div>`;
   t.hidden = false; const r = el.getBoundingClientRect(), up = r.top - t.offsetHeight - 12;
   const x = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left + r.width / 2 - t.offsetWidth / 2));

@@ -4,17 +4,19 @@ const SCREEN=['DVD','Blu-ray','Blu-ray 4K','VHS','Digital file','Digital purchas
 const SCREEN_GENRES=['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Family','Fantasy','History','Horror','Musical','Mystery','Romance','Science fiction','Thriller','War','Western'];
 export const choices={
  statuses:{todo:'To discover',doing:'In progress',done:'Finished',dropped:'Dropped'},
- formats:{film:SCREEN,series:SCREEN,book:['Hardcover','Paperback','Pocket book','EPUB','PDF','Audiobook'],comic:['Single issues','Paperback','Hardcover','Omnibus','Digital file']},
+ formats:{film:SCREEN,series:SCREEN,book:['Hardcover','Paperback','Pocket book','EPUB','PDF','Audiobook'],comic:['Single issues','Paperback','Hardcover','Omnibus','Digital file'],music:['CD','Vinyl','Cassette','Digital file']},
  genres:{film:SCREEN_GENRES,series:SCREEN_GENRES,
   book:['Adventure','Biography','Classics','Crime','Essay','Fantasy','Historical fiction','History','Horror','Humor','Mystery','Philosophy','Poetry','Romance','Science fiction','Thriller','Young adult'],
-  comic:['Action','Adventure','Comedy','Crime','Drama','Fantasy','Historical','Horror','Humor','Mystery','Romance','Science fiction','Slice of life','Superhero','Thriller']},
+  comic:['Action','Adventure','Comedy','Crime','Drama','Fantasy','Historical','Horror','Humor','Mystery','Romance','Science fiction','Slice of life','Superhero','Thriller'],
+  music:['Classical','Electronic','Folk','Hip-hop','Jazz','Metal','Pop','Rock','Soul','Soundtrack','World']},
  types:['Comic','Franco-Belgian','Manga'],units:['Volume','Issue'],airing:['Running','Ended'],seen:['Cinema','Home']};
 
 const FIELDS={
  film:{director:'',cast:'',runtime:null,saga:'',seen:''},
  series:{creator:'',network:'',runtime:null,airing:'',season:0,episode:0},
  book:{author:'',publisher:'',pages:null,page:0,cycle:'',cycle_number:null},
- comic:{type:'',writer:'',artist:'',publisher:'',unit:'Volume',total:null,reached:0,airing:''}};
+ comic:{type:'',writer:'',artist:'',publisher:'',unit:'Volume',total:null,reached:0,airing:''},
+ music:{artist:'',label:'',tracks:null}};
 export const TODAY='2026-12-26';
 // What a card holds and sends back: everything but id, rev, updated, progress and step.
 export const card=(kind,title,{fields={},...rest}={})=>({kind,title,year:null,genres:[],summary:'',cover:'',status:'todo',rating:null,review:'',

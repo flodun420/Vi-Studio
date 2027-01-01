@@ -152,6 +152,7 @@
 .dw-covers button:has(img){padding:0}
 .dw-covers span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .dw-covers img{display:block;width:100%;height:100%;object-fit:cover}
+.dw-covers img.square{object-fit:contain}
 .dw-covers button:hover{filter:brightness(1.2)}
 /* Medium: the cover on the left, its title and platform beside it, the buttons under both. */
 .dw-tile:is([data-kind=games],[data-kind=culture])[data-size=medium] .dw-blocks:has(.dw-covers){display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:4px 10px}
