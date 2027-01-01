@@ -1,3 +1,4 @@
+/* global gmPictures */
 import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
@@ -74,6 +75,31 @@ test('The home starts with the last game, then the games and the campaigns',asyn
   const box=await part.boundingBox();expect(box.y+box.height).toBeLessThan(768-50);
  }
  await page.screenshot({path:'artifacts/aurora-step-9-home-full.png',fullPage:true});
+});
+
+test('Without a picture, the icon of the last game stands above its text, at every width',async({page})=>{
+ await open(page,[campaign(1)]);
+ for(const width of [3072,1366,700,450]){
+  await page.setViewportSize({width,height:900});
+  const icon=await resume(page).locator('.gm-picture svg').boundingBox(),text=await resume(page).locator('.gm-resume-veil').boundingBox();
+  expect(icon.y+icon.height,'at '+width).toBeLessThanOrEqual(text.y);
+  expect(icon.y,'at '+width).toBeGreaterThanOrEqual((await resume(page).boundingBox()).y);
+ }
+});
+
+test('The extract of the last game ends on a whole word',async({page})=>{
+ const c=campaign(1),words='The freight lift stands shuttered and dark. '.repeat(20).trim();c.scene.at(-1).narration=words;
+ await open(page,[c]);
+ const said=await resume(page).locator('.gm-resume-said').textContent();
+ expect(said.endsWith('…')).toBe(true);expect(words.startsWith(said.slice(0,-1))).toBe(true);
+ expect(words[said.length-1]).toMatch(/[ .]/);
+});
+
+test('Each game has its own icon, and a game of your own has the book',async({page})=>{
+ await open(page,[]);
+ const drawn=await games(page).locator('.gm-picture svg').evaluateAll(all=>all.map(n=>n.innerHTML));
+ expect(drawn.length).toBe(4);expect(new Set(drawn).size).toBe(4);
+ expect(await page.evaluate(()=>gmPictures.html({world:'mine'}))).toContain('M4 5.5A2.5');
 });
 
 test('Without a campaign, the games come first',async({page})=>{

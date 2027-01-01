@@ -519,6 +519,8 @@
 #gm-root .gm-resume-card:has(>.gm-banner) {min-height:230px}
 #gm-root .gm-resume-card>.gm-banner {position:absolute;inset:0}
 #gm-root .gm-resume-card>.gm-banner>.gm-picture,#gm-root .gm-resume-card>.gm-banner>img {width:100%;height:100%;aspect-ratio:auto;border-radius:0;border:0}
+/* Without a picture, the icon stands in what the text leaves free. */
+#gm-root .gm-resume-card>.gm-banner:has(>.gm-picture>svg) {position:static;flex:1 1 auto;display:grid;min-height:96px}
 #gm-root .gm-resume-veil {position:relative;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;background:color-mix(in srgb,var(--vi-bg) 84%,transparent)}
 #gm-root .gm-resume-veil .gm-campaign-art {width:72px;height:72px}
 #gm-root .gm-resume-copy {flex:1 1 220px;min-width:0;overflow-wrap:anywhere}

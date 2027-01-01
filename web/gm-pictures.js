@@ -17,7 +17,13 @@ const GM_SLOTS=GAMES.flatMap(([world,key,label,eras])=>[{slot:key,label,world,er
 
 const TYPES='.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp',MAX=8000000;
 const NOT_AN_IMAGE='This file is not a JPEG, PNG or WebP image.';
-const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/></svg>';
+// Shown over the gradient of a game without a picture; the book is for a game of the player's own.
+const DRAWN={
+ starwars:'<circle cx="12" cy="12" r="5.5"/><path d="M17.2 9.9c3 .1 4.9.7 5 1.7.2 1.8-4.9 4.1-10.6 4.9S1.6 16.3 1.5 14.5c-.1-1.1 1.8-2.4 4.9-3.4"/>',
+ dnd:'<path d="M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3ZM12 7.5l4.8 8H7.2ZM12 2.5v5M3.5 7.3l3.7 8.2M20.5 7.3l-3.7 8.2M7.2 15.5 12 21.5l4.8-6"/>',
+ middle:'<path d="M2.5 19.5 9 6.5l4.2 8 2.3-4 6 9ZM6.8 11l2.2 1.8 2.2-1.8"/>',
+ cyberpunk:'<path d="M6.5 6.5h11v11h-11ZM10 10h4v4h-4ZM9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/>'};
+const icon=world=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+(DRAWN[world]||'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/>')+'</svg>';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let pictures=null,loading=null,busy=false,stop=false,report=null;
 
@@ -39,7 +45,7 @@ function html({world='starwars',era,period}={},{large=false,cover:own=''}={}){
  if(!pictures)load().catch(()=>{});
  const slot=slotFor({world,era,period});
  return '<span class="gm-picture gm-world-'+esc(world)+'" data-picture="'+esc(JSON.stringify({world,era,period,large}))+'">'+
-  (slot?image(slot,large):cover(own)||ICON)+'</span>';
+  (slot?image(slot,large):cover(own)||icon(world))+'</span>';
 }
 // What was drawn before the list of pictures arrived gets its picture in place.
 function upgrade(){

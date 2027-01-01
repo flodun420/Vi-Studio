@@ -1369,9 +1369,9 @@ function campaignCard(c,i){
 // The last game, large: its picture, and what is needed to pick it up again, on a dark veil.
 function resumeCard(c){
  const setup=c.setup||{},own=setup.setting?setup.setting.cover:coverOf(setup.world);
- const said=readableScene(c.scene?.at(-1)?.narration||c.hostTurns?.at(-1)?.narration).replace(/\s+/g,' ').slice(0,180);
+ const said=readableScene(c.scene?.at(-1)?.narration||c.hostTurns?.at(-1)?.narration).replace(/\s+/g,' ').trim(),brief=said.length>320?said.slice(0,321).replace(/[\s.,;:!?]*\s\S*$/,'')+'…':said;
  return '<article class="gm-card gm-resume-card">'+gameBanner(setup.world,setup.era?.[0],setup.profile?.period,own,true)+
-  '<div class="gm-resume-veil">'+campaignArt(c)+'<div class="gm-resume-copy"><h3>'+esc(c.name)+'</h3><p class="gm-muted">'+campaignSummary(c)+'</p><p class="gm-resume-said">'+esc(said||gameState(c).objective||'Ready for the next turn.')+'</p><small>'+esc(campaignDateLabel(c))+'</small></div>'+
+  '<div class="gm-resume-veil">'+campaignArt(c)+'<div class="gm-resume-copy"><h3>'+esc(c.name)+'</h3><p class="gm-muted">'+campaignSummary(c)+'</p><p class="gm-resume-said">'+esc(brief||gameState(c).objective||'Ready for the next turn.')+'</p><small>'+esc(campaignDateLabel(c))+'</small></div>'+
   '<button class="gm-btn primary" data-act="resume">Continue '+gmIcon('right')+'</button></div></article>';
 }
 function vHome(){
