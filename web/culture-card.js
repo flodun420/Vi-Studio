@@ -384,8 +384,10 @@ function openFind(){
 }
 function closeFind(){ asked++; $("#find").close(); }
 function drawFind(typed = ""){
+  // An album is found by its title, its artist or both.
+  const [asked, example] = finding === "music" ? ["Title or artist", "Kind of Blue, Miles Davis, or both"] : ["Title", "With its year if you know it: Dune (2021)"];
   $("#fb").innerHTML = `<div class="stack"><div class="f"><span>What are you adding?</span><div class="seg wrap" role="group" aria-label="Type of work">${toggles("type", Object.entries(KIND).map(([k, x]) => [k, x.one]), v => v === finding)}</div></div>
-  ${finding ? `<form class="f"><label for="fq">Title</label><div class="ask"><input class="field" id="fq" value="${esc(typed)}" maxlength="300" autocomplete="off" placeholder="With its year if you know it: Dune (2021)"><button class="btn go">Search</button></div></form><div class="say" id="fmsg"></div><div id="hits"></div>` : ""}</div>`;
+  ${finding ? `<form class="f"><label for="fq">${asked}</label><div class="ask"><input class="field" id="fq" value="${esc(typed)}" maxlength="300" autocomplete="off" placeholder="${example}"><button class="btn go">Search</button></div></form><div class="say" id="fmsg"></div><div id="hits"></div>` : ""}</div>`;
   $("#ff").innerHTML = finding ? '<p class="mute">Not online, or in a hurry?</p><button class="btn" id="byhand">Write it myself</button>' : '<p class="mute">Choose a type first</p>';
 }
 function drawHits(){

@@ -450,16 +450,42 @@ def _front(source_id, size):
     return f"https://coverartarchive.org/release-group/{source_id}/front-{size}"
 
 
+def _words(typed):
+    """Each word may be in the title or in the name of the artist: "Kind of Blue Miles Davis" finds the album.
+    Quoted one by one, none is read as a command of the search."""
+    words = [word for word in typed.split() if any(c.isalnum() for c in word)][:12] or [typed]
+    quoted = ('"' + word.replace("\\", "\\\\").replace('"', '\\"') + '"' for word in words)
+    return " AND ".join(f"(releasegroup:{word} OR artist:{word})" for word in quoted)
+
+
+def _groups(query):
+    data = _brainz("release-group", query=query, limit=100)
+    return data["release-groups"], data.get("count", 0)
+
+
 def _brainz_search(kind, query, year, keys):
-    # A release group is an album, whatever its pressings. The title stays one phrase of the search.
-    phrase = 'releasegroup:"' + query.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    asked = [f"{phrase} AND firstreleasedate:{year}", phrase] if year else [phrase]
-    for text in asked:      # a year is often one off
-        rows = _brainz("release-group", query=text, limit=10)["release-groups"]
+    # A release group is an album, whatever its pressings.
+    words = _words(query)
+    for text in [f"{words} AND firstreleasedate:{year}", words] if year else [words]:      # a year is often one off
+        rows, count = _groups(text)
         if rows:
             break
-    return [_item(row["id"], row["title"], row.get("first-release-date"), _credit(row), row.get("primary-type"),
-                  _front(row["id"], 250), _front(row["id"], 500)) for row in rows]
+    if count > len(rows):       # an artist of many releases: the albums that matter may not be among these
+        try:
+            rows = _groups(f"{text} AND primarytype:album AND NOT secondarytype:*")[0] + rows
+        except (SourceError, KeyError, ValueError):
+            pass
+    rows = list({row["id"]: row for row in rows}.values())
+    # Studio albums first, then the best known: the one with the most pressings.
+    rows.sort(key=lambda row: (row.get("primary-type") != "Album" or bool(row.get("secondary-types")),
+                               -(row.get("count") or 0)))
+    out = []
+    for row in rows:
+        title, artist = row["title"], _credit(row)
+        out.append(_item(row["id"], title, row.get("first-release-date"), artist, row.get("primary-type"),
+                         _front(row["id"], 250), _front(row["id"], 500),
+                         [artist, f"{title} {artist}", f"{artist} {title}"]))
+    return out
 
 
 def _pressing(releases):

@@ -1122,7 +1122,7 @@ test.describe('Music',()=>{
   await page.getByRole('button',{name:'Add',exact:true}).click();
   const finder=page.locator('#find');
   await finder.getByRole('button',{name:'Album',exact:true}).click();
-  await finder.getByLabel('Title').fill('Kind of Blue (1959)');await page.keyboard.press('Enter');
+  await finder.getByLabel('Title or artist').fill('Kind of Blue (1959)');await page.keyboard.press('Enter');
   await finder.locator('[data-found="0"]').click();
   await expect(dialog(page).getByLabel('Artist',{exact:true})).toHaveValue('Miles Davis');
   await dialog(page).getByRole('button',{name:'Save',exact:true}).click();
@@ -1139,8 +1139,16 @@ test.describe('Music',()=>{
   expect(await box.locator('img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
   await page.getByRole('button',{name:'Add',exact:true}).click();
   await page.locator('#find').getByRole('button',{name:'Album',exact:true}).click();
-  await page.locator('#find').getByLabel('Title').fill('Kind of Blue');await page.keyboard.press('Enter');
+  await page.locator('#find').getByLabel('Title or artist').fill('Kind of Blue');await page.keyboard.press('Enter');
   expect(await page.locator('#hits .thumb img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
+ });
+
+ test('The search for an album says that an artist works too',async({page})=>{
+  await open(page);
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  const finder=page.locator('#find');
+  await finder.getByRole('button',{name:'Album',exact:true}).click();
+  await expect(finder.getByLabel('Title or artist')).toHaveAttribute('placeholder','Kind of Blue, Miles Davis, or both');
  });
 
  test('A card that cannot be opened says why where it can be seen',async({page})=>{
@@ -1150,7 +1158,7 @@ test.describe('Music',()=>{
   await page.getByRole('button',{name:'Add',exact:true}).click();
   const finder=page.locator('#find');
   await finder.getByRole('button',{name:'Album',exact:true}).click();
-  await finder.getByLabel('Title').fill('Kind of Blue');await page.keyboard.press('Enter');
+  await finder.getByLabel('Title or artist').fill('Kind of Blue');await page.keyboard.press('Enter');
   await finder.locator('[data-found="9"]').click();
   await expect(finder.getByRole('alert')).toBeInViewport();
  });

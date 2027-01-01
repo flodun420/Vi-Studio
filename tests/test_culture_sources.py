@@ -818,7 +818,46 @@ ALBUM_RELEASES = {"releases": [pressing("1994-01-01", '12" Vinyl', [9], "Vinyl l
                                pressing("1994-08-22", "CD", [11, 3], "Made Up Label")]}
 
 
+def words(*typed):
+    return " AND ".join(f'(releasegroup:"{word}" OR artist:"{word}")' for word in typed)
+
+
+def release(number, title, artist, count, kind="Album", more=()):
+    return {"id": ALBUM[:-2] + f"{number:02}", "title": title, "primary-type": kind, "secondary-types": list(more),
+            "count": count, "artist-credit": [{"name": artist}]}
+
+
 class Albums(Lookup):
+    def titles(self, query):
+        return [(item["title"], item["by"]) for item in self.search("music", query)]
+
+    def test_an_artist_finds_their_albums_the_best_known_first(self):
+        rows = [release(1, "Rare", "Marvin Gaye", 2), release(2, "Greatest Hits", "Marvin Gaye", 90, more=["Compilation"]),
+                release(3, "A Single", "Marvin Gaye", 70, "Single"), release(4, "What's Going On", "Marvin Gaye", 49)]
+        self.answers["MusicBrainz"] = {"count": 4, "release-groups": rows}
+        self.assertEqual([title for title, _ in self.titles("marvin gaye")],
+                         ["What's Going On", "Rare", "Greatest Hits", "A Single"])
+        self.assertEqual(len(self.sites.asked), 1)
+
+    def test_a_title_puts_the_best_known_first_and_may_name_the_artist(self):
+        rows = [release(1, "Kind of Blue", "TQ", 1), release(2, "Sweet Kind of Blue", "Emily Barker", 300),
+                release(3, "Kind of Blue", "Miles Davis", 138)]
+        self.answers["MusicBrainz"] = {"count": 3, "release-groups": rows}
+        self.assertEqual(self.titles("kind of blue")[:2], [("Kind of Blue", "Miles Davis"), ("Kind of Blue", "TQ")])
+        self.assertEqual(self.search("music", "kind of blue miles davis")[0]["score"], 1)
+
+    def test_when_not_all_fit_the_studio_albums_are_asked_for_too(self):
+        broad = {"count": 239, "release-groups": [release(1, "Rare", "Marvin Gaye", 2)]}
+        studio = {"count": 30, "release-groups": [release(4, "What's Going On", "Marvin Gaye", 49),
+                                                   release(1, "Rare", "Marvin Gaye", 2)]}
+        self.answers["MusicBrainz"] = [broad, studio]
+        self.assertEqual([title for title, _ in self.titles("marvin gaye")], ["What's Going On", "Rare"])
+        self.assertEqual([query["query"] for _, query in self.sites.sent()], [
+            words("marvin", "gaye"), words("marvin", "gaye") + " AND primarytype:album AND NOT secondarytype:*"])
+        # Without them, what the first answer held is still shown.
+        self.answers["MusicBrainz"] = [broad, b"not an answer"]
+        self.assertEqual([title for title, _ in self.titles("marvin gaye")], ["Rare"])
+
     def test_search_on_release_groups(self):
         self.answers["MusicBrainz"] = ALBUM_SEARCH
         self.assertEqual(self.search("music", "Made Up Album"), [{
@@ -826,18 +865,21 @@ class Albums(Lookup):
             "by": "Made Up Band & A Guest", "detail": "Album", "picture": ALBUM_FRONT + "250",
             "image": ALBUM_FRONT + "500", "score": 1}])
         self.assertEqual(self.sites.sent(), [("musicbrainz.org/ws/2/release-group",
-                                              {"query": 'releasegroup:"Made Up Album"', "limit": "10", "fmt": "json"})])
+                                              {"query": words("Made", "Up", "Album"), "limit": "100", "fmt": "json"})])
 
-    def test_what_is_typed_stays_one_phrase(self):
+    def test_what_is_typed_stays_text(self):
         self.answers["MusicBrainz"] = {"release-groups": []}
         self.search("music", 'Say "a" \\ OR artist:x')
-        self.assertEqual(self.sites.sent()[0][1]["query"], 'releasegroup:"Say \\"a\\" \\\\ OR artist:x"')
+        # Quoted word by word, so that no word is read as a command; a lone sign is no word.
+        self.assertEqual(self.sites.sent()[0][1]["query"], words("Say", '\\"a\\"', "OR", "artist:x"))
+        self.search("music", "!!!")
+        self.assertEqual(self.sites.sent()[-1][1]["query"], words("!!!"))
 
     def test_a_year_that_finds_nothing_is_left_out(self):
         self.answers["MusicBrainz"] = [{"release-groups": []}, ALBUM_SEARCH]
         self.assertEqual(len(self.search("music", "Made Up Album", 1993)), 1)
         self.assertEqual([query["query"] for _, query in self.sites.sent()],
-                         ['releasegroup:"Made Up Album" AND firstreleasedate:1993', 'releasegroup:"Made Up Album"'])
+                         [words("Made", "Up", "Album") + " AND firstreleasedate:1993", words("Made", "Up", "Album")])
 
     def test_the_card_of_an_album(self):
         self.answers["MusicBrainz"] = [ALBUM_GROUP, ALBUM_RELEASES]
@@ -934,7 +976,7 @@ class Privacy(Lookup):
                 "api_key": COMICVINE, "format": "json", "resources": "volume", "query": "Made up", "limit": "10",
                 "field_list": culture_sources.VINE_FIELDS}),
             ("musicbrainz.org/ws/2/release-group",
-             {"query": 'releasegroup:"Made up" AND firstreleasedate:1999', "limit": "10", "fmt": "json"})])
+             {"query": words("Made", "up") + " AND firstreleasedate:1999", "limit": "100", "fmt": "json"})])
         bodies = [body for _, body, _ in self.sites.asked if body]
         self.assertEqual([body["variables"] for body in bodies], [{"search": "Made up"}])
         self.assertEqual([set(body) for body in bodies], [{"query", "variables"}])
