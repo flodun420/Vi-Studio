@@ -361,7 +361,7 @@ LONG = "x" * 5000
 class Sites:
     """Stands for request: an answer per host, and what was asked."""
     HOSTS = {"www.omdbapi.com": "OMDb", "api.tvmaze.com": "TVmaze", "openlibrary.org": "Open Library",
-             "graphql.anilist.co": "AniList", "comicvine.gamespot.com": "Comic Vine"}
+             "graphql.anilist.co": "AniList", "comicvine.gamespot.com": "Comic Vine", "musicbrainz.org": "MusicBrainz"}
 
     def __init__(self, state):
         self.state, self.asked, self.answers, self.down = state, [], {}, {}
@@ -796,12 +796,122 @@ class Refresh(Lookup):
                      id=work["id"], found={"parts": [{"number": 1}], "source": "", "source_id": ""})
 
 
+ALBUM = "11111111-2222-3333-4444-555555555555"
+ALBUM_FRONT = f"https://coverartarchive.org/release-group/{ALBUM}/front-"
+CREDIT = [{"name": "Made Up Band", "joinphrase": " & "}, {"name": "A Guest"}]
+ALBUM_SEARCH = {"release-groups": [
+    {"id": ALBUM, "title": "Made Up Album", "first-release-date": "1994-08-22", "primary-type": "Album",
+     "artist-credit": CREDIT},
+    {"id": "../../evil", "title": "Made Up Album", "artist-credit": []}]}
+ALBUM_GROUP = {"id": ALBUM, "title": "Made Up Album", "first-release-date": "1994-08-22", "artist-credit": CREDIT,
+               "secondary-types": ["Soundtrack"],
+               "genres": [{"name": "made up noise", "count": 9}, {"name": "jazz", "count": 1}, {"name": "hip hop", "count": 5}]}
+
+
+def pressing(date, form, tracks, label):
+    return {"date": date, "media": [{"format": form, "track-count": count} for count in tracks],
+            "label-info": [{"label": {"name": label}}] if label else []}
+
+
+ALBUM_RELEASES = {"releases": [pressing("1994-01-01", '12" Vinyl', [9], "Vinyl label"),
+                               pressing("1996-05-05", "CD", [20], "Later label"),
+                               pressing("1994-08-22", "CD", [11, 3], "Made Up Label")]}
+
+
+class Albums(Lookup):
+    def test_search_on_release_groups(self):
+        self.answers["MusicBrainz"] = ALBUM_SEARCH
+        self.assertEqual(self.search("music", "Made Up Album"), [{
+            "source": "MusicBrainz", "source_id": ALBUM, "title": "Made Up Album", "year": 1994,
+            "by": "Made Up Band & A Guest", "detail": "Album", "picture": ALBUM_FRONT + "250",
+            "image": ALBUM_FRONT + "500", "score": 1}])
+        self.assertEqual(self.sites.sent(), [("musicbrainz.org/ws/2/release-group",
+                                              {"query": 'releasegroup:"Made Up Album"', "limit": "10", "fmt": "json"})])
+
+    def test_what_is_typed_stays_one_phrase(self):
+        self.answers["MusicBrainz"] = {"release-groups": []}
+        self.search("music", 'Say "a" \\ OR artist:x')
+        self.assertEqual(self.sites.sent()[0][1]["query"], 'releasegroup:"Say \\"a\\" \\\\ OR artist:x"')
+
+    def test_a_year_that_finds_nothing_is_left_out(self):
+        self.answers["MusicBrainz"] = [{"release-groups": []}, ALBUM_SEARCH]
+        self.assertEqual(len(self.search("music", "Made Up Album", 1993)), 1)
+        self.assertEqual([query["query"] for _, query in self.sites.sent()],
+                         ['releasegroup:"Made Up Album" AND firstreleasedate:1993', 'releasegroup:"Made Up Album"'])
+
+    def test_the_card_of_an_album(self):
+        self.answers["MusicBrainz"] = [ALBUM_GROUP, ALBUM_RELEASES]
+        data = self.details("music", "MusicBrainz", ALBUM)
+        self.assertEqual(data, {"warning": "", "work": self.card(
+            "music", title="Made Up Album", year=1994, genres=["Hip-hop", "Jazz", "Soundtrack"], cover=name_of(JPEG),
+            source="MusicBrainz", source_id=ALBUM, link=f"https://musicbrainz.org/release-group/{ALBUM}",
+            # The first CD pressing, with the tracks of both its discs.
+            fields={"artist": "Made Up Band & A Guest", "label": "Made Up Label", "tracks": 14})})
+        self.assertEqual(self.sites.sent()[:2], [
+            (f"musicbrainz.org/ws/2/release-group/{ALBUM}", {"inc": "artists genres", "fmt": "json"}),
+            ("musicbrainz.org/ws/2/release",
+             {"release-group": ALBUM, "inc": "labels media", "status": "official", "limit": "25", "fmt": "json"})])
+        self.assertEqual(self.sites.asked[2][0], ALBUM_FRONT + "500")
+
+    def test_an_album_without_pressing_or_picture_is_still_filled_in(self):
+        self.answers["MusicBrainz"] = [{"title": "Bare"}, {"releases": []}]
+        self.sites.picture = None
+        data = self.details("music", "MusicBrainz", ALBUM)
+        self.assertEqual(data["warning"], "The picture could not be downloaded.")
+        self.assertEqual(data["work"], self.card("music", title="Bare", source="MusicBrainz", source_id=ALBUM,
+                                                 link=f"https://musicbrainz.org/release-group/{ALBUM}"))
+        self.change(op="add", work=data["work"])
+
+    def test_a_label_that_stands_for_none_is_left_empty(self):
+        self.answers["MusicBrainz"] = [ALBUM_GROUP, {"releases": [pressing("", "CD", [5], "[no label]")]}]
+        self.assertEqual(self.details("music", "MusicBrainz", ALBUM)["work"]["fields"]["label"], "")
+
+    def test_an_identifier_that_is_not_one_never_reaches_an_address(self):
+        for source_id in ("1", ALBUM + "?inc=x", "../" + ALBUM, ALBUM.replace("1", "g"), ALBUM.upper() + "A"):
+            with self.subTest(source_id):
+                self.refused("This search result is not valid. Search again.", op="details", kind="music",
+                             source="MusicBrainz", source_id=source_id)
+        self.assertEqual(self.sites.asked, [])
+
+
+class Busy(unittest.TestCase):
+    """MusicBrainz turns many requests away for a moment, with a 503."""
+    URL = f"https://musicbrainz.org/ws/2/release-group/{ALBUM}?fmt=json"
+
+    def test_a_request_turned_away_is_asked_again(self):
+        wire = Wire(self, (503, b""), (503, b""), b"{}")
+        self.assertEqual(culture_sources.request(self.URL), b"{}")
+        self.assertEqual(wire.urls(), [self.URL] * 3)
+        self.assertEqual(wire.asked[0].headers, {"User-agent": "ViStudio-Culture/1.0 (personal library)"})
+
+    def test_it_gives_up_after_the_third_time(self):
+        wire = Wire(self, *[(503, b"")] * 3)
+        with self.assertRaises(culture_sources.SourceError) as caught:
+            culture_sources.request(self.URL)
+        self.assertEqual(str(caught.exception), "MusicBrainz is asking to slow down. Try again in a minute.")
+        self.assertEqual(len(wire.asked), 3)
+
+    def test_other_sites_are_asked_once(self):
+        wire = Wire(self, (503, b""))
+        self.assertRaises(culture_sources.SourceError, culture_sources.request, SHOW)
+        self.assertEqual(len(wire.asked), 1)
+
+    def test_a_cover_may_come_from_the_internet_archive_only(self):
+        first, stored = ALBUM_FRONT + "500", "https://archive.org/download/mbid-x/a.jpg"
+        wire = Wire(self, moved(stored, 307), JPEG)
+        self.assertEqual(culture_sources.request(first, picture=True), JPEG)
+        self.assertEqual(wire.urls(), [first, stored])
+        wire = Wire(self, moved("https://evil.test/a.jpg", 307), JPEG)
+        self.assertRaises(culture_sources.SourceError, culture_sources.request, first, picture=True)
+        self.assertEqual(wire.urls(), [first])
+
+
 class Privacy(Lookup):
     def test_only_title_year_and_kind_leave(self):
         self.keys(omdb=OMDB, comicvine=COMICVINE)
         self.answers.update({"OMDb": OMDB_SEARCH, "TVmaze": json.dumps(TVMAZE_SEARCH).encode(),
                              "Open Library": LIBRARY_SEARCH, "AniList": {"data": {"Page": {"media": []}}},
-                             "Comic Vine": {"status_code": 1, "results": []}})
+                             "Comic Vine": {"status_code": 1, "results": []}, "MusicBrainz": ALBUM_SEARCH})
         private = {"id": "0" * 32, "review": "private words", "rating": 9.5, "recommended_by": "A. Friend",
                    "owned": ["DVD"], "work": {"title": "private words"}}
         self.change(op="add", work={"kind": "film", "title": "private words"})
@@ -815,7 +925,9 @@ class Privacy(Lookup):
             ("graphql.anilist.co", {}),
             ("comicvine.gamespot.com/api/search/", {
                 "api_key": COMICVINE, "format": "json", "resources": "volume", "query": "Made up", "limit": "10",
-                "field_list": culture_sources.VINE_FIELDS})])
+                "field_list": culture_sources.VINE_FIELDS}),
+            ("musicbrainz.org/ws/2/release-group",
+             {"query": 'releasegroup:"Made up" AND firstreleasedate:1999', "limit": "10", "fmt": "json"})])
         bodies = [body for _, body, _ in self.sites.asked if body]
         self.assertEqual([body["variables"] for body in bodies], [{"search": "Made up"}])
         self.assertEqual([set(body) for body in bodies], [{"query", "variables"}])
@@ -830,8 +942,8 @@ class Privacy(Lookup):
                               ("Title must be 300 characters or fewer.", {"kind": "film", "query": "x" * 301}),
                               ("Year must be a whole number from 1,000 to 2,100.",
                                {"kind": "film", "query": "a", "year": "1999"}),
-                              ("Choose a film, a series, a book or a comic.", {"kind": "game", "query": "a"}),
-                              ("Choose a film, a series, a book or a comic.", {"kind": ["film"], "query": "a"})):
+                              ("Choose a film, a series, a book, a comic or an album.", {"kind": "game", "query": "a"}),
+                              ("Choose a film, a series, a book, a comic or an album.", {"kind": ["film"], "query": "a"})):
             with self.subTest(data=str(data)[:40]):
                 self.refused(message, op="search", **data)
         self.assertEqual(self.sites.asked, [])
@@ -847,7 +959,7 @@ class Privacy(Lookup):
                 ("book", "Open Library", "OL1M"), ("comic", "Comic Vine", "4050-1")):
             with self.subTest(source=source, source_id=source_id):
                 self.refused(message, op="details", kind=kind, source=source, source_id=source_id)
-        self.refused("Choose a film, a series, a book or a comic.", op="details", kind="game", source="OMDb", source_id="tt1")
+        self.refused("Choose a film, a series, a book, a comic or an album.", op="details", kind="game", source="OMDb", source_id="tt1")
         self.assertEqual(self.sites.asked, [])
 
 

@@ -1,4 +1,5 @@
-"""The sites that fill in the cards of Culture Corn: OMDb, TVmaze, Open Library, AniList and Comic Vine.
+"""The sites that fill in the cards of Culture Corn: OMDb, TVmaze, Open Library, AniList, Comic Vine
+and MusicBrainz.
 
 Only a title, a year and a type leave the computer. OMDb and Comic Vine want their key in the address,
 so an address is never put in an answer, an error or a log, and such a request follows no redirect.
@@ -29,10 +30,11 @@ SITES = {
     "openlibrary.org": ("Open Library", 1),
     "graphql.anilist.co": ("AniList", 2),
     "comicvine.gamespot.com": ("Comic Vine", 2),
+    "musicbrainz.org": ("MusicBrainz", 1.1),      # it allows one request a second
 }
 # Hosts of the pictures, each with its subdomains.
 PICTURE_HOSTS = ("media-amazon.com", "static.tvmaze.com", "covers.openlibrary.org", "archive.org", "anilist.co",
-                 "comicvine.gamespot.com")
+                 "comicvine.gamespot.com", "coverartarchive.org")
 MAX_REPLY = 4_000_000
 PROBLEMS = {
     "silent": "{} did not answer. Try again in a moment.",
@@ -113,6 +115,8 @@ def _reason(site, error):
             body = b""
         # OMDb gives the same code for a wrong key and for its daily limit.
         return "day" if site == "OMDb" and b"limit" in body.lower() else "key"
+    if site == "MusicBrainz" and code == 503:      # how it says that it is busy
+        return "slow"
     return {404: "gone", 420: "slow", 429: "slow"}.get(code, "silent")
 
 
@@ -130,17 +134,22 @@ def request(url, *, body=None, secret=False, picture=False):
     else:
         site, seconds = SITES[host]
         limit, opener = MAX_REPLY, KEYED if secret else PLAIN
-        _pace(host, seconds)
-    reason = ""
-    try:
-        with opener.open(urllib.request.Request(url, data=body, headers=headers), timeout=20) as reply:
-            data = reply.read(limit + 1)
-        if len(data) > limit:
-            reason = "size"
-    except (OSError, HTTPException, ValueError) as error:
-        reason = _reason(site, error)
-        if isinstance(error, urllib.error.HTTPError):
-            error.close()
+    # MusicBrainz often turns a request away for a moment: it is asked again, at its own pace.
+    for left in (2, 1, 0) if site == "MusicBrainz" else (0,):
+        if site:
+            _pace(host, seconds)
+        reason, code = "", None
+        try:
+            with opener.open(urllib.request.Request(url, data=body, headers=headers), timeout=20) as reply:
+                data = reply.read(limit + 1)
+            if len(data) > limit:
+                reason = "size"
+        except (OSError, HTTPException, ValueError) as error:
+            reason, code = _reason(site, error), getattr(error, "code", None)
+            if isinstance(error, urllib.error.HTTPError):
+                error.close()
+        if not (left and code == 503):
+            break
     # Raised here, outside "except": the first error, which knows the address, would stay attached to this one.
     if reason and picture:
         raise SourceError("The picture is larger than 8 MB." if reason == "size" else "The picture could not be downloaded.")
@@ -422,6 +431,60 @@ def _vine_card(kind, source_id, keys):
             }, (volume.get("image") or {}).get("super_url")
 
 
+UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+
+
+def _brainz(path, **query):
+    return json.loads(request(f"https://musicbrainz.org/ws/2/{path}?" + urlencode({**query, "fmt": "json"})))
+
+
+def _credit(group):
+    """The artists as the sleeve names them."""
+    return _line("".join(row["name"] + (row.get("joinphrase") or "") for row in group.get("artist-credit") or []))
+
+
+def _front(source_id, size):
+    return f"https://coverartarchive.org/release-group/{source_id}/front-{size}"
+
+
+def _brainz_search(kind, query, year, keys):
+    # A release group is an album, whatever its pressings. The title stays one phrase of the search.
+    phrase = 'releasegroup:"' + query.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    asked = [f"{phrase} AND firstreleasedate:{year}", phrase] if year else [phrase]
+    for text in asked:      # a year is often one off
+        rows = _brainz("release-group", query=text, limit=10)["release-groups"]
+        if rows:
+            break
+    return [_item(row["id"], row["title"], row.get("first-release-date"), _credit(row), row.get("primary-type"),
+                  _front(row["id"], 250), _front(row["id"], 500)) for row in rows]
+
+
+def _pressing(releases):
+    """The pressing that names the label and the tracks: on CD first, as the collection is, then the earliest."""
+    def order(release):
+        media = release.get("media") or []
+        on_cd = bool(media) and all("CD" in (medium.get("format") or "") for medium in media)
+        return not media, not on_cd, release.get("date") or "9999"
+    return min(releases, key=order, default={})
+
+
+def _brainz_card(kind, source_id, keys):
+    group = _brainz(f"release-group/{source_id}", inc="artists genres")
+    release = _pressing(_brainz("release", **{"release-group": source_id, "inc": "labels media",
+                                               "status": "official", "limit": 25}).get("releases") or [])
+    labels = (_line((row.get("label") or {}).get("name")) for row in release.get("label-info") or [])
+    label = next((name for name in labels if name and name != "[no label]"), "")
+    tracks = sum(_size(medium.get("track-count")) or 0 for medium in release.get("media") or [])
+    # The genres with the most votes first. "Soundtrack" is a type of release there.
+    genres = [row["name"] for row in sorted(group.get("genres") or [], key=lambda row: -row.get("count", 0))]
+    genres = ["hip-hop" if name == "hip hop" else name for name in genres] + list(group.get("secondary-types") or [])
+    return {"title": _line(group["title"]), "year": _year(group.get("first-release-date")),
+            "genres": _genres(genres, kind, known_only=True),
+            "link": f"https://musicbrainz.org/release-group/{source_id}",
+            "fields": {"artist": _credit(group), "label": label, "tracks": _size(tracks)}
+            }, _front(source_id, 500)
+
+
 # Site: (search, card, form of its identifiers, key it needs).
 SOURCES = {
     "OMDb": (_omdb_search, _omdb_card, "tt[0-9]{1,18}", "omdb"),
@@ -429,9 +492,11 @@ SOURCES = {
     "Open Library": (_library_search, _library_card, "OL[0-9]{1,17}W", ""),
     "AniList": (_anilist_search, _anilist_card, "[0-9]{1,20}", ""),
     "Comic Vine": (_vine_search, _vine_card, "[0-9]{1,20}", "comicvine"),
+    "MusicBrainz": (_brainz_search, _brainz_card, UUID, ""),
 }
 FOR = {"film": ("OMDb",), "series": ("TVmaze",), "book": ("Open Library",),
-       "comic": ("AniList", "Comic Vine", "Open Library")}
+       "comic": ("AniList", "Comic Vine", "Open Library"),
+       "music": ("MusicBrainz",)}
 NO_KEY = {
     "omdb": "Add your free OMDb key in Settings to look up films. You can still fill in the card yourself.",
     "comicvine": "Add your free Comic Vine key in Settings to look up this comic.",
