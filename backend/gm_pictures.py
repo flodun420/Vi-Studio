@@ -5,6 +5,7 @@ A file is named after its place, never after the file it came from. Not in the d
 import base64
 import hashlib
 import os
+import shutil
 import threading
 import uuid
 from pathlib import Path
@@ -99,16 +100,26 @@ def _set(state, slot, data):
     folder = _folder(state)
     files = [(folder / f"{uuid.uuid4().hex}.part", folder / name, content)
              for name, content in ((slot + kind[1], picture), (slot + ".thumb.jpg", thumb))]
+    shown, kept = files[0][1], folder / f"{uuid.uuid4().hex}.part"
     try:
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             for part, _, content in files:      # both are written before either old file is touched
                 with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
                     out.write(content)
-            for part, final, _ in files:
-                os.replace(part, final)
+            if shown.exists():
+                shutil.copyfile(shown, kept)
+            os.replace(files[0][0], shown)
+            try:
+                os.replace(files[1][0], files[1][1])
+            except OSError:     # the old picture comes back: it goes with the old small copy
+                if kept.exists():
+                    os.replace(kept, shown)
+                else:
+                    shown.unlink(missing_ok=True)
+                raise
         finally:
-            for part, _, _ in files:
+            for part in (files[0][0], files[1][0], kept):
                 part.unlink(missing_ok=True)
         for other in KINDS:
             if other[1] != kind[1]:

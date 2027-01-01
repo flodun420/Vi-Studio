@@ -100,6 +100,25 @@ class Pictures(unittest.TestCase):
         self.assertEqual(self.files(), ["dnd.png", "dnd.thumb.jpg"])
         self.assertEqual(gm_pictures.image(self.state, "dnd", False)[0], PNG)
 
+    def test_a_failed_small_copy_brings_the_old_picture_back(self):
+        real = os.replace
+
+        def refuse_the_new_small_copy(source, target):
+            if str(target).endswith(".thumb.jpg"):
+                raise OSError
+            real(source, target)
+        # The same kind of file, another kind, then a place that was empty.
+        for old, new in ((PNG, PNG + b"new"), (PNG, JPEG), (None, JPEG)):
+            with self.subTest(old=old, new=new[:4]):
+                gm_pictures.change(self.state, {"op": "remove", "slot": "dnd"})
+                if old:
+                    put(self.state)
+                before = {name: (gm_pictures._folder(self.state) / name).read_bytes() for name in self.files()}
+                with mock.patch("backend.gm_pictures.os.replace", side_effect=refuse_the_new_small_copy):
+                    self.refused("The picture could not be saved.", data=new)
+                after = {name: (gm_pictures._folder(self.state) / name).read_bytes() for name in self.files()}
+                self.assertEqual(after, before)
+
     def test_the_daily_backup_does_not_hold_the_folder(self):
         put(self.state)
         backup.run(self.state, date(2026, 12, 31))

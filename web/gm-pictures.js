@@ -103,8 +103,9 @@ function redraw(){
  if(action)page.querySelector((slot?'[data-slot="'+slot+'"] ':'')+'[data-pic="'+action+'"]')?.focus({preventScroll:true});
 }
 // Drawn by Game Master as one of its views. The list is read again each time the page is opened.
+// A picture still being saved after the page was left keeps its report.
 function open(){return '<div class="gm-pictures-page">'+body()+'</div>'}
-function enter(){report=null;loading=null;load().catch(error=>toast(error.message))}
+function enter(){if(!busy)report=null;loading=null;load().catch(error=>toast(error.message))}
 
 const post=data=>api('/api/gm-pictures',{method:'POST',body:JSON.stringify(data)}).then(keep);
 const base64=file=>new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result.split(',')[1]);r.onerror=fail;r.readAsDataURL(file)});

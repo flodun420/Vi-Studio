@@ -151,6 +151,19 @@ test('one failure does not stop the others, and leaving while importing asks fir
  expect(await page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))).toBe(true);
 });
 
+test('the page left and opened again during an import can import again',async({page})=>{
+ let open;const gate=new Promise(r=>open=r);
+ await page.route('**/api/gm-pictures',async r=>{if(r.request().postDataJSON()?.slot==='dnd')await gate;return r.continue()});
+ await pictures(page);await choose(page,[file('dnd.png',await draw(page))]);
+ await page.locator('.gm-pictures-page').getByRole('button',{name:'← Campaigns'}).click();
+ await page.locator('#confirm-accept').click();await expect(page.locator('.gm-pictures-page')).toHaveCount(0);
+ await pictures(page);open();
+ await expect.poll(async()=>Object.keys(await stored(page))).toEqual(['dnd']);
+ await expect(report(page)).toContainText('1 picture saved');
+ await choose(page,[file('starwars.png',await draw(page,'#0c0'))]);
+ await expect.poll(async()=>Object.keys(await stored(page)).sort()).toEqual(['dnd','starwars']);
+});
+
 test('a large picture gets a small copy of 640 pixels',async({page})=>{
  await pictures(page);
  await choose(page,[file('dnd.png',await draw(page,'#c00',1280,400)),file('cyberpunk.png',await draw(page,'#c00',320,200))]);
