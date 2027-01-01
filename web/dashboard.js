@@ -65,6 +65,33 @@ function briefingChoices(host,changed){
  }
  host.append(group);
 }
+// The place is kept in this browser and shared with the server, as the briefing's sources are.
+function placeForm(host,onSaved){
+ const form=document.createElement('form');form.className='wd-place';form.noValidate=true;
+ let saved=null;try{saved=JSON.parse(localStorage.getItem('vi.weather.location'))}catch{}
+ const inputs={};
+ for(const [key,name] of [['name','Location name'],['lat','Latitude'],['lon','Longitude']]){
+  const label=document.createElement('label'),input=inputs[key]=document.createElement('input');
+  input.type='text';input.name=key;input.value=saved?.[key]??'';input.autocomplete='off';
+  if(key==='name')input.maxLength=80;else input.inputMode='decimal';
+  label.append(document.createTextNode(name),input);form.append(label);
+ }
+ const submit=document.createElement('button');submit.textContent='Save location';
+ const note=document.createElement('p');note.textContent='Your coordinates are sent to Open-Meteo.';
+ const error=document.createElement('p');error.className='wd-error';error.setAttribute('role','alert');
+ form.append(submit,note,error);
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const name=inputs.name.value.trim(),lat=inputs.lat.value.trim(),lon=inputs.lon.value.trim();
+  if(!name){error.textContent='Enter a location name.';inputs.name.focus();return}
+  if(!lat||!lon||!(Math.abs(Number(lat))<=90)||!(Math.abs(Number(lon))<=180)){error.textContent='Invalid coordinates.';return}
+  error.textContent='';
+  localStorage.setItem('vi.weather.location',JSON.stringify({name,lat:Number(lat),lon:Number(lon)}));
+  window.viContext.share(api,'weather_location').catch(x=>toast(x.message));
+  onSaved?.();
+ };
+ host.append(form);
+}
 // A widget made only of data carries its blocks; the others build them from what was read.
 const written=m=>Array.isArray(m.content[m.defaultSize]);
 const blocksOf=(m,view,data)=>typeof m.content[view]==='function'?m.content[view](data):m.content[view];
@@ -415,6 +442,7 @@ const tasksOnly={only:'tasks'};
   if(action==='quick-meal')return quickEntry(r,'meal',Number(value));
   if(action==='add-meal'||action==='add-mood'){louOpen(()=>refresh(r),action.slice(4));return}
   if(action==='save-note')return saveNote(r);
+  if(action==='set-location'){openView?.window?.dialog.close();return openWeatherSettings()}
   if(action==='games-settings')return openGamesSettings();
   if(action==='open-game')return openWindow(r,'#game/'+encodeURIComponent(value));
   if(action==='add-game')return openWindow(r,'#add');
@@ -569,34 +597,6 @@ const tasksOnly={only:'tasks'};
  function button(parent,name,fn){
   const b=document.createElement('button');b.type='button';b.textContent=name;b.className='dashboard-link';b.onclick=fn;parent.append(b);return b;
  }
- // The place is kept in this browser and shared with the server, as the briefing's sources are.
- function placeForm(host,r){
-  const form=document.createElement('form');form.className='wd-place';form.noValidate=true;
-  let saved=null;try{saved=JSON.parse(localStorage.getItem('vi.weather.location'))}catch{}
-  const inputs={};
-  for(const [key,name] of [['name','Location name'],['lat','Latitude'],['lon','Longitude']]){
-   const label=document.createElement('label'),input=inputs[key]=document.createElement('input');
-   input.type='text';input.name=key;input.value=saved?.[key]??'';input.autocomplete='off';
-   if(key==='name')input.maxLength=80;else input.inputMode='decimal';
-   label.append(document.createTextNode(name),input);form.append(label);
-  }
-  const submit=document.createElement('button');submit.textContent='Save location';
-  const note=document.createElement('p');note.textContent='Your coordinates are sent to Open-Meteo.';
-  const error=document.createElement('p');error.className='wd-error';error.setAttribute('role','alert');
-  form.append(submit,note,error);
-  form.onsubmit=e=>{
-   e.preventDefault();
-   const name=inputs.name.value.trim(),lat=inputs.lat.value.trim(),lon=inputs.lon.value.trim();
-   if(!name){error.textContent='Enter a location name.';inputs.name.focus();return}
-   if(!lat||!lon||!(Math.abs(Number(lat))<=90)||!(Math.abs(Number(lon))<=180)){error.textContent='Invalid coordinates.';return}
-   error.textContent='';
-   localStorage.setItem('vi.weather.location',JSON.stringify({name,lat:Number(lat),lon:Number(lon)}));
-   window.viContext.share(api,'weather_location').catch(x=>toast(x.message));
-   refresh(r);
-  };
-  host.append(form);
-  if(!saved)inputs.name.focus();
- }
  // A page that asks answers `<id>:close`, or `<id>:asking` once its question is on screen.
  // The window is never stuck: a page not loaded, or that has not taken the request, is closed.
  function leaveWindow(r){
@@ -625,7 +625,6 @@ const tasksOnly={only:'tasks'};
    if(!dead)(from?.isConnected&&from!==document.body?from:r.title).focus();
   };
   document.body.append(dialog);dialog.showModal();
-  if(r.id==='weather')placeForm(extra,r);
   if(r.id==='briefing')briefingChoices(extra,()=>refresh(r));
   if(Object.hasOwn(framedPages,r.id))framePage(r,at);
   draw(r);
@@ -910,6 +909,7 @@ function bindWidgetLibrary(){
   const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!row.hidden;
   check.onchange=()=>{if(!update({hidden:!check.checked}))check.checked=false};l.append(check,document.createTextNode(' Show on Dashboard'));host.append(l);
   if(id==='briefing')briefingChoices(host);
+  if(id==='weather')placeForm(host,()=>toast('Location saved'));
   field('Size',offeredSizes(m),row.size,'size');
   field('Position',[['left','Left'],['right','Right'],['below','Under Vi']],row.side,'side');
   field('Refresh',intervalsOf(m),row.interval,'interval',Number);

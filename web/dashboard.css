@@ -1,5 +1,5 @@
 /* Personal dashboard: dashboard.js places the tiles and Vi in the stage. Shared Aurora colors. */
-.daily-dashboard,.widget-dialog{--dw-text:var(--vi-text);--dw-soft:var(--vi-muted);--dw-line:var(--vi-border);--dw-violet:var(--vi-accent);--widget-color:var(--vi-accent);--dw-action:var(--vi-surface-raised);--dw-warn:var(--vi-error)}
+.daily-dashboard,.widget-dialog,.wd-place{--dw-text:var(--vi-text);--dw-soft:var(--vi-muted);--dw-line:var(--vi-border);--dw-violet:var(--vi-accent);--widget-color:var(--vi-accent);--dw-action:var(--vi-surface-raised);--dw-warn:var(--vi-error)}
 .daily-dashboard{display:flex;flex-direction:column;gap:10px;max-width:1450px;margin:auto}
 #app #main-content:has(.daily-dashboard){padding-block:12px;scrollbar-gutter:stable}
 .daily-head{display:flex;align-items:flex-start;justify-content:flex-end;position:relative;height:34px;z-index:3;pointer-events:none}

@@ -336,6 +336,14 @@ function cultureCard(){
  };
  return card;
 }
+// Where a Weather tile without a location sends to: its card in the Widget library, ready to type in.
+function openWeatherSettings(){
+ try{sessionStorage.setItem('vi-settings-tab','0')}catch{}
+ $('.nav-item[data-route="settings"]').click();
+ const field=$('[data-config-widget="weather"] input[name="name"]');
+ for(let fold=field.closest('details');fold;fold=fold.parentElement.closest('details'))fold.open=true;
+ field.focus();
+}
 // Where the My Games tile and its page send to: the Games card, ready to type in.
 function openGamesSettings(){
  try{sessionStorage.setItem('vi-settings-tab','3')}catch{}

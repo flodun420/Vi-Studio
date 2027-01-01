@@ -18,7 +18,7 @@
  const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture','games','culture'];
  // The closed list of actions, each with the permission it needs.
  const actions={
-  'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
+  'open-weather':'weather','set-location':'weather','open-briefing':'clock','read-briefing':'clock',
   'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou','quick-walk':'loulou','quick-meal':'loulou',
   'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
   'save-note':'capture','open-note':'capture','open-notes':'capture',
@@ -194,7 +194,7 @@
   })));
  }
  const noPlace='Set your location to see the forecast.';
- const setPlace=buttons({label:'Set location',action:'open-weather',primary:true});
+ const setPlace=buttons({label:'Set location',action:'set-location',primary:true});
  const later=(now,count)=>{const d=new Date(now);d.setHours(d.getHours()+count,0);return iso(d)+'T'+String(d.getHours()).padStart(2,'0')+':00'};
  const weather={
   example(now){
@@ -210,7 +210,7 @@
    const t=todays(d);
    return [nowValue(d),...text('High '+t.high+' · Low '+t.low+' · Rain '+t.rain),hours(d,6),days(d,5)];
   },
-  full:d=>d.place?[nowValue(d),todayStats(d),hours(d,24),days(d,7,true)]:text(noPlace),
+  full:d=>d.place?[nowValue(d),todayStats(d),hours(d,24),days(d,7,true)]:[...text(noPlace),setPlace],
   // What Daily Briefing shows and reads for the weather.
   sentence(d){
    if(!d.place)return noPlace;
@@ -493,7 +493,7 @@
 
  // In the display order of the default layout.
  for(const definition of [
-  {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
+  {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather','set-location'],permissions:['weather']},
   {id:'writer',title:'Writer',description:'Your documents and where you left them.',icon:'writer',color:'violet',defaultSize:'medium',defaultSide:'left',source:'documents',interval:0,content:writer,full:'/go writer',actions:['open-document','new-document','/go writer'],permissions:['documents','navigate']},
   {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','quick-walk','quick-meal','add-meal','add-mood'],permissions:['loulou']},
   {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:briefing,full:'open-briefing',actions:['open-briefing','read-briefing','/go assistant'],permissions:['clock','navigate']},

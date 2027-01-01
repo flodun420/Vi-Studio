@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openHome} from './dashboard-settings.js';
+import {inLibrary,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 
 // The Weather tile and its full view, against a mocked forecast on a fixed day: Friday 25 December 2026, 10:00.
@@ -93,10 +93,6 @@ test('The full view shows 24 hours and 7 days, and Escape gives the focus back',
  await expect(hours.last()).toContainText('10:00');
  await expect(view(page).getByRole('list',{name:'Next 7 days'}).getByRole('listitem')).toHaveCount(7);
  await expect(view(page)).toContainText('18 °C');
- await expect(view(page)).toContainText('sent to Open-Meteo');
- await expect(view(page).getByLabel('Location name')).toHaveValue('Test town');
- await expect(view(page).getByLabel('Latitude')).toHaveValue('43.88');
- await expect(view(page).getByLabel('Longitude')).toHaveValue('4.85');
  expect((await contrasts(page,'.widget-dialog *')).filter(x=>x.ratio<4.5)).toEqual([]);
  await page.keyboard.press('Escape');
  await expect(view(page)).toHaveCount(0);
@@ -106,27 +102,52 @@ test('The full view shows 24 hours and 7 days, and Escape gives the focus back',
  await expect(view(page)).toHaveCount(0);
 });
 
-test('Without a location nothing is asked, and the form saves one',async({page})=>{
+test('Without a location nothing is asked, and Settings saves one',async({page})=>{
  const state=await open(page,{place:null});
  await expect(tile(page)).toContainText('Set your location to see the forecast.');
  expect(state.asked).toBe(0);
  await tile(page).getByRole('button',{name:'Set location'}).click();
- await expect(view(page).getByLabel('Location name')).toBeFocused();
- await view(page).getByLabel('Location name').fill('Test town');
- await view(page).getByLabel('Latitude').fill('143');
- await view(page).getByLabel('Longitude').fill('4.85');
- await view(page).getByRole('button',{name:'Save location'}).click();
- await expect(view(page).getByRole('alert')).toHaveText('Invalid coordinates.');
+ const card=page.locator('[data-config-widget=weather]');
+ await expect(card.getByLabel('Location name')).toBeFocused();
+ await expect(card).toContainText('sent to Open-Meteo');
+ await card.getByLabel('Location name').fill('Test town');
+ await card.getByLabel('Latitude').fill('143');
+ await card.getByLabel('Longitude').fill('4.85');
+ await card.getByRole('button',{name:'Save location'}).click();
+ await expect(card.getByRole('alert')).toHaveText('Invalid coordinates.');
  expect(await page.evaluate(()=>localStorage.getItem('vi.weather.location'))).toBeNull();
- expect(state.asked).toBe(0);
- await view(page).getByLabel('Latitude').fill('43.88');
- await view(page).getByLabel('Latitude').press('Enter');
- await expect(view(page)).toContainText('18 °C');
- await expect(view(page).getByRole('alert')).toHaveText('');
+ await card.getByLabel('Latitude').fill('43.88');
+ await card.getByLabel('Latitude').press('Enter');
+ await expect(card.getByRole('alert')).toHaveText('');
+ await expect(page.getByText('Location saved')).toBeVisible();
  await expect.poll(()=>state.saved.at(-1)).toEqual({weather_location:PLACE});
- await page.keyboard.press('Escape');
- await expect(tile(page)).toContainText('18 °C');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vi.weather.location')))).toEqual(PLACE);
+ await page.locator('.nav-item[data-route="dashboard"]').click();
+ await expect(tile(page)).toContainText('18 °C');
+});
+
+test('The weather window has no location fields',async({page})=>{
+ await open(page);
+ await tile(page).getByRole('button',{name:'Open Weather'}).click();
+ await expect(view(page)).toContainText('18 °C');
+ await expect(view(page).getByLabel('Location name')).toHaveCount(0);
+ await expect(view(page).getByRole('button',{name:'Save location'})).toHaveCount(0);
+});
+
+test('Without a location the window leads to Settings too',async({page})=>{
+ await open(page,{place:null});
+ await tile(page).getByRole('button',{name:'Open Weather'}).click();
+ await view(page).getByRole('button',{name:'Set location'}).click();
+ await expect(view(page)).toHaveCount(0);
+ await expect(page.locator('[data-config-widget=weather]').getByLabel('Location name')).toBeFocused();
+});
+
+test('Settings shows the saved location',async({page})=>{
+ await open(page);
+ const card=await inLibrary(page,'weather');
+ await expect(card.getByLabel('Location name')).toHaveValue('Test town');
+ await expect(card.getByLabel('Latitude')).toHaveValue('43.88');
+ await expect(card.getByLabel('Longitude')).toHaveValue('4.85');
 });
 
 test('An answer without hours or sky codes shows —',async({page})=>{
