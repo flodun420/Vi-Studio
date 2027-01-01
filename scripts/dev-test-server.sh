@@ -8,4 +8,6 @@ mkdir -p "$data" .dev-run
 chmod 700 .dev-data "$data" .dev-run
 export VI_STUDIO_DATA_DIR="$PWD/$data"
 export VI_STUDIO_PORT="$port"
+# Open-Meteo counts requests per day: specs answer /api/weather themselves.
+export VI_STUDIO_WEATHER=off
 exec python3 backend/app.py

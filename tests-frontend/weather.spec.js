@@ -14,8 +14,22 @@ const forecast=(code=0)=>({
 const tile=page=>page.locator('[data-widget=weather]');
 const view=page=>page.getByRole('dialog',{name:'Weather'});
 
+// The answer /api/weather gives when Open-Meteo refuses for the day.
+const LIMIT={status:429,error:{code:'weather_limit',message:'The weather service\'s daily limit is reached. Try again tomorrow.'}};
+for(const size of ['small','medium','large'])test(`A reached daily limit is said on the ${size} tile`,async({page})=>{
+ await open(page,{size,...LIMIT});
+ await expect(tile(page).locator('.dw-body')).toHaveText(size==='small'?'Limit reached':LIMIT.error.message);
+ await fits(page);
+});
+
+test('The weather window says a daily limit reached too',async({page})=>{
+ await open(page,LIMIT);
+ await tile(page).getByRole('button',{name:'Open Weather'}).click();
+ await expect(view(page)).toContainText(LIMIT.error.message);
+});
+
 // Settings are answered here, so that no location leaks into the shared test database.
-async function open(page,{size='medium',data=forecast(),place=PLACE,status=200}={}){
+async function open(page,{size='medium',data=forecast(),place=PLACE,status=200,error={}}={}){
  const state={data,status,asked:0,saved:[]};
  await page.route('**/api/settings',async route=>{
   if(route.request().method()==='POST'){
@@ -26,7 +40,7 @@ async function open(page,{size='medium',data=forecast(),place=PLACE,status=200}=
   const response=await route.fetch(),body=await response.json();
   return route.fulfill({response,json:{...body,dashboard_preferences:place?{weather_location:place}:{}}});
  });
- await page.route('**/api/weather?*',route=>{state.asked++;return route.fulfill({status:state.status,json:state.status===200?state.data:{}})});
+ await page.route('**/api/weather?*',route=>{state.asked++;return route.fulfill({status:state.status,json:state.status===200?state.data:{error}})});
  await page.addInitScript(([weather,row])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   if(weather)localStorage.setItem('vi.weather.location',JSON.stringify(weather));

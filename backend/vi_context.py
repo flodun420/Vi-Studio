@@ -8,15 +8,21 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 import json
 import math
+import os
 import re
+import threading
+from time import monotonic
 import unicodedata
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 if __package__:
     from . import culture, games as my_games, gm_store, loulou, planner
+    from .common import AppError
 else:
     import culture, games as my_games, gm_store, loulou, planner
+    from common import AppError
 
 SOURCES = {"planner": "Planner", "weather": "Weather", "loulou": "LouLou", "writer": "Writer", "game": "Game Master",
            "chats": "Conversations", "music": "Music", "games": "Quest Log", "culture": "Culture Corn"}
@@ -394,14 +400,51 @@ def mentioned(state, question, sources):
     return found
 
 
+# The last forecast is kept a few minutes: Open-Meteo counts every request against a daily limit.
+FORECAST_SECONDS = 600
+last_forecast = None  # (place, moment, answer)
+forecast_lock = threading.Lock()
+
+
 def fetch_weather(lat, lon):
+    global last_forecast
+    # One request at a time, so that two readers of the same place send one.
+    with forecast_lock:
+        if last_forecast and last_forecast[0] == (lat, lon) and monotonic() - last_forecast[1] < FORECAST_SECONDS:
+            return last_forecast[2]
+        data = request_forecast(lat, lon)
+        last_forecast = ((lat, lon), monotonic(), data)
+        return data
+
+
+def limit_reached(error):
+    try:
+        reason = str(json.loads(error.read(4096))["reason"])
+    except (ValueError, KeyError, TypeError, OSError):
+        reason = ""
+    # Open-Meteo also has limits by the minute and by the hour.
+    if reason.startswith(("Minutely", "Hourly")):
+        return AppError(429, "weather_limit", "The weather service's request limit is reached. Try again later.")
+    return AppError(429, "weather_limit", "The weather service's daily limit is reached. Try again tomorrow.")
+
+
+def request_forecast(lat, lon):
+    # The interface tests' server: a run must not use up the daily limit.
+    if os.environ.get("VI_STUDIO_WEATHER") == "off":
+        raise OSError("weather requests are off")
     query = urlencode(dict(latitude=lat, longitude=lon, current="temperature_2m,weather_code",
                            hourly="temperature_2m,weather_code,precipitation_probability",
                            daily="temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
                            timezone="auto", forecast_days=7))
     request = Request("https://api.open-meteo.com/v1/forecast?" + query, headers={"Accept": "application/json"})
-    with build_opener(ProxyHandler({})).open(request, timeout=7) as response:
-        return json.loads(response.read(65537))
+    try:
+        with build_opener(ProxyHandler({})).open(request, timeout=7) as response:
+            return json.loads(response.read(65537))
+    except HTTPError as error:
+        with error:
+            if error.code != 429:
+                raise
+            raise limit_reached(error) from None
 
 
 def read_weather(state, question):
