@@ -1,6 +1,7 @@
 /* global state, renderMessages, updateModelSelects, talkMode:writable */
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
+import {go,press} from './bars.js';
 
 // The Aurora look of the Assistant: a reading column, the history at the right, the Dashboard's message bar.
 const box=locator=>locator.boundingBox();
@@ -12,7 +13,7 @@ let errors;
 test.beforeEach(async({page})=>{
  errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setViewportSize({width:1600,height:1000});await page.goto('/');
- await page.locator('.nav-item[data-route=assistant]').click();await expect(page.locator('#vx-face')).toBeVisible();
+ await go(page,'assistant');await expect(page.locator('#vx-face')).toBeVisible();
 });
 // The tests share one database: leave no made-up model behind.
 const forget=async page=>{const r=await page.request.post('/api/settings',{data:{selected_model:''},headers:{Origin:new URL(page.url()).origin}});expect(r.ok()).toBe(true)};
@@ -95,16 +96,16 @@ const frame=bar=>bar.evaluate(n=>{const c=getComputedStyle(n);return [c.backgrou
 
 test('The message bar is the one of the Dashboard',async({page})=>{
  const bar=await controls(page.locator('#composer')),look=await frame(page.locator('#composer'));
- await page.locator('.nav-item[data-route=dashboard]').click();const home=page.locator('#dashboard-compose');await expect(home).toBeVisible();
+ await go(page,'dashboard');const home=page.locator('#dashboard-compose');await expect(home).toBeVisible();
  // Same controls in the same order; only the message field has its own line in the reading column.
  const others=list=>list.filter(c=>c.name!=='message'),field=list=>list.find(c=>c.name==='message');
  const dashboard=await controls(home);
  expect(others(bar)).toEqual(others(dashboard));
  expect(field(bar)).toEqual(field(dashboard));
  // What only the Assistant adds to the bar has the same size.
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  expect(await page.locator('#composer button:visible').evaluateAll(list=>[...new Set(list.filter(n=>!n.closest('[popover]')).map(n=>n.getBoundingClientRect().height))])).toEqual([40]);
- await page.locator('.nav-item[data-route=dashboard]').click();
+ await go(page,'dashboard');
  expect(look).toEqual(await frame(home));
 });
 
@@ -134,7 +135,7 @@ const actions=page=>page.locator('#chat-messages .message-toolbar');
 const opacity=locator=>locator.evaluate(n=>getComputedStyle(n).opacity);
 
 test('The history stays at the right, folds, and keeps its controls after a reload',async({page})=>{
- await listRows(page);await page.reload();await page.locator('.nav-item[data-route=assistant]').click();
+ await listRows(page);await page.reload();await go(page,'assistant');
  const history=page.locator('#vi-history-panel');await expect(history).toBeVisible();
  const [h,c]=await Promise.all([box(history),box(page.locator('.chat-column'))]);expect(h.x).toBeGreaterThanOrEqual(c.x+c.width);
  for(const name of ['Chats','Projects','Project settings'])await expect(history.getByRole('button',{name,exact:true})).toBeVisible();
@@ -144,10 +145,10 @@ test('The history stays at the right, folds, and keeps its controls after a relo
  await expect(page.locator('#row-options [role=group] button')).toHaveCount(9);
  await page.keyboard.press('Escape');
  await history.locator('#vi-fold').click();await expect(history).toBeHidden();
- await page.reload();await page.locator('.nav-item[data-route=assistant]').click();
+ await page.reload();await go(page,'assistant');
  await expect(page.locator('#vx-face')).toBeVisible();await expect(history).toBeHidden();
  await page.screenshot({path:'artifacts/aurora-step-6-folded.png'});
- await page.locator('#vi-history').click();await expect(history).toBeVisible();
+ await press(page.locator('#vi-history'));await expect(history).toBeVisible();
 });
 
 test('Message actions are quiet icons, shown on hover and from the keyboard',async({page})=>{
@@ -167,7 +168,7 @@ test('Message actions are quiet icons, shown on hover and from the keyboard',asy
 
 test('A touch screen always shows the message actions',async({browser,baseURL})=>{
  const context=await browser.newContext({baseURL,viewport:{width:700,height:900},hasTouch:true,isMobile:true}),page=await context.newPage();
- await page.goto('/');await page.locator('.nav-item[data-route=assistant]').click();await expect(page.locator('#vx-face')).toBeVisible();
+ await page.goto('/');await go(page,'assistant');await expect(page.locator('#vx-face')).toBeVisible();
  await show(page,hello);
  await expect.poll(()=>opacity(actions(page).first())).toBe('1');
  await context.close();
@@ -175,7 +176,7 @@ test('A touch screen always shows the message actions',async({browser,baseURL})=
 
 test('Every state of a conversation is readable',async({page})=>{
  await listRows(page);
- await page.reload();await page.locator('.nav-item[data-route=assistant]').click();
+ await page.reload();await go(page,'assistant');
  await expect(page.locator('.chat-row')).toHaveCount(8);
  const states={
   empty:[],

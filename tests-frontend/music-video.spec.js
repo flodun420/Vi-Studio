@@ -2,6 +2,9 @@ import {test,expect} from '@playwright/test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // video-tiny.mp4 is an 8 second VP9 clip; music-silence.mp3 has sound only.
 async function withLibrary(page,body){

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go,press} from './bars.js';
 /* global state, renderMessages */
 
 const errors=[];
@@ -11,7 +12,7 @@ test.afterEach(()=>expect(errors).toEqual([]));
 
 test('A conversation is renamed from its options drawer',async({page})=>{
  const id=await page.evaluate(async()=>(await (await fetch('/api/chats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model_id:'',project_id:'personal'})})).json()).chat.id);
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const row=page.locator('.chat-row',{has:page.locator('[data-chat-id="'+id+'"]')}),drawer=page.locator('#row-options'),dialog=page.getByRole('dialog',{name:'Rename conversation'});
  await row.locator('.chat-open').click();
  await expect(page.locator('#chat-title')).toHaveText('New chat');
@@ -31,7 +32,7 @@ test('A conversation is renamed from its options drawer',async({page})=>{
  await rename('   ');
  await expect(dialog.getByRole('alert')).toContainText('name');
  await dialog.getByRole('button',{name:'Cancel'}).click();
- await page.reload();await page.locator('.nav-item[data-route=assistant]').click();
+ await page.reload();await go(page,'assistant');
  await expect(row.locator('.chat-open span')).toHaveText('Learning <b>Python</b>');
 });
 
@@ -41,7 +42,7 @@ const show=(page,content)=>page.evaluate(content=>{
 
 test('Delete is a trash icon in the conversation drawer',async({page})=>{
  const id=await page.evaluate(async()=>(await (await fetch('/api/chats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model_id:'',project_id:'personal'})})).json()).chat.id);
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const row=page.locator('.chat-row',{has:page.locator('[data-chat-id="'+id+'"]')}),remove=page.locator('#row-options').getByRole('button',{name:'Delete conversation'});
  await row.locator('.chat-more').click();
  await expect(remove).toHaveText('');await expect(remove.locator('svg')).toBeVisible();
@@ -53,7 +54,7 @@ test('Delete is a trash icon in the conversation drawer',async({page})=>{
 });
 
 test('Code in a reply gets its own block with a copy button',async({page})=>{
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const first='print("Hello, World!")',second='for x in range(3):\n    print(x, "<b>**not bold**</b>")\n\n# '+'long '.repeat(60)+'end';
  await show(page,'We use the `print()` function:\n\n```python\n'+first+'\n```\n\n### What is happening here?\n\n1. A loop:\n\n   ```\n'+second.split('\n').map(l=>l&&'   '+l).join('\n')+'\n   ```\n\nThat is **all**.');
  const message=page.locator('#chat-messages .message.assistant'),blocks=message.locator('.code-block');
@@ -80,7 +81,7 @@ test('Code in a reply gets its own block with a copy button',async({page})=>{
 });
 
 test('Code also gets its block when a reply is cut or cites web sources',async({page})=>{
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const blocks=page.locator('#chat-messages .code-block');
  await show(page,'Start:\n```js\nlet a = 1;');
  await expect(blocks.locator('pre')).toHaveText('let a = 1;');
@@ -94,7 +95,7 @@ test('Copying a message in the Vi widget confirms it without an error',async({pa
  await page.route('**/api/widget/stream',r=>r.fulfill({contentType:'text/event-stream',
   body:[{type:'delta',text:'A short answer.'},{type:'done',status:'complete',model:'local-test'}].map(x=>'data: '+JSON.stringify(x)+'\n\n').join('')}));
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.locator('#ask-vi-panel');
  await expect(widget.getByLabel('Assistant model')).toHaveValue('local-test');
  await widget.getByLabel('Message Vi').fill('Tell me something');

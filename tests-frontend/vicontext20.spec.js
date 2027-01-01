@@ -1,11 +1,12 @@
 import {test,expect} from '@playwright/test';
 import {unfold} from './unfold.js';
+import {press} from './bars.js';
 const post=(page,url,body)=>page.evaluate(async([url,body])=>{
  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};
 },[url,body]);
 const off={vi_core:{enabled:false,sources:[]},vi_local_model:''};
 async function settings(page){
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
  const main=page.getByLabel('Let Vi read Studio data');
  await expect(main).toBeEnabled();return main;
@@ -20,9 +21,9 @@ test('Vi Core reading is off by default, then source by source',async({page})=>{
  await expect(page.locator('.core-sources').getByLabel('LouLou Tracker',{exact:true})).toBeDisabled();
  await main.check();
  await expect(page.locator('.core-sources').getByLabel('LouLou Tracker',{exact:true})).toBeChecked();
- await expect(page.locator('.core-sources').getByLabel('Games',{exact:true})).toBeChecked();
- await page.getByRole('button',{name:'Preview Games',exact:true}).click();
- await expect(page.locator('.core-preview')).toContainText('Games: ');
+ await expect(page.locator('.core-sources').getByLabel('Quest Log',{exact:true})).toBeChecked();
+ await page.getByRole('button',{name:'Preview Quest Log',exact:true}).click();
+ await expect(page.locator('.core-preview')).toContainText('Quest Log: ');
  await expect(page.locator('.core-sources').getByLabel('Culture Corn',{exact:true})).toBeChecked();
  await page.getByRole('button',{name:'Preview Culture Corn',exact:true}).click();
  await expect(page.locator('.core-preview')).toContainText('Culture Corn: ');

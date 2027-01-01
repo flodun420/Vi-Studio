@@ -82,13 +82,17 @@ async function mocked(page,size,data=journal){
    const body=route.request().postDataJSON();state.posts.push(body);
    if(body.op==='start')state.data.active={id:'a',started:Date.now()/1000};
    if(body.op==='end')state.data.active=null;
+   if(body.op==='save'){
+    state.data.entries.push({id:'n'+state.posts.length,kind:body.kind,moment:body.moment,value:body.value,started:null});
+    state.data.totals[body.kind]=(state.data.totals[body.kind]||0)+body.value;if(body.kind==='walk')state.data.walks++;
+   }
    return route.fulfill({json:{ok:true}});
   }
   return state.fail?route.fulfill({status:503,json:{}}):route.fulfill({json:state.data});
  });
  await page.addInitScript(([row])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
  },[{id:'loulou',size,side:'left'}]);
  await openHome(page);
  const widget=page.locator('[data-widget=loulou]');
@@ -134,5 +138,47 @@ test('LouLou Large: today, week bars, reminder and adds that open the window',as
  await dialog.getByRole('button',{name:'Close LouLou Tracker'}).click();
  await widget.getByRole('button',{name:'Add mood'}).click();
  await expect(dialog.getByRole('combobox',{name:'Mood'})).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+test('LouLou window: walks of 15 and 30 minutes, and no blank walk button',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const {state,widget}=await mocked(page,'medium');
+ await widget.getByRole('button',{name:'Open LouLou Tracker'}).click();
+ const dialog=page.getByRole('dialog',{name:'LouLou Tracker'});
+ await expect(dialog.getByRole('button',{name:'+ 30 min walk',exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'+ Walk',exact:true})).toHaveCount(0);
+ await dialog.getByRole('button',{name:'+ 15 min walk',exact:true}).click();
+ await expect(dialog.getByText('Walk · 15m 00s')).toBeVisible();
+ await dialog.getByRole('button',{name:'+ 30 min walk',exact:true}).click();
+ await expect(dialog.getByText('Walk · 30m 00s')).toBeVisible();
+ expect(state.posts.map(p=>[p.op,p.kind,p.value])).toEqual([['save','walk',900],['save','walk',1800]]);
+ expect(errors).toEqual([]);
+});
+
+test('LouLou Medium: a walk or a meal in one press',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const {state,widget}=await mocked(page,'medium');
+ const walk15=widget.getByRole('button',{name:'Add 15 minute walk',exact:true});
+ await expect(walk15).toHaveText('+15 min');
+ await expect(widget.getByRole('button',{name:'Add 30 minute walk',exact:true})).toHaveText('+30 min');
+ await expect(widget.getByRole('button',{name:'Add 150 g meal',exact:true})).toHaveText('+150 g');
+ await fits(widget);
+ await walk15.dblclick();
+ await expect(widget.locator('.dw-value')).toContainText('40 min');
+ await expect(page.locator('#toast')).toHaveText('Walk added');
+ expect(state.posts).toEqual([{op:'save',kind:'walk',moment:'2026-12-25T10:00',value:900}]);
+ await widget.getByRole('button',{name:'Add 30 minute walk'}).click();
+ await expect(widget.locator('.dw-value')).toContainText('70 min');
+ await widget.getByRole('button',{name:'Add 150 g meal'}).click();
+ await expect(page.locator('#toast')).toHaveText('Meal added');
+ expect(state.posts.at(-1)).toEqual({op:'save',kind:'meal',moment:'2026-12-25T10:00',value:150});
+ expect(state.posts).toHaveLength(3);
+ await fits(widget);
+ await widget.getByRole('button',{name:'Start walk'}).click();
+ await expect(widget.getByRole('button',{name:'End walk'})).toBeVisible();
+ await widget.getByRole('button',{name:'End walk'}).click();
+ await expect(widget.getByRole('button',{name:'Start walk'})).toBeVisible();
+ await page.screenshot({path:'artifacts/loulou-quick-medium.png'});
  expect(errors).toEqual([]);
 });

@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test';
+import {go,press} from './bars.js';
 
 const box=locator=>locator.boundingBox();
 const save=async(page,greetings)=>expect((await page.request.post('/api/settings',{headers:{Origin:new URL(page.url()).origin},data:{greetings}})).ok()).toBeTruthy();
-const openDashboard=page=>page.locator('#primary-nav [data-route=dashboard]').click();
+const openDashboard=page=>go(page,'dashboard');
 
 test('Dashboard greeting sits centred under the Vi logo and animates in',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -74,7 +75,7 @@ test('One greeting from Settings lasts the whole session',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
  await save(page,[]);
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Assistant',exact:true}).click();
  const card=page.locator('details.greeting-settings'),list=card.getByLabel('Messages');
  await expect(list).toBeHidden();
@@ -91,7 +92,7 @@ test('One greeting from Settings lasts the whole session',async({page})=>{
   await page.reload();
   await expect(title).toHaveText(first);
  }
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Assistant',exact:true}).click();
  await card.locator('summary').click();
  await card.getByRole('button',{name:'Restore defaults'}).click();
@@ -107,7 +108,7 @@ test('The greeting size is set in Settings and kept',async({page})=>{
  const title=page.locator('.daily-greeting h1'),size=()=>title.evaluate(n=>parseFloat(getComputedStyle(n).fontSize));
  await expect(title).toBeVisible();
  const normal=await size();
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Assistant',exact:true}).click();
  const card=page.locator('details.greeting-settings');
  await card.locator('summary').click();
@@ -133,14 +134,14 @@ test('The greeting welcomes the opening only: another tab ends it until the next
  await openDashboard(page);
  await expect(greeting).toBeVisible();
  for(const tab of ['assistant','writer']){
-  await page.locator('#primary-nav [data-route='+tab+']').click();
+  await go(page,tab);
   await openDashboard(page);
   await expect(page.locator('.daily-hologram')).toBeVisible();
   await expect(greeting).toBeHidden();
  }
  await page.goto('/');await page.reload();
  await expect(greeting).toBeVisible();
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await openDashboard(page);
  await expect(page.locator('.daily-hologram')).toBeVisible();
  await expect(greeting).toBeHidden();

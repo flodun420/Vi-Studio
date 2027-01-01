@@ -1,4 +1,4 @@
-"""Culture Corn: films, series, books and comics kept in Vi Studio's database.
+"""Culture Corn: films, series, books, comics and albums kept in Vi Studio's database.
 
 The network is only reached through culture_sources, and never while the database is held.
 """
@@ -20,7 +20,7 @@ else:
     import culture_pictures
     import culture_sources
 
-KINDS = ("film", "series", "book", "comic")
+KINDS = ("film", "series", "book", "comic", "music")
 STATUSES = ("todo", "doing", "done", "dropped")
 SCREEN_FORMATS = ("DVD", "Blu-ray", "Blu-ray 4K", "VHS", "Digital file", "Digital purchase")
 FORMATS = {
@@ -28,6 +28,7 @@ FORMATS = {
     "series": SCREEN_FORMATS,
     "book": ("Hardcover", "Paperback", "Pocket book", "EPUB", "PDF", "Audiobook"),
     "comic": ("Single issues", "Paperback", "Hardcover", "Omnibus", "Digital file"),
+    "music": ("CD", "Vinyl", "Cassette", "Digital file"),
 }
 
 SCREEN_GENRES = ("Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama", "Family",
@@ -45,6 +46,8 @@ CHOICES = {
                  "Science fiction", "Thriller", "Young adult"),
         "comic": ("Action", "Adventure", "Comedy", "Crime", "Drama", "Fantasy", "Historical", "Horror",
                   "Humor", "Mystery", "Romance", "Science fiction", "Slice of life", "Superhero", "Thriller"),
+        "music": ("Classical", "Electronic", "Folk", "Hip-hop", "Jazz", "Metal", "Pop", "Rock", "Soul", "Soundtrack",
+                  "World"),
     },
     "types": ("Comic", "Franco-Belgian", "Manga"),
     "units": ("Volume", "Issue"),
@@ -65,9 +68,11 @@ FIELDS = {
     "comic": (("type", "types", "Type"), ("writer", "word", "Writer"), ("artist", "word", "Artist"),
               ("publisher", "word", "Publisher"), ("unit", "units", "Counted in"), ("total", "size", "Total"),
               ("reached", "place", "Reached"), ("airing", "airing", "Airing")),
+    "music": (("artist", "word", "Artist"), ("label", "word", "Label"), ("tracks", "size", "Tracks")),
 }
 KEYS = ("omdb", "comicvine")     # optional entries of the vault
 BIGGEST = 100000
+UNKNOWN_KIND = "Choose a film, a series, a book, a comic or an album."
 STALE = "This card changed since it was opened. Reload it and try again."
 WORD = 300
 TEXT = 4000
@@ -184,7 +189,7 @@ def _parts(raw, kind):
 def clean(raw, kind):
     """A checked work, without id, rev and updated. Unknown keys are dropped."""
     if kind not in KINDS:
-        raise CultureError("Choose a film, a series, a book or a comic.")
+        raise CultureError(UNKNOWN_KIND)
     raw = _object(raw)
     title = _text(raw.get("title"), WORD, "Title")
     if not title:
@@ -204,6 +209,9 @@ def clean(raw, kind):
     link = _text(raw.get("link"), 500, "The link")
     if link and not re.fullmatch(r"https://\S+", link):
         raise CultureError("The link must be an https address.")
+    favorite = raw.get("favorite", False)
+    if type(favorite) is not bool:
+        raise CultureError("Favorite must be true or false.")
     return {
         "kind": kind, "title": title, "year": _optional(raw.get("year"), 1000, 2100, "Year"),
         "genres": genres, "summary": _text(raw.get("summary"), TEXT, "Summary"), "cover": cover,
@@ -216,6 +224,7 @@ def clean(raw, kind):
         "owned": list(dict.fromkeys(owned)), "source": _text(raw.get("source"), 100, "Source"),
         "source_id": _text(raw.get("source_id"), 100, "Source id"), "link": link,
         "fields": _fields(_object(raw.get("fields")), kind), "parts": _parts(raw.get("parts"), kind),
+        "favorite": favorite,
     }
 
 
@@ -269,7 +278,8 @@ def schema(db):
 
 def _view(row):
     work = json.loads(row["body"])
-    return {"id": row["id"], "rev": row["rev"], **work, "updated": row["updated"],
+    # A card stored before favorites has no such field.
+    return {"id": row["id"], "rev": row["rev"], "favorite": False, **work, "updated": row["updated"],
             "progress": progress(work), "step": step_label(work)}
 
 
@@ -296,9 +306,9 @@ def covers(state):
 
 
 EXPORT_HEADER = ("Type", "Title", "Year", "Status", "Rating", "Genres", "By", "Progress", "Owned", "Started",
-                 "Finished", "Times", "Recommended by", "Review", "Link")
-EXPORT_TYPES = {"film": "Film", "series": "Series", "book": "Book", "comic": "Comic"}
-EXPORT_BY = {"film": "director", "series": "creator", "book": "author", "comic": "writer"}
+                 "Finished", "Times", "Recommended by", "Review", "Link", "Favorite")
+EXPORT_TYPES = {"film": "Film", "series": "Series", "book": "Book", "comic": "Comic", "music": "Music"}
+EXPORT_BY = {"film": "director", "series": "creator", "book": "author", "comic": "writer", "music": "artist"}
 
 
 def _export_cell(value):
@@ -313,7 +323,8 @@ def _export_row(work):
     return [EXPORT_TYPES[work["kind"]], work["title"], work["year"] or "", CHOICES["statuses"][work["status"]],
             "" if work["rating"] is None else work["rating"], "; ".join(work["genres"]),
             fields.get(EXPORT_BY[work["kind"]], ""), work["progress"], "; ".join(work["owned"]), work["started"],
-            work["finished"], work["times"], work["recommended_by"], work["review"], work["link"]]
+            work["finished"], work["times"], work["recommended_by"], work["review"], work["link"],
+            "Yes" if work["favorite"] else ""]
 
 
 def export_csv(state):
@@ -498,7 +509,7 @@ def _keys(state):
 
 def _kind(data):
     if data.get("kind") not in KINDS:
-        raise CultureError("Choose a film, a series, a book or a comic.")
+        raise CultureError(UNKNOWN_KIND)
     return data["kind"]
 
 
@@ -514,12 +525,12 @@ def _details(state, data):
     """A filled card, not saved. Its picture is already kept, so that the page can show it."""
     kind = _kind(data)
     raw, address = culture_sources.details(kind, data.get("source"), data.get("source_id"), _keys(state))
-    work, warning = clean(raw, kind), ""
+    work, warning = clean(raw, kind), raw.get("warning", "")
     if address:
         try:
             work["cover"] = culture_pictures.download(state, address)
         except culture_sources.SourceError:
-            warning = "The picture could not be downloaded."
+            warning = f"{warning} The picture could not be downloaded.".strip()
     return {"work": work, "warning": warning}
 
 

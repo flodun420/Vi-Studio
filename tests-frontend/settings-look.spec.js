@@ -2,6 +2,7 @@
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
 import {unfold} from './unfold.js';
+import {go,press} from './bars.js';
 
 // The Aurora look of Settings: categories at the left with a search, folded cards that
 // show their value, three appearance switches. The Builder page takes the shared look.
@@ -47,7 +48,7 @@ test.afterEach(async({page})=>{
  expect(errors).toEqual([]);
 });
 
-const open=async(page,name)=>{await page.locator('#vi-settings').click();if(name)await page.getByRole('tab',{name,exact:true}).click()};
+const open=async(page,name)=>{await press(page.locator('#vi-settings'));if(name)await page.getByRole('tab',{name,exact:true}).click()};
 const fold=(page,title)=>page.locator('.settings-fold').filter({has:page.locator(':scope>summary',{hasText:new RegExp('^\\s*'+title)})}).first();
 const value=(page,title)=>fold(page,title).locator(':scope>summary');
 const search=page=>page.getByRole('searchbox',{name:'Search settings'});
@@ -254,13 +255,13 @@ test('A system that asks for less motion is not overridden, and the card says so
 test('With the pictures switched off, Game Master asks the server for none',async({page})=>{
  await openAppearance(page);await toggle(page,'Show Game Master pictures').uncheck();
  const asked=[];page.on('request',r=>{if(r.url().includes('/api/gm-pictures'))asked.push(r.url())});
- await page.reload();await page.locator('.nav-item[data-route=game-master]').click();
+ await page.reload();await go(page,'game-master');
  await expect(page.locator('#gm-root')).toBeVisible();await page.waitForTimeout(800);
  expect(asked).toEqual([]);
 });
 
 test('The Builder page has its blue accent, the shared panels and its text',async({page})=>{
- await page.locator('.nav-item[data-route=library]').click();
+ await go(page,'library');
  const builder=page.locator('.builder-page');
  await expect(page.locator('html')).toHaveAttribute('data-space','library');
  await expect(builder.getByRole('heading',{name:'Builder'})).toBeVisible();

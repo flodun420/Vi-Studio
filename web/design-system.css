@@ -114,3 +114,5 @@ body { background: var(--vi-glow), var(--vi-bg); color: var(--vi-text); }
 #notes .wcolor svg {width:16px;height:16px}
 #notes summary .wcolor {display:inline-grid;vertical-align:middle;margin-left:6px;width:26px;height:26px}
 #notes .writer-list-head .wcolor {width:36px;height:36px;border-color:var(--vi-border);color:var(--vi-muted)}
+/* No page draws a scrollbar; the wheel, the keyboard and a finger still scroll. */
+*{scrollbar-width:none!important}

@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {unfold} from './unfold.js';
+import {go,press} from './bars.js';
 /* global talkMode, sendMessage, bindSettings */
 const save=(page,body)=>page.evaluate(async body=>{const response=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok)throw Error('Settings save failed: '+response.status)},body);
 const defaults={vi_voice:{},quiet_close:[],session_start:{briefing:false}};
@@ -7,7 +8,7 @@ test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('
 test.afterEach(async({page})=>{await page.unrouteAll();await save(page,defaults)});
 
 test('Voice commands are customised in Settings → Vi Core',async({page})=>{
- const open=async()=>{await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page)};
+ const open=async()=>{await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page)};
  await open();
  const card=page.locator('.ear-settings'),wake=page.getByLabel('Wake words');
  await expect(wake).toHaveValue('vi, hey vi, vee');
@@ -33,7 +34,7 @@ test('Voice commands are customised in Settings → Vi Core',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.setViewportSize({width:1440,height:1000});
- await page.locator('#primary-nav [data-route=assistant]').click();
+ await go(page,'assistant');
  await page.locator('#message-input').fill('mes idées');
  await page.locator('#message-input').press('Enter');
  await expect(page.locator('#pocket-panel')).toBeVisible();
@@ -145,7 +146,7 @@ test('Voice commands set the music volume and play an album',async({page})=>{
 
 test('Settings → Assistant chooses which applications close without a question',async({page})=>{
  await page.route(/\/api\/tools$/,route=>route.fulfill({json:{applications:[{id:'spotify.desktop',name:'Spotify',permission:'full_control'},{id:'steam.desktop',name:'Steam',permission:'open_only'}],openwebui_tools:[],status:{bridge:'online',openwebui_tools:'online'}}}));
- const open=async()=>{await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Assistant'}).click();await page.locator('.quiet-close').waitFor({state:'attached'});await unfold(page)};
+ const open=async()=>{await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Assistant'}).click();await page.locator('.quiet-close').waitFor({state:'attached'});await unfold(page)};
  await page.reload();await open();
  const card=page.locator('.quiet-close');
  await expect(card.getByRole('checkbox')).toHaveCount(1);
@@ -200,17 +201,17 @@ test('Typed commands run from the Dashboard, the Assistant and the Vi widget',as
  const volume=()=>page.evaluate(()=>Number(document.querySelector('.mp-volume').value));
  const chats=()=>page.evaluate(async()=>(await(await fetch('/api/chats')).json()));
  const before=JSON.stringify(await chats());
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const box=page.locator('#ask-vi-panel textarea').last();
  await box.fill('mets le son à 60');await box.press('Enter');
  await expect.poll(volume).toBeCloseTo(0.6);
  await expect(box).toHaveValue('');
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const home=page.locator('#view form textarea, #view form input[type=text]').first();
  await home.fill('set volume to 30');await home.press('Enter');
  await expect.poll(volume).toBeCloseTo(0.3);
  expect(JSON.stringify(await chats())).toBe(before);
- await page.locator('.nav-item[data-route="assistant"]').click();
+ await go(page,'assistant');
  await page.locator('#message-input').fill('monte le son');await page.locator('#message-input').press('Enter');
  await expect.poll(volume).toBeCloseTo(0.4);
  await expect(page.locator('#message-input')).toHaveValue('');
@@ -220,14 +221,14 @@ test('Typed commands run from the Dashboard, the Assistant and the Vi widget',as
 test('A command spoken during an Assistant voice chat is run and acknowledged aloud',async({page})=>{
  const spoken=[];
  await page.route(/\/api\/voice\/speech/,route=>{spoken.push(route.request().postDataJSON().input);return route.fulfill({status:503,json:{error:{message:'No speech in tests.'}}})});
- await page.locator('.nav-item[data-route="assistant"]').click();
+ await go(page,'assistant');
  await page.evaluate(async()=>{talkMode=true;await sendMessage(null,'mets le son à 20')});
  await expect.poll(()=>page.evaluate(()=>Number(document.querySelector('.mp-volume').value))).toBeCloseTo(0.2);
  await expect.poll(()=>spoken).toEqual(['Done.']);
 });
 
 test('Refreshing Settings keeps a single quiet close card',async({page})=>{
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Assistant'}).click();
+ await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Assistant'}).click();
  await expect(page.locator('.quiet-close')).toHaveCount(1);
  const cards=await page.locator('#view .card').count();
  await page.evaluate(async()=>{await bindSettings();await bindSettings()});
@@ -281,7 +282,7 @@ test('A keyboard shortcut switches listening, Ctrl+Q by default and changeable',
  await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','listening');
  state='off';actions.splice(0,1,'listen','stop');
  await expect(page.locator('#vi-pocket [aria-label="Vi"]')).toHaveAttribute('data-ear','off');
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
+ await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
  const field=page.getByLabel('Listening shortcut');
  await expect(field).toHaveValue('Ctrl+Q');
  await field.press('Alt+v');
@@ -298,7 +299,7 @@ test('A keyboard shortcut switches listening, Ctrl+Q by default and changeable',
  await expect(page.locator('.listening-note')).toHaveText('Voice settings saved.');
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
  await page.keyboard.press('Alt+v');
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
+ await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
  await expect(field).toHaveValue('');
  expect(actions).toEqual(['listen','stop','listen']);
 });

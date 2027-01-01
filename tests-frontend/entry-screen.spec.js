@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {unfold} from './unfold.js';
 import {contrasts} from './contrast.js';
+import {press} from './bars.js';
 
 const save=async(page,entry_greetings)=>expect((await page.request.post('/api/settings',{headers:{Origin:new URL(page.url()).origin},data:{entry_greetings}})).ok()).toBeTruthy();
 
@@ -35,7 +36,7 @@ test('The unlock screen greets with the text set in Settings → Vi Core',async(
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Vi Core',exact:true}).click();
  const card=page.locator('details.entry-greeting-settings'),list=card.getByLabel('Messages');
  await expect(list).toBeHidden();

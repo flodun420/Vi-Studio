@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 /* global noteGuard */
 import {contrasts} from './contrast.js';
 import fs from 'node:fs';
+import {go} from './bars.js';
 
 // The Aurora look of Writer: a home that brings back to the text, compact lists, a centered editor.
 const writer=(page,data)=>page.evaluate(async data=>{
@@ -10,7 +11,7 @@ const writer=(page,data)=>page.evaluate(async data=>{
 },data);
 const tag=()=>Math.random().toString(36).slice(2,8);
 const catalog=page=>writer(page,{op:'catalog'});
-const openWriter=async page=>{await page.reload();await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
+const openWriter=async page=>{await page.reload();await go(page,'writer');await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
 const nav=(page,view)=>page.locator('#writer-navigation .writer-nav-link[data-wact='+view+']');
 const note=async(page,title,body='',more={})=>{
  const {note}=await writer(page,{op:'new',title,...more});
@@ -211,7 +212,7 @@ test('The scene details fold, and stay folded after a reload until asked for',as
  expect((await side.boundingBox()).x).toBeGreaterThan((await page.locator('#notes article').boundingBox()).x);
  await page.screenshot({path:shots+'editor-details.png'});
  await side.locator('[data-wact=close]').click();await expect(side).toBeHidden();
- await page.reload();await page.locator('.nav-item[data-route=writer]').click();
+ await page.reload();await go(page,'writer');
  await page.locator('.writer-resume').click();
  await expect(page.locator('#notes [aria-label=Title]')).toHaveValue('Scene '+id);
  await expect(side).toBeHidden();

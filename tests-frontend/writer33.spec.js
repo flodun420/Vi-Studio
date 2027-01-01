@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test';
 import fs from 'node:fs';
 import {Buffer} from 'node:buffer';
 import {drag} from './drag.js';
+import {go,press} from './bars.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -9,7 +10,7 @@ const writer=(page,data)=>page.evaluate(async data=>{
 },data);
 const tag=()=>Math.random().toString(36).slice(2,8);
 const note=async(page,title)=>(await writer(page,{op:'new',title})).note.id;
-const openWriter=async page=>{await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
+const openWriter=async page=>{await go(page,'writer');await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
 const openQuickNotes=async page=>{await openWriter(page);await page.locator('#writer-navigation [data-wact=notes]').click();await expect(page.locator('#notes h1')).toHaveText('Quick Notes')};
 const deleteForever=async page=>{
  await page.locator('#notes dialog [data-wact=deleteChoice]').click();
@@ -120,7 +121,7 @@ test('Quick Notes are reordered by drag and drop and keep their order',async({pa
 test('The widget opens several notes at once, creates and deletes them',async({page})=>{
  const id=tag(),one='Widget one '+id,two='Widget two '+id;
  await note(page,one);await note(page,two);
- await page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}).click();
+ await press(page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}));
  const panel=page.locator('#pocket-panel'),windows=page.locator('.pocket-note');
  for(const title of [one,two]){
   if(!await panel.getByLabel('Find a note').isVisible())await panel.getByRole('button',{name:'My notes'}).click();
@@ -152,7 +153,7 @@ test('The widget opens several notes at once, creates and deletes them',async({p
 test('Continue writing opens its document from the whole card, without a label',async({page})=>{
  const title='Resume '+tag();
  await note(page,title);
- await page.reload();await page.locator('.nav-item[data-route=writer]').click();
+ await page.reload();await go(page,'writer');
  const card=page.locator('.writer-resume');
  await expect(card).toContainText(title);
  await expect(card).not.toContainText('Open document');

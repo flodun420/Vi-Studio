@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go,press} from './bars.js';
 import {unfold} from './unfold.js';
 /* global HTMLMediaElement, addEventListener, DOMException */
 const post=(page,body)=>page.evaluate(async body=>{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Settings save failed: '+r.status)},body);
@@ -27,7 +28,7 @@ async function fake(page){
  await page.route('**/api/voice/speech',route=>{asked.speech++;return route.fulfill({status:200,contentType:'audio/mpeg',path:'tests-frontend/fixtures/music-silence.mp3'})});
  return asked;
 }
-const open=async(page,tab)=>{await page.locator('#vi-settings').click();await page.getByRole('tab',{name:tab}).click();await unfold(page)};
+const open=async(page,tab)=>{await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:tab}).click();await unfold(page)};
 const values=select=>select.locator('option').evaluateAll(all=>all.map(o=>o.value).filter(Boolean));
 
 test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();await post(page,defaults)});
@@ -42,15 +43,15 @@ test('Unchecked models are left out of the Assistant',async({page})=>{
  await list.getByLabel('Beta').uncheck();
  await expect.poll(()=>page.evaluate(async()=>(await (await fetch('/api/settings')).json()).hidden_models)).toEqual(['beta']);
  await page.screenshot({path:'artifacts/settings-models-shown.png'});
- await page.locator('[data-route=assistant]').click();
+ await go(page,'assistant');
  await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha','gamma']);
  await expect(page.locator('#assistant-model')).toHaveValue('alpha');
- await page.reload();await page.locator('[data-route=assistant]').click();
+ await page.reload();await go(page,'assistant');
  await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha','gamma']);
  await open(page,'Assistant');
  await expect(list.getByLabel('Beta')).not.toBeChecked();
  await list.getByLabel('Beta').check();
- await page.locator('[data-route=assistant]').click();
+ await go(page,'assistant');
  await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha','beta','gamma']);
  expect(errors).toEqual([]);
 });
@@ -59,7 +60,7 @@ test('A hidden selection gives way to a shown model when the list loads late',as
  await fake(page);await post(page,{selected_model:'beta',hidden_models:['beta']});
  // Open WebUI answers after the settings are read.
  await page.route('**/api/models',async route=>{await new Promise(done=>setTimeout(done,1500));return route.fulfill({json:{models}})});
- await page.reload();await page.locator('[data-route=assistant]').click();
+ await page.reload();await go(page,'assistant');
  await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha','gamma']);
  await expect(page.locator('#assistant-model')).toHaveValue('alpha');
 });
@@ -84,7 +85,7 @@ test('Unchecked models are left out of the Game Master',async({page})=>{
  // Checking it again is seen without reloading the page.
  await open(page,'Assistant');
  await page.getByRole('group',{name:'Models shown'}).getByLabel('Beta').check();
- await page.locator('[data-route=game-master]').click();
+ await go(page,'game-master');
  await expect.poll(()=>values(select)).toEqual(['alpha','beta','gamma']);
  expect(errors).toEqual([]);
 });
@@ -156,7 +157,7 @@ test('The Vi widget lists the models ticked in Settings, Claude included',async(
  const haiku={id:'claude-haiku-5-5',name:'Claude Haiku 5.5 · Claude API'};
  await page.route('**/api/models',route=>route.fulfill({json:{models:[...models,haiku]}}));
  await post(page,{selected_model:'alpha',hidden_models:['beta']});await page.reload();
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.getByRole('combobox',{name:'Assistant model'});
  await expect.poll(()=>values(widget)).toEqual(['alpha','gamma',haiku.id]);
  await open(page,'Assistant');
@@ -166,7 +167,7 @@ test('The Vi widget lists the models ticked in Settings, Claude included',async(
  // The open widget follows at once.
  await list.getByLabel('Gamma').uncheck();
  await expect.poll(()=>values(widget)).toEqual(['alpha',haiku.id]);
- await page.locator('[data-route=assistant]').click();
+ await go(page,'assistant');
  await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha',haiku.id]);
  await page.screenshot({path:'artifacts/claude-assistant.png'});
  expect(errors).toEqual([]);
@@ -182,7 +183,7 @@ async function lateSettings(page){
 test('The Vi widget drops the hidden models when the settings arrive late',async({page})=>{
  await fake(page);await post(page,{selected_model:'alpha',hidden_models:['beta']});
  const release=await lateSettings(page);await page.reload();
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.getByRole('combobox',{name:'Assistant model'});
  await expect.poll(()=>values(widget)).toContain('gamma');
  release();

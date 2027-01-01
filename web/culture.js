@@ -15,9 +15,10 @@ const tell = type => type === "culture:settings" ? unlessUnsaved(() => post(type
 
 /* ---------- data ---------- */
 const KIND = {film:{one:"Film", many:"Films", by:"director"}, series:{one:"Series", many:"Series", by:"creator"},
-  book:{one:"Book", many:"Books", by:"author"}, comic:{one:"Comic", many:"Comics", by:"writer"}};
+  book:{one:"Book", many:"Books", by:"author"}, comic:{one:"Comic", many:"Comics", by:"writer"},
+  music:{one:"Album", many:"Music", by:"artist"}};
 let works = [], queue = [], today = "", choices = {}, keys = {}, shown = [], ready = false;
-const NOFILT = () => ({q:"", status:"", genre:"", owned:""});
+const NOFILT = () => ({q:"", status:"", genre:"", owned:"", fav:false});
 let F = NOFILT(), sort = ["title", 1];
 let pref = {mode:"covers", group:"kind", kind:"", last:""};
 try { pref = {...pref, ...JSON.parse(localStorage.getItem("vi.culture.pref") || "{}")}; } catch {}
@@ -28,7 +29,7 @@ const by = w => w.fields[KIND[w.kind].by];
 // A series counts as owned as soon as one of its seasons is.
 const isOwned = w => w.owned.length > 0 || w.parts.some(p => p.owned);
 const finishedYear = w => w.finished.slice(0, 4);
-const PEOPLE = ["director","cast","creator","author","writer","artist","publisher","network","saga","cycle","type"];
+const PEOPLE = ["director","cast","creator","author","writer","artist","publisher","network","saga","cycle","type","label"];
 const words = w => fold([w.title, w.year || "", ...w.genres, ...PEOPLE.map(f => w.fields[f] || ""), w.recommended_by].join(" "));
 // The title, with its year when another work has the same one.
 const called = w => w.year && works.some(o => o.id !== w.id && fold(o.title) === fold(w.title)) ? `${w.title} (${w.year})` : w.title;
@@ -63,14 +64,15 @@ if (!KIND[pref.kind]) pref.kind = "";
 function filtered(){
   const typed = fold(F.q).split(/\s+/).filter(Boolean);
   return inKind().filter(w => (!F.status || w.status === F.status) && (!F.genre || w.genres.includes(F.genre))
-    && (!F.owned || (F.owned === "yes" ? isOwned(w) : F.owned === "no" ? !isOwned(w) : w.owned.includes(F.owned)))
+    && (!F.fav || w.favorite) && (!F.owned || (F.owned === "yes" ? isOwned(w) : F.owned === "no" ? !isOwned(w) : w.owned.includes(F.owned)))
     && (!typed.length || typed.every(x => words(w).includes(x))));
 }
 const ribbon = w => w.status === "done" ? "" : `<div class="st">${esc(w.status === "doing" && w.progress || choices.statuses[w.status])}</div>`;
-const label = w => esc([w.title, KIND[w.kind].one, w.year].filter(Boolean).join(", "));
-const card = w => `<button class="card" style="${kindColor(w.kind)}" data-id="${esc(w.id)}" data-notip tabindex="-1" aria-label="${label(w)}">${box(w, ribbon(w))}<div class="cap"><span><b>${esc(w.title)}</b><small>${esc([w.year, by(w)].filter(Boolean).join(" · ") || KIND[w.kind].one)}</small></span></div></button>`;
+const label = w => esc([w.title, KIND[w.kind].one, w.year, w.favorite && "favorite"].filter(Boolean).join(", "));
+const heart = w => w.favorite ? HEART : "";
+const card = w => `<button class="card" style="${kindColor(w.kind)}" data-id="${esc(w.id)}" data-notip tabindex="-1" aria-label="${label(w)}">${box(w, ribbon(w) + heart(w))}<div class="cap"><span><b>${esc(w.title)}</b><small>${esc([w.year, by(w)].filter(Boolean).join(" · ") || KIND[w.kind].one)}</small></span></div></button>`;
 const spine = w => { const name = called(w);
-  return `<button class="spine ${name.length > 25 ? "big" : ""} ${w.status === "todo" ? "todo" : ""}" style="${kindColor(w.kind)};--h:${hash(w.title) % 4 * 6}px" data-id="${esc(w.id)}" tabindex="-1" aria-label="${label(w)}"><span class="t">${esc(name)}</span>${w.rating === null ? "" : `<span class="n">${num(w.rating)}</span>`}</button>`; };
+  return `<button class="spine ${name.length > 25 ? "big" : ""} ${w.status === "todo" ? "todo" : ""}" style="${kindColor(w.kind)};--h:${hash(w.title) % 4 * 6}px" data-id="${esc(w.id)}" tabindex="-1" aria-label="${label(w)}">${heart(w)}<span class="t">${esc(name)}</span>${w.rating === null ? "" : `<span class="n">${num(w.rating)}</span>`}</button>`; };
 // Column: [name, what it sorts by, what it shows].
 const HEAD = {title:["Title", w => w.title], kind:["Type", w => KIND[w.kind].one], year:["Year", w => w.year], by:["By", by],
   status:["Status", w => Object.keys(choices.statuses).indexOf(w.status) + 1, w => choices.statuses[w.status]], progress:["Progress", w => w.progress],
@@ -85,14 +87,15 @@ function table(list){
     <tbody>${shown.map(w => `<tr data-id="${esc(w.id)}" data-notip>${Object.keys(HEAD).map(f => cell(w, f)).join("")}</tr>`).join("")}</tbody></table>`;
 }
 function collection(){
-  const list = filtered(), all = inKind(), active = F.q.trim() || F.status || F.genre || F.owned, out = $("#out");
+  const list = filtered(), all = inKind(), active = F.q.trim() || F.status || F.genre || F.owned || F.fav, out = $("#out");
   $("#tools").hidden = $("#sum").hidden = !works.length;
   $("#group").hidden = pref.mode === "list";
+  $("#fav").setAttribute("aria-pressed", F.fav);
   $$("#mode button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === pref.mode));
   $("#count").textContent = active ? `${num(list.length)} of ${plural(all.length)}` : plural(list.length) + (pref.mode === "shelf" ? ", pale spine: to discover" : "");
   $("#reset").hidden = !active;
   shown = [];
-  if (!works.length) return out.innerHTML = '<div class="none"><h2>Your collection is empty.</h2><p class="mute">Films, series, books and comics: look one up, or write its card yourself.</p><button class="btn go" id="first">Add your first work</button></div>';
+  if (!works.length) return out.innerHTML = '<div class="none"><h2>Your collection is empty.</h2><p class="mute">Films, series, books, comics and music: look one up, or write its card yourself.</p><button class="btn go" id="first">Add your first work</button></div>';
   if (!list.length) return out.innerHTML = '<div class="none"><h2>No work matches.</h2><p class="mute">Nothing in your collection fits these filters.</p><button class="btn" id="clear">Show all</button></div>';
   if (pref.mode === "list") return out.innerHTML = table(list);
   const [, key, name] = GROUPS[pref.group], map = new Map();
@@ -122,7 +125,7 @@ let tt; function toast(text){
 function tip(el){
   const t = $("#tip"), w = el && works.find(w => w.id === el.dataset.id);
   if (!w) { t.hidden = true; return; }
-  t.className = w.cover ? "pic" : "";
+  t.className = w.cover ? `pic ${shape(w.kind)}` : "";
   t.innerHTML = `${w.cover ? `<img src="/api/culture/cover/${esc(w.cover)}" alt="">` : ""}<div><b>${esc(w.title)}</b>${esc([KIND[w.kind].one, w.year, by(w)].filter(Boolean).join(", "))}<br>${esc([choices.statuses[w.status], w.progress, w.rating === null ? "" : `rated ${num(w.rating)}`].filter(Boolean).join(", "))}</div>`;
   t.hidden = false; const r = el.getBoundingClientRect(), up = r.top - t.offsetHeight - 12;
   const x = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left + r.width / 2 - t.offsetWidth / 2));
@@ -260,6 +263,7 @@ document.addEventListener("click", e => {
   if (t.id === "retry") load();
   else if (t.id === "add" || t.id === "first") openFind();
   else if (t.id === "reset" || t.id === "clear") showAll();
+  else if (t.id === "fav") { F.fav = !F.fav; collection(); }
   else if (s.kind !== undefined && t.closest("#kinds")) { pref.kind = s.kind; keep(); lists(); render(); $(`#kinds [data-kind="${s.kind}"]`).focus({preventScroll:true}); }
   else if (s.mode) { pref.mode = s.mode; keep(); collection(); }
   else if (s.sort) { sort = [s.sort, sort[0] === s.sort ? -sort[1] : s.sort === "rating" ? -1 : 1]; collection(); $(`[data-sort=${s.sort}]`).focus(); }

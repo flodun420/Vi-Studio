@@ -14,7 +14,7 @@ const kind=(page,name)=>page.getByRole('group',{name:'Type'}).getByRole('button'
 const heads=page=>page.locator('#out h2').allTextContents();
 
 test.describe('Collection',()=>{
- test('Only this page and My Games may be framed, and only by Vi Studio',async({request})=>{
+ test('Only this page and Quest Log may be framed, and only by Vi Studio',async({request})=>{
   const page=await request.get('/culture.html');
   expect(page.headers()['x-frame-options']).toBe('SAMEORIGIN');
   expect(page.headers()['content-type']).toContain('text/html');
@@ -27,6 +27,40 @@ test.describe('Collection',()=>{
   await page.goto('/');
   const reply=await page.request.get('/api/culture');
   expect((await reply.json()).choices).toEqual(choices);
+ });
+
+ test('A heart on the card is saved, shows on cover, spine and block, and filters the collection',async({page})=>{
+  let all=works();
+  const posts=await open(page,{get:()=>({json:library({works:all})}),post:body=>{
+   all=all.map(w=>w.id===body.id?{...w,...body.work,rev:w.rev+1}:w);return {json:{...library({works:all}),id:body.id}};
+  }});
+  const heart=dialog(page).getByRole('button',{name:'Favorite',exact:true});
+  await page.locator('#out').getByRole('button',{name:'Heat, Film, 1995'}).click();
+  await expect(heart).toHaveAttribute('aria-pressed','false');
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed','true');
+  await dialog(page).getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.locator('#toast')).toHaveText('“Heat” saved');
+  expect(posts[0].work.favorite).toBe(true);
+  await dialog(page).getByRole('button',{name:'Close'}).click();
+
+  const liked=page.locator('#out').getByRole('button',{name:'Heat, Film, 1995, favorite'});
+  await expect(liked.locator('.heart')).toBeVisible();
+  await liked.click();
+  await expect(heart).toHaveAttribute('aria-pressed','true');
+  await dialog(page).getByRole('button',{name:'Close'}).click();
+
+  const only=page.getByRole('button',{name:'Favorites'});
+  await expect(only).toHaveAttribute('aria-pressed','false');
+  await only.click();
+  await expect(only).toHaveAttribute('aria-pressed','true');
+  expect(await shown(page)).toEqual([3]);
+  await expect(page.locator('#count')).toHaveText('1 of 11 works');
+  await page.getByRole('button',{name:'Shelf'}).click();
+  await expect(liked.locator('.heart')).toBeVisible();
+  await page.getByRole('button',{name:'Show all'}).click();
+  await expect(only).toHaveAttribute('aria-pressed','false');
+  expect((await shown(page)).length).toBe(11);
  });
 
  test('The type filter changes the list and stays after a reload',async({page})=>{
@@ -443,10 +477,12 @@ test.describe('Card',()=>{
   const posts=await open(page,{get:()=>({json:library({works:works().map(w=>elsewhere&&w.id===idOf(7)?{...w,rev:2,fields:{...w.fields,episode:5}}:w)})}),post:()=>STALE});
   await openCard(page,7);
   elsewhere=true;
+  await button(page,'Favorite').click();
   await field(page,'Review').fill('Long and precious');
   await button(page,'Save').click();
   await expect(dialog(page).getByRole('alert')).toContainText('This card changed since it was opened. Reload it and try again.');
   await expect(field(page,'Review')).toHaveValue('Long and precious');
+  await expect(button(page,'Favorite')).toHaveAttribute('aria-pressed','true');
   await expect(dialog(page).getByRole('button',{name:'Open Settings'})).toHaveCount(0);
   await field(page,'Review').press('End');await page.keyboard.type('!');
   await button(page,'Reload').click();
@@ -1055,5 +1091,82 @@ test.describe('Leaving the window',()=>{
   await button(page,'Discard').click();
   await expect.poll(()=>sent(page)).toContain('culture:settings');
   expect(await sent(page)).not.toContain('culture:close');
+ });
+});
+
+// The fifth type: Flo's CD collection.
+test.describe('Music',()=>{
+ const album=(n=20,extra={})=>work(n,'music','Kind of Blue',{year:1959,genres:['Jazz'],owned:['CD'],fields:{artist:'Miles Davis',label:'Columbia',tracks:5},...extra});
+ const OFFERED={source:'MusicBrainz',source_id:'11111111-2222-3333-4444-555555555555',title:'Kind of Blue',year:1959,by:'Miles Davis',detail:'Album',picture:'https://coverartarchive.org/release-group/11111111-2222-3333-4444-555555555555/front-250',image:'',score:1};
+
+ test('Music has its own tab, and its cards say Album',async({page})=>{
+  await open(page,{get:()=>({json:library({works:[...works(),album()]})})});
+  await kind(page,'Music').click();
+  expect(await shown(page)).toEqual([20]);
+  await expect(page.locator('#out h2')).toHaveText(['Music']);
+  await page.getByRole('button',{name:'Shelf'}).click();
+  await expect(page.locator('#out').getByRole('button',{name:'Kind of Blue, Album, 1959'})).toBeVisible();
+  await page.locator('#out [data-id]').click();
+  await expect(dialog(page).locator('.sort')).toHaveText('Album');
+  for(const [name,value] of [['Artist','Miles Davis'],['Label','Columbia'],['Tracks','5']])await expect(dialog(page).getByLabel(name,{exact:true})).toHaveValue(value);
+  await expect(dialog(page).getByRole('group',{name:'Owned'}).getByRole('button')).toHaveText(['CD','Vinyl','Cassette','Digital file']);
+  await expect(dialog(page).locator('#parts,.place')).toHaveCount(0);
+ });
+
+ test('An album is looked up, then its filled card is kept',async({page})=>{
+  const posts=await open(page,{post:body=>{
+   if(body.op==='search')return {json:{items:[OFFERED]}};
+   if(body.op==='details')return {json:{work:card('music','Kind of Blue',{year:1959,source:OFFERED.source,source_id:OFFERED.source_id,fields:{artist:'Miles Davis',label:'Columbia',tracks:5}}),warning:''}};
+   return {json:{...library({works:[...works(),album(99)]}),id:idOf(99)}};
+  }});
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  const finder=page.locator('#find');
+  await finder.getByRole('button',{name:'Album',exact:true}).click();
+  await finder.getByLabel('Title or artist').fill('Kind of Blue (1959)');await page.keyboard.press('Enter');
+  await finder.locator('[data-found="0"]').click();
+  await expect(dialog(page).getByLabel('Artist',{exact:true})).toHaveValue('Miles Davis');
+  await dialog(page).getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.locator('#toast')).toHaveText('“Kind of Blue” added');
+  expect(posts.map(p=>[p.op,p.kind??p.work.kind])).toEqual([['search','music'],['details','music'],['add','music']]);
+  expect(posts[2].work.fields).toEqual({artist:'Miles Davis',label:'Columbia',tracks:5});
+ });
+
+ test('A sleeve is square and shown whole: drawn behind, and on the found ones',async({page})=>{
+  await open(page,{get:()=>({json:library({works:[album(20,{cover:COVER})]})}),post:()=>({json:{items:[OFFERED]}})});
+  const box=page.locator('#out .box');
+  await expect(box.locator('svg rect')).not.toHaveCount(0);
+  await expect(box.locator('svg circle')).not.toHaveCount(0);
+  expect(await box.locator('img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  await page.locator('#find').getByRole('button',{name:'Album',exact:true}).click();
+  await page.locator('#find').getByLabel('Title or artist').fill('Kind of Blue');await page.keyboard.press('Enter');
+  expect(await page.locator('#hits .thumb img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
+ });
+
+ test('The search for an album says that an artist works too',async({page})=>{
+  await open(page);
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  const finder=page.locator('#find');
+  await finder.getByRole('button',{name:'Album',exact:true}).click();
+  await expect(finder.getByLabel('Title or artist')).toHaveAttribute('placeholder','Kind of Blue, Miles Davis, or both');
+ });
+
+ test('A card that cannot be opened says why where it can be seen',async({page})=>{
+  await page.setViewportSize({width:900,height:500});
+  const many=Array.from({length:10},(_,i)=>({...OFFERED,source_id:OFFERED.source_id.slice(0,-1)+i,picture:''}));
+  await open(page,{post:body=>body.op==='search'?{json:{items:many}}:refuse(502,'MusicBrainz is busy. Try again in a moment.')});
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  const finder=page.locator('#find');
+  await finder.getByRole('button',{name:'Album',exact:true}).click();
+  await finder.getByLabel('Title or artist').fill('Kind of Blue');await page.keyboard.press('Enter');
+  await finder.locator('[data-found="9"]').click();
+  await expect(finder.getByRole('alert')).toBeInViewport();
+ });
+
+ test('The five tabs fit a narrow window',async({page})=>{
+  await page.setViewportSize({width:390,height:800});
+  await open(page,{get:()=>({json:library({works:[...works(),album()]})})});
+  await expect(kind(page,'Music')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBe(0);
  });
 });

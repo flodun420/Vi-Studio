@@ -2,6 +2,9 @@ import {test,expect} from '@playwright/test';
 /* global CSSStyleSheet */
 import {contrasts} from './contrast.js';
 import {inLibrary,openHome} from './dashboard-settings.js';
+import {pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // The tiles with the longest content they can meet: freezing days, long titles, a failed reading.
 const LONG='An unusually long title that nobody would ever type but which happens, chapter twenty-two';
@@ -29,7 +32,7 @@ async function open(page,id,size,{weather=200,events=[]}={}){
  await page.addInitScript(([row,campaigns])=>{
   localStorage.setItem('vi.weather.location',JSON.stringify({name:'Test town',lat:43.88,lon:4.85}));
   localStorage.setItem('vi-studio-gm-v1',JSON.stringify({v:1,campaigns}));
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','briefing','planner','tasks','game','note'].filter(x=>x!==row.id).map(x=>({id:x,hidden:true}))]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','briefing','planner','tasks','game','note'].filter(x=>x!==row.id).map(x=>({id:x,hidden:true}))]));
  },[{id,size,side:'left'},[campaign('a',9),campaign('b',8),campaign('c',7),campaign('d',6)]]);
  await openHome(page);
  await expect(tile(page,id)).toHaveAttribute('data-state',weather===200?'ready':'error');
@@ -69,7 +72,7 @@ test('A failed forecast is readable on the colored tile',async({page})=>{
 test('A tile that cannot be read says so in full, in the same color everywhere',async({page})=>{
  await page.route(/\/api\/(weather|planner|loulou|writer)\b/,route=>route.fulfill({status:503,json:{}}));
  for(const size of ['small','medium']){
-  await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),
+  await page.addInitScript(rows=>{localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows))},
    ['loulou','briefing','writer','planner','tasks','weather','game','note'].map(id=>({id,size,side:'left',hidden:['weather','game','note'].includes(id)})));
   await openHome(page);
   for(const id of ['loulou','briefing','writer','planner','tasks']){
@@ -90,7 +93,7 @@ test('The refresh of Weather is named in its menu and in Settings, and can be ch
  expect(await shown()).toBe('Every 30 minutes');
  await refresh.selectOption({label:'On open'});
  await refresh.selectOption({label:'Every 30 minutes'});
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).find(r=>r.id==='weather').interval)).toBe(1800);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).find(r=>r.id==='weather').interval)).toBe(1800);
  await expect((await page.locator('[data-config-widget=writer]')).getByRole('option',{name:'Every 30 minutes'})).toHaveCount(0);
 });
 

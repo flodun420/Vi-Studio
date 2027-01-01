@@ -5,7 +5,7 @@ from datetime import datetime
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from backend import app, gm_store, loulou, planner, vi_context
+from backend import app, culture, gm_store, loulou, planner, vi_context
 from tests.test_routes20 import Keys, RouteCase
 
 ALL = ["planner", "weather", "loulou", "writer", "game"]
@@ -105,10 +105,24 @@ class Core(RouteCase):
             with self.subTest(text):
                 self.assertEqual(vi_context.requested(text), [])
 
+    def test_the_games_are_read_under_both_names(self):
+        for text in ("What is in my quest log?", "What's in my questlog?", "Show my games"):
+            with self.subTest(text):
+                self.assertEqual(vi_context.requested(text), ["games"])
+        self.assertEqual(vi_context.SOURCES["games"], "Quest Log")
+
     def test_briefing_respects_both_choices(self):
         settings = {"vi_core": {"enabled": True, "sources": ["loulou", "game"]}, "dashboard_preferences": {"briefing_sources": ["game", "writer"]}}
         self.assertEqual(vi_context.select(settings, "my briefing"), (["game"], []))
         self.assertEqual(vi_context.select(settings, "my novel"), ([], ["writer"]))
+
+    def test_briefing_can_include_games_and_culture(self):
+        status, _ = self.enable(["games", "culture"], dashboard_preferences={"briefing_sources": ["games", "culture"]})
+        self.assertEqual(status, 200)
+        preferences = self.call("/api/settings")[1]["dashboard_preferences"]
+        self.assertEqual(preferences["briefing_sources"], ["games", "culture"])
+        settings = {"vi_core": {"enabled": True, "sources": ["games", "culture"]}, "dashboard_preferences": preferences}
+        self.assertEqual(vi_context.select(settings, "my briefing"), (["games", "culture"], []))
 
     # Local or cloud
     def test_only_proven_local_models_count_as_local(self):
@@ -336,3 +350,12 @@ class Core(RouteCase):
             self.call("/api/chat/web-stream", {"chat_id": chat, "model_id": "vi", "message": "actualités du jour"})
         self.assertIn("Always reply in English", self.system())
         self.assertNotIn("language of the question", self.system())
+
+
+class CultureDetails(RouteCase):
+    def test_a_favorite_work_is_said_to_be_one(self):
+        self.serve(Keys())
+        for title, favorite in (("Liked made up", True), ("Other made up", False)):
+            culture.change(self.state, {"op": "add", "work": {"kind": "film", "title": title, "favorite": favorite}})
+        lines = vi_context.READERS["culture"](self.state, "", vi_context.ROOM, "").splitlines()
+        self.assertEqual(lines, ["Liked made up (film): to discover, favorite", "Other made up (film): to discover"])

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go} from './bars.js';
 /* global state */
 
 const writer=(page,data)=>page.evaluate(async data=>{
@@ -23,7 +24,7 @@ const answerCheck=async(page,asked,reply)=>page.route('**/api/writer',async rout
 });
 const report=id=>({json:{label:'Harbour',documents:[],issues:[{subject:'Eye colour differs',places:[{id,title:'Harbour',quote:'grey eyes',found:true},{id,title:'Harbour',quote:'green eyes',found:false}]}]}});
 const openProject=async(page,name)=>{
- await page.locator('.nav-item[data-route=writer]').click();
+ await go(page,'writer');
  await page.locator('#writer-navigation [data-wact=projects]').click();
  await page.locator('#wrows [data-wact=folder]',{hasText:name}).click();
  await expect(page.locator('#notes h1')).toHaveText(name);
@@ -78,7 +79,7 @@ test('The Assistant button asks which project or document to check',async({page}
   sent.push(route.request().postDataJSON());
   await route.fulfill({status:200,contentType:'text/event-stream',body:'data: {"type":"delta","text":"done"}\n\ndata: {"type":"done","status":"complete"}\n\n'});
  });
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  // The test profile has no Open WebUI key: stand in for a chosen model and open access.
  await page.evaluate(()=>{state.model='test-model';document.querySelector('#vi-access').hidden=true});
  await page.getByRole('button',{name:'Check project'}).click();

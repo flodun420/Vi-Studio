@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 // The style sheets hold nothing of the look before Aurora: no selector for a class that is gone,
 // and no literal color outside the ones kept on purpose. Read from the files: no page is needed.
-const FILES=['app','shell','music','planner','dashboard','vi-dice'];
+const FILES=['app','shell','music','planner','dashboard','vi-dice','timer'];
 const read=name=>fs.readFileSync('web/'+name,'utf8');
 const css=name=>read(name+'.css').replace(/\/\*[\s\S]*?\*\//g,'');
 const scripts=fs.readdirSync('web').filter(n=>/\.(js|html)$/.test(n)).map(read).join('\n');

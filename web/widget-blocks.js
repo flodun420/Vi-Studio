@@ -24,12 +24,12 @@
    progress:{value:number,max:positive,label:text},
    list:{label:optional(text),items:many(record({title:text,lead:optional(text),detail:optional(text),done:optional(flag),check:optional(action),open:optional(action),value:optional(text)}))},
    stats:{items:many(record({value:text,label:text}))},
-   covers:{label:optional(text),from:optional(v=>v==='games'||v==='culture'),items:many(record({file:optional(coverFile),title:text,action,value:optional(text)}))},
+   covers:{label:optional(text),from:optional(v=>v==='games'||v==='culture'),items:many(record({file:optional(coverFile),title:text,action,value:optional(text),square:optional(flag)}))},
    bars:{label:text,items:many(record({label:text,value:number}))},
    month:{month,selected:day,today:day,marks:many(day),previous:action,next:action,pick:action},
    forecast:{label:text,items:many(record({label:text,value:text,detail:optional(text)}))},
    tabs:{label:text,selected:text,action,items:many(record({value:text,label:text}))},
-   field:{name:text,label:text,value:optional(text),placeholder:optional(text),multiline:optional(flag),maxlength:optional(positive)},
+   field:{name:text,label:text,value:optional(text),placeholder:optional(text),multiline:optional(flag),maxlength:optional(positive),submit:optional(action)},
    buttons:{items:many(record({label:text,action,value:optional(text),name:optional(text),primary:optional(flag)}))}
   };
  }
@@ -106,7 +106,7 @@
     const cover=button(line,'',values.join(':'),()=>context.run(...values));
     cover.setAttribute('aria-label',item.title);cover.title=item.title;
     if(!item.file){cover.append(element('span','',item.title));return}
-    const picture=element('img');picture.src='/api/'+(b.from||'games')+'/cover/'+item.file;picture.alt='';cover.append(picture);
+    const picture=element('img',item.square?'square':'');picture.src='/api/'+(b.from||'games')+'/cover/'+item.file;picture.alt='';cover.append(picture);
    });
    node.className='dw-covers';return node;
   },
@@ -152,12 +152,17 @@
    for(const item of b.items)button(node,item.label,b.action+':'+item.value,()=>context.run(b.action,item.value)).setAttribute('aria-pressed',String(item.value===b.selected));
    return node;
   },
-  field(b){
+  field(b,context){
    const node=element('label','dw-field',b.label),input=element(b.multiline?'textarea':'input');
    input.name=b.name;input.dataset.key='field:'+b.name;
    if(b.value!==undefined)input.value=b.value;
    if(b.placeholder!==undefined)input.placeholder=b.placeholder;
    if(b.maxlength!==undefined)input.maxLength=b.maxlength;
+   // Enter sends what was typed; with Shift, or while a word is being composed, it stays typing.
+   if(b.submit!==undefined&&!b.multiline)input.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||e.shiftKey||e.isComposing)return;
+    e.preventDefault();context.run(b.submit,input.value);
+   });
    node.append(input);return node;
   },
   buttons(b,context){

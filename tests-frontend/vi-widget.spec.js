@@ -1,9 +1,12 @@
 import {test,expect} from '@playwright/test';
 import {unfold} from './unfold.js';
+import {press,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 test('The Vi Watcher panel opens at the far left',async({page})=>{
  await page.goto('/');
- await page.locator('#watcher-open').click();
+ await press(page.locator('#watcher-open'));
  const panel=page.locator('#wt-detail');
  await expect(panel).toBeVisible();
  const box=await panel.boundingBox(),width=page.viewportSize().width;
@@ -43,7 +46,7 @@ test('The Vi icon is the Dashboard logo',async({page})=>{
  const box=await icon(page).locator('svg').boundingBox();
  expect([box.width,box.height]).toEqual([24,24]);
  // It keeps its drawing away from the Dashboard.
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await expect(mine).toBeVisible();
 });
 
@@ -78,7 +81,7 @@ test('No grey button is left, in the dock or in the Vi widget',async({page})=>{
 test('Settings → Vi Core switches listening and explains the dot',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const ear=await scriptedEar(page);
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
+ await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Vi Core'}).click();await unfold(page);
  const card=page.locator('.listening-settings'),listening=card.getByRole('switch',{name:'Listening'});
  await expect(listening).toBeEnabled();
  await expect(listening).not.toBeChecked();

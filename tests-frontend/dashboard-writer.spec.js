@@ -26,7 +26,7 @@ async function open(page,{size='medium',docs=DOCS,fail=false}={}){
  });
  await page.addInitScript(([row])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','loulou','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','loulou','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
  },[{id:'writer',size,side:'left'}]);
  await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state',fail?'error':'ready');

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {unfold} from './unfold.js';
 import {contrasts} from './contrast.js';
+import {press} from './bars.js';
 
 // The Culture Corn card in Settings, with /api/culture and the two key routes answered by the test.
 // The keys are made up; the page must never receive a key back.
@@ -22,7 +23,7 @@ async function serve(page,keys={omdb:false,comicvine:false},{post=()=>({status:2
 
 async function cultureCard(page){
  await page.goto('/');
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await unfold(page);
  await page.getByRole('tab',{name:'Workplace and data'}).click();
  return page.locator('.culture-card');
@@ -32,7 +33,7 @@ test('The Culture Corn card follows Games in Workplace and data, and starts clos
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await serve(page);
  await page.goto('/');
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Workplace and data'}).click();
  const names=(await page.getByRole('tabpanel').locator('details.settings-fold > summary').allTextContents()).map(s=>s.trim());
  expect(names.indexOf('Culture Corn'),names.join(' | ')).toBe(names.indexOf('Games')+1);

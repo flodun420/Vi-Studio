@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {go} from './bars.js';
 
 // The Game Master tile, from campaigns kept in this browser.
 const KEY='vi-studio-gm-v1';
@@ -28,7 +29,7 @@ async function open(page,{size='medium',campaigns=CAMPAIGNS}={}){
  await page.addInitScript(([row,key,saved])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   localStorage.setItem(key,JSON.stringify({v:1,campaigns:saved}));
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','briefing','planner','tasks','note'].map(id=>({id,hidden:true}))]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','briefing','planner','tasks','note'].map(id=>({id,hidden:true}))]));
  },[{id:'game',size,side:'left'},KEY,campaigns]);
  await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state','ready');
@@ -112,7 +113,7 @@ test('Resume from the tile reaches the campaign on the real Game Master page',as
  await page.locator('[data-hero]').fill('Ona Resume');
  await act('begin').click();await act('start-play').click();
  await expect(page.locator('#gm-root')).toContainText('Rain on the landing pad.');
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'dashboard');
  await expect(tile(page)).toContainText('Rain on the landing pad.');
  await tile(page).getByRole('button',{name:'Resume'}).click();
  await expect(page.locator('#gm-root .gm-scene')).toBeVisible();

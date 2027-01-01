@@ -1,17 +1,18 @@
 import {test,expect} from '@playwright/test';
-import {openHome} from './dashboard-settings.js';
+import {openHome,storedLayout} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {press} from './bars.js';
 
 // The widget gallery behind the Customize icon, and the place kept for the Builder's widgets.
 const REFUSED='Not enough room. Make another widget smaller or hide it.';
-const TITLES=['Weather','Writer','LouLou Tracker','Daily Briefing','Planner','Tasks','Game Master','Quick Note','My Games','Culture Corn'];
+const TITLES=['Weather','Writer','LouLou Tracker','Daily Briefing','Planner','Tasks','Game Master','Quick Note','Quest Log','Culture Corn'];
 const tile=(page,id)=>page.locator('[data-widget='+id+']');
 const customize=page=>page.getByRole('button',{name:'Customize',exact:true});
 const gallery=page=>page.getByRole('region',{name:'Widget gallery'});
 const choice=(page,id)=>gallery(page).locator('[data-gallery='+id+']');
 const preview=(page,id,size)=>choice(page,id).locator('figure[data-preview='+size+']');
 const addTile=page=>page.locator('.dw-add');
-const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')));
+const stored=storedLayout;
 const row=async(page,id)=>(await stored(page)).find(r=>r.id===id);
 const rect=async locator=>locator.boundingBox();
 const overlap=(a,b)=>a.x<b.x+b.width-.5&&b.x<a.x+a.width-.5&&a.y<b.y+b.height-.5&&b.y<a.y+a.height-.5;
@@ -49,6 +50,8 @@ test.beforeEach(async({page})=>{errors=[];page.on('pageerror',e=>errors.push(e.m
 test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'});expect(errors).toEqual([])});
 
 test('Customize is an icon that opens the gallery, and the + Add tile lasts as long as it',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await ready(page);
  await expect(customize(page)).toHaveAttribute('title','Customize');
  await expect(customize(page)).toHaveText('');
@@ -64,7 +67,7 @@ test('Customize is an icon that opens the gallery, and the + Add tile lasts as l
  await expect(addTile(page)).toHaveText('+ Add');
  await expect(gallery(page).locator('[data-gallery] h3')).toHaveText(TITLES);
  await expect(choice(page,'writer')).toContainText('Your documents and where you left them.');
- // My Games and Culture Corn find no room at this size: they are the ones to add.
+ // Quest Log and Culture Corn find no room at this size: they are the ones to add.
  for(const title of TITLES.slice(0,-2))await expect(gallery(page).getByRole('button',{name:'Remove '+title,exact:true})).toHaveText('Remove');
  for(const title of TITLES.slice(-2))await expect(gallery(page).getByRole('button',{name:'Add '+title,exact:true})).toHaveText('Add');
  for(const [size,width,height] of [['small',220,60],['medium',220,204],['large',452,420]]){
@@ -87,6 +90,8 @@ test('Customize is an icon that opens the gallery, and the + Add tile lasts as l
 });
 
 test('The gallery lies over Vi: the tiles and + Add stay in sight and usable',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await ready(page);
  await customize(page).click();
  const panel=await rect(gallery(page)),add=await rect(addTile(page));
@@ -108,7 +113,7 @@ test('The gallery lies over Vi: the tiles and + Add stay in sight and usable',as
  await addTile(page).click();
  await expect(gallery(page)).toBeVisible();
  // It leads to the first widget that is not on the Dashboard.
- await expect(gallery(page).getByRole('button',{name:'Add My Games',exact:true})).toBeFocused();
+ await expect(gallery(page).getByRole('button',{name:'Add Quest Log',exact:true})).toBeFocused();
  expect((await contrasts(page,'.dashboard-gallery > *,.dashboard-gallery .dw-choice>:not(figure) *,.dashboard-gallery figcaption *,.dashboard-gallery figcaption,.dw-add')).filter(x=>x.ratio<4.5)).toEqual([]);
 });
 
@@ -173,10 +178,13 @@ test('A widget added goes to the side that has room',async({page})=>{
  await customize(page).click();
  await gallery(page).getByRole('button',{name:'Add Game Master'}).click();
  await expect(tile(page,'game')).toHaveAttribute('data-side','right');
- expect((await row(page,'game')).side).toBe('right');
+ // Under Planner, Quest Log and Culture Corn: a second column would take room from Vi.
+ expect(await row(page,'game')).toMatchObject({anchor:'right',x:0,y:5});
 });
 
 test('With no room anywhere, Add is refused and nothing changes',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  const large=(id,side,extra)=>({id,size:'large',side,...extra});
  const hidden=id=>({id,hidden:true});
  await seed(page,[large('weather','left'),large('planner','right'),large('tasks','below'),large('game','left',{hidden:true}),...['writer','loulou','briefing','note'].map(hidden)]);
@@ -210,6 +218,8 @@ test('Restore defaults asks before it changes anything',async({page})=>{
  await expect(tile(page,'tasks')).toBeVisible();
  await expect(tile(page,'writer')).toHaveAttribute('data-side','left');
  await expect(tile(page,'writer')).toHaveAttribute('data-size','medium');
+ const places=Object.fromEntries((await stored(page)).map(r=>[r.id,[r.anchor,r.x,r.y].join()]));
+ expect(places).toMatchObject({weather:'left,0,0',writer:'left,0,3',loulou:'left,0,6',briefing:'left,0,9',planner:'right,0,0',tasks:'right,0,3',game:'right,0,6',note:'right,0,9'});
  await expect(gallery(page)).toBeVisible();
  await expect(gallery(page).getByRole('button',{name:'Remove Tasks'})).toBeVisible();
 });
@@ -292,7 +302,7 @@ test('A size the widget does not offer is not taken from the saved settings',asy
  await ready(page);
  await register(page,BUILT);
  await expect(tile(page,'builder-sample')).toHaveAttribute('data-size','small');
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.locator('summary',{hasText:/^Widget library$/}).click();
  const host=page.locator('[data-config-widget=builder-sample]');
  await page.locator('article').filter({has:host}).locator('summary').click();

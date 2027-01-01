@@ -3,9 +3,10 @@ import {fromGallery,openHome} from './dashboard-settings.js';
 import {unfold} from './unfold.js';
 import {contrasts} from './contrast.js';
 import {Buffer} from 'node:buffer';
+import {press as pressBar} from './bars.js';
 /* global dashboardRoom */
 
-// The My Games widget on the Dashboard, with /api/games answered by the test.
+// The Quest Log widget on the Dashboard, with /api/games answered by the test.
 const game=(row,fields)=>({row,cover:'',title:'',progression:'',year:'',note:'',completion:'',difficulty:'',genre:'',lore:'',studio:'',platform:'',story:'',gameplay:'',ambiance:'',...fields});
 const LONG='The Legend of Heroes: Trails of Cold Steel IV, The End of Saga';
 const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],finished:[],rated:[],categories:[
@@ -19,11 +20,11 @@ const EIGHT=['weather','writer','loulou','briefing','planner','tasks','game','no
 
 const tile=page=>page.locator('[data-widget=games]');
 const body=page=>tile(page).locator('.dw-body');
-const title=page=>tile(page).getByRole('button',{name:'Open My Games'});
+const title=page=>tile(page).getByRole('button',{name:'Open Quest Log'});
 const dialog=page=>page.locator('.games-dialog');
 const frame=page=>page.frameLocator('.games-dialog iframe');
 const width=page=>page.locator('.daily-hologram').evaluate(n=>Math.round(n.getBoundingClientRect().width));
-const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).find(r=>r.id==='games'));
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).find(r=>r.id==='games'));
 
 let errors;
 test.beforeEach(async({page})=>{errors=[];page.on('pageerror',e=>errors.push(e.message))});
@@ -108,6 +109,8 @@ test('A locked vault says to unlock it',async({page})=>{
 });
 
 test('At 1440 × 1000 the new widget leaves Vi its size: both columns are full, it waits in Customize',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await serve(page);
  await openHome(page);
  await expect(tile(page)).toBeHidden();
@@ -122,11 +125,13 @@ test('With one row more, it lands on the right and Vi still keeps its size',asyn
  await expect(tile(page)).toHaveAttribute('data-side','right');
  await expect(tile(page)).toBeVisible();
  await expect.poll(()=>width(page)).toBe(810);
- await fromGallery(page,'Remove','My Games');
+ await fromGallery(page,'Remove','Quest Log');
  await expect.poll(()=>width(page)).toBe(810);
 });
 
 test('Restore defaults does not let the new widget shrink Vi',async({page})=>{
+ // The bars take no room on the Dashboard: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await seed(page,[{id:'games',size:'small',side:'right',hidden:false}]);
  await serve(page);
  await openHome(page);
@@ -140,34 +145,39 @@ test('Restore defaults does not let the new widget shrink Vi',async({page})=>{
 });
 
 test('A full right side sends the new widget to the left',async({page})=>{
- await page.setViewportSize({width:1440,height:732});
+ await page.setViewportSize({width:1440,height:628});
  await seed(page,[medium('writer','left'),medium('planner','right'),medium('tasks','right')]);
  await serve(page);
  await openHome(page);
  expect(await page.evaluate(()=>Math.floor((dashboardRoom.height+12)/72))).toBe(6);
  await expect(tile(page)).toHaveAttribute('data-side','left');
- expect(await stored(page)).toMatchObject({side:'left',hidden:false});
+ expect(await stored(page)).toMatchObject({anchor:'left',x:0,y:3,hidden:false});
 });
 
-test('A first visit in a low window does not add a column that would shrink Vi once enlarged',async({page})=>{
- await page.setViewportSize({width:1440,height:660});
+test('A first visit in a low window gives it a place that does not shrink Vi once enlarged',async({page})=>{
+ await page.setViewportSize({width:1440,height:556});
  await seed(page,[medium('writer','left'),medium('loulou','left'),medium('planner','right'),medium('tasks','right')]);
  await serve(page);
  await openHome(page);
  // Both sides already need two columns here, with room left in the second one.
  expect(await page.evaluate(()=>Math.floor((dashboardRoom.height+12)/72))).toBe(5);
- expect(await stored(page)).toMatchObject({hidden:true});
+ expect(await stored(page)).toMatchObject({anchor:'right',x:0,y:3,hidden:false});
+ await page.setViewportSize({width:1440,height:896});
+ const settled=async()=>{let last=0;await expect.poll(async()=>{const now=await width(page),same=now===last;last=now;return same},{intervals:[500]}).toBe(true);return last};
+ const kept=await settled();
+ await fromGallery(page,'Remove','Quest Log');
+ expect(await settled()).toBe(kept);
 });
 
 test('With both sides full the new widget waits in Customize, and a saved choice is kept',async({page})=>{
- await page.setViewportSize({width:1440,height:732});
+ await page.setViewportSize({width:1440,height:628});
  await seed(page,[medium('writer','left'),medium('loulou','left'),medium('planner','right'),medium('tasks','right')]);
  await serve(page);
  await openHome(page);
  await expect(tile(page)).toBeHidden();
  expect(await stored(page)).toMatchObject({hidden:true});
  // Added by hand, it stays on screen: the rule only places it the first time.
- await fromGallery(page,'Add','My Games');
+ await fromGallery(page,'Add','Quest Log');
  await page.reload();
  await expect(tile(page)).toBeVisible();
 });
@@ -177,8 +187,8 @@ test('The title opens the games page in the widget window; Escape in it gives th
  await home(page);
  await title(page).click();
  await expect(dialog(page)).toBeVisible();
- await expect(dialog(page)).toHaveAccessibleName('My Games');
- await expect(dialog(page).locator('iframe')).toHaveAttribute('title','My Games');
+ await expect(dialog(page)).toHaveAccessibleName('Quest Log');
+ await expect(dialog(page).locator('iframe')).toHaveAttribute('title','Quest Log');
  await expect(frame(page).locator('#out .card')).toHaveCount(4);
  await expect.poll(()=>page.evaluate(()=>document.activeElement.tagName)).toBe('IFRAME');
  // The page fills the window below its header.
@@ -236,7 +246,7 @@ test('The gallery previews an example until a games file is chosen',async({page}
 
 async function gamesCard(page){
  await page.goto('/');
- await page.locator('#vi-settings').click();
+ await pressBar(page.locator('#vi-settings'));
  await unfold(page);
  await page.getByRole('tab',{name:'Workplace and data'}).click();
  return page.locator('.games-card');
@@ -510,4 +520,15 @@ test('A second game sent with Play next takes the second place in Medium',async(
  await press(page,'My next game');
  await expect(drawn(page)).toHaveText('Hades');
  expect(posts).toEqual([{op:'next',version:'v1',row:3}]);
+});
+
+test('The tile, its window and the page say Quest Log, never My Games',async({page})=>{
+ await serve(page);
+ await home(page);
+ await expect(tile(page)).toContainText('Quest Log');
+ await title(page).click();
+ await expect(dialog(page).getByRole('heading',{name:'Quest Log'})).toBeVisible();
+ await expect(frame(page).locator('.brand')).toHaveText('Quest Log');
+ expect(await frame(page).locator('html').evaluate(()=>document.title)).toBe('Quest Log');
+ for(const text of [await page.locator('body').innerText(),await frame(page).locator('body').innerText()])expect(text).not.toContain('My Games');
 });

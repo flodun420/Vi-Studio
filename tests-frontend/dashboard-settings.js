@@ -30,3 +30,10 @@ export async function openHome(page){
  await page.goto('/');
  await page.waitForFunction(()=>window.tilesReplaced);
 }
+// A layout of the former Dashboard, which the free one takes over: the listed tiles, every other widget hidden.
+const WIDGETS=['weather','writer','loulou','briefing','planner','tasks','game','note','games','culture'];
+export async function seedLayout(page,shown){
+ const rows=[...shown,...WIDGETS.filter(id=>!shown.some(r=>r.id===id)).map(id=>({id,hidden:true}))];
+ await page.addInitScript(value=>localStorage.setItem('vi.dashboard.layout.v2',value),JSON.stringify(rows));
+}
+export const storedLayout=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')));

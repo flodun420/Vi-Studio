@@ -20,7 +20,7 @@ async function settled(page){
  await expect.poll(async()=>{const now=await width(page),same=now===last;last=now;return same},{intervals:[500]}).toBe(true);
  return last;
 }
-const stored=(page,id='culture')=>page.evaluate(id=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).find(r=>r.id===id),id);
+const stored=(page,id='culture')=>page.evaluate(id=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).find(r=>r.id===id),id);
 const places=page=>page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.daily-widget:not([hidden]):not([data-widget=culture])')].map(n=>{
  const {x,y,width,height}=n.getBoundingClientRect();return [n.dataset.widget,[x,y,width,height].map(Math.round)];
 })));
@@ -186,6 +186,8 @@ test('The gallery previews an example while the collection is empty',async({page
 });
 
 test('At 1440 × 1000 the newcomer leaves Vi its size: both columns are full, it waits in Customize',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await serve(page);
  await openHome(page);
  await expect(tile(page)).toBeHidden();
@@ -195,29 +197,29 @@ test('At 1440 × 1000 the newcomer leaves Vi its size: both columns are full, it
 });
 
 test('With room on a side, it arrives in Small and Vi keeps its size with or without it',async({page})=>{
- await page.setViewportSize({width:1440,height:732});
- // My Games is saved, so it is no newcomer: only Culture Corn is placed.
+ await page.setViewportSize({width:1440,height:628});
+ // Quest Log is saved, so it is no newcomer: only Culture Corn is placed.
  const saved=[medium('writer','left'),medium('planner','right'),medium('tasks','right'),{id:'games',size:'small',side:'right',hidden:true}];
  const rows=[...saved,...OTHERS.filter(id=>!saved.some(r=>r.id===id)).map(id=>({id,hidden:true}))];
  await page.addInitScript(value=>{if(!localStorage.getItem('vi.dashboard.layout.v2'))localStorage.setItem('vi.dashboard.layout.v2',value)},JSON.stringify(rows));
  await serve(page);
  await openHome(page);
  await expect(tile(page)).toBeVisible();
- expect(await stored(page)).toMatchObject({side:'left',size:'small',hidden:false});
+ expect(await stored(page)).toMatchObject({anchor:'left',x:0,y:3,size:'small',hidden:false});
  const kept=await settled(page);
  await fromGallery(page,'Remove','Culture Corn');
  expect(await settled(page)).toBe(kept);
 });
 
-test('A saved layout with My Games keeps every tile where it was: only the newcomer is placed',async({page})=>{
+test('A saved layout with Quest Log keeps every tile where it was: only the newcomer is placed',async({page})=>{
  await page.setViewportSize({width:1440,height:1072});
  await serve(page);
  await seed(page,[medium('writer','left'),medium('planner','right'),{id:'games',size:'small',side:'right',hidden:false}]);
  await openHome(page);
  const vi=await settled(page),before=await places(page);
  await page.evaluate(()=>{
-  const rows=JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).filter(r=>r.id!=='culture');
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows));
+  const rows=JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).filter(r=>r.id!=='culture');
+  localStorage.setItem('vi.dashboard.layout.v3',JSON.stringify(rows));
  });
  await page.reload();
  await expect(tile(page)).toBeVisible();
@@ -394,7 +396,7 @@ const figures=page=>body(page).locator('.dw-stats div');
 
 test('Large counts what is finished by type and shows two shelves of two pictures',async({page})=>{
  await sized(page,'large',{get:()=>only([severance({cover:COVER}),heat(),piranesi(),...finishedOnes()])});
- await expect(figures(page)).toHaveText(['Films2','Series1','Books1','Comics1']);
+ await expect(figures(page)).toHaveText(['Films2','Series1','Books1','Comics1','Music0']);
  await expect(body(page)).toContainText('In progress');
  await expect(body(page)).toContainText('Last finished');
  expect(await covers(page)).toEqual(['Severance','Heat','Recent film','A book']);
@@ -433,7 +435,7 @@ test('A cover of Large opens its card, and Add opens the search; an empty collec
  await dialog(page).getByRole('button',{name:'Close'}).click();
  answer=only([]);
  await page.reload();
- await expect(figures(page)).toHaveText(['Films0','Series0','Books0','Comics0']);
+ await expect(figures(page)).toHaveText(['Films0','Series0','Books0','Comics0','Music0']);
  await expect(body(page).locator('.dw-covers')).toHaveCount(0);
  await expect(body(page)).toContainText('What you watch and read shows here.');
  await whole(page);
@@ -578,7 +580,7 @@ test('Open Settings in the page asks about what was typed, then leaves for Setti
  await expect(page.getByLabel('OMDb key',{exact:true})).toBeFocused();
 });
 
-test('My Games closes as before: its window does not ask its page',async({page})=>{
+test('Quest Log closes as before: its window does not ask its page',async({page})=>{
  await page.route('**/api/games',route=>route.fulfill({json:{configured:false}}));
  // A page that would answer nothing: a window that asked it would wait before closing.
  await page.route('**/games.html*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Silent</title>'}));
@@ -587,9 +589,23 @@ test('My Games closes as before: its window does not ask its page',async({page})
  await openHome(page);
  const games=page.locator('.games-dialog');
  for(const shut of [()=>games.getByRole('button',{name:'Close'}).click(),async()=>{await games.getByRole('button',{name:'Close'}).focus();await page.keyboard.press('Escape')}]){
-  await page.getByRole('button',{name:'Open My Games'}).click();
+  await page.getByRole('button',{name:'Open Quest Log'}).click();
   await expect(games.locator('iframe')).toBeAttached();
   await shut();
   await expect(games).toHaveCount(0,{timeout:500});
  }
+});
+
+test('Large fits its five figures, in a wide font too, and counts albums',async({page})=>{
+ await wide(page);
+ const heard=work(20,'music','Heard',{status:'done',finished:'2021'});
+ await sized(page,'large',{get:()=>only([heard,...finishedOnes()])});
+ await expect(figures(page)).toHaveText(['Films2','Series1','Books1','Comics1','Music1']);
+ expect(await cut(body(page).locator('.dw-stats'))).toBeLessThanOrEqual(0);
+ await whole(page);
+});
+
+test('The sleeve of an album is shown whole on the tile',async({page})=>{
+ await sized(page,'large',{get:()=>only([work(20,'music','Playing',{status:'doing',cover:COVER})])});
+ expect(await body(page).locator('.dw-covers img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
 });

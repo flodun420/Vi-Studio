@@ -1,6 +1,7 @@
 import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
+import {go} from './bars.js';
 /* global asked:writable, timers, said, fake, state, talkMode, endTalk, render, stopVoiceRecording */
 
 // Focus mode of the voice chat, with a made-up microphone, answers and voice: nothing leaves the page.
@@ -41,7 +42,7 @@ test.beforeEach(async({page})=>{
   const play=globalThis.HTMLMediaElement.prototype.play;globalThis.HTMLMediaElement.prototype.play=function(){if(this.src.startsWith('blob:'))t.plays++;return play.call(this)};
  });
  await page.setViewportSize({width:1600,height:1000});await page.goto('/');
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  await page.getByRole('combobox',{name:'Select a model'}).selectOption('local-test');
 });
 // The tests share one database: leave no made-up model behind.
@@ -72,7 +73,7 @@ test('Focus mode is offered during a voice chat only',async({page})=>{
  await begin(page);await expect(button).toBeVisible();
  await expect(page.locator('#talk-banner #talk-focus')).toHaveCount(1);
  await page.locator('#talk-exit').click();await expect(button).toHaveCount(0);
- await page.locator('.nav-item[data-route=dashboard]').click();await expect(page.locator('#talk-focus')).toHaveCount(0);
+ await go(page,'dashboard');await expect(page.locator('#talk-focus')).toHaveCount(0);
 });
 
 test('Going in and out of Focus never restarts anything, whatever Vi does',async({page})=>{
@@ -383,7 +384,7 @@ test('The buttons of the banner sit together and look alike',async({page})=>{
 });
 
 for(const place of ['assistant','dashboard'])test('After a microphone error the message bar works at once: '+place,async({page})=>{
- if(place==='dashboard')await page.locator('.nav-item[data-route=dashboard]').click();
+ if(place==='dashboard')await go(page,'dashboard');
  const field=page.locator(place==='dashboard'?'#dashboard-message':'#message-input'),record=page.locator('#voice-record');
  await page.evaluate(()=>{fake.refuse=true});
  await record.focus();await page.keyboard.press('Enter');

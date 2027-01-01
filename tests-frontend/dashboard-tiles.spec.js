@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {fromMenu,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {go,press} from './bars.js';
 
 const SIZE={small:[220,60],medium:[220,204],large:[452,420]};
 const DEFAULTS={weather:'medium',writer:'medium',loulou:'medium',briefing:'small',planner:'medium',tasks:'medium',game:'medium',note:'small'};
@@ -30,9 +31,11 @@ test.afterEach(async({page})=>{
 });
 
 test('The widgets are tiles around Vi, at their default sizes',async({page})=>{
+ // The bars take no room: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await openHome(page);
  await expect(page.locator('.daily-widget')).toHaveCount(10);
- // Both columns are full here: My Games and Culture Corn wait in Customize.
+ // Both columns are full here: Quest Log and Culture Corn wait in Customize.
  await expect(tile(page,'games')).toBeHidden();
  await expect(tile(page,'culture')).toBeHidden();
  await expect(tile(page,'writer')).toHaveAttribute('data-state','ready');
@@ -54,7 +57,7 @@ test('The widgets are tiles around Vi, at their default sizes',async({page})=>{
  await expect(tile(page,'note')).toContainText('Capture an idea');
 });
 
-test('Vi shrinks when a side needs two columns, then takes its size again',async({page})=>{
+test('Vi shrinks when a tile comes near her, then takes its size again',async({page})=>{
  await openHome(page);
  await expect.poll(()=>width(page)).toBe(810);
  await fromMenu(page,'Weather','Large');
@@ -67,7 +70,9 @@ test('Vi shrinks when a side needs two columns, then takes its size again',async
  await page.reload();
  await expect(tile(page,'weather')).toHaveAttribute('data-size','large');
  await expect.poll(()=>width(page)).toBe(small);
+ // Smaller, it stays where it is; sent back to the free column, it leaves Vi her room.
  await fromMenu(page,'Weather','Small');
+ await fromMenu(page,'Weather','Left side');
  await expect.poll(()=>dimensions(page,'weather')).toEqual(SIZE.small);
  await expect.poll(()=>width(page)).toBe(810);
 });
@@ -79,7 +84,7 @@ test('The settings of the former Dashboard are taken over and left as they were'
  await expect(tile(page,'writer')).toHaveAttribute('data-size','small');
  await expect(tile(page,'writer')).toHaveAttribute('data-side','right');
  await expect(tile(page,'note')).toBeHidden();
- const stored=await page.evaluate(()=>[localStorage.getItem('vi.dashboard.layout.v1'),JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).map(r=>r.id).slice(0,2)]);
+ const stored=await page.evaluate(()=>[localStorage.getItem('vi.dashboard.layout.v1'),JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).map(r=>r.id).slice(0,2)]);
  expect(stored).toEqual([old,['writer','note']]);
 });
 
@@ -95,13 +100,13 @@ test('The title or an empty part of a tile opens it, its buttons do not',async({
  await expect(page.locator('.daily-dashboard')).toBeVisible();
  await title.focus();await page.keyboard.press('Enter');
  await expect(page.locator('#notes')).toBeVisible();
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'dashboard');
  await expect(writer).toHaveAttribute('data-state','ready');
  const box=await writer.boundingBox();
  await page.mouse.click(box.x+box.width-12,box.y+80);
  await expect(page.locator('#notes')).toBeVisible();
  // Every widget has its own title button.
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'dashboard');
  for(const name of ['Weather','Daily Briefing','Game Master','LouLou Tracker','Planner','Tasks','Quick Note'])
   await expect(page.locator('.daily-widget h3').getByRole('button',{name:'Open '+name,exact:true})).toHaveCount(1);
 });
@@ -150,8 +155,8 @@ test('The greeting keeps its room, so Vi does not change size when it leaves',as
  await expect.poll(()=>width(page)).toBeLessThan(700);
  await page.waitForTimeout(500);
  const before=(await boxes(page)).vi;
- await page.locator('#primary-nav [data-route=writer]').click();
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'writer');
+ await go(page,'dashboard');
  await expect(page.locator('.daily-greeting')).toBeHidden();
  await page.waitForTimeout(500);
  const after=(await boxes(page)).vi;
@@ -171,7 +176,7 @@ test('Text on the tiles has a contrast of at least 4.5 to 1',async({page})=>{
 
 test('Settings → Widget library writes the same settings as the Dashboard',async({page})=>{
  await openHome(page);
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.locator('summary',{hasText:/^Widget library$/}).click();
  const set=async(id,label,value)=>{
   const host=page.locator('[data-config-widget='+id+']'),card=page.locator('article').filter({has:host});
@@ -181,10 +186,14 @@ test('Settings → Widget library writes the same settings as the Dashboard',asy
  await set('writer','Size','Large');
  await set('note','Position','Under Vi');
  await set('note','Size','Medium');
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ // The place follows the one chosen, and can be chosen again.
+ await set('tasks','Position','Left');
+ await expect(page.locator('[data-config-widget=tasks]').getByLabel('Position')).toHaveValue('left');
+ await go(page,'dashboard');
  await expect(tile(page,'writer')).toHaveAttribute('data-size','large');
  await expect(tile(page,'note')).toHaveAttribute('data-size','medium');
  await expect(tile(page,'note')).toHaveAttribute('data-side','below');
+ await expect(tile(page,'tasks')).toHaveAttribute('data-side','left');
  await expect.poll(()=>overlaps(page)).toEqual([]);
 });
 

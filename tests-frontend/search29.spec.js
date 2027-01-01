@@ -1,4 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {go,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 /* global api */
 test('Global search opens and preserves text cutting',async({page})=>{
  await page.goto('/');
@@ -62,7 +65,7 @@ for(const from of ['Dashboard','Writer','another document'])test('A Writer or Qu
  };
  for(const name of ['Épée chapitre '+stamp,'Épée note '+stamp]){
   await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();
-  if(from!=='Dashboard'){await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#book')).not.toHaveText('Opening Writer…')}
+  if(from!=='Dashboard'){await go(page,'writer');await expect(page.locator('#book')).not.toHaveText('Opening Writer…')}
   if(from==='another document')await open('Autre '+stamp);
   await open(name);
  }

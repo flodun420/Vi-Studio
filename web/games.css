@@ -1,4 +1,4 @@
-/* My Games, shown by Vi Studio inside its own frame. */
+/* Quest Log, shown by Vi Studio inside its own frame. */
 :root{
   /* A frame does not load design-system.css: the shared values are written again here. */
   --vi-bg:#090a14;--vi-float:#151620;--vi-surface:#ffffff0d;--vi-raised:#1a1b24;--vi-hover:#26273a;--vi-border:#ffffff14;
@@ -268,3 +268,5 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 /* Asked for in the settings of Vi Studio, which copies it here. */
 html[data-motion=reduced] *,html[data-motion=reduced] *::before,html[data-motion=reduced] *::after,
 html[data-motion=reduced]::view-transition-group(*),html[data-motion=reduced]::view-transition-old(*),html[data-motion=reduced]::view-transition-new(*){animation:none!important;transition:none!important}
+/* No scrollbar is drawn, as everywhere in Vi Studio. */
+*{scrollbar-width:none!important}

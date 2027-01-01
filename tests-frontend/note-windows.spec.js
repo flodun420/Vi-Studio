@@ -1,4 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {press,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -70,7 +73,7 @@ test('A hidden note comes back alone when it is opened again',async({page})=>{
 
 test('Shift on a resize grip resizes every note window together',async({page})=>{
  await threeWindows(page);
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const windows=[main(page),extra(page).nth(0),extra(page).nth(1)],vi=page.locator('#ask-vi-panel');
  const grip=extra(page).nth(1).getByRole('button',{name:'Resize panel'});
  const drag=async(dx,dy,shift)=>{
@@ -98,7 +101,7 @@ test('Shift on a resize grip resizes every note window together',async({page})=>
 
 test('Shift on a title bar moves every note window together',async({page})=>{
  await threeWindows(page);
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const windows=[main(page),extra(page).nth(0),extra(page).nth(1)],vi=page.locator('#ask-vi-panel');
  const places=()=>Promise.all(windows.map(async w=>{const b=await w.boundingBox();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)]}));
  const drag=async(dx,dy,shift)=>{

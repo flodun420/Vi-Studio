@@ -1,9 +1,10 @@
 import {Buffer} from 'node:buffer';
 import {unfold} from './unfold.js';
 import {test,expect} from '@playwright/test';
+import {go,press} from './bars.js';
 
 const openCard=async page=>{
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Assistant',exact:true}).click();
  const card=page.locator('details.behaviour-settings');
  await card.locator('summary').click();
@@ -60,7 +61,7 @@ async function fakeChats(page){
 test('The Assistant says when a turn belongs to a voice chat',async({page})=>{
  const sent=await fakeChats(page);
  await page.goto('/');
- await page.locator('.nav-item[data-route="assistant"]').click();
+ await go(page,'assistant');
  await page.getByRole('combobox',{name:'Select a model'}).selectOption('local-test');
  await page.locator('#message-input').fill('Typed question about tides');
  await page.locator('#send-button').click();
@@ -75,7 +76,7 @@ test('The Assistant says when a turn belongs to a voice chat',async({page})=>{
 test('The Vi widget says where it is and when it is a voice chat',async({page})=>{
  const sent=await fakeChats(page);
  await page.goto('/');
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.locator('#ask-vi-panel');
  const model=widget.locator('select').first();
  if(!await model.locator('option[value="local-test"]').count())await model.evaluate(s=>s.add(new window.Option('Local test','local-test')));
@@ -92,7 +93,7 @@ test('The Vi widget says where it is and when it is a voice chat',async({page})=
 test('Personal information is kept, and shared with cloud models only when ticked',async({page})=>{
  await page.goto('/');
  const open=async()=>{
-  await page.locator('#vi-settings').click();
+  await press(page.locator('#vi-settings'));
   await page.getByRole('tab',{name:'Assistant',exact:true}).click();
   const card=page.locator('details.personal-settings');
   await card.locator('summary').click();
@@ -114,7 +115,7 @@ test('Personal information is kept, and shared with cloud models only when ticke
 test('One box decides what cloud models may know',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  const tab=async name=>{await page.getByRole('tab',{name,exact:true}).click();await unfold(page)};
  const mine=async()=>(await(await page.request.get('/api/settings')).json()).personal_info.cloud;
  await tab('Assistant');
@@ -141,7 +142,7 @@ test('Text files can be added to both cards, kept and removed',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');
  const open=async selector=>{
-  await page.locator('#vi-settings').click();
+  await press(page.locator('#vi-settings'));
   await page.getByRole('tab',{name:'Assistant',exact:true}).click();
   const card=page.locator(selector);
   await card.locator('summary').click();
@@ -169,7 +170,7 @@ test('The widget remembers that an answer had Studio data, even with no note to 
   return r.fulfill({contentType:'text/event-stream',body:events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')});
  });
  await page.goto('/');
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.locator('#ask-vi-panel'),model=widget.locator('select').first();
  if(!await model.locator('option[value="local-test"]').count())await model.evaluate(s=>s.add(new window.Option('Local test','local-test')));
  await model.selectOption('local-test');

@@ -20,3 +20,5 @@
 .pl-month .pl-daylabel{margin-bottom:3px}
 .pl-reminders{overflow-wrap:anywhere}
 @media(max-width:600px){.pl-month .pl-daycell{padding:3px;min-height:58px}.pl-month .pl-event{padding:3px;font-size:10px}.pl-month .pl-event span{font-size:10px}}
+.pl-dialog.pl-tasks-only{width:min(520px,94vw);max-width:min(520px,94vw)}
+.pl-tasks-only .pl-body{flex-direction:column}.pl-tasks-only :is(.pl-main,.pl-editor){width:100%;flex:auto}.pl-tasks-only .pl-editor{order:-1}

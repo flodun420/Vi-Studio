@@ -18,14 +18,14 @@
  const sources=['weather','documents','loulou','clock','planner','tasks','campaigns','capture','games','culture'];
  // The closed list of actions, each with the permission it needs.
  const actions={
-  'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
-  'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou',
+  'open-weather':'weather','set-location':'weather','open-briefing':'clock','read-briefing':'clock',
+  'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou','quick-walk':'loulou','quick-meal':'loulou',
   'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
   'save-note':'capture','open-note':'capture','open-notes':'capture',
   'open-games':'games','open-game':'games','add-game':'games','draw-game':'games','show-next':'games','play-next':'games','games-settings':'games',
   'open-culture':'culture','open-work':'culture','add-work':'culture','step-work':'culture','finish-work':'culture','other-work':'culture','draw-work':'culture','queue-work':'culture',
   'open-planner':'planner','new-event':'planner','previous-month':'planner','next-month':'planner','pick-day':'planner',
-  'open-tasks':'tasks','new-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
+  'open-tasks':'tasks','new-task':'tasks','add-task':'tasks','complete-task':'tasks','filter-tasks':'tasks',
   '/go writer':'navigate','/go assistant':'navigate','/go game-master':'navigate','/note':'note'
  };
  const permissions=new Set([...sources,...Object.values(actions)]);
@@ -136,7 +136,7 @@
   return filter==='all'?[...items].sort((a,b)=>a.done-b.done):items;
  }
  const newTask={label:'+ Task',action:'new-task',primary:true};
- const openTasks={label:'Open tasks',action:'open-tasks'};
+ const addTask={type:'field',name:'task',label:'New task',placeholder:'Add a task',maxlength:200,submit:'add-task'};
  const tasks={
   ready(data,size){
    if(size==='small')return !!data.summary;
@@ -153,8 +153,7 @@
   small:data=>text(data.summary.open?data.summary.open+' open · '+data.summary.due+' due':'No open tasks'),
   medium(data){
    const next=data.items.slice(0,3);
-   if(!next.length)return [...text('No open tasks.'),buttons(newTask,openTasks)];
-   return [{type:'list',label:'Open tasks',items:next.map(taskRow(data.today))},buttons(openTasks)];
+   return [...(next.length?[{type:'list',label:'Open tasks',items:next.map(taskRow(data.today))}]:text('No open tasks.')),addTask];
   },
   large(data){
    const rows=filtered(data).slice(0,5),partial=data.more&&(data.filter==='today'||data.filter==='upcoming');
@@ -162,7 +161,7 @@
     {type:'tabs',label:'Show',selected:data.filter,action:'filter-tasks',items:filters.map(([value,label])=>({value,label}))},
     ...(rows.length?[{type:'list',label:'Tasks',items:rows.map(taskRow(data.today))}]:text(nothing[data.filter])),
     ...(partial?text('Only the first 100 tasks are sorted here.'):[]),
-    buttons(newTask,...(partial?[openTasks]:[]))
+    buttons(newTask)
    ];
   }
  };
@@ -195,7 +194,7 @@
   })));
  }
  const noPlace='Set your location to see the forecast.';
- const setPlace=buttons({label:'Set location',action:'open-weather',primary:true});
+ const setPlace=buttons({label:'Set location',action:'set-location',primary:true});
  const later=(now,count)=>{const d=new Date(now);d.setHours(d.getHours()+count,0);return iso(d)+'T'+String(d.getHours()).padStart(2,'0')+':00'};
  const weather={
   example(now){
@@ -211,7 +210,7 @@
    const t=todays(d);
    return [nowValue(d),...text('High '+t.high+' · Low '+t.low+' · Rain '+t.rain),hours(d,6),days(d,5)];
   },
-  full:d=>d.place?[nowValue(d),todayStats(d),hours(d,24),days(d,7,true)]:text(noPlace),
+  full:d=>d.place?[nowValue(d),todayStats(d),hours(d,24),days(d,7,true)]:[...text(noPlace),setPlace],
   // What Daily Briefing shows and reads for the weather.
   sentence(d){
    if(!d.place)return noPlace;
@@ -231,7 +230,7 @@
  }
  const briefing={
   // The narrow tile reads the next event, the others one line per source.
-  ready:(data,size)=>size==='small'?!!data.agenda:!data.chosen||(!!data.lines&&data.lines.length>=Math.min(data.chosen,size==='large'?6:3)),
+  ready:(data,size)=>size==='small'?!!data.agenda:!data.chosen||(!!data.lines&&data.lines.length>=Math.min(data.chosen,size==='large'?8:3)),
   example(now){
    const lines=[['Agenda','1 today · 14:00 Dentist'],['Tasks','4 open · 1 due'],['Writer','3 saved documents'],['Game Master','1 saved campaign']].map(([title,text])=>({title,text}));
    return {chosen:lines.length,lines,agenda:planner.example(now),reading:'idle'};
@@ -239,7 +238,7 @@
   // While it reads, the narrow tile gives its one line to the button that stops it.
   small:d=>d.reading!=='idle'?[buttons(readButton(d))]:d.agenda?planner.small(d.agenda):text('—'),
   medium:d=>sourced(d,3,[]),
-  large:d=>sourced(d,6,[openAssistant]),
+  large:d=>sourced(d,8,[openAssistant]),
   full:d=>!d.chosen?text('No sources chosen.'):!d.lines?text('Loading…'):[briefingRows(d.lines),buttons(readButton(d),openAssistant)]
  };
 
@@ -298,6 +297,8 @@
   return when+' · '+(next.note||'Reminder');
  }
  const walkButton=d=>({label:d.active?'End walk':'Start walk',action:'toggle-walk',value:d.active?'end':'start',primary:true});
+ // One press saves it, without opening the window: minutes for a walk, grams for a meal.
+ const quick=[{label:'+15 min',name:'Add 15 minute walk',action:'quick-walk',value:'15'},{label:'+30 min',name:'Add 30 minute walk',action:'quick-walk',value:'30'},{label:'+150 g',name:'Add 150 g meal',action:'quick-meal',value:'150'}];
  // The walked minutes of the seven days ending today.
  function week(d){
   const days=Array.from({length:7},(_,i)=>shift(d.today,i-6));
@@ -310,7 +311,7 @@
    return {walks:2,totals:{walk:2700,meal:180},entries,reminders:[{moment:shift(today,12)+'T10:00',note:'Vaccine booster'}],active:null,now,today};
   },
   small:d=>text((d.active?'Walking · ':'')+walks(d)),
-  medium:d=>[{type:'value',value:minutes(d.totals.walk),label:d.active?'Walk in progress':'Walked today'},{type:'text',text:vet(d),clamp:2},buttons(walkButton(d))],
+  medium:d=>[{type:'value',value:minutes(d.totals.walk),label:d.active?'Walk in progress':'Walked today'},{type:'text',text:vet(d),clamp:1},buttons(walkButton(d),...quick)],
   large:d=>[
    {type:'stats',items:[{value:String(d.walks),label:'Walks'},{value:minutes(d.totals.walk),label:'Walked'},{value:(d.totals.meal||0)+' g',label:'Food'}]},
    week(d),{type:'text',text:vet(d),clamp:2},
@@ -358,6 +359,12 @@
    if(!again&&pool.some(g=>gameKey(g)===drawn))return drawn;
    const others=pool.filter(g=>gameKey(g)!==drawn),from=others.length?others:pool;
    return from.length?gameKey(from[Math.floor(Math.random()*from.length)]):'';
+  },
+  // What Daily Briefing shows and reads.
+  sentence(data){
+   if(!data.configured)return 'No games file chosen.';
+   const next=gameAt(data,data.next),left=tally(data.games.filter(toPlay).length)+' to play';
+   return next?'Next: '+next.title+' · '+left:left;
   },
   small(data){
    if(!data.configured)return chooseGames();
@@ -412,9 +419,9 @@
  // A row whose title opens the card of the work.
  const titled=(label,w,extra)=>({type:'list',label,items:[{title:w.title,open:'open-work',value:w.id,...extra}]});
  const addWork={label:'Add',action:'add-work',primary:true};
- const workCover=w=>({file:w.cover||undefined,title:w.title,action:'open-work',value:w.id});
+ const workCover=w=>({file:w.cover||undefined,title:w.title,action:'open-work',value:w.id,...(w.kind==='music'&&{square:true})});
  const shelf=(label,works)=>({type:'covers',label,from:'culture',items:works.map(workCover)});
- const workKinds={film:['Film','Films'],series:['Series','Series'],book:['Book','Books'],comic:['Comic','Comics']};
+ const workKinds={film:['Film','Films'],series:['Series','Series'],book:['Book','Books'],comic:['Comic','Comics'],music:['Album','Music']};
  // The one thing to do with a work in progress; none at the end of a series or comic that still runs.
  function nextStep(w){
   if(w.step)return {label:w.step,action:'step-work',value:w.id};
@@ -477,6 +484,11 @@
     buttons(addWork)
    ];
   },
+  // What Daily Briefing shows and reads: the work last touched, and the next of the queue.
+  sentence(data){
+   const [now]=inProgress(data.works),next=workById(data.works,data.queue[0]);
+   return [now&&'In progress: '+now.title+(now.progress?' ('+now.progress+')':''),next&&'Up next: '+next.title].filter(Boolean).join(' · ')||'Nothing in progress';
+  },
   small(data){
    const [now]=inProgress(data.works);
    if(now)return [titled('In progress',now,now.progress?{detail:'· '+now.progress}:{})];
@@ -492,16 +504,16 @@
 
  // In the display order of the default layout.
  for(const definition of [
-  {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
+  {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather','set-location'],permissions:['weather']},
   {id:'writer',title:'Writer',description:'Your documents and where you left them.',icon:'writer',color:'violet',defaultSize:'medium',defaultSide:'left',source:'documents',interval:0,content:writer,full:'/go writer',actions:['open-document','new-document','/go writer'],permissions:['documents','navigate']},
-  {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','add-meal','add-mood'],permissions:['loulou']},
+  {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','quick-walk','quick-meal','add-meal','add-mood'],permissions:['loulou']},
   {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:briefing,full:'open-briefing',actions:['open-briefing','read-briefing','/go assistant'],permissions:['clock','navigate']},
   {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
-  {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','complete-task','filter-tasks'],permissions:['tasks']},
+  {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','add-task','complete-task','filter-tasks'],permissions:['tasks']},
   {id:'game',title:'Game Master',description:'Your campaigns.',icon:'game',color:'plum',defaultSize:'medium',defaultSide:'right',source:'campaigns',interval:0,content:game,full:'/go game-master',actions:['resume-campaign','/go game-master'],permissions:['campaigns','navigate']},
   {id:'note',title:'Quick Note',description:'Capture an idea before it goes.',icon:'note',color:'pink',defaultSize:'small',defaultSide:'right',source:'capture',interval:0,content:note,full:'open-notes',actions:['save-note','open-note','open-notes','/note'],permissions:['capture','note']},
-  {id:'games',title:'My Games',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','show-next','play-next','games-settings'],permissions:['games']},
-  {id:'culture',title:'Culture Corn',description:'Films, series, books and comics: what you are on and what comes next.',icon:'culture',color:'orange',defaultSize:'small',defaultSide:'right',source:'culture',interval:0,content:culture,full:'open-culture',actions:['open-culture','open-work','add-work','step-work','finish-work','other-work','draw-work','queue-work'],permissions:['culture']}
+  {id:'games',title:'Quest Log',description:'Your collection and what to play next.',icon:'games',color:'violet',defaultSize:'small',defaultSide:'right',source:'games',interval:0,content:myGames,full:'open-games',actions:['open-games','open-game','add-game','draw-game','show-next','play-next','games-settings'],permissions:['games']},
+  {id:'culture',title:'Culture Corn',description:'Films, series, books, comics and music: what you are on and what comes next.',icon:'culture',color:'orange',defaultSize:'small',defaultSide:'right',source:'culture',interval:0,content:culture,full:'open-culture',actions:['open-culture','open-work','add-work','step-work','finish-work','other-work','draw-work','queue-work'],permissions:['culture']}
  ])register({sizes:[...sizes],...definition});
 
  window.viDashboard=Object.freeze({register,list,icons:Object.freeze(icons)});

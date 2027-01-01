@@ -1,5 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {drag} from './drag.js';
+import {go,press,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 /* global state, renderMessages, noteGuard */
 
 // The buttons that float at the bottom of the window, on every page.
@@ -8,7 +11,6 @@ const NARROW=[1920,1366,1093,820,700,560,390];
 const SONG={queue:[{id:'a'.repeat(32),title:'A rather long title for a song',artist:'Some artist',album:'Some album'}],current:'a'.repeat(32),volume:.5};
 const box=locator=>locator.boundingBox();
 const dock=(page,name)=>page.locator('#vi-dock').getByRole('button',{name,exact:true});
-const go=(page,route)=>page.locator('.nav-item[data-route="'+route+'"]').click();
 
 let errors;
 test.beforeEach(async({page})=>{
@@ -90,14 +92,14 @@ test('The memory alert keeps its colors, and a missing reading shows a dash',asy
    return (light(s.color)+.05)/(light(s.backgroundColor)+.05);
   })).toBeGreaterThanOrEqual(3);
  }
- await page.locator('#watcher-open').click();
+ await press(page.locator('#watcher-open'));
  for(const name of ['CPU','GPU','RAM','VRAM'])await expect(page.locator('#vi-strip [data-metric='+name+'] strong')).toHaveText('—');
 });
 
 test('Narrow windows keep every button, whole and apart',async({page})=>{
  await start(page);
  // The longest readings: they need the most room.
- await page.locator('#watcher-open').click();await expect(page.locator('#vi-strip [data-metric=VRAM] strong')).toHaveText('100%');await page.locator('#watcher-open').click();
+ await press(page.locator('#watcher-open'));await expect(page.locator('#vi-strip [data-metric=VRAM] strong')).toHaveText('100%');await press(page.locator('#watcher-open'));
  const state={};
  for(const width of NARROW){
   await page.setViewportSize({width,height:844});
@@ -204,7 +206,7 @@ for(const [width,height] of [[1366,768],[700,800],[390,600]])test('Windows open 
 for(const [width,height] of [[1366,768],[700,800]])test('Vi Watcher is resized with the pointer and the arrows, and keeps its size, at '+width+' pixels',async({page})=>{
  await start(page);await page.setViewportSize({width,height});
  const panel=page.locator('#wt-detail'),grip=page.getByRole('button',{name:'Resize Vi Watcher'});
- await page.locator('#watcher-open').click();await expect(panel).toBeVisible();
+ await press(page.locator('#watcher-open'));await expect(panel).toBeVisible();
  const before=await box(panel),g=await box(grip);
  await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x-40,g.y-50,{steps:4});await page.mouse.up();
  await expect.poll(async()=>(await box(panel)).height).toBeLessThan(before.height-30);
@@ -220,5 +222,5 @@ for(const [width,height] of [[1366,768],[700,800]])test('Vi Watcher is resized w
  expect(low.y+low.height).toBeLessThanOrEqual(top);
  await page.reload();await expect(panel).toBeVisible();
  await expect.poll(async()=>Math.abs((await box(panel)).height-low.height)).toBeLessThan(2);
- await page.locator('#watcher-open').click();await expect(panel).toBeHidden();
+ await press(page.locator('#watcher-open'));await expect(panel).toBeHidden();
 });

@@ -8,24 +8,30 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 import json
 import math
+import os
 import re
+import threading
+from time import monotonic
 import unicodedata
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
 if __package__:
     from . import culture, games as my_games, gm_store, loulou, planner
+    from .common import AppError
 else:
     import culture, games as my_games, gm_store, loulou, planner
+    from common import AppError
 
 SOURCES = {"planner": "Planner", "weather": "Weather", "loulou": "LouLou", "writer": "Writer", "game": "Game Master",
-           "chats": "Conversations", "music": "Music", "games": "Games", "culture": "Culture Corn"}
+           "chats": "Conversations", "music": "Music", "games": "Quest Log", "culture": "Culture Corn"}
 # How much of one document, campaign or conversation is read: small local models hold less.
 ROOM, CLOUD_ROOM = 8_000, 60_000
 # Writer detail keys that describe the file or its layout, not what the user wrote.
 TECHNICAL = ("type", "goal", "status", "blockLayout", "avatar", "sortOrder", "imported", "attachment", "outline", "paused",
              "mime", "size", "source", "original")
-BRIEFING = ("planner", "tasks", "writer", "game", "loulou", "weather")
+BRIEFING = ("planner", "tasks", "writer", "game", "loulou", "weather", "games", "culture")
 READ_ACTION = "vi_core.read"
 REPLY_LANGUAGE = ("Always reply in English, even when the user writes in French or another language. Keep names, titles and "
                   "quotations as they are. Use another language only for text the user explicitly asks you to write or translate.")
@@ -50,16 +56,16 @@ QUESTIONS = {
     "weather": r"\b(?:weather|forecast|meteo|pleuvoir|pleut|pleuvra)\b|\bquel temps\b|\bwill it (?:rain|snow)\b|\bis it (?:raining|snowing|cold|hot) (?:outside|today)\b|\bva.t.il (?:neiger|faire (?:froid|chaud|beau))\b",
     "loulou": r"\bloulou\b",
     "writer": r"\bwriter\b|\b" + MINE + r" (?:\w+ )?(?:novel|story|book|manuscript|chapter|draft|screenplay|play script|writing|documents?|projects?|roman|histoire|livre|manuscrit|chapitre|brouillon|scenario|texte|nouvelle|projets?)\b|\bwhat should i write\b|\bquoi ecrire\b|\bque (?:dois|devrais).je ecrire\b",
-    "game": r"\bgame ?master\b|\b" + MINE + r" (?:\w+ )?(?:game|campaign|adventure|inventory|partie|campagne|aventure|quest|quete|inventaire)\b",
+    "game": r"\bgame ?master\b|\b" + MINE + r" (?:\w+ )?(?:game|campaign|adventure|inventory|partie|campagne|aventure|quest(?! ?log)|quete|inventaire)\b",
     "chats": r"\b(?:our|notre|nos|my|ma|mes) (?:\w+ )?(?:conversations?|chats?|discussions?)\b|\b(?:earlier|previous|last|past) (?:conversations?|chats?)\b"
              r"|\bwe (?:talked|discussed|spoke|said)\b|\b(?:on|nous) (?:a|avait|avons|avions) (?:\w+ )?(?:parle|discute|dit)\b",
     "music": r"\b" + MINE + r" (?:\w+ )?(?:music|musique|songs?|chansons?|playlists?|albums?|morceaux|artists?|artistes?)\b"
              r"|\bmusic library\b|\bwhat (?:music|songs)\b|\bquelle musique\b",
-    "games": r"\b" + MINE + r" (?:\w+ )?(?:games|jeux)\b|\b(?:games? (?:collection|library|backlog)|backlog of games|collection de jeux|ludotheque)\b"
+    "games": r"\bquest ?log\b|\b" + MINE + r" (?:\w+ )?(?:games|jeux)\b|\b(?:games? (?:collection|library|backlog)|backlog of games|collection de jeux|ludotheque)\b"
              r"|\bgames (?:have|did) i\b|\bjeux (?:que )?j.?ai\b|\b(?:next game|prochain jeu)\b"
              r"|\bwhat (?:should|can|could) i play\b|\bwhat to play\b|\ba quoi (?:je |est.ce que je )?(?:joue|jouer|vais jouer)\b|\bquoi jouer\b",
     # Plurals only for "my": "my book" or "my film" is something the user writes. "Ma BD" is also a database.
-    "culture": r"\b" + MINE + r" (?:\w+ )?(?:films|movies|tv shows|(?<!time )series(?! (?:of|de tests?)\b)|books|comics|mangas?|livres|watch ?list|reading list)\b"
+    "culture": r"\b" + MINE + r" (?:\w+ )?(?:films|movies|tv shows|(?<!time )series(?! (?:of|de tests?)\b)|books|comics|mangas?|livres|watch ?list|reading list|cds|vinyls)\b"
                r"|\b(?:mes|nos) (?:\w+ )?(?:bds?|bandes dessinees)\b"
                r"|\b(?:which|what) (?:films?|movies?|series|tv shows?|books?|comics?|mangas?) (?:do i (?:still )?(?:own|have)"
                r"|did i (?:watch|read|see|rate|finish|drop)|have i (?:not )?(?:watched|read|seen|rated|finished|dropped)"
@@ -77,9 +83,11 @@ FINISHED = r"\b(?:finish(?:ed)?|completed|finis?|termines?)\b"
 GAME_STATUS = {"done": "finished", "todo": "to play", "free": "no story"}
 # What a question about Culture Corn asks for. Each kind also answers to its verb when no kind is named.
 WORK_KINDS = {"film": r"\b(?:films?|movies?)\b", "series": r"\b(?:series?|tv shows?)\b",
-              "book": r"\b(?:books?|livres?)\b", "comic": r"\b(?:comics?|mangas?|bds?|bandes? dessinees?)\b"}
+              "book": r"\b(?:books?|livres?)\b", "comic": r"\b(?:comics?|mangas?|bds?|bandes? dessinees?)\b",
+              "music": r"\balbums?\b"}
 WORK_VERBS = ((r"\b(?:watch(?:ing|ed)?|watch ?list|regarder?)\b", ("film", "series")),
               (r"\b(?:read(?:ing)?|reading list|unread|lire|lis)\b", ("book", "comic")))
+WORK_NOUNS = {"music": "album"}      # a kind whose own name is not the word for one work
 WORK_STATUS = {"todo": "to discover", "doing": "in progress", "done": "finished", "dropped": "dropped"}
 CONDITIONS = ((0, "clear"), (3, "partly cloudy or overcast"), (48, "fog"), (57, "drizzle"), (67, "rain"), (77, "snow"),
               (82, "rain showers"), (86, "snow showers"), (99, "thunderstorm"))
@@ -392,14 +400,51 @@ def mentioned(state, question, sources):
     return found
 
 
+# The last forecast is kept a few minutes: Open-Meteo counts every request against a daily limit.
+FORECAST_SECONDS = 600
+last_forecast = None  # (place, moment, answer)
+forecast_lock = threading.Lock()
+
+
 def fetch_weather(lat, lon):
+    global last_forecast
+    # One request at a time, so that two readers of the same place send one.
+    with forecast_lock:
+        if last_forecast and last_forecast[0] == (lat, lon) and monotonic() - last_forecast[1] < FORECAST_SECONDS:
+            return last_forecast[2]
+        data = request_forecast(lat, lon)
+        last_forecast = ((lat, lon), monotonic(), data)
+        return data
+
+
+def limit_reached(error):
+    try:
+        reason = str(json.loads(error.read(4096))["reason"])
+    except (ValueError, KeyError, TypeError, OSError):
+        reason = ""
+    # Open-Meteo also has limits by the minute and by the hour.
+    if reason.startswith(("Minutely", "Hourly")):
+        return AppError(429, "weather_limit", "The weather service's request limit is reached. Try again later.")
+    return AppError(429, "weather_limit", "The weather service's daily limit is reached. Try again tomorrow.")
+
+
+def request_forecast(lat, lon):
+    # The interface tests' server: a run must not use up the daily limit.
+    if os.environ.get("VI_STUDIO_WEATHER") == "off":
+        raise OSError("weather requests are off")
     query = urlencode(dict(latitude=lat, longitude=lon, current="temperature_2m,weather_code",
                            hourly="temperature_2m,weather_code,precipitation_probability",
                            daily="temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
                            timezone="auto", forecast_days=7))
     request = Request("https://api.open-meteo.com/v1/forecast?" + query, headers={"Accept": "application/json"})
-    with build_opener(ProxyHandler({})).open(request, timeout=7) as response:
-        return json.loads(response.read(65537))
+    try:
+        with build_opener(ProxyHandler({})).open(request, timeout=7) as response:
+            return json.loads(response.read(65537))
+    except HTTPError as error:
+        with error:
+            if error.code != 429:
+                raise
+            raise limit_reached(error) from None
 
 
 def read_weather(state, question):
@@ -647,7 +692,7 @@ def work_owned(work):
 
 def work_line(work):
     """One line, whatever was typed or looked up. The kind and year tell two works of one title apart."""
-    kind = work["kind"] + (f", {work['year']}" if work["year"] else "")
+    kind = WORK_NOUNS.get(work["kind"], work["kind"]) + (f", {work['year']}" if work["year"] else "")
     states = [WORK_STATUS[work["status"]]]
     if work["finished"] and work["status"] == "done":
         states[0] += " " + work["finished"]
@@ -659,6 +704,8 @@ def work_line(work):
         states.append(f"rated {work['rating']}/10")
     if work_owned(work):
         states.append(work_owned(work))
+    if work["favorite"]:
+        states.append("favorite")
     line = f"{clip(work['title'], 120)} ({kind}): {', '.join(states)}"
     by = clip(work["fields"].get(culture.EXPORT_BY[work["kind"]]) or work["fields"].get("artist"), 80)
     review = clip(work["review"], 300)
@@ -760,13 +807,14 @@ def overview_culture(state, chat):
     if not works:
         return ""
     count = Counter(w["kind"] for w in works)
-    nouns = {"film": ("film", "films"), "series": ("series", "series"), "book": ("book", "books"), "comic": ("comic", "comics")}
+    nouns = {"film": ("film", "films"), "series": ("series", "series"), "book": ("book", "books"), "comic": ("comic", "comics"),
+             "music": ("album", "albums")}
     kinds = ", ".join(f"{count[kind]} {nouns[kind][count[kind] > 1]}" for kind in culture.KINDS if count[kind])
     titles = Counter(w["title"].casefold() for w in works)
 
     def label(work, progress=""):
         twin = titles[work["title"].casefold()] > 1
-        about = [work["kind"], str(work["year"] or "")] if twin else []
+        about = [WORK_NOUNS.get(work["kind"], work["kind"]), str(work["year"] or "")] if twin else []
         about = ", ".join(filter(None, about + [progress]))
         return (clip(work["title"], 60) or "Untitled") + (f" ({about})" if about else "")
 

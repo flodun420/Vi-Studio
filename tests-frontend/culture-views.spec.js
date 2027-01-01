@@ -336,6 +336,22 @@ test.describe('Timeline',()=>{
   expect(await years(page)).toEqual(['2012','2021','none']);
  });
 
+ test('Sixty years and a year of forty fit the window, every work kept',async({page})=>{
+  const all=[...Array.from({length:40},(_,i)=>work(i+1,'film',`Film ${i}`,{year:2000,status:'done',finished:'2000',times:1})),
+   ...Array.from({length:160},(_,i)=>work(i+41,'book',`Book ${i}`,{year:1961+i%60,status:'done',finished:String(1961+i%60),times:1}))];
+  await page.setViewportSize({width:1440,height:1000});
+  await open(page,{hash:'#timeline',...server({all})});
+  await expect(view(page,'timeline').locator('[data-id]')).toHaveCount(200);
+  const box=view(page,'timeline').locator('.colsbox');
+  const [scroll,client,height]=await box.evaluate(n=>[n.scrollWidth,n.clientWidth,n.offsetHeight]);
+  expect(scroll).toBeLessThanOrEqual(client);
+  expect(height).toBeLessThanOrEqual(460);
+  // Past 24 columns only one year in five is written; the others are still read aloud.
+  const shownYears=await box.locator('.lab [aria-hidden]').allTextContents();
+  expect(shownYears.slice(0,3)).toEqual(['’65','’70','’75']);
+  await expect(box.locator('[data-year="1961"] .lab .sr')).toHaveText('1961');
+ });
+
  test('Nothing finished says so',async({page})=>{
   await open(page,{hash:'#timeline',get:()=>({json:library({works:works().filter(w=>w.status!=='done')})})});
   await expect(view(page,'timeline').getByRole('heading',{level:1})).toHaveText('Nothing finished yet');
@@ -618,4 +634,17 @@ test.describe('Look and access of the views',()=>{
   await tabTo(view(page,'draw').getByRole('button',{name:'Open'}));await press('Enter');
   await expect(dialog(page)).toBeVisible();
  });
+});
+
+test('Albums are counted in the timeline, the stats and What\u2019s next?',async({page})=>{
+ const albums=[work(20,'music','Heard',{year:1959,status:'done',finished:'2021',rating:9,times:1,owned:['CD']}),work(21,'music','Waiting',{year:1973,owned:['Vinyl'],fields:{artist:'Made up band'}})];
+ await open(page,{hash:'#timeline',...server({all:albums})});
+ await expect(view(page,'timeline').locator('.key')).toHaveText('Music');
+ await tabs(page,'Stats').click();
+ await expect(view(page,'stats').locator('.line').first()).toContainText('Music1');
+ await page.evaluate(()=>{window.location.hash='draw'});
+ await kind(page,'Music').click();
+ await expect(page.locator('#dcount')).toHaveText('1 work to discover');
+ await page.getByRole('button',{name:'Draw a work'}).click();
+ await expect(page.locator('#won')).toContainText('Album · 1973 · Made up band',{timeout:10000});
 });

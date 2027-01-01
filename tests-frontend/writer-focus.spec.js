@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go} from './bars.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -11,7 +12,7 @@ test('Focus shows only the title, the text and the counter, and Escape leaves it
  await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();
  await writer(page,{op:'new',title});
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('.nav-item[data-route=writer]').click();
+ await go(page,'writer');
  await page.locator('#writer-navigation [data-wact=notes]').click();
  await page.locator('#wrows [data-wact=edit]',{hasText:title}).click();
  await page.locator('#wb').fill('One quiet line.');

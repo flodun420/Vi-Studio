@@ -105,6 +105,7 @@ function merge(definitions,saved,row){
  const rank=id=>{const i=saved.findIndex(r=>r?.id===id);return i<0?saved.length:i};
  return [...definitions].sort((a,b)=>rank(a.id)-rank(b.id)).map(d=>row(d,saved.find(r=>r?.id===d.id)||{}));
 }
+const offered=(d,size)=>Object.hasOwn(SIZES,size)&&(!d.sizes||d.sizes.includes(size));
 const interval=(definition,value)=>INTERVALS.includes(value)?value:definition.interval;
 // The first Dashboard's settings. A folded card becomes Small; a Roomy one Large if `area` has room.
 function fromOld(definitions,area){
@@ -123,7 +124,6 @@ function fromOld(definitions,area){
 }
 function load(definitions,area){
  if(localStorage.getItem(KEY)===null)return fromOld(definitions,area);
- const offered=(d,size)=>Object.hasOwn(SIZES,size)&&(!d.sizes||d.sizes.includes(size));
  return merge(definitions,savedList(KEY),(d,v)=>({
   id:d.id,size:offered(d,v.size)?v.size:d.defaultSize,side:SIDES.includes(v.side)?v.side:d.defaultSide,
   hidden:v.hidden===true,interval:interval(d,v.interval)
@@ -133,4 +133,139 @@ function save(rows){
  localStorage.setItem(KEY,JSON.stringify(rows.map(({id,size,side,hidden,interval})=>({id,size,side,hidden,interval}))));
 }
 window.viLayout=Object.freeze({pack,load,save});
+
+// The free grid. A tile is saved as steps from the left edge, the right edge or the centre, and shown
+// there or, when that place is not free in this window, at the nearest one that is.
+const GRID={x:116,y:72},GRID_KEY='vi.dashboard.layout.v3';
+const ANCHORS=['left','center','right'],SIDE_ANCHORS={left:'left',right:'right',below:'center'};
+// The window assumed where none is given, or where it is too narrow for anything but the stack.
+const USUAL={width:1380,height:780};
+const roomy=({width,height}={})=>width>=NARROW?{width,height}:{width:USUAL.width,height:Math.max(USUAL.height,height||0)};
+const pixels=size=>({width:span(SIZES[size].cols,STEP.x),height:span(SIZES[size].rows,STEP.y)});
+function gridBox(width,{size,anchor,x,y}){
+ const box=pixels(size),free=width-box.width;
+ return {x:anchor==='left'?x*GRID.x:anchor==='right'?free-x*GRID.x:Math.round(free/2)+x*GRID.x,y:y*GRID.y,...box};
+}
+const thirdOf=(width,left,wide)=>{const middle=left+wide/2;return middle<width/3?'left':middle>width*2/3?'right':'center'};
+// The steps of an anchor nearest to a pixel.
+function stepsTo(width,left,wide,anchor){
+ const free=width-wide;
+ if(anchor==='center')return Math.round((left-Math.round(free/2))/GRID.x);
+ return Math.max(0,Math.round((anchor==='left'?left:free-left)/GRID.x));
+}
+function snap({width,left,top,size}){
+ const wide=pixels(size).width,anchor=thirdOf(width,left,wide);
+ return {anchor,x:stepsTo(width,left,wide,anchor),y:Math.max(0,Math.round(top/GRID.y))};
+}
+const overlaps=(a,b,gap=0)=>a.x<b.x+b.width+gap&&b.x<a.x+a.width+gap&&a.y<b.y+b.height+gap&&b.y<a.y+a.height+gap;
+const reserved=width=>({x:Math.round((width-VI.zone.width)/2),y:0,...VI.zone});
+const isFree=(width,box,taken)=>box.x>=0&&box.y>=0&&box.x+box.width<=width&&!overlaps(box,reserved(width))&&!taken.some(t=>overlaps(box,t,GAP));
+// The free place whose score, a list of numbers read from the first one on, is the lowest.
+function best(width,height,size,taken,score){
+ let found=null;
+ const lower=(a,b)=>{const i=a.findIndex((n,i)=>n!==b[i]);return i>=0&&a[i]<b[i]};
+ const wide=pixels(size),most=Math.ceil(width/GRID.x);
+ for(const anchor of ANCHORS)for(let x=anchor==='center'?-most:0;x<=most;x++){
+  const left=gridBox(width,{size,anchor,x,y:0}).x;
+  if(left<0||left+wide.width>width||thirdOf(width,left,wide.width)!==anchor)continue;
+  for(let y=0;y*GRID.y+wide.height<=height;y++){
+   const place={anchor,x,y},box=gridBox(width,{size,...place}),value=score(box,place);
+   if((!found||lower(value,found.value))&&isFree(width,box,taken))found={place,value};
+  }
+ }
+ return found?.place||null;
+}
+const nearest=(width,size,near)=>{
+ const wanted=gridBox(width,{size,...near});
+ return (box,{anchor})=>[(box.x-wanted.x)**2+(box.y-wanted.y)**2,anchor===near.anchor?0:1];
+};
+// The places shown: each tile keeps its own if it is free, then the others find theirs.
+function settle(width,height,tiles){
+ const places=new Map(),taken=[];
+ const put=(tile,{anchor,x,y})=>{places.set(tile,{anchor,x,y});taken.push(gridBox(width,{size:tile.size,anchor,x,y}))};
+ for(const tile of tiles){
+  const box=gridBox(width,tile);
+  if(box.y+box.height<=height&&isFree(width,box,taken))put(tile,tile);
+ }
+ for(const tile of tiles)if(!places.has(tile)){
+  const near=nearest(width,tile.size,tile);
+  let place=best(width,height,tile.size,taken,near);
+  if(!place){
+   // No room left in the height: as high as possible under what is there.
+   const bottom=Math.max(VI.zone.height,...taken.map(t=>t.y+t.height));
+   place=best(width,bottom+GAP+GRID.y+pixels(tile.size).height,tile.size,taken,(box,at)=>[box.y,...near(box,at)]);
+  }
+  put(tile,place);
+ }
+ return tiles.map(tile=>places.get(tile));
+}
+// The largest Vi that covers no tile. At her smallest she goes up into the room kept for her.
+function viAmong(width,height,boxes,greeting){
+ const at=wide=>{
+  const high=Math.round(wide/VI.ratio);
+  return {x:Math.round((width-wide)/2),y:Math.max(0,Math.round((height-high-greeting)/8)),width:wide,height:high};
+ };
+ const clear=vi=>!boxes.some(b=>overlaps(b,{...vi,height:vi.height+greeting}));
+ for(let wide=Math.floor(Math.min(VI.max,width));wide>=VI.zone.width;wide--){const vi=at(wide);if(clear(vi))return vi}
+ const vi=at(VI.zone.width);
+ return {...vi,y:Math.max(0,Math.min(vi.y,VI.zone.height-vi.height-greeting))};
+}
+function gridPack({width,height,tiles,greeting=VI.greeting}){
+ if(width<NARROW){
+  const across=t=>t.anchor==='right'?-t.x:t.x;
+  const order=(a,b)=>a.y-b.y||ANCHORS.indexOf(a.anchor)-ANCHORS.indexOf(b.anchor)||across(a)-across(b);
+  return stacked(width,[...tiles].sort(order),greeting,true);
+ }
+ const places=settle(width,height,tiles);
+ const placed=tiles.map(({id,size},i)=>({id,...gridBox(width,{size,...places[i]})}));
+ return result(tiles,placed,viAmong(width,height,placed,greeting),placed.every(b=>b.y+b.height<=height),greeting);
+}
+// `near` is a place, or the side a tile is sent to: from its edge inwards, or from the bottom up under Vi.
+function free({tiles,size,near,...area}){
+ const {width,height}=roomy(area);
+ const places=settle(width,height,tiles),taken=tiles.map((t,i)=>gridBox(width,{size:t.size,...places[i]}));
+ const scores={
+  left:box=>[box.x,box.y],
+  right:box=>[width-box.x-box.width,box.y],
+  below:(box,{anchor})=>[anchor==='center'?0:1,-box.y,Math.abs(box.x+box.width/2-width/2)]
+ };
+ if(typeof near==='string')return best(width,height,size,taken,scores[near]);
+ const box=gridBox(width,{size,...near});
+ if(box.y+box.height<=height&&isFree(width,box,taken))return {anchor:near.anchor,x:near.x,y:near.y};
+ return best(width,height,size,taken,nearest(width,size,near));
+}
+// The rows of the former layout, with a place instead of a side.
+function toGrid(rows,area){
+ const {width,height}=roomy(area),shown=rows.filter(r=>!r.hidden);
+ const boxes=pack({width,height,tiles:shown}).tiles;
+ // Rounded down under Vi, where the last row may end at the very bottom.
+ const wanted=shown.map(({size,side},i)=>{
+  const box=boxes[i],anchor=SIDE_ANCHORS[side];
+  return {size,anchor,x:stepsTo(width,box.x,box.width,anchor),y:Math.floor(box.y/GRID.y)};
+ });
+ const places=settle(width,height,wanted),tiles=wanted.map(({size},i)=>({size,...places[i]}));
+ return rows.map(row=>{
+  const {id,size,side,hidden,interval}=row;
+  const place=hidden?free({width,height,tiles,size,near:side})||{anchor:SIDE_ANCHORS[side],x:0,y:0}:places[shown.indexOf(row)];
+  return {id,size,...place,hidden,interval};
+ });
+}
+// Every widget at its own size, on its own side.
+function defaults(definitions,area){
+ return toGrid(definitions.map(d=>({id:d.id,size:d.defaultSize,side:d.defaultSide,hidden:false,interval:d.interval})),area);
+}
+const isStep=n=>Number.isInteger(n)&&Math.abs(n)<1000;
+const isPlace=v=>ANCHORS.includes(v.anchor)&&isStep(v.x)&&isStep(v.y)&&v.y>=0&&(v.anchor==='center'||v.x>=0);
+function gridLoad(definitions,area){
+ if(localStorage.getItem(GRID_KEY)===null)return toGrid(load(definitions,area),area);
+ const usual=defaults(definitions,area);
+ return merge(definitions,savedList(GRID_KEY),(d,v)=>{
+  const {anchor,x,y}=isPlace(v)?v:usual.find(r=>r.id===d.id);
+  return {id:d.id,size:offered(d,v.size)?v.size:d.defaultSize,anchor,x,y,hidden:v.hidden===true,interval:interval(d,v.interval)};
+ });
+}
+function gridSave(rows){
+ localStorage.setItem(GRID_KEY,JSON.stringify(rows.map(({id,size,anchor,x,y,hidden,interval})=>({id,size,anchor,x,y,hidden,interval}))));
+}
+window.viGrid=Object.freeze({pack:gridPack,snap,free,defaults,load:gridLoad,save:gridSave});
 })();

@@ -82,7 +82,7 @@ function louOpen(onClose,add){
   const today=view==='today',health=view==='health';
   const entries=data.entries.filter(e=>!e.started&&(today?e.moment.startsWith(selected):true));
   const due=data.reminders.filter(e=>e.moment<=louNow()).length;
-  host.innerHTML='<div class="lou-toolbar"><div class="lou-tabs" role="group" aria-label="Journal view">'+['today','week','health'].map(v=>'<button type="button" class="button secondary" data-lou="view:'+v+'" aria-pressed="'+(view===v)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><div class="lou-actions">'+btn('‹','prev')+'<input type="date" aria-label="Journal date" value="'+selected+'">'+btn('›','next')+'</div></div><div class="lou-metrics"><article><small>Walks</small><strong>'+data.walks+'</strong><small>'+louDuration(data.totals.walk||0)+'</small></article><article><small>Food</small><strong>'+(data.totals.meal||0)+' <span>g</span></strong><small>Daily total</small></article><article><small>Mood</small><strong>'+esc(louMoods[(data.totals.mood||0)-1]||'—')+'</strong><small data-lou-due class="'+(due?'lou-due':'')+'">'+due+' due reminders</small></article></div><div class="lou-walk"><div><strong>'+(data.active?'Walk in progress':'Walk timer')+'</strong><p data-lou-timer>'+(data.active?louDuration(Date.now()/1000-data.active.started):'Ready when you are.')+'</p></div>'+btn(data.active?'End walk':'Start walk',data.active?'end':'start','primary')+'</div><div class="lou-actions lou-quick">'+btn('+ Walk','add:walk')+btn('+ 15 min walk','quickwalk')+btn('+ Meal','add:meal')+btn('+ Mood','add:mood')+btn('+ Weight','add:weight')+btn('+ Vet reminder','add:vet')+'</div><div class="lou-error" role="alert"></div>'+editor()+(view==='week'?'<div class="lou-charts">'+graph()+'</div>':'')+(health?'<div class="lou-health"><section><h3>Weight history</h3>'+weights()+'</section><section><h3>Open reminders</h3>'+list(data.reminders,'No open reminders.')+'</section></div>':'')+'<h3>'+(health?'Health journal':today?'Daily journal':'Seven-day journal')+'</h3>'+list(entries.filter(e=>!health||e.kind==='weight'||e.kind==='vet'),'No entries for this period.')+(data.truncated?'<p>Showing the latest 2,000 entries. Export CSV for the full journal.</p>':'');
+  host.innerHTML='<div class="lou-toolbar"><div class="lou-tabs" role="group" aria-label="Journal view">'+['today','week','health'].map(v=>'<button type="button" class="button secondary" data-lou="view:'+v+'" aria-pressed="'+(view===v)+'">'+v[0].toUpperCase()+v.slice(1)+'</button>').join('')+'</div><div class="lou-actions">'+btn('‹','prev')+'<input type="date" aria-label="Journal date" value="'+selected+'">'+btn('›','next')+'</div></div><div class="lou-metrics"><article><small>Walks</small><strong>'+data.walks+'</strong><small>'+louDuration(data.totals.walk||0)+'</small></article><article><small>Food</small><strong>'+(data.totals.meal||0)+' <span>g</span></strong><small>Daily total</small></article><article><small>Mood</small><strong>'+esc(louMoods[(data.totals.mood||0)-1]||'—')+'</strong><small data-lou-due class="'+(due?'lou-due':'')+'">'+due+' due reminders</small></article></div><div class="lou-walk"><div><strong>'+(data.active?'Walk in progress':'Walk timer')+'</strong><p data-lou-timer>'+(data.active?louDuration(Date.now()/1000-data.active.started):'Ready when you are.')+'</p></div>'+btn(data.active?'End walk':'Start walk',data.active?'end':'start','primary')+'</div><div class="lou-actions lou-quick">'+btn('+ 15 min walk','quickwalk:15')+btn('+ 30 min walk','quickwalk:30')+btn('+ Meal','add:meal')+btn('+ Mood','add:mood')+btn('+ Weight','add:weight')+btn('+ Vet reminder','add:vet')+'</div><div class="lou-error" role="alert"></div>'+editor()+(view==='week'?'<div class="lou-charts">'+graph()+'</div>':'')+(health?'<div class="lou-health"><section><h3>Weight history</h3>'+weights()+'</section><section><h3>Open reminders</h3>'+list(data.reminders,'No open reminders.')+'</section></div>':'')+'<h3>'+(health?'Health journal':today?'Daily journal':'Seven-day journal')+'</h3>'+list(entries.filter(e=>!health||e.kind==='weight'||e.kind==='vet'),'No entries for this period.')+(data.truncated?'<p>Showing the latest 2,000 entries. Export CSV for the full journal.</p>':'');
   if(edit)host.querySelector('.lou-editor input, .lou-editor select')?.focus();
  }
  async function load(){
@@ -103,7 +103,7 @@ function louOpen(onClose,add){
   if(action==='cancel'){edit=null;return draw()}
   if(action==='portion'){host.querySelector('[name=value]').value=arg;return}
   if(action==='start'||action==='end')return mutate({op:action,moment:louNow()});
-  if(action==='quickwalk')return mutate({op:'save',kind:'walk',moment:selected+louNow().slice(10),value:900});
+  if(action==='quickwalk')return mutate({op:'save',kind:'walk',moment:selected+louNow().slice(10),value:Number(arg)*60});
   if(action==='add'){edit=newEntry(arg);return draw()}
   if(action==='edit'){edit=[...data.entries,...data.reminders,...data.weights].find(x=>x.id===arg);return draw()}
   if(action==='done')return mutate({op:'done',id:arg});
@@ -280,7 +280,7 @@ function backupCard(){
  api('/api/settings').then(s=>{line.textContent=s.last_backup?'Last backup: '+s.last_backup:'No daily backup yet.';foldValue(card,s.last_backup?'Last backup: '+String(s.last_backup).slice(0,10):'No backup yet')}).catch(e=>{line.textContent=e.message});
  return card;
 }
-// The spreadsheet and folder of My Games; the IGDB keys for covers go to the credential store.
+// The spreadsheet and folder of Quest Log; the IGDB keys for covers go to the credential store.
 function gamesCard(){
  const card=document.createElement('section');card.className='card games-card';
  card.innerHTML='<h2>Games</h2><p>The spreadsheet of your collection and the folder holding its covers. Both stay where they are.</p><p>The covers folder is your Mes Jeux app folder, the one holding “jaquettes” and “categories.json”, not the folder where games are installed.</p><form novalidate><label class="field">Excel file<input class="text-input" name="file" autocomplete="off" placeholder="/path/to/GAMES.xlsx"></label><label class="field">Covers folder<input class="text-input" name="folder" autocomplete="off" placeholder="/path/to/mes-jeux"></label><label class="field">IGDB client ID<input class="text-input" name="ident" autocomplete="off" placeholder="Optional"></label><label class="field">IGDB client secret<input class="text-input" name="secret" type="password" autocomplete="off" placeholder="Optional"></label><p>With IGDB keys, more covers are found. They are saved in your credential store.</p><button class="button primary">Save games settings</button> <button class="button secondary" type="button">Remove IGDB keys</button><p role="status"></p></form>';
@@ -307,7 +307,7 @@ function gamesCard(){
 // The Culture Corn keys: the page only learns whether each one is saved, never its value.
 function cultureCard(){
  const card=document.createElement('section');card.className='card culture-card';
- card.innerHTML='<h2>Culture Corn</h2><p>Films are looked up on OMDb, which needs a free key from omdbapi.com. American comics can also be looked up on Comic Vine with a free key. Series, books and manga need no key.</p><form novalidate><label class="field">OMDb key<input class="text-input" name="omdb" type="password" autocomplete="off" placeholder="Optional"></label><label class="field">Comic Vine key<input class="text-input" name="comicvine" type="password" autocomplete="off" placeholder="Optional"></label><button class="button primary">Save keys</button> <button class="button secondary" type="button">Remove keys</button> <a class="button secondary" href="/api/culture/export.csv" download>Export to CSV</a><p role="status">Checking…</p></form>';
+ card.innerHTML='<h2>Culture Corn</h2><p>Films are looked up on OMDb, which needs a free key from omdbapi.com. American comics can also be looked up on Comic Vine with a free key. Series, books, manga and music need no key.</p><form novalidate><label class="field">OMDb key<input class="text-input" name="omdb" type="password" autocomplete="off" placeholder="Optional"></label><label class="field">Comic Vine key<input class="text-input" name="comicvine" type="password" autocomplete="off" placeholder="Optional"></label><button class="button primary">Save keys</button> <button class="button secondary" type="button">Remove keys</button> <a class="button secondary" href="/api/culture/export.csv" download>Export to CSV</a><p role="status">Checking…</p></form>';
  const form=card.querySelector('form'),[save,remove]=form.querySelectorAll('button'),status=form.querySelector('[role=status]'),fields=form.elements;
  const saved=keys=>(keys.omdb?'OMDb key saved.':'No OMDb key.')+' '+(keys.comicvine?'Comic Vine key saved.':'No Comic Vine key.');
  const count=keys=>{const n=[keys.omdb,keys.comicvine].filter(Boolean).length;foldValue(card,n?counted(n,'key')+' saved':'No keys')};
@@ -336,7 +336,15 @@ function cultureCard(){
  };
  return card;
 }
-// Where the My Games tile and its page send to: the Games card, ready to type in.
+// Where a Weather tile without a location sends to: its card in the Widget library, ready to type in.
+function openWeatherSettings(){
+ try{sessionStorage.setItem('vi-settings-tab','0')}catch{}
+ $('.nav-item[data-route="settings"]').click();
+ const field=$('[data-config-widget="weather"] input[name="name"]');
+ for(let fold=field.closest('details');fold;fold=fold.parentElement.closest('details'))fold.open=true;
+ field.focus();
+}
+// Where the Quest Log tile and its page send to: the Games card, ready to type in.
 function openGamesSettings(){
  try{sessionStorage.setItem('vi-settings-tab','3')}catch{}
  $('.nav-item[data-route="settings"]').click();
@@ -2518,8 +2526,10 @@ init().catch(error=>window.viReportStartupError?.(error));
   button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="2"/><path d="M8 3v3m4-3v3m4-3v3M8 18v3m4-3v3m4-3v3M8 10h8m-8 4h8"/></svg>';
   button.title='Unload local Ollama models';button.setAttribute('aria-label','Free local model memory');
   const clock=document.createElement('time');clock.id='studio-clock';
-  const date=document.createElement('span'),time=document.createElement('span');
-  date.className='studio-date';time.className='studio-time';clock.append(date,time);
+  const part=(name,label)=>{const b=document.createElement('button');b.type='button';b.className=name;b.setAttribute('aria-label',label);b.title=label;clock.append(b);return b};
+  const date=part('studio-date','Open calendar'),time=part('studio-time','Timer');
+  date.onclick=()=>window.viPlanner.open(api,'calendar',()=>{if(state.route==='dashboard')refreshDashboardWidgets()},undefined,undefined,{view:'month'});
+  time.onclick=()=>window.viTimer?.open(time);
   const tick=()=>{const d=new Date(),two=n=>String(n).padStart(2,'0');
    const day=[two(d.getDate()),two(d.getMonth()+1),two(d.getFullYear()%100)].join('-');
    const hours=[two(d.getHours()),two(d.getMinutes()),two(d.getSeconds())].join(':');
@@ -2596,9 +2606,9 @@ function watchSpeechEnd(analyser,onEnd,isActive){
    if(id==='studio-clock'){el.tabIndex=0;el.setAttribute('aria-label','Clock · Alt+Left/Right to reorder')}
    el.addEventListener('keydown',e=>{
     if(!e.altKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
-    e.preventDefault();const from=order.indexOf(id),to=from+(e.key==='ArrowLeft'?-1:1);
+    e.preventDefault();const focused=document.activeElement,from=order.indexOf(id),to=from+(e.key==='ArrowLeft'?-1:1);
     if(to<0||to>=order.length)return;
-    [order[from],order[to]]=[order[to],order[from]];apply();persist();el.focus();
+    [order[from],order[to]]=[order[to],order[from]];apply();persist();focused.focus();
    });
    el.addEventListener('dragstart',e=>{dragged=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move'});
    el.addEventListener('dragover',e=>{if(dragged){e.preventDefault();e.dataTransfer.dropEffect='move'}});

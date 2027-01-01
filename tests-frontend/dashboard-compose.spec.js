@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './dashboard-settings.js';
+import {go} from './bars.js';
 /* global Buffer, state */
 
 // The Dashboard message bar finishes each action where it started. Only Send and Voice chat open the Assistant.
@@ -86,7 +87,7 @@ test('Cancelling or leaving the Dashboard releases the microphone',async({page})
  await record();await page.locator('#voice-cancel').click();
  await expect(page.locator('#voice-panel')).toBeHidden();
  expect(await micTracks(page)).toEqual(['ended']);
- await record();await page.locator('.nav-item[data-route=writer]').click();
+ await record();await go(page,'writer');
  await expect(page.locator('#notes')).toBeVisible();
  expect(await micTracks(page)).toEqual(['ended','ended']);
  expect(await page.evaluate(()=>state.voiceMode)).toBe('idle');
@@ -165,12 +166,12 @@ test('Model lists what the Assistant lists, and a choice is saved and shown ther
  await model(page).selectOption('one');
  await expect.poll(()=>saved.map(x=>x.selected_model)).toContain('one');
  const here=await choices(model(page));
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const there=page.locator('#assistant-model');await expect(there).toHaveValue('one');
  expect(await choices(there)).toEqual(here);
  // Chosen in the Assistant, shown on the Dashboard.
  await there.selectOption('two');
- await page.locator('.nav-item[data-route=dashboard]').click();
+ await go(page,'dashboard');
  await expect(model(page)).toHaveValue('two');
 });
 
@@ -225,7 +226,7 @@ test('Voice chat refuses a draft with its message and keeps it letter for letter
 });
 
 test('The Add menu shows both entries whole in the Assistant too',async({page})=>{
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  await page.locator('#composer').getByRole('button',{name:'Add',exact:true}).click();
  const items=page.getByRole('menu',{name:'Add'}).getByRole('menuitem');
  await expect(items).toHaveCount(2);

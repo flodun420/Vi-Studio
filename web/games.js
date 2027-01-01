@@ -504,7 +504,7 @@ function route(){
 function blocked(html){ const f = $("#fatal"); f.hidden = !html; f.innerHTML = html; $("#add").hidden = $("nav").hidden = !!html; }
 async function load(){
   const {data, error} = await api();
-  if (error) return blocked(`<h2>My Games is unavailable</h2><p>${esc(error)}</p><button class="btn" id="retry">Retry</button>`);
+  if (error) return blocked(`<h2>Quest Log is unavailable</h2><p>${esc(error)}</p><button class="btn" id="retry">Retry</button>`);
   if (!data.configured) return blocked('<h2>No games yet</h2><p>Choose your games file in Settings.</p><button class="btn go" id="settings">Open Settings</button>');
   blocked(""); ready = true; apply(data);
   if (sheetAsked()) route();

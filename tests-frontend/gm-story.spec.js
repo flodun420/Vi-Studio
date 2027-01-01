@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {press} from './bars.js';
 
 // Clock, falls, Claude, exam, starting situations and carry-over, on the real page and server. Only model calls are answered here.
 const KEY='vi-studio-gm-v1',PATH='/api/game-master/campaigns';
@@ -160,7 +161,7 @@ test('A hero of the finished war starts again one year later',async({page})=>{
 
 test('The Claude key is saved from Settings and never kept in the page',async({page})=>{
  let body;await page.route('**/api/credentials/anthropic',r=>{body=r.request().postDataJSON();return r.fulfill({json:{saved:true}})});
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Connections',exact:true}).click();
+ await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Connections',exact:true}).click();
  await page.locator('summary',{hasText:'Claude API'}).click();
  await page.locator('#anthropic-key').fill('sk-ant-dummy-value');await shot(page,'key');
  await page.locator('#anthropic-save').click();

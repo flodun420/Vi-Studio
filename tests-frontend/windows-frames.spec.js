@@ -49,7 +49,7 @@ for(const name of ['games','culture'])test(name+': night colors, shared radii an
 });
 
 test('A framed page follows the appearance settings of Vi Studio',async({page})=>{
- await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),[{id:'games',size:'medium',side:'left',hidden:false}]);
+ await page.addInitScript(rows=>{localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows))},[{id:'games',size:'medium',side:'left',hidden:false}]);
  await openHome(page);
  await page.evaluate(()=>window.viAppearance.set({motion:true}));
  await page.locator('.daily-widget[data-widget=games] h3').getByRole('button').click();

@@ -1,5 +1,5 @@
-/* Culture Corn: what it adds to the stylesheet of My Games, which is loaded first. */
-:root{--k-film:#e263a6;--k-series:#3f8cf3;--k-book:#d98a12;--k-comic:#35a45c}
+/* Culture Corn: what it adds to the stylesheet of Quest Log, which is loaded first. */
+:root{--k-film:#e263a6;--k-series:#3f8cf3;--k-book:#d98a12;--k-comic:#35a45c;--k-music:#14a3ad}
 textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
 
 /* A second line under each title: the year tells two works of the same name apart. */
@@ -8,6 +8,7 @@ textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
 .card .cap b{font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .box .st{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .box img{background:var(--deep)}      /* a transparent picture hides the drawn cover too */
+.square img,.square.thumb img,#tip.square img{object-fit:contain}   /* albums */
 .pre{display:flex;gap:8px;align-items:center;color:var(--mute);font-weight:600}.pre .field{color:var(--ink);font-weight:400}
 .box:has(.bn) .st{max-width:calc(100% - 58px)}
 .tbl td{overflow-wrap:anywhere}
@@ -48,9 +49,11 @@ progress::-moz-progress-bar{background:var(--c)}
 
 /* timeline: the block columns of games.css, one per year, and apart the works without a date */
 #tl{background:var(--card);border:1px solid var(--line);border-radius:var(--vi-radius-panel);padding:24px}
-.cols{padding-top:2px}
-.col{flex:0 0 38px}
+.cols{padding-top:2px;min-width:0}
+.col{flex:1 1 0;min-width:10px;max-width:56px;position:relative}
+.col .lab{display:flex;justify-content:center;white-space:nowrap;min-height:28px}
 .col.jump{margin-left:14px}
+.cols.many .col.jump{margin-left:4px}
 .undated{margin-top:22px}
 .undated h2{font-size:18px;margin-bottom:10px}.undated h2 span{font-size:14px;font-weight:400}
 .undated>div{display:flex;flex-wrap:wrap;gap:4px}
@@ -94,6 +97,15 @@ progress::-moz-progress-bar{background:var(--c)}
 .df .err{flex-basis:100%}
 #chg{margin-top:12px;font-size:14px}
 .pick{border-radius:var(--vi-radius-panel)}
+
+/* favourites: a heart on the card, on the covers and spines, and the button that keeps only those */
+.heart{width:18px;height:18px;flex:none;fill:currentColor;stroke:currentColor;stroke-width:2}
+.box svg.heart{inset:auto 10px 56px auto;width:28px;height:28px;padding:5px;border-radius:999px;background:var(--dark);color:var(--k-film)}
+.spine .heart{width:14px;height:14px;margin-top:9px}
+#favorite{display:flex;align-items:center;gap:8px}
+#favorite .heart{fill:none}
+#favorite[aria-pressed=true] .heart{fill:var(--k-film);stroke:var(--k-film)}
+#fav[aria-pressed=true]{background:var(--action);color:var(--dark)}
 
 /* looking a work up */
 .dh h2{padding-left:4px}

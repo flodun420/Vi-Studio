@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import {test,expect} from '@playwright/test';
+import {go,press} from './bars.js';
 
 const CUT='The model reached its length limit. This answer is not finished.';
 const event=item=>'data: '+JSON.stringify(item)+'\n\n';
@@ -23,7 +24,7 @@ async function conversation(page,messages,{project='personal',stream}={}){
  await page.route('**/api/chats/made-up',route=>route.fulfill({json:{chat}}));
  await page.route('**/api/chat/stream',route=>{const body=route.request().postDataJSON();sent.push(body);return stream(route,body,chat)});
  const open=async()=>{
-  await page.goto('/');await page.locator('.nav-item[data-route=assistant]').click();
+  await page.goto('/');await go(page,'assistant');
   await page.locator('[data-chat-id="made-up"]').click();
   await page.getByRole('combobox',{name:'Select a model'}).selectOption('cloud-test');
  };
@@ -99,7 +100,7 @@ test('A new answer that stops on the way is not announced as saved',async({page}
 });
 
 async function openWidget(page){
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.locator('#ask-vi-panel'),model=widget.locator('select').first();
  await expect(model.locator('option[value="cloud-test"]')).toHaveCount(1);await model.selectOption('cloud-test');
  return widget;
@@ -217,7 +218,7 @@ test('Project settings and Settings say what cloud models receive',async({page})
  const post=(path,data)=>page.request.post(path,{headers:{Origin:new URL(page.url()).origin},data}).then(r=>r.json());
  const {project:made}=await post('/api/projects',{name:'Harbour'}),path='/api/projects/'+made.id;
  const cloud=async()=>(await (await page.request.get(path+'/settings')).json()).cloud;
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const open=async()=>{await page.evaluate(id=>globalThis.editProject(id),made.id);return page.getByRole('dialog',{name:'Project settings'})};
  const save=async d=>{await d.getByRole('button',{name:'Save changes'}).click();await expect(d).toHaveCount(0)};
  let d=await open();const box=d.getByLabel('Share with cloud models');
@@ -229,7 +230,7 @@ test('Project settings and Settings say what cloud models receive',async({page})
  expect(await cloud()).toBe('');
  d=await open();await box.check();await save(d);expect(await cloud()).toBe('yes');
  d=await open();await expect(box).toBeChecked();await box.uncheck();await save(d);expect(await cloud()).toBe('no');
- await page.locator('#vi-settings').click();await page.getByRole('tab',{name:'Assistant',exact:true}).click();
+ await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Assistant',exact:true}).click();
  const card=page.locator('details.personal-settings');await card.locator('summary').click();
  await expect(card.locator('[role=status]')).toHaveText('Cloud models receive nothing about you or your work, except projects you chose to share.');
  expect(errors).toEqual([]);

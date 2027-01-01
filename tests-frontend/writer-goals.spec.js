@@ -1,11 +1,12 @@
 import {test,expect} from '@playwright/test';
+import {go} from './bars.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  const json=await r.json();if(!r.ok)throw Error(json.error?.message||r.status);return json;
 },data);
 const tag=()=>Math.random().toString(36).slice(2,8);
-const reload=async page=>{await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();await page.locator('.nav-item[data-route=writer]').click()};
+const reload=async page=>{await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();await go(page,'writer')};
 const openScene=async(page,kind,title)=>{
  const book=(await writer(page,{op:'project',guided:true,name:kind+' '+tag(),kind,group:'Chapters',starter:true,collection:'',universe:''})).node;
  const {note}=await writer(page,{op:'new',node:book,title,meta:{type:'Scene'}});

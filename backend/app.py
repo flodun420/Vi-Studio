@@ -621,7 +621,7 @@ class StudioState:
                     if core:
                         core["sources"] = list(vi_context.SOURCES)
                         db.execute("UPDATE settings SET value=? WHERE key='vi_core'", (json.dumps(core),))
-                # My Games and Culture Corn came later: add each to a Vi Core that is already on, once.
+                # Quest Log and Culture Corn came later: add each to a Vi Core that is already on, once.
                 for source in ("games", "culture"):
                     if db.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,'1')", ("vi_read_" + source,)).rowcount:
                         row = db.execute("SELECT value FROM settings WHERE key='vi_core'").fetchone()
@@ -1787,7 +1787,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_response(200, {"instance":STUDIO_INSTANCE,"studio":"3.3.0","phase":"2.10-weather","build":"vi-studio-23","weather":True,"game_master":"GM15.4","workspace":"2.9","vi_core":"1.8"})
         if self.path in ("/", "/index.html"):
             return self.static("index.html", "text/html; charset=utf-8")
-        if self.path in ("/app.css", "/design-system.css", "/shell.css", "/dashboard.css", "/music.css", "/planner.css", "/voice-focus.css", "/global-search.js"):
+        if self.path in ("/app.css", "/design-system.css", "/shell.css", "/dashboard.css", "/music.css", "/planner.css", "/voice-focus.css", "/timer.css", "/global-search.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8" if self.path.endswith(".js") else "text/css; charset=utf-8")
         if self.path in ("/music.js", "/planner.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
@@ -1797,7 +1797,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/gm-rules.js":
             return self.static("gm-rules.js", "text/javascript; charset=utf-8")
-        if self.path in ("/appearance.js", "/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard-layout.js", "/widget-blocks.js", "/dashboard-widgets.js", "/dashboard.js", "/voice-focus.js", "/gm-pictures.js", "/game-master.js"):
+        if self.path in ("/appearance.js", "/app.js", "/colors.js", "/rich-text.js", "/writer.js", "/notes-widget.js", "/dashboard-layout.js", "/widget-blocks.js", "/dashboard-widgets.js", "/dashboard.js", "/voice-focus.js", "/gm-pictures.js", "/game-master.js", "/shell-autohide.js", "/timer.js"):
             return self.static(self.path[1:], "text/javascript; charset=utf-8")
         if self.path == "/games.html":
             return self.static("games.html", "text/html; charset=utf-8")

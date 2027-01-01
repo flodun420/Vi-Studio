@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
-import {openHome} from './dashboard-settings.js';
+import {inLibrary,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {go,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // The Weather tile and its full view, against a mocked forecast on a fixed day: Friday 25 December 2026, 10:00.
 const PLACE={name:'Test town',lat:43.88,lon:4.85};
@@ -14,8 +17,22 @@ const forecast=(code=0)=>({
 const tile=page=>page.locator('[data-widget=weather]');
 const view=page=>page.getByRole('dialog',{name:'Weather'});
 
+// The answer /api/weather gives when Open-Meteo refuses for the day.
+const LIMIT={status:429,error:{code:'weather_limit',message:'The weather service\'s daily limit is reached. Try again tomorrow.'}};
+for(const size of ['small','medium','large'])test(`A reached daily limit is said on the ${size} tile`,async({page})=>{
+ await open(page,{size,...LIMIT});
+ await expect(tile(page).locator('.dw-body')).toHaveText(size==='small'?'Limit reached':LIMIT.error.message);
+ await fits(page);
+});
+
+test('The weather window says a daily limit reached too',async({page})=>{
+ await open(page,LIMIT);
+ await tile(page).getByRole('button',{name:'Open Weather'}).click();
+ await expect(view(page)).toContainText(LIMIT.error.message);
+});
+
 // Settings are answered here, so that no location leaks into the shared test database.
-async function open(page,{size='medium',data=forecast(),place=PLACE,status=200}={}){
+async function open(page,{size='medium',data=forecast(),place=PLACE,status=200,error={}}={}){
  const state={data,status,asked:0,saved:[]};
  await page.route('**/api/settings',async route=>{
   if(route.request().method()==='POST'){
@@ -26,11 +43,11 @@ async function open(page,{size='medium',data=forecast(),place=PLACE,status=200}=
   const response=await route.fetch(),body=await response.json();
   return route.fulfill({response,json:{...body,dashboard_preferences:place?{weather_location:place}:{}}});
  });
- await page.route('**/api/weather?*',route=>{state.asked++;return route.fulfill({status:state.status,json:state.status===200?state.data:{}})});
+ await page.route('**/api/weather?*',route=>{state.asked++;return route.fulfill({status:state.status,json:state.status===200?state.data:{error}})});
  await page.addInitScript(([weather,row])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   if(weather)localStorage.setItem('vi.weather.location',JSON.stringify(weather));
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row]));
  },[place,{id:'weather',size,side:'left'}]);
  await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state',status===200?'ready':'error');
@@ -93,10 +110,6 @@ test('The full view shows 24 hours and 7 days, and Escape gives the focus back',
  await expect(hours.last()).toContainText('10:00');
  await expect(view(page).getByRole('list',{name:'Next 7 days'}).getByRole('listitem')).toHaveCount(7);
  await expect(view(page)).toContainText('18 °C');
- await expect(view(page)).toContainText('sent to Open-Meteo');
- await expect(view(page).getByLabel('Location name')).toHaveValue('Test town');
- await expect(view(page).getByLabel('Latitude')).toHaveValue('43.88');
- await expect(view(page).getByLabel('Longitude')).toHaveValue('4.85');
  expect((await contrasts(page,'.widget-dialog *')).filter(x=>x.ratio<4.5)).toEqual([]);
  await page.keyboard.press('Escape');
  await expect(view(page)).toHaveCount(0);
@@ -106,27 +119,52 @@ test('The full view shows 24 hours and 7 days, and Escape gives the focus back',
  await expect(view(page)).toHaveCount(0);
 });
 
-test('Without a location nothing is asked, and the form saves one',async({page})=>{
+test('Without a location nothing is asked, and Settings saves one',async({page})=>{
  const state=await open(page,{place:null});
  await expect(tile(page)).toContainText('Set your location to see the forecast.');
  expect(state.asked).toBe(0);
  await tile(page).getByRole('button',{name:'Set location'}).click();
- await expect(view(page).getByLabel('Location name')).toBeFocused();
- await view(page).getByLabel('Location name').fill('Test town');
- await view(page).getByLabel('Latitude').fill('143');
- await view(page).getByLabel('Longitude').fill('4.85');
- await view(page).getByRole('button',{name:'Save location'}).click();
- await expect(view(page).getByRole('alert')).toHaveText('Invalid coordinates.');
+ const card=page.locator('[data-config-widget=weather]');
+ await expect(card.getByLabel('Location name')).toBeFocused();
+ await expect(card).toContainText('sent to Open-Meteo');
+ await card.getByLabel('Location name').fill('Test town');
+ await card.getByLabel('Latitude').fill('143');
+ await card.getByLabel('Longitude').fill('4.85');
+ await card.getByRole('button',{name:'Save location'}).click();
+ await expect(card.getByRole('alert')).toHaveText('Invalid coordinates.');
  expect(await page.evaluate(()=>localStorage.getItem('vi.weather.location'))).toBeNull();
- expect(state.asked).toBe(0);
- await view(page).getByLabel('Latitude').fill('43.88');
- await view(page).getByLabel('Latitude').press('Enter');
- await expect(view(page)).toContainText('18 °C');
- await expect(view(page).getByRole('alert')).toHaveText('');
+ await card.getByLabel('Latitude').fill('43.88');
+ await card.getByLabel('Latitude').press('Enter');
+ await expect(card.getByRole('alert')).toHaveText('');
+ await expect(page.getByText('Location saved')).toBeVisible();
  await expect.poll(()=>state.saved.at(-1)).toEqual({weather_location:PLACE});
- await page.keyboard.press('Escape');
- await expect(tile(page)).toContainText('18 °C');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vi.weather.location')))).toEqual(PLACE);
+ await go(page,'dashboard');
+ await expect(tile(page)).toContainText('18 °C');
+});
+
+test('The weather window has no location fields',async({page})=>{
+ await open(page);
+ await tile(page).getByRole('button',{name:'Open Weather'}).click();
+ await expect(view(page)).toContainText('18 °C');
+ await expect(view(page).getByLabel('Location name')).toHaveCount(0);
+ await expect(view(page).getByRole('button',{name:'Save location'})).toHaveCount(0);
+});
+
+test('Without a location the window leads to Settings too',async({page})=>{
+ await open(page,{place:null});
+ await tile(page).getByRole('button',{name:'Open Weather'}).click();
+ await view(page).getByRole('button',{name:'Set location'}).click();
+ await expect(view(page)).toHaveCount(0);
+ await expect(page.locator('[data-config-widget=weather]').getByLabel('Location name')).toBeFocused();
+});
+
+test('Settings shows the saved location',async({page})=>{
+ await open(page);
+ const card=await inLibrary(page,'weather');
+ await expect(card.getByLabel('Location name')).toHaveValue('Test town');
+ await expect(card.getByLabel('Latitude')).toHaveValue('43.88');
+ await expect(card.getByLabel('Longitude')).toHaveValue('4.85');
 });
 
 test('An answer without hours or sky codes shows —',async({page})=>{
