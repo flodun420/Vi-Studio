@@ -19,7 +19,7 @@ else:
     import culture, games as my_games, gm_store, loulou, planner
 
 SOURCES = {"planner": "Planner", "weather": "Weather", "loulou": "LouLou", "writer": "Writer", "game": "Game Master",
-           "chats": "Conversations", "music": "Music", "games": "Games", "culture": "Culture Corn"}
+           "chats": "Conversations", "music": "Music", "games": "Quest Log", "culture": "Culture Corn"}
 # How much of one document, campaign or conversation is read: small local models hold less.
 ROOM, CLOUD_ROOM = 8_000, 60_000
 # Writer detail keys that describe the file or its layout, not what the user wrote.
@@ -50,12 +50,12 @@ QUESTIONS = {
     "weather": r"\b(?:weather|forecast|meteo|pleuvoir|pleut|pleuvra)\b|\bquel temps\b|\bwill it (?:rain|snow)\b|\bis it (?:raining|snowing|cold|hot) (?:outside|today)\b|\bva.t.il (?:neiger|faire (?:froid|chaud|beau))\b",
     "loulou": r"\bloulou\b",
     "writer": r"\bwriter\b|\b" + MINE + r" (?:\w+ )?(?:novel|story|book|manuscript|chapter|draft|screenplay|play script|writing|documents?|projects?|roman|histoire|livre|manuscrit|chapitre|brouillon|scenario|texte|nouvelle|projets?)\b|\bwhat should i write\b|\bquoi ecrire\b|\bque (?:dois|devrais).je ecrire\b",
-    "game": r"\bgame ?master\b|\b" + MINE + r" (?:\w+ )?(?:game|campaign|adventure|inventory|partie|campagne|aventure|quest|quete|inventaire)\b",
+    "game": r"\bgame ?master\b|\b" + MINE + r" (?:\w+ )?(?:game|campaign|adventure|inventory|partie|campagne|aventure|quest(?! ?log)|quete|inventaire)\b",
     "chats": r"\b(?:our|notre|nos|my|ma|mes) (?:\w+ )?(?:conversations?|chats?|discussions?)\b|\b(?:earlier|previous|last|past) (?:conversations?|chats?)\b"
              r"|\bwe (?:talked|discussed|spoke|said)\b|\b(?:on|nous) (?:a|avait|avons|avions) (?:\w+ )?(?:parle|discute|dit)\b",
     "music": r"\b" + MINE + r" (?:\w+ )?(?:music|musique|songs?|chansons?|playlists?|albums?|morceaux|artists?|artistes?)\b"
              r"|\bmusic library\b|\bwhat (?:music|songs)\b|\bquelle musique\b",
-    "games": r"\b" + MINE + r" (?:\w+ )?(?:games|jeux)\b|\b(?:games? (?:collection|library|backlog)|backlog of games|collection de jeux|ludotheque)\b"
+    "games": r"\bquest ?log\b|\b" + MINE + r" (?:\w+ )?(?:games|jeux)\b|\b(?:games? (?:collection|library|backlog)|backlog of games|collection de jeux|ludotheque)\b"
              r"|\bgames (?:have|did) i\b|\bjeux (?:que )?j.?ai\b|\b(?:next game|prochain jeu)\b"
              r"|\bwhat (?:should|can|could) i play\b|\bwhat to play\b|\ba quoi (?:je |est.ce que je )?(?:joue|jouer|vais jouer)\b|\bquoi jouer\b",
     # Plurals only for "my": "my book" or "my film" is something the user writes. "Ma BD" is also a database.

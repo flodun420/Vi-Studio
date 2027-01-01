@@ -66,7 +66,7 @@
 /* The main action of a tile: its first button, in the widget's color, on the same ground as the others. */
 .dw-tile .dw-actions button:nth-child(1 of :not([hidden])),.dw-tile .dw-blocks>.dw-buttons:not(.dw-buttons~.dw-buttons) button:first-child{color:var(--widget-color)}
 
-/* My Games without a file, Culture Corn without a work: the button sits beside the title, the words keep their own line. */
+/* Quest Log without a file, Culture Corn without a work: the button sits beside the title, the words keep their own line. */
 .dw-tile:is([data-kind=games],[data-kind=culture])[data-size=small]:has(.dw-buttons){column-gap:3px;padding-left:8px;padding-right:34px}
 .dw-tile:is([data-kind=games],[data-kind=culture])[data-size=small]:has(.dw-buttons) :is(.dw-body,.dw-blocks){display:contents}
 .dw-tile:is([data-kind=games],[data-kind=culture])[data-size=small]:has(.dw-buttons) :is(h3,.dw-head){grid-area:1/2}
@@ -146,7 +146,7 @@
 .wd-place p{flex-basis:100%;margin:0;font-size:13px}
 .wd-place .wd-error{color:var(--dw-warn)}
 .widget-dialog input[type=checkbox]{accent-color:var(--dw-violet)}
-/* The covers of My Games and Culture Corn: a picture, or the title, each a button. */
+/* The covers of Quest Log and Culture Corn: a picture, or the title, each a button. */
 .dw-covers{display:flex;flex:none;gap:8px;list-style:none}
 .dw-covers button{box-sizing:border-box;display:grid;place-items:center;width:56px;height:84px;overflow:hidden;padding:4px;border:0;border-radius:6px;background:var(--vi-border);color:var(--dw-text);font-size:10px;line-height:1.2;overflow-wrap:anywhere}
 .dw-covers button:has(img){padding:0}

@@ -280,7 +280,7 @@ function backupCard(){
  api('/api/settings').then(s=>{line.textContent=s.last_backup?'Last backup: '+s.last_backup:'No daily backup yet.';foldValue(card,s.last_backup?'Last backup: '+String(s.last_backup).slice(0,10):'No backup yet')}).catch(e=>{line.textContent=e.message});
  return card;
 }
-// The spreadsheet and folder of My Games; the IGDB keys for covers go to the credential store.
+// The spreadsheet and folder of Quest Log; the IGDB keys for covers go to the credential store.
 function gamesCard(){
  const card=document.createElement('section');card.className='card games-card';
  card.innerHTML='<h2>Games</h2><p>The spreadsheet of your collection and the folder holding its covers. Both stay where they are.</p><p>The covers folder is your Mes Jeux app folder, the one holding “jaquettes” and “categories.json”, not the folder where games are installed.</p><form novalidate><label class="field">Excel file<input class="text-input" name="file" autocomplete="off" placeholder="/path/to/GAMES.xlsx"></label><label class="field">Covers folder<input class="text-input" name="folder" autocomplete="off" placeholder="/path/to/mes-jeux"></label><label class="field">IGDB client ID<input class="text-input" name="ident" autocomplete="off" placeholder="Optional"></label><label class="field">IGDB client secret<input class="text-input" name="secret" type="password" autocomplete="off" placeholder="Optional"></label><p>With IGDB keys, more covers are found. They are saved in your credential store.</p><button class="button primary">Save games settings</button> <button class="button secondary" type="button">Remove IGDB keys</button><p role="status"></p></form>';
@@ -344,7 +344,7 @@ function openWeatherSettings(){
  for(let fold=field.closest('details');fold;fold=fold.parentElement.closest('details'))fold.open=true;
  field.focus();
 }
-// Where the My Games tile and its page send to: the Games card, ready to type in.
+// Where the Quest Log tile and its page send to: the Games card, ready to type in.
 function openGamesSettings(){
  try{sessionStorage.setItem('vi-settings-tab','3')}catch{}
  $('.nav-item[data-route="settings"]').click();

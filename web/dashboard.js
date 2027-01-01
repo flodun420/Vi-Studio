@@ -363,7 +363,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    r.card.dataset.state='ready';r.retry.hidden=true;
   }catch(e){
    if(job.signal.aborted)return;
-   // My Games and Culture Corn say why: their page cannot be unlocked from the tile.
+   // Quest Log and Culture Corn say why: their page cannot be unlocked from the tile.
    r.error=Object.hasOwn(framedPages,r.id)?e:null;
    r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
    if(r.window&&!r.window.frame){paint(r.window.content,failed(),r,r.window.shut);r.window.retry.hidden=false}

@@ -378,19 +378,19 @@
   {"role":"menuitemradio","name":"Quick Note: Every minute","shortcut":""},
   {"role":"menuitemradio","name":"Quick Note: Every * minute","shortcut":""},
   {"role":"menuitem","name":"Quick Note: Hide","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Small","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Medium","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Large","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Left side","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Right side","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Under Vi","shortcut":""},
-  {"role":"menuitem","name":"My Games: Earlier","shortcut":""},
-  {"role":"menuitem","name":"My Games: Later","shortcut":""},
-  {"role":"menuitem","name":"My Games: Refresh now","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: On open","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Every minute","shortcut":""},
-  {"role":"menuitemradio","name":"My Games: Every * minute","shortcut":""},
-  {"role":"menuitem","name":"My Games: Hide","shortcut":""},
+  {"role":"menuitemradio","name":"My Games: Small","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Small"}},
+  {"role":"menuitemradio","name":"My Games: Medium","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Medium"}},
+  {"role":"menuitemradio","name":"My Games: Large","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Large"}},
+  {"role":"menuitemradio","name":"My Games: Left side","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Left side"}},
+  {"role":"menuitemradio","name":"My Games: Right side","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Right side"}},
+  {"role":"menuitemradio","name":"My Games: Under Vi","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Under Vi"}},
+  {"role":"menuitem","name":"My Games: Earlier","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Earlier"}},
+  {"role":"menuitem","name":"My Games: Later","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Later"}},
+  {"role":"menuitem","name":"My Games: Refresh now","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Refresh now"}},
+  {"role":"menuitemradio","name":"My Games: On open","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: On open"}},
+  {"role":"menuitemradio","name":"My Games: Every minute","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Every minute"}},
+  {"role":"menuitemradio","name":"My Games: Every * minute","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Every * minute"}},
+  {"role":"menuitem","name":"My Games: Hide","shortcut":"","movedTo":{"place":"Dashboard, tile menus","name":"Quest Log: Hide"}},
   {"role":"menuitemradio","name":"Culture Corn: Small","shortcut":""},
   {"role":"menuitemradio","name":"Culture Corn: Medium","shortcut":""},
   {"role":"menuitemradio","name":"Culture Corn: Large","shortcut":""},
@@ -444,8 +444,8 @@
   {"role":"textbox","name":"Note","shortcut":""},
   {"role":"button","name":"Save note","shortcut":""},
   {"role":"button","name":"*","shortcut":""},
-  {"role":"button","name":"Open My Games","shortcut":""},
-  {"role":"button","name":"More actions for My Games","shortcut":""},
+  {"role":"button","name":"Open My Games","shortcut":"","movedTo":{"place":"Dashboard, tiles, large","name":"Open Quest Log"}},
+  {"role":"button","name":"More actions for My Games","shortcut":"","movedTo":{"place":"Dashboard, tiles, large","name":"More actions for Quest Log"}},
   {"role":"button","name":"*","shortcut":""},
   {"role":"button","name":"Add game","shortcut":""},
   {"role":"button","name":"Open Culture Corn","shortcut":""},
@@ -481,8 +481,8 @@
   {"role":"button","name":"More actions for Quick Note","shortcut":""},
   {"role":"textbox","name":"Note","shortcut":""},
   {"role":"button","name":"Save note","shortcut":""},
-  {"role":"button","name":"Open My Games","shortcut":""},
-  {"role":"button","name":"More actions for My Games","shortcut":""},
+  {"role":"button","name":"Open My Games","shortcut":"","movedTo":{"place":"Dashboard, tiles, medium","name":"Open Quest Log"}},
+  {"role":"button","name":"More actions for My Games","shortcut":"","movedTo":{"place":"Dashboard, tiles, medium","name":"More actions for Quest Log"}},
   {"role":"button","name":"*","shortcut":""},
   {"role":"button","name":"Draw a game","shortcut":""},
   {"role":"button","name":"Open Culture Corn","shortcut":""},
@@ -508,8 +508,8 @@
   {"role":"button","name":"More actions for Game Master","shortcut":""},
   {"role":"button","name":"Open Quick Note","shortcut":""},
   {"role":"button","name":"More actions for Quick Note","shortcut":""},
-  {"role":"button","name":"Open My Games","shortcut":""},
-  {"role":"button","name":"More actions for My Games","shortcut":""},
+  {"role":"button","name":"Open My Games","shortcut":"","movedTo":{"place":"Dashboard, tiles, small","name":"Open Quest Log"}},
+  {"role":"button","name":"More actions for My Games","shortcut":"","movedTo":{"place":"Dashboard, tiles, small","name":"More actions for Quest Log"}},
   {"role":"button","name":"Open Culture Corn","shortcut":""},
   {"role":"button","name":"More actions for Culture Corn","shortcut":""},
   {"role":"button","name":"*","shortcut":""}
@@ -526,7 +526,7 @@
   {"role":"button","name":"Add Tasks","shortcut":""},
   {"role":"button","name":"Add Game Master","shortcut":""},
   {"role":"button","name":"Add Quick Note","shortcut":""},
-  {"role":"button","name":"Add My Games","shortcut":""},
+  {"role":"button","name":"Add My Games","shortcut":"","movedTo":{"place":"Dashboard, widget gallery","name":"Add Quest Log"}},
   {"role":"button","name":"Remove Culture Corn","shortcut":""},
   {"role":"button","name":"Open Culture Corn","shortcut":""},
   {"role":"button","name":"More actions for Culture Corn","shortcut":""},
@@ -1929,8 +1929,8 @@
   {"role":"button","name":"Preview Conversations","shortcut":""},
   {"role":"checkbox","name":"Music","shortcut":""},
   {"role":"button","name":"Preview Music","shortcut":""},
-  {"role":"checkbox","name":"Games","shortcut":""},
-  {"role":"button","name":"Preview Games","shortcut":""},
+  {"role":"checkbox","name":"Games","shortcut":"","movedTo":{"place":"Settings, Vi Core","name":"Quest Log"}},
+  {"role":"button","name":"Preview Games","shortcut":"","movedTo":{"place":"Settings, Vi Core","name":"Preview Quest Log"}},
   {"role":"checkbox","name":"Culture Corn","shortcut":""},
   {"role":"button","name":"Preview Culture Corn","shortcut":""},
   {"role":"summary","name":"Commands","shortcut":""},
@@ -2260,7 +2260,7 @@
   {"role":"textbox","name":"Notes","shortcut":""},
   {"role":"button","name":"Save entry","shortcut":""}
 ],
-"Window, My Games, Collection": [
+"Window, Quest Log, Collection": [
   {"role":"link","name":"Collection","shortcut":""},
   {"role":"link","name":"Timeline","shortcut":""},
   {"role":"link","name":"Stats","shortcut":""},
@@ -2280,7 +2280,7 @@
   {"role":"button","name":"*","shortcut":""},
   {"role":"button","name":"Edit categories","shortcut":""}
 ],
-"Window, My Games, Stats": [
+"Window, Quest Log, Stats": [
   {"role":"link","name":"Collection","shortcut":""},
   {"role":"link","name":"Timeline","shortcut":""},
   {"role":"link","name":"Stats","shortcut":""},
@@ -2289,7 +2289,7 @@
   {"role":"button","name":"*","shortcut":""},
   {"role":"button","name":"PC *","shortcut":""}
 ],
-"Window, My Games, Timeline": [
+"Window, Quest Log, Timeline": [
   {"role":"link","name":"Collection","shortcut":""},
   {"role":"link","name":"Timeline","shortcut":""},
   {"role":"link","name":"Stats","shortcut":""},
@@ -2299,7 +2299,7 @@
   {"role":"button","name":"Release year","shortcut":""},
   {"role":"button","name":"*","shortcut":""}
 ],
-"Window, My Games, What to play?": [
+"Window, Quest Log, What to play?": [
   {"role":"link","name":"Collection","shortcut":""},
   {"role":"link","name":"Timeline","shortcut":""},
   {"role":"link","name":"Stats","shortcut":""},
@@ -2309,7 +2309,7 @@
   {"role":"combobox","name":"Platform","shortcut":""},
   {"role":"button","name":"Draw a game","shortcut":""}
 ],
-"Window, My Games, a card": [
+"Window, Quest Log, a card": [
   {"role":"button","name":"Previous game","shortcut":""},
   {"role":"button","name":"Next game","shortcut":""},
   {"role":"button","name":"Close","shortcut":""},
@@ -2357,7 +2357,7 @@
   {"role":"checkbox","name":"Game without a story to finish","shortcut":""},
   {"role":"button","name":"Delete…","shortcut":""}
 ],
-"Window, My Games, add": [
+"Window, Quest Log, add": [
   {"role":"button","name":"Close","shortcut":""},
   {"role":"textbox","name":"Title","shortcut":""},
   {"role":"slider","name":"Rating out of *","shortcut":""},
@@ -2400,7 +2400,7 @@
   {"role":"checkbox","name":"Game without a story to finish","shortcut":""},
   {"role":"button","name":"Add to collection","shortcut":""}
 ],
-"Window, My Games, frame": [
+"Window, Quest Log, frame": [
   {"role":"button","name":"Close","shortcut":""}
 ],
 "Window, Planner, Calendar": [

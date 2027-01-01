@@ -196,7 +196,7 @@ test('At 1440 × 1000 the newcomer leaves Vi its size: both columns are full, it
 
 test('With room on a side, it arrives in Small and Vi keeps its size with or without it',async({page})=>{
  await page.setViewportSize({width:1440,height:732});
- // My Games is saved, so it is no newcomer: only Culture Corn is placed.
+ // Quest Log is saved, so it is no newcomer: only Culture Corn is placed.
  const saved=[medium('writer','left'),medium('planner','right'),medium('tasks','right'),{id:'games',size:'small',side:'right',hidden:true}];
  const rows=[...saved,...OTHERS.filter(id=>!saved.some(r=>r.id===id)).map(id=>({id,hidden:true}))];
  await page.addInitScript(value=>{if(!localStorage.getItem('vi.dashboard.layout.v2'))localStorage.setItem('vi.dashboard.layout.v2',value)},JSON.stringify(rows));
@@ -209,7 +209,7 @@ test('With room on a side, it arrives in Small and Vi keeps its size with or wit
  expect(await settled(page)).toBe(kept);
 });
 
-test('A saved layout with My Games keeps every tile where it was: only the newcomer is placed',async({page})=>{
+test('A saved layout with Quest Log keeps every tile where it was: only the newcomer is placed',async({page})=>{
  await page.setViewportSize({width:1440,height:1072});
  await serve(page);
  await seed(page,[medium('writer','left'),medium('planner','right'),{id:'games',size:'small',side:'right',hidden:false}]);
@@ -578,7 +578,7 @@ test('Open Settings in the page asks about what was typed, then leaves for Setti
  await expect(page.getByLabel('OMDb key',{exact:true})).toBeFocused();
 });
 
-test('My Games closes as before: its window does not ask its page',async({page})=>{
+test('Quest Log closes as before: its window does not ask its page',async({page})=>{
  await page.route('**/api/games',route=>route.fulfill({json:{configured:false}}));
  // A page that would answer nothing: a window that asked it would wait before closing.
  await page.route('**/games.html*',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Silent</title>'}));
@@ -587,7 +587,7 @@ test('My Games closes as before: its window does not ask its page',async({page})
  await openHome(page);
  const games=page.locator('.games-dialog');
  for(const shut of [()=>games.getByRole('button',{name:'Close'}).click(),async()=>{await games.getByRole('button',{name:'Close'}).focus();await page.keyboard.press('Escape')}]){
-  await page.getByRole('button',{name:'Open My Games'}).click();
+  await page.getByRole('button',{name:'Open Quest Log'}).click();
   await expect(games.locator('iframe')).toBeAttached();
   await shut();
   await expect(games).toHaveCount(0,{timeout:500});

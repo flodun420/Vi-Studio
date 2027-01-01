@@ -1,4 +1,4 @@
-"""My Games: the person's GAMES.xlsx, read and written in place.
+"""Quest Log: the person's GAMES.xlsx, read and written in place.
 
 Only edited cells are rewritten: styles, column widths and the rest of the workbook stay as they are.
 Ported from the separate "Mes Jeux" app. The spreadsheet is the only source of the games; the cover

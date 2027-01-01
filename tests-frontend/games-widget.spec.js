@@ -5,7 +5,7 @@ import {contrasts} from './contrast.js';
 import {Buffer} from 'node:buffer';
 /* global dashboardRoom */
 
-// The My Games widget on the Dashboard, with /api/games answered by the test.
+// The Quest Log widget on the Dashboard, with /api/games answered by the test.
 const game=(row,fields)=>({row,cover:'',title:'',progression:'',year:'',note:'',completion:'',difficulty:'',genre:'',lore:'',studio:'',platform:'',story:'',gameplay:'',ambiance:'',...fields});
 const LONG='The Legend of Heroes: Trails of Cold Steel IV, The End of Saga';
 const library=(extra={})=>({configured:true,version:'v1',file:'/tmp/GAMES.xlsx',next:null,queue:[],finished:[],rated:[],categories:[
@@ -19,7 +19,7 @@ const EIGHT=['weather','writer','loulou','briefing','planner','tasks','game','no
 
 const tile=page=>page.locator('[data-widget=games]');
 const body=page=>tile(page).locator('.dw-body');
-const title=page=>tile(page).getByRole('button',{name:'Open My Games'});
+const title=page=>tile(page).getByRole('button',{name:'Open Quest Log'});
 const dialog=page=>page.locator('.games-dialog');
 const frame=page=>page.frameLocator('.games-dialog iframe');
 const width=page=>page.locator('.daily-hologram').evaluate(n=>Math.round(n.getBoundingClientRect().width));
@@ -122,7 +122,7 @@ test('With one row more, it lands on the right and Vi still keeps its size',asyn
  await expect(tile(page)).toHaveAttribute('data-side','right');
  await expect(tile(page)).toBeVisible();
  await expect.poll(()=>width(page)).toBe(810);
- await fromGallery(page,'Remove','My Games');
+ await fromGallery(page,'Remove','Quest Log');
  await expect.poll(()=>width(page)).toBe(810);
 });
 
@@ -167,7 +167,7 @@ test('With both sides full the new widget waits in Customize, and a saved choice
  await expect(tile(page)).toBeHidden();
  expect(await stored(page)).toMatchObject({hidden:true});
  // Added by hand, it stays on screen: the rule only places it the first time.
- await fromGallery(page,'Add','My Games');
+ await fromGallery(page,'Add','Quest Log');
  await page.reload();
  await expect(tile(page)).toBeVisible();
 });
@@ -177,8 +177,8 @@ test('The title opens the games page in the widget window; Escape in it gives th
  await home(page);
  await title(page).click();
  await expect(dialog(page)).toBeVisible();
- await expect(dialog(page)).toHaveAccessibleName('My Games');
- await expect(dialog(page).locator('iframe')).toHaveAttribute('title','My Games');
+ await expect(dialog(page)).toHaveAccessibleName('Quest Log');
+ await expect(dialog(page).locator('iframe')).toHaveAttribute('title','Quest Log');
  await expect(frame(page).locator('#out .card')).toHaveCount(4);
  await expect.poll(()=>page.evaluate(()=>document.activeElement.tagName)).toBe('IFRAME');
  // The page fills the window below its header.
@@ -510,4 +510,15 @@ test('A second game sent with Play next takes the second place in Medium',async(
  await press(page,'My next game');
  await expect(drawn(page)).toHaveText('Hades');
  expect(posts).toEqual([{op:'next',version:'v1',row:3}]);
+});
+
+test('The tile, its window and the page say Quest Log, never My Games',async({page})=>{
+ await serve(page);
+ await home(page);
+ await expect(tile(page)).toContainText('Quest Log');
+ await title(page).click();
+ await expect(dialog(page).getByRole('heading',{name:'Quest Log'})).toBeVisible();
+ await expect(frame(page).locator('.brand')).toHaveText('Quest Log');
+ expect(await frame(page).locator('html').evaluate(()=>document.title)).toBe('Quest Log');
+ for(const text of [await page.locator('body').innerText(),await frame(page).locator('body').innerText()])expect(text).not.toContain('My Games');
 });

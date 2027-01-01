@@ -14,7 +14,7 @@ const kind=(page,name)=>page.getByRole('group',{name:'Type'}).getByRole('button'
 const heads=page=>page.locator('#out h2').allTextContents();
 
 test.describe('Collection',()=>{
- test('Only this page and My Games may be framed, and only by Vi Studio',async({request})=>{
+ test('Only this page and Quest Log may be framed, and only by Vi Studio',async({request})=>{
   const page=await request.get('/culture.html');
   expect(page.headers()['x-frame-options']).toBe('SAMEORIGIN');
   expect(page.headers()['content-type']).toContain('text/html');

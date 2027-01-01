@@ -6,7 +6,7 @@ import {PIXEL,library as cultureLibrary,work} from './culture-data.js';
 
 // Every control of every page and window, before and after each step of Aurora.
 // All made-up data is called "Zeph something": see mask() in inventory.js.
-const TILES={weather:'Weather',writer:'Writer',loulou:'LouLou Tracker',briefing:'Daily Briefing',planner:'Planner',tasks:'Tasks',game:'Game Master',note:'Quick Note',games:'My Games',culture:'Culture Corn'};
+const TILES={weather:'Weather',writer:'Writer',loulou:'LouLou Tracker',briefing:'Daily Briefing',planner:'Planner',tasks:'Tasks',game:'Game Master',note:'Quick Note',games:'Quest Log',culture:'Culture Corn'};
 const IDS=Object.keys(TILES);
 const PLACE={name:'Zeph town',lat:43.88,lon:4.85};
 const DAYS=['25','26','27','28','29','30','31'].map(d=>'2026-12-'+d);
@@ -491,7 +491,7 @@ test('Windows opened from the tiles',async({page})=>{
  await checkInventory(page,'Window, LouLou, new entry',loulou.locator('.lou-editor'));
 });
 
-for(const [id,name,file,item] of [['games','My Games','games','Zeph quest'],['culture','Culture Corn','culture','Zeph series']])test('Window: '+name,async({page})=>{
+for(const [id,name,file,item] of [['games','Quest Log','games','Zeph quest'],['culture','Culture Corn','culture','Zeph series']])test('Window: '+name,async({page})=>{
  test.setTimeout(90_000);
  await seedLayout(page,[{id,size:'medium',side:'left',hidden:false}]);await openHome(page);
  await expect(tile(page,id)).toHaveAttribute('data-state','ready');await tile(page,id).locator('h3').getByRole('button').click();

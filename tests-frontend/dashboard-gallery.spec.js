@@ -4,7 +4,7 @@ import {contrasts} from './contrast.js';
 
 // The widget gallery behind the Customize icon, and the place kept for the Builder's widgets.
 const REFUSED='Not enough room. Make another widget smaller or hide it.';
-const TITLES=['Weather','Writer','LouLou Tracker','Daily Briefing','Planner','Tasks','Game Master','Quick Note','My Games','Culture Corn'];
+const TITLES=['Weather','Writer','LouLou Tracker','Daily Briefing','Planner','Tasks','Game Master','Quick Note','Quest Log','Culture Corn'];
 const tile=(page,id)=>page.locator('[data-widget='+id+']');
 const customize=page=>page.getByRole('button',{name:'Customize',exact:true});
 const gallery=page=>page.getByRole('region',{name:'Widget gallery'});
@@ -64,7 +64,7 @@ test('Customize is an icon that opens the gallery, and the + Add tile lasts as l
  await expect(addTile(page)).toHaveText('+ Add');
  await expect(gallery(page).locator('[data-gallery] h3')).toHaveText(TITLES);
  await expect(choice(page,'writer')).toContainText('Your documents and where you left them.');
- // My Games and Culture Corn find no room at this size: they are the ones to add.
+ // Quest Log and Culture Corn find no room at this size: they are the ones to add.
  for(const title of TITLES.slice(0,-2))await expect(gallery(page).getByRole('button',{name:'Remove '+title,exact:true})).toHaveText('Remove');
  for(const title of TITLES.slice(-2))await expect(gallery(page).getByRole('button',{name:'Add '+title,exact:true})).toHaveText('Add');
  for(const [size,width,height] of [['small',220,60],['medium',220,204],['large',452,420]]){
@@ -108,7 +108,7 @@ test('The gallery lies over Vi: the tiles and + Add stay in sight and usable',as
  await addTile(page).click();
  await expect(gallery(page)).toBeVisible();
  // It leads to the first widget that is not on the Dashboard.
- await expect(gallery(page).getByRole('button',{name:'Add My Games',exact:true})).toBeFocused();
+ await expect(gallery(page).getByRole('button',{name:'Add Quest Log',exact:true})).toBeFocused();
  expect((await contrasts(page,'.dashboard-gallery > *,.dashboard-gallery .dw-choice>:not(figure) *,.dashboard-gallery figcaption *,.dashboard-gallery figcaption,.dw-add')).filter(x=>x.ratio<4.5)).toEqual([]);
 });
 

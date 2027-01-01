@@ -105,6 +105,12 @@ class Core(RouteCase):
             with self.subTest(text):
                 self.assertEqual(vi_context.requested(text), [])
 
+    def test_the_games_are_read_under_both_names(self):
+        for text in ("What is in my quest log?", "What's in my questlog?", "Show my games"):
+            with self.subTest(text):
+                self.assertEqual(vi_context.requested(text), ["games"])
+        self.assertEqual(vi_context.SOURCES["games"], "Quest Log")
+
     def test_briefing_respects_both_choices(self):
         settings = {"vi_core": {"enabled": True, "sources": ["loulou", "game"]}, "dashboard_preferences": {"briefing_sources": ["game", "writer"]}}
         self.assertEqual(vi_context.select(settings, "my briefing"), (["game"], []))

@@ -1,4 +1,4 @@
-"""My Games: the spreadsheet is read and written on made-up workbooks in temporary folders only."""
+"""Quest Log: the spreadsheet is read and written on made-up workbooks in temporary folders only."""
 import base64
 import hashlib
 import json
@@ -843,7 +843,7 @@ class ViReadingTests(Setup):
         return vi_context.READERS["games"](self.state, question, room, "")
 
     def test_the_overview_counts_the_games_and_names_the_next(self):
-        counts = "Games: 4 games: 2 finished, 1 to play, 1 without story."
+        counts = "Quest Log: 4 games: 2 finished, 1 to play, 1 without story."
         self.assertIn("\n%s\n" % counts, self.overview())
         self.change(op="next", version=games.read(self.state)["version"], row=self.game("Celeste")["row"])
         self.assertIn("\n%s Next: Celeste.\n" % counts, self.overview())

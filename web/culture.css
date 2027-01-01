@@ -1,4 +1,4 @@
-/* Culture Corn: what it adds to the stylesheet of My Games, which is loaded first. */
+/* Culture Corn: what it adds to the stylesheet of Quest Log, which is loaded first. */
 :root{--k-film:#e263a6;--k-series:#3f8cf3;--k-book:#d98a12;--k-comic:#35a45c}
 textarea{font:inherit;color:inherit;resize:vertical;line-height:1.5}
 

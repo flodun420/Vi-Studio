@@ -1,4 +1,4 @@
-"""Cover images of My Games: searched on Steam, IGDB, GOG and Wikipedia, kept in <folder>/jaquettes.
+"""Cover images of Quest Log: searched on Steam, IGDB, GOG and Wikipedia, kept in <folder>/jaquettes.
 
 Only the title and the year of a game are sent to these sites; the IGDB keys go to Twitch and IGDB only.
 Ported from the separate "Mes Jeux" app, which shares the folder and its index.json.

@@ -621,7 +621,7 @@ class StudioState:
                     if core:
                         core["sources"] = list(vi_context.SOURCES)
                         db.execute("UPDATE settings SET value=? WHERE key='vi_core'", (json.dumps(core),))
-                # My Games and Culture Corn came later: add each to a Vi Core that is already on, once.
+                # Quest Log and Culture Corn came later: add each to a Vi Core that is already on, once.
                 for source in ("games", "culture"):
                     if db.execute("INSERT OR IGNORE INTO settings(key,value) VALUES(?,'1')", ("vi_read_" + source,)).rowcount:
                         row = db.execute("SELECT value FROM settings WHERE key='vi_core'").fetchone()
