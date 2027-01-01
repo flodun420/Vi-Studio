@@ -21,29 +21,66 @@ let placeDashboard;
 // The room the Dashboard last had, so that Settings can refuse what would not fit there.
 let dashboardRoom;
 const noRoom='Not enough room. Make another widget smaller or hide it.';
-function fitsDashboard(rows){
- return !dashboardRoom||window.viLayout.pack({...dashboardRoom,tiles:rows.filter(r=>!r.hidden)}).fits;
+// The anchor each side of a tile's menu and of Settings stands for.
+const sideAnchors={left:'left',right:'right',below:'center'};
+const sideOf=row=>Object.keys(sideAnchors).find(side=>sideAnchors[side]===row.anchor);
+const placeOf=({anchor,x,y})=>({anchor,x,y});
+const samePlace=(a,b)=>!!a&&!!b&&a.anchor===b.anchor&&a.x===b.x&&a.y===b.y;
+// Under this width the tiles are stacked: their places only give their order.
+const isWide=area=>area?.width>=700;
+// The free place for a widget near a place or on a side; null when there is none.
+function freePlace(rows,row,near,area=dashboardRoom){
+ return window.viGrid.free({...area,tiles:rows.filter(r=>r!==row&&!r.hidden),size:row.size,near});
 }
-// The rows after a change to one of them; `before` moves it in front of another, null to the end.
-function changedRows(rows,row,patch,before){
- const next=rows.map(r=>r===row?{...r,...patch}:r),moved=next[rows.indexOf(row)];
- if(before===undefined||before===row)return next;
- next.splice(next.indexOf(moved),1);
- next.splice(before?next.findIndex(r=>r.id===before.id):next.length,0,moved);
- return next;
+// A change to a widget, with the place it needs; `near` is a place or a side. Null, and a message, when there is no room.
+// Making smaller or hiding is always allowed, and so is everything where the tiles are stacked.
+function withPlace(rows,row,{near,...patch}){
+ const rank=size=>dashboardSizes.findIndex(([v])=>v===size),next={...row,...patch};
+ const needed=near!==undefined||(!next.hidden&&(row.hidden||rank(next.size)>rank(row.size)));
+ if(!needed)return patch;
+ const anchor=sideAnchors[near],place=window.viGrid.free({...dashboardRoom,tiles:rows.filter(r=>r!==row&&!r.hidden),size:next.size,near:near??placeOf(row)});
+ if(place&&(!anchor||place.anchor===anchor))return {...patch,...place};
+ if(next.hidden||!isWide(dashboardRoom))return {...patch,...(anchor?{anchor,x:0,y:0}:near)};
+ toast(noRoom);return null;
 }
-// Enlarging, adding and moving must leave Vi its room; making smaller or hiding is always allowed.
-function refused(rows,row,patch,before){
- const rank=size=>dashboardSizes.findIndex(([v])=>v===size),next=changedRows(rows,row,patch,before);
- const grows=(patch.size&&rank(patch.size)>rank(row.size))||(patch.hidden===false&&row.hidden)||(patch.side&&patch.side!==row.side)||next.some((r,i)=>r.id!==rows[i].id);
- if(!grows||patch.hidden===true||fitsDashboard(next))return false;
- toast(noRoom);return true;
+// The ids in the layout in use: the free one, or the former one it is built from.
+function savedLayout(){
+ const key=['vi.dashboard.layout.v3','vi.dashboard.layout.v2'].find(k=>localStorage.getItem(k)!==null);
+ let ids=[];
+ try{ids=JSON.parse(localStorage.getItem(key)).map(row=>row?.id)}catch{}
+ return {free:key==='vi.dashboard.layout.v3',ids};
 }
-function loadDashboardRows(area){
- return window.viLayout.load(dashboardModules,area);
+// The widgets newer than that layout. Older ones missing from the former layout have their default place.
+function newWidgets(){
+ const {free,ids}=savedLayout();
+ return dashboardModules.filter(m=>!ids.includes(m.id)&&(free||Object.hasOwn(framedPages,m.id)));
+}
+// A new widget takes the first free place of its side. Quest Log and Culture Corn take one at the edge of a side
+// where Vi keeps its size, else they wait in Customize.
+function addNewWidgets(rows,list,area){
+ const all=[...rows];
+ for(const m of list){
+  const row={id:m.id,size:m.defaultSize,anchor:sideAnchors[m.defaultSide],x:0,y:0,hidden:false,interval:m.interval};
+  if(Object.hasOwn(framedPages,m.id)){
+   const shown=all.filter(r=>!r.hidden),vi=tiles=>window.viGrid.pack({...area,tiles}).vi.width;
+   const place=isWide(area)&&['right','left'].map(side=>freePlace(all,row,side,area))
+    .find((at,i)=>at?.anchor===['right','left'][i]&&at.x===0&&vi([...shown,{...row,...at}])===vi(shown));
+   Object.assign(row,place||{hidden:true});
+  }else Object.assign(row,freePlace(all,row,m.defaultSide,area));
+  all.push(row);
+ }
+ return all;
+}
+function loadDashboardRows(area=dashboardRoom){
+ const fresh=newWidgets();
+ return addNewWidgets(window.viGrid.load(dashboardModules.filter(m=>!fresh.includes(m)),area),fresh,area);
+}
+function defaultDashboardRows(area){
+ const framed=dashboardModules.filter(m=>Object.hasOwn(framedPages,m.id));
+ return addNewWidgets(window.viGrid.defaults(dashboardModules.filter(m=>!framed.includes(m)),area),framed,area);
 }
 function saveDashboardRows(rows){
- try{window.viLayout.save(rows)}catch{toast('Could not save dashboard settings.')}
+ try{window.viGrid.save(rows)}catch{toast('Could not save dashboard settings.')}
 }
 const briefingSources=[['planner','Agenda'],['tasks','Tasks'],['writer','Writer'],['game','Game Master'],['loulou','LouLou Tracker'],['weather','Weather'],['games','Quest Log'],['culture','Culture Corn']];
 const briefingKey='vi.briefing.sources.v1';
@@ -130,7 +167,7 @@ async function readForecast(signal,maxAge=0){
 let briefingReading='idle',briefingRedraw;
 function setBriefingReading(value){briefingReading=value;briefingRedraw?.()}
 function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
- const stage=root.querySelector('.daily-stage'),center=root.querySelector('.daily-center'),greeting=root.querySelector('.daily-greeting');
+ const stage=root.querySelector('.daily-stage'),center=root.querySelector('.daily-center'),greeting=root.querySelector('.daily-greeting'),title=greeting.querySelector('h1');
  const bar=root.querySelector('.daily-bar'),form=bar.querySelector('form'),main=root.closest('main');
  const today=()=>louNow().slice(0,10);
  const planRead=(query,signal)=>api('/api/planner?'+new URLSearchParams(query),{signal});
@@ -238,7 +275,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  }
  // Spoken commands and the session start read it whatever the size of the tile.
  window.viReadBriefing=readBriefing;
- let openView=null,rows=[],drag=null,dropAt=null,noticeTimer=0,dead=false,barRoom=0,frame=0,placedFor='';
+ let openView=null,rows=[],drag=null,grip=null,noticeTimer=0,dead=false,barRoom=0,frame=0,placedFor='';
  // The room left for the tiles and Vi: it never depends on what is placed there.
  function area(){
   const box=getComputedStyle(main),gap=parseFloat(getComputedStyle(root).rowGap)||0;
@@ -248,12 +285,14 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   const height=main.clientHeight-parseFloat(box.paddingTop)-parseFloat(box.paddingBottom)-root.querySelector('.daily-head').offsetHeight-barRoom-2*gap;
   return {width:stage.clientWidth,height:Math.max(0,Math.floor(height))};
  }
+ const greetingScale=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--greeting-scale'))||1;
+ const shownRows=()=>rows.filter(r=>!r.hidden).map(({id,size,anchor,x,y})=>({id,size,anchor,x,y}));
  function place(){
   if(dead||!root.isConnected)return;
-  const space=area(),tiles=rows.filter(r=>!r.hidden).map(({id,size,side})=>({id,size,side}));
-  const scale=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--greeting-scale'))||1;
+  const space=area(),tiles=shownRows();
+  const scale=greetingScale();
   const apply=room=>{
-   const result=window.viLayout.pack({...space,tiles,greeting:room});
+   const result=window.viGrid.pack({...space,tiles,greeting:room});
    for(const t of result.tiles)Object.assign(rows.find(r=>r.id===t.id).card.style,{left:t.x+'px',top:t.y+'px',width:t.width+'px',height:t.height+'px'});
    Object.assign(center.style,{left:result.vi.x+'px',top:result.vi.y+'px',width:result.vi.width+'px'});
    center.style.setProperty('--vi-fit',result.vi.width/810);
@@ -262,34 +301,60 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   };
   // The greeting keeps its room even once it has left, and takes more when it wraps.
   const room=Math.round(20+32*scale);
+  center.style.removeProperty('--greeting-fit');
   let taken=Math.max(room,greeting.offsetHeight),result=apply(taken);
   if(greeting.offsetHeight>room)result=apply(taken=greeting.offsetHeight);
+  // Under a small Vi, words too long or too large for what is left above the next tile are written smaller.
+  const covers=()=>{
+   const {x,y,width,height}=result.vi,foot=y+height+title.offsetHeight;
+   return result.tiles.some(t=>t.x<x+width&&x<t.x+t.width&&t.y<foot&&y<t.y+t.height);
+  };
+  for(let fit=.9;fit>.2&&covers();fit-=.1)center.style.setProperty('--greeting-fit',fit);
   dashboardRoom={...space,greeting:taken};
-  const spot=options.hidden?null:addSpot(space,tiles,taken,result);
+  // The third of the Dashboard a box is in: a smaller window may show a tile elsewhere than where it is saved.
+  const wide=isWide(space),third=(b,size)=>window.viGrid.snap({width:space.width,left:b.x,top:b.y,size}).anchor;
+  const shown=result.tiles.map((t,i)=>({...t,anchor:third(t,tiles[i].size)}));
+  for(const t of shown)Object.assign(rows.find(r=>r.id===t.id),{box:t});
+  for(const r of rows)r.card.draggable=wide;
+  inOrder(shown,wide);
+  const edge=(anchor,list)=>Math.max(0,...list.filter(t=>t.anchor===anchor).map(t=>anchor==='left'?t.x+t.width+12:space.width-t.x+12));
+  const spot=options.hidden?null:addSpot(space,tiles,taken,shown,edge);
   if(spot)Object.assign(addTile.style,{left:spot.x+'px',top:spot.y+'px',width:spot.width+'px',height:spot.height+'px'});
-  stage.style.height=Math.max(space.width<700?0:space.height,result.contentHeight,spot?spot.y+spot.height:0)+'px';
-  // Under the tiles of neither side, the recorder covers none of them.
-  const boxes=side=>[...result.tiles.filter(t=>rows.find(r=>r.id===t.id).side===side),...(spot?.side===side?[spot]:[])];
-  const left=Math.max(0,...boxes('left').map(t=>t.x+t.width+12)),right=Math.max(0,...boxes('right').map(t=>space.width-t.x+12));
-  const narrow=space.width<700||space.width-left-right<360;
+  stage.style.height=Math.max(wide?space.height:0,result.contentHeight,spot?spot.y+spot.height:0)+'px';
+  // Between the tiles of both sides, the recorder covers none of them.
+  const aside=spot?.anchor?[...shown,spot]:shown,left=edge('left',aside),right=edge('right',aside);
+  const narrow=!wide||space.width-left-right<360;
   bar.style.setProperty('--zone-left',(narrow?0:left)+'px');bar.style.setProperty('--zone-right',(narrow?0:right)+'px');
-  // The gallery goes between the sides as long as a reduced Large preview fits there.
-  const between=space.width>=700&&space.width-left-right>=352;
-  Object.assign(options.style,{left:(between?left:0)+'px',right:(between?right:0)+'px',height:space.height+'px'});
+  // The gallery goes between the sides as long as a reduced Large preview fits there, else between the tiles of both edges.
+  const outer=aside.filter(t=>t.x<116||t.x+t.width>space.width-116);
+  const [from,to]=[[left,right],[edge('left',outer),edge('right',outer)],[0,0]].find(([a,b],i)=>i===2||(wide&&space.width-a-b>=352));
+  Object.assign(options.style,{left:from+'px',right:to+'px',height:space.height+'px'});
   // Only later changes of size are animated, not the first placing.
   center.getBoundingClientRect();center.classList.add('vi-placed');
  }
+ // The cards follow each other as they are seen: one side after the other, or from top to bottom when stacked.
+ // Moving a card takes the focus from what it holds, so it is given back.
+ function inOrder(shown,wide){
+  const rank=t=>wide?[['left','center','right'].indexOf(t.anchor),t.x,t.y]:[t.y,t.x];
+  const compare=(a,b)=>{const [x,y]=[rank(a),rank(b)],i=x.findIndex((n,i)=>n!==y[i]);return i<0?0:x[i]-y[i]};
+  const ids=[...shown].sort(compare).map(t=>t.id),cards=[...stage.querySelectorAll('.daily-widget:not([hidden])')];
+  if(cards.every((card,i)=>card.dataset.widget===ids[i]))return;
+  const active=stage.contains(document.activeElement)?document.activeElement:null;
+  for(const id of ids)stage.append(rows.find(r=>r.id===id).card);
+  active?.focus({preventScroll:true});
+ }
  // Places again only when the window, the message bar or the greeting's words changed.
  function watch(){
-  const space=area(),key=[space.width,space.height,greeting.textContent].join('|');
+  const space=area(),key=[space.width,space.height,greeting.textContent,greetingScale()].join('|');
   if(key===placedFor)return;
   placedFor=key;place();
  }
  const observer=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(watch)});
- const newcomers=Object.keys(framedPages).filter(id=>!isPlaced(id));
+ // Written at once the first time, or the places would depend on the window of the next opening.
+ const first=!savedLayout().free||newWidgets().length>0;
  rows=loadDashboardRows(area()).map(row=>({...row,m:modules.find(m=>m.id===row.id)}));
  const save=()=>saveDashboardRows(rows);
- if(newcomers.length){placeNewcomers(newcomers);save()}
+ if(first)save();
  function stop(r){clearTimeout(r.timer);r.request?.abort();r.request=null}
  // Only a change is drawn again, and the focus comes back to what it was on.
  function paint(host,blocks,r,home){
@@ -495,24 +560,32 @@ const tasksOnly={only:'tasks'};
   return open(r,action);
  }
  function sync(r){
-  r.card.hidden=r.hidden;r.card.dataset.size=r.size;r.card.dataset.side=r.side;
+  r.card.hidden=r.hidden;r.card.dataset.size=r.size;r.card.dataset.side=sideOf(r);
   r.life.setOpen(!r.hidden);
   drawChoice(r);
  }
- // The one way a tile is resized, moved or hidden. False when there is no room for it.
- function change(r,patch,before){
-  if(refused(rows,r,patch,before))return false;
-  const order=changedRows(rows,r,patch,before).map(x=>x.id);
-  Object.assign(r,patch);rows.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
-  // Only a new order moves the cards: moving one takes the focus from what it holds.
-  if([...stage.querySelectorAll('.daily-widget')].some((card,i)=>card!==rows[i].card))for(const x of rows)stage.append(x.card);
-  sync(r);place();save();
+ // The one way a tile is resized, moved, shown or hidden. False when there is no room for it.
+ function change(r,patch){
+  const next=withPlace(rows,r,patch);
+  if(!next)return false;
+  Object.assign(r,next);sync(r);place();save();
   // What a tile reads and shows depends on its size.
   if(patch.size)refresh(r);
   return true;
  }
- const move=(r,side,before)=>before!==r&&change(r,{side},before);
- const neighbours=r=>rows.filter(x=>x.side===r.side&&!x.hidden);
+ // The place one step further, or null when it is taken or outside.
+ function step(r,across,down){
+  const at=(x,y)=>window.viGrid.snap({width:dashboardRoom.width,left:r.box.x+x*116,top:r.box.y+y*72,size:r.size});
+  const wish=at(across,down);
+  return !samePlace(wish,at(0,0))&&samePlace(freePlace(rows,r,wish),wish)?wish:null;
+ }
+ // Stacked tiles follow the order of their places: two neighbours exchange theirs.
+ const stack=()=>[...stage.querySelectorAll('.daily-widget:not([hidden])')].map(card=>rows.find(r=>r.card===card));
+ function exchange(a,b){
+  const [i,j]=[rows.indexOf(a),rows.indexOf(b)],kept=placeOf(a);
+  Object.assign(a,placeOf(b));Object.assign(b,kept);[rows[i],rows[j]]=[b,a];
+  sync(a);sync(b);place();save();
+ }
  // The message after Hide. It stays while the pointer or the focus is on it.
  const notice=document.createElement('div');notice.className='dw-notice';notice.hidden=true;root.append(notice);
  function expire(){
@@ -552,10 +625,15 @@ const tasksOnly={only:'tasks'};
    menu.replaceChildren();
    const size=group('Size');
    for(const [v,t] of offeredSizes(r.m))item(size,t,()=>change(r,{size:v}),r.size===v);
-   const to=group('Move'),line=neighbours(r),i=line.indexOf(r);
-   for(const [side,t] of [['left','Left side'],['right','Right side'],['below','Under Vi']])item(to,t,()=>{if(r.side!==side&&move(r,side,null))more.focus()},r.side===side);
-   item(to,'Earlier',()=>{if(move(r,r.side,line[i-1]))more.focus()}).disabled=i<1;
-   item(to,'Later',()=>{if(move(r,r.side,line[i+2]||null))more.focus()}).disabled=i===line.length-1;
+   const to=group('Move');
+   for(const [side,t] of [['left','Left side'],['right','Right side'],['below','Under Vi']])item(to,t,()=>{change(r,{near:side});more.focus()},sideOf(r)===side);
+   if(isWide(dashboardRoom))for(const [t,x,y] of [['Move up',0,-1],['Move down',0,1],['Move left',-1,0],['Move right',1,0]]){
+    const at=step(r,x,y);
+    item(to,t,()=>{change(r,{near:at});more.focus()}).disabled=!at;
+   }else{
+    const line=stack(),i=line.indexOf(r);
+    for(const [t,other] of [['Earlier',line[i-1]],['Later',line[i+1]]])item(to,t,()=>{exchange(r,other);more.focus()}).disabled=!other;
+   }
    const often=group('Refresh');
    item(often,'Refresh now',()=>refresh(r));
    for(const [v,t] of intervalsOf(r.m))item(often,t,()=>{r.interval=Number(v);save();refresh(r)},String(r.interval)===v);
@@ -575,30 +653,21 @@ const tasksOnly={only:'tasks'};
   });
   document.body.append(menu);r.menu=menu;return more;
  }
- // Where a dragged tile would go: a side or under Vi, and in front of which tile.
+ // Where the top left corner of the dragged tile is asked for: the pointer, less where the tile is held.
  function target(e){
-  const vi=center.getBoundingClientRect(),others=rows.filter(x=>x!==drag&&!x.hidden),box=x=>x.card.getBoundingClientRect();
-  const left=Math.max(stage.getBoundingClientRect().left,...others.filter(x=>x.side==='left').map(x=>box(x).right));
-  const right=Math.min(stage.getBoundingClientRect().right,...others.filter(x=>x.side==='right').map(x=>box(x).left));
-  const side=e.clientY>vi.bottom&&e.clientX>left&&e.clientX<right?'below':e.clientX<vi.x+vi.width/2?'left':'right';
-  // Under Vi the tiles read along rows, on the sides down columns.
-  const before=others.find(x=>{
-   if(x.side!==side)return false;
-   const b=box(x),x2=b.x+b.width/2,y2=b.y+b.height/2;
-   return side==='below'?e.clientY<b.top||(e.clientY<b.bottom&&e.clientX<x2):e.clientX<b.left||(e.clientX<b.right&&e.clientY<y2);
-  })||null;
-  return {side,before};
+  const at=stage.getBoundingClientRect();
+  return window.viGrid.snap({width:dashboardRoom.width,left:e.clientX-at.left-grip.x,top:e.clientY-at.top-grip.y,size:drag.size});
  }
  const marker=document.createElement('div');marker.className='dw-drop';marker.hidden=true;marker.setAttribute('aria-hidden','true');stage.append(marker);
- function mark(at){
-  dropAt=at;
-  const next=changedRows(rows,drag,{side:at.side},at.before);
-  const result=window.viLayout.pack({...dashboardRoom,tiles:next.filter(r=>!r.hidden)});
-  const spot=result.tiles.find(t=>t.id===drag.id);
+ // Shows the free place nearest to the one asked for.
+ function mark(wish){
+  const at=freePlace(rows,drag,wish);
+  marker.hidden=!at;
+  if(!at)return;
+  const tiles=shownRows().map(t=>t.id===drag.id?{...t,...at}:t),spot=window.viGrid.pack({...dashboardRoom,tiles}).tiles.find(t=>t.id===drag.id);
   Object.assign(marker.style,{left:spot.x+'px',top:spot.y+'px',width:spot.width+'px',height:spot.height+'px'});
-  marker.dataset.fits=String(result.fits);marker.hidden=false;
  }
- function endDrag(){drag=null;dropAt=null;marker.hidden=true;root.classList.remove('dw-moving')}
+ function endDrag(){drag=null;marker.hidden=true;root.classList.remove('dw-moving')}
  function button(parent,name,fn){
   const b=document.createElement('button');b.type='button';b.textContent=name;b.className='dashboard-link';b.onclick=fn;parent.append(b);return b;
  }
@@ -666,29 +735,6 @@ const tasksOnly={only:'tasks'};
   else if(e.data?.type===r.id+':settings'){r.window.dialog.close();framedPages[r.id].settings()}
  }
  window.addEventListener('message',fromPage);
- // A widget newer than the saved layout takes the first side where Vi keeps its size, else waits in Customize.
- // It opens no second column either: Vi would shrink once a taller window lets the others fold back.
- function placeNewcomers(ids){
-  const found=ids.map(id=>rows.find(x=>x.id===id)).filter(Boolean);
-  // Those still to be placed take no room: each is placed beside the widgets already there.
-  for(const r of found)r.hidden=true;
-  for(const r of found)placeNewcomer(r);
- }
- function placeNewcomer(r){
-  const space=area(),pack=list=>window.viLayout.pack({...space,tiles:list.filter(x=>!x.hidden)});
-  const without=pack(rows.filter(x=>x!==r)).vi.width;
-  const fits=side=>{
-   const next=rows.map(x=>x===r?{...x,side,hidden:false}:x),result=pack(next);
-   const columns=new Set(result.tiles.filter(t=>next.find(x=>x.id===t.id).side===side).map(t=>t.x));
-   return result.fits&&result.vi.width===without&&columns.size===1;
-  };
-  // Stacked under Vi, a narrow window says nothing about the sides.
-  const side=space.width>=700&&['right','left'].find(fits);
-  Object.assign(r,side?{side,hidden:false}:{hidden:true});
- }
- function isPlaced(id){
-  try{return JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).some(row=>row?.id===id)}catch{return false}
- }
  // What the title, an empty part of the tile and its own button do: the full view.
  async function open(r,action=r.m.full){
   try{
@@ -738,21 +784,23 @@ const tasksOnly={only:'tasks'};
    if(example)make(view.caption,'span','dw-example','Example');
   }
  }
- // An added widget takes the side that leaves Vi the most room, its own one first.
+ // An added widget takes the place that leaves Vi the most room, its own one first.
  function addWidget(r){
-  let best=r.side,widest=-1;
-  if(dashboardRoom)for(const side of [r.side,...['left','right','below'].filter(x=>x!==r.side)]){
-   const result=window.viLayout.pack({...dashboardRoom,tiles:changedRows(rows,r,{hidden:false,side}).filter(x=>!x.hidden)});
-   if(result.fits&&result.vi.width>widest){best=side;widest=result.vi.width}
+  let near,widest=-1;
+  for(const wish of [placeOf(r),'left','right','below']){
+   const at=freePlace(rows,r,wish);
+   if(!at)continue;
+   const vi=window.viGrid.pack({...dashboardRoom,tiles:[...shownRows(),{...placeOf(r),id:r.id,size:r.size,...at}]}).vi.width;
+   if(vi>widest){near=at;widest=vi}
   }
-  change(r,{hidden:false,side:best});
+  change(r,{hidden:false,near});
  }
  async function restoreDefaults(){
   if(!await confirmAction('Restore defaults?','Every widget returns to its default place, size and refresh. Your notes and data are not changed.')||dead)return;
+  const fresh=defaultDashboardRows(area());
+  for(const r of rows)Object.assign(r,fresh.find(x=>x.id===r.id));
   rows.sort((a,b)=>modules.indexOf(a.m)-modules.indexOf(b.m));
-  for(const r of rows)Object.assign(r,{hidden:false,side:r.m.defaultSide,size:r.m.defaultSize,interval:r.m.interval});
-  placeNewcomers(Object.keys(framedPages));
-  for(const r of rows){stage.append(r.card);stop(r);r.life.setOpen(false);sync(r)}
+  for(const r of rows){stop(r);r.life.setOpen(false);sync(r)}
   place();save();
  }
  function fillGallery(){
@@ -790,19 +838,19 @@ const tasksOnly={only:'tasks'};
   options.hidden=true;toggle.setAttribute('aria-expanded','false');
   options.replaceChildren();choices.clear();addTile.remove();place();toggle.focus();
  }
- // Where `+ Add` goes: a free place on a side that moves nothing, else under everything.
- function addSpot(space,tiles,greeting,result){
+ // Where `+ Add` goes: a free place at the edge of a side, or in a column already there, else under the left column.
+ function addSpot(space,tiles,greeting,shown,edge){
+  // On a narrow screen the tiles are stacked on two columns: it takes the next place.
+  if(!isWide(space))return window.viGrid.pack({...space,greeting,tiles:[...tiles,{id:'+add',size:'small',anchor:'right',x:0,y:999}]}).tiles.at(-1);
   for(const side of ['left','right']){
-   const next=window.viLayout.pack({...space,greeting,tiles:[...tiles,{id:'+add',size:'small',side}]}),spot=next.tiles.at(-1);
-   // On a narrow screen the tiles are stacked on two columns: it takes the next place.
-   if(space.width<700)return spot;
-   // An empty side gets its column even if Vi, hidden by the gallery, would have to shrink.
-   const empty=tiles.every(t=>t.side!==side);
-   const still=(empty||next.vi.width===result.vi.width)&&result.tiles.every((t,i)=>t.x===next.tiles[i].x&&t.y===next.tiles[i].y);
-   if(next.fits&&still&&spot.y+spot.height<=space.height)return {...spot,side};
+   const at=window.viGrid.free({...space,tiles,size:'small',near:side});
+   if(at?.anchor!==side)continue;
+   const box=window.viGrid.pack({...space,greeting,tiles:[...tiles,{id:'+add',size:'small',...at}]}).tiles.at(-1),spot={...box,anchor:side};
+   // The gallery lies between the sides: a new column would make it narrower.
+   if(at.x===0||edge(side,[spot])<=edge(side,shown))return spot;
   }
-  // Under the lowest tile, as high as what is left there, so that the page does not move.
-  const under=Math.max(0,...result.tiles.map(t=>t.y+t.height+12));
+  // As high as what is left there, so that the page does not move.
+  const under=Math.max(0,...shown.filter(t=>t.x<232).map(t=>t.y+t.height+12));
   return {x:0,y:under,width:Math.min(220,space.width),height:Math.max(28,Math.min(60,space.height-under))};
  }
  for(const r of rows){
@@ -815,23 +863,22 @@ const tasksOnly={only:'tasks'};
   const actions=document.createElement('div');actions.className='dw-actions';
   card.append(icon,head,tileMenu(r),r.body,actions);
   card.onclick=e=>{if(!e.target.closest('button,a,input,select,textarea,label')&&!String(window.getSelection()))open(r)};
-  card.draggable=true;
-  card.ondragstart=e=>{drag=r;e.dataTransfer.setData('text/plain',r.id);root.classList.add('dw-moving')};
+  card.ondragstart=e=>{const box=card.getBoundingClientRect();drag=r;grip={x:e.clientX-box.left,y:e.clientY-box.top};e.dataTransfer.setData('text/plain',r.id);root.classList.add('dw-moving')};
   card.ondragend=endDrag;
   r.retry=button(actions,'Retry',()=>refresh(r));r.retry.hidden=true;r.retry.dataset.retry='';
   // A drag would take the selection away from a field.
-  card.onpointerdown=e=>{card.draggable=!e.target.closest('input,textarea')};
+  card.onpointerdown=e=>{card.draggable=isWide(dashboardRoom)&&!e.target.closest('input,textarea')};
   stage.append(card);
   r.life=window.viCore.register('dashboard.'+r.id,{open:()=>refresh(r),close:()=>stop(r),suspend:()=>stop(r),resume:()=>refresh(r),dispose:()=>stop(r)});
   sync(r);
  }
  // Escape ends the drag without a drop.
  stage.ondragover=e=>{if(!drag)return;e.preventDefault();mark(target(e))};
- stage.ondragleave=e=>{if(!stage.contains(e.relatedTarget)){marker.hidden=true;dropAt=null}};
+ stage.ondragleave=e=>{if(!stage.contains(e.relatedTarget))marker.hidden=true};
  stage.ondrop=e=>{
   if(!drag)return;e.preventDefault();
-  const r=drag,at=dropAt||target(e);endDrag();
-  move(r,at.side,at.before);
+  const r=drag,near=target(e);endDrag();
+  change(r,{near});
  };
  toggle.onclick=()=>options.hidden?openGallery():closeGallery();
  watch();
@@ -899,24 +946,28 @@ function bindWidgetLibrary(){
   // Each change starts from what is saved, so that one widget's settings never undo another's.
   // False when the Dashboard has no room for the change.
   const update=patch=>{
-   const rows=loadDashboardRows(),row=rows.find(r=>r.id===id);
-   if(refused(rows,row,patch))return false;
-   Object.assign(row,patch);saveDashboardRows(rows);return true;
+   const rows=loadDashboardRows(),row=rows.find(r=>r.id===id),next=withPlace(rows,row,patch);
+   if(!next)return false;
+   Object.assign(row,next);saveDashboardRows(rows);
+   // A widget that grows may have to change sides.
+   if(position)position.value=sideOf(row);
+   return true;
   };
+  let position;
   const row=loadDashboardRows().find(r=>r.id===id);
   const field=(label,values,value,key,read=String)=>{
    const l=document.createElement('label'),select=document.createElement('select');
    l.append(document.createTextNode(label+' '),select);
    for(const [v,t] of values)select.add(new Option(t,v));select.value=String(value);
    let kept=select.value;
-   select.onchange=()=>{if(update({[key]:read(select.value)}))kept=select.value;else select.value=kept};host.append(l);
+   select.onchange=()=>{if(update({[key]:read(select.value)}))kept=select.value;else select.value=kept};host.append(l);return select;
   };
   const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!row.hidden;
   check.onchange=()=>{if(!update({hidden:!check.checked}))check.checked=false};l.append(check,document.createTextNode(' Show on Dashboard'));host.append(l);
   if(id==='briefing')briefingChoices(host);
   if(id==='weather')placeForm(host,()=>toast('Location saved'));
   field('Size',offeredSizes(m),row.size,'size');
-  field('Position',[['left','Left'],['right','Right'],['below','Under Vi']],row.side,'side');
+  position=field('Position',[['left','Left'],['right','Right'],['below','Under Vi']],sideOf(row),'near');
   field('Refresh',intervalsOf(m),row.interval,'interval',Number);
  }
 }

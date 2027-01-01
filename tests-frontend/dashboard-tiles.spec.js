@@ -57,7 +57,7 @@ test('The widgets are tiles around Vi, at their default sizes',async({page})=>{
  await expect(tile(page,'note')).toContainText('Capture an idea');
 });
 
-test('Vi shrinks when a side needs two columns, then takes its size again',async({page})=>{
+test('Vi shrinks when a tile comes near her, then takes its size again',async({page})=>{
  await openHome(page);
  await expect.poll(()=>width(page)).toBe(810);
  await fromMenu(page,'Weather','Large');
@@ -70,7 +70,9 @@ test('Vi shrinks when a side needs two columns, then takes its size again',async
  await page.reload();
  await expect(tile(page,'weather')).toHaveAttribute('data-size','large');
  await expect.poll(()=>width(page)).toBe(small);
+ // Smaller, it stays where it is; sent back to the free column, it leaves Vi her room.
  await fromMenu(page,'Weather','Small');
+ await fromMenu(page,'Weather','Left side');
  await expect.poll(()=>dimensions(page,'weather')).toEqual(SIZE.small);
  await expect.poll(()=>width(page)).toBe(810);
 });
@@ -82,7 +84,7 @@ test('The settings of the former Dashboard are taken over and left as they were'
  await expect(tile(page,'writer')).toHaveAttribute('data-size','small');
  await expect(tile(page,'writer')).toHaveAttribute('data-side','right');
  await expect(tile(page,'note')).toBeHidden();
- const stored=await page.evaluate(()=>[localStorage.getItem('vi.dashboard.layout.v1'),JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).map(r=>r.id).slice(0,2)]);
+ const stored=await page.evaluate(()=>[localStorage.getItem('vi.dashboard.layout.v1'),JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).map(r=>r.id).slice(0,2)]);
  expect(stored).toEqual([old,['writer','note']]);
 });
 
@@ -184,10 +186,14 @@ test('Settings → Widget library writes the same settings as the Dashboard',asy
  await set('writer','Size','Large');
  await set('note','Position','Under Vi');
  await set('note','Size','Medium');
+ // The place follows the one chosen, and can be chosen again.
+ await set('tasks','Position','Left');
+ await expect(page.locator('[data-config-widget=tasks]').getByLabel('Position')).toHaveValue('left');
  await go(page,'dashboard');
  await expect(tile(page,'writer')).toHaveAttribute('data-size','large');
  await expect(tile(page,'note')).toHaveAttribute('data-size','medium');
  await expect(tile(page,'note')).toHaveAttribute('data-side','below');
+ await expect(tile(page,'tasks')).toHaveAttribute('data-side','left');
  await expect.poll(()=>overlaps(page)).toEqual([]);
 });
 

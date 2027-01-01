@@ -20,7 +20,7 @@ async function settled(page){
  await expect.poll(async()=>{const now=await width(page),same=now===last;last=now;return same},{intervals:[500]}).toBe(true);
  return last;
 }
-const stored=(page,id='culture')=>page.evaluate(id=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).find(r=>r.id===id),id);
+const stored=(page,id='culture')=>page.evaluate(id=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).find(r=>r.id===id),id);
 const places=page=>page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.daily-widget:not([hidden]):not([data-widget=culture])')].map(n=>{
  const {x,y,width,height}=n.getBoundingClientRect();return [n.dataset.widget,[x,y,width,height].map(Math.round)];
 })));
@@ -205,7 +205,7 @@ test('With room on a side, it arrives in Small and Vi keeps its size with or wit
  await serve(page);
  await openHome(page);
  await expect(tile(page)).toBeVisible();
- expect(await stored(page)).toMatchObject({side:'left',size:'small',hidden:false});
+ expect(await stored(page)).toMatchObject({anchor:'left',x:0,y:3,size:'small',hidden:false});
  const kept=await settled(page);
  await fromGallery(page,'Remove','Culture Corn');
  expect(await settled(page)).toBe(kept);
@@ -218,8 +218,8 @@ test('A saved layout with Quest Log keeps every tile where it was: only the newc
  await openHome(page);
  const vi=await settled(page),before=await places(page);
  await page.evaluate(()=>{
-  const rows=JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).filter(r=>r.id!=='culture');
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows));
+  const rows=JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).filter(r=>r.id!=='culture');
+  localStorage.setItem('vi.dashboard.layout.v3',JSON.stringify(rows));
  });
  await page.reload();
  await expect(tile(page)).toBeVisible();

@@ -121,7 +121,7 @@ test.beforeEach(async({page})=>{
 test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'});expect(errors).toEqual([])});
 
 const start=async page=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();await expect(page.getByRole('button',{name:'Search',exact:true})).toBeVisible()};
-const seedLayout=(page,rows)=>page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),
+const seedLayout=(page,rows)=>page.addInitScript(rows=>{localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows))},
  [...rows,...IDS.filter(id=>!rows.some(r=>r.id===id)).map(id=>({id,hidden:true}))]);
 const seedCampaigns=(page,list=CAMPAIGNS)=>page.addInitScript(list=>{
  if(sessionStorage.getItem('campaigns'))return;sessionStorage.setItem('campaigns','1');

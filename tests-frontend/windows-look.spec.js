@@ -111,7 +111,7 @@ test('Global search and the confirmation dialog',async({page})=>{
 });
 
 test('Planner and Tasks: sage, filled and in error, over every page',async({page})=>{
- await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),[{id:'planner',size:'medium',side:'left',hidden:false}]);
+ await page.addInitScript(rows=>{localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows))},[{id:'planner',size:'medium',side:'left',hidden:false}]);
  await openHome(page);
  await page.locator('.daily-widget[data-widget=planner] h3').getByRole('button').click();
  const dialog=page.locator('.pl-dialog');
@@ -125,7 +125,7 @@ test('Planner and Tasks: sage, filled and in error, over every page',async({page
 });
 
 test('LouLou: mint, on every tab',async({page})=>{
- await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),[{id:'loulou',size:'medium',side:'left',hidden:false}]);
+ await page.addInitScript(rows=>{localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows))},[{id:'loulou',size:'medium',side:'left',hidden:false}]);
  await openHome(page);
  await page.locator('.daily-widget[data-widget=loulou] h3').getByRole('button').click();
  const dialog=page.locator('.lou-dialog');
@@ -141,7 +141,7 @@ test('LouLou: mint, on every tab',async({page})=>{
 
 test('Windows from a tile: Weather, Briefing and Quick Note',async({page})=>{
  for(const [id,name] of [['weather','Weather'],['briefing','Daily Briefing'],['note','Quick Note']]){
-  await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),[{id,size:'medium',side:'left',hidden:false}]);
+  await page.addInitScript(rows=>{localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows))},[{id,size:'medium',side:'left',hidden:false}]);
   await openHome(page);
   await page.locator('.daily-widget[data-widget='+id+'] h3').getByRole('button').click();
   const dialog=page.getByRole('dialog',{name});

@@ -47,7 +47,7 @@ async function open(page,{size='medium',data=forecast(),place=PLACE,status=200,e
  await page.addInitScript(([weather,row])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   if(weather)localStorage.setItem('vi.weather.location',JSON.stringify(weather));
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row]));
  },[place,{id:'weather',size,side:'left'}]);
  await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state',status===200?'ready':'error');

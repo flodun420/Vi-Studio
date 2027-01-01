@@ -84,7 +84,7 @@ for(const [id,title,start,field,dialogSelector] of [
  ['planner','Planner & Tasks',['Tasks','+ Task'],'input[name=title]:not([aria-label])','.pl-dialog'],
  ['loulou','LouLou Tracker',['Today','+ Meal'],'.lou-editor textarea','.lou-dialog']
 ])test(title+' closes without a question and drops what was typed',async({page})=>{
- await page.addInitScript(rows=>localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows)),[{id,size:'medium',side:'left',hidden:false}]);
+ await page.addInitScript(rows=>{localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify(rows))},[{id,size:'medium',side:'left',hidden:false}]);
  await openHome(page);
  const dialog=page.locator(dialogSelector);
  const open=async()=>{

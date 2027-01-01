@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openHome} from './dashboard-settings.js';
+import {openHome,storedLayout} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
 import {press} from './bars.js';
 
@@ -12,7 +12,7 @@ const gallery=page=>page.getByRole('region',{name:'Widget gallery'});
 const choice=(page,id)=>gallery(page).locator('[data-gallery='+id+']');
 const preview=(page,id,size)=>choice(page,id).locator('figure[data-preview='+size+']');
 const addTile=page=>page.locator('.dw-add');
-const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')));
+const stored=storedLayout;
 const row=async(page,id)=>(await stored(page)).find(r=>r.id===id);
 const rect=async locator=>locator.boundingBox();
 const overlap=(a,b)=>a.x<b.x+b.width-.5&&b.x<a.x+a.width-.5&&a.y<b.y+b.height-.5&&b.y<a.y+a.height-.5;
@@ -178,7 +178,8 @@ test('A widget added goes to the side that has room',async({page})=>{
  await customize(page).click();
  await gallery(page).getByRole('button',{name:'Add Game Master'}).click();
  await expect(tile(page,'game')).toHaveAttribute('data-side','right');
- expect((await row(page,'game')).side).toBe('right');
+ // Under Planner, Quest Log and Culture Corn: a second column would take room from Vi.
+ expect(await row(page,'game')).toMatchObject({anchor:'right',x:0,y:5});
 });
 
 test('With no room anywhere, Add is refused and nothing changes',async({page})=>{
@@ -217,6 +218,8 @@ test('Restore defaults asks before it changes anything',async({page})=>{
  await expect(tile(page,'tasks')).toBeVisible();
  await expect(tile(page,'writer')).toHaveAttribute('data-side','left');
  await expect(tile(page,'writer')).toHaveAttribute('data-size','medium');
+ const places=Object.fromEntries((await stored(page)).map(r=>[r.id,[r.anchor,r.x,r.y].join()]));
+ expect(places).toMatchObject({weather:'left,0,0',writer:'left,0,3',loulou:'left,0,6',briefing:'left,0,9',planner:'right,0,0',tasks:'right,0,3',game:'right,0,6',note:'right,0,9'});
  await expect(gallery(page)).toBeVisible();
  await expect(gallery(page).getByRole('button',{name:'Remove Tasks'})).toBeVisible();
 });

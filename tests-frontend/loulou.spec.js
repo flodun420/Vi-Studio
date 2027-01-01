@@ -92,7 +92,7 @@ async function mocked(page,size,data=journal){
  });
  await page.addInitScript(([row])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
  },[{id:'loulou',size,side:'left'}]);
  await openHome(page);
  const widget=page.locator('[data-widget=loulou]');

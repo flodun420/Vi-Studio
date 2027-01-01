@@ -15,7 +15,7 @@
 .daily-hologram{width:100%;height:auto;aspect-ratio:480/260}
 .daily-greeting{box-sizing:border-box;max-width:none;text-align:center;padding:0 8px 20px}
 .daily-greeting[hidden]{display:block;visibility:hidden}
-.daily-greeting h1,.greeting-preview{font-size:calc(max(16px,clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--vi-fit,1)) * var(--greeting-scale,1))}
+.daily-greeting h1,.greeting-preview{font-size:calc(max(16px,clamp(17.9px,.77vw + 1.41vh,28.2px) * var(--vi-fit,1)) * var(--greeting-scale,1) * var(--greeting-fit,1))}
 .daily-greeting h1{margin:0;color:var(--vi-text);font-weight:500;letter-spacing:-.02em;line-height:1.15;-webkit-box-reflect:below -.32em linear-gradient(transparent 35%,rgba(255,255,255,.45))}
 .daily-greeting h1:not(:empty){animation:greeting-in .7s cubic-bezier(.2,.7,.2,1) backwards}
 @keyframes greeting-in{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
@@ -228,7 +228,6 @@
 
 /* Where a dragged tile arrives, and the message after Hide. */
 .dw-drop{position:absolute;box-sizing:border-box;z-index:2;pointer-events:none;border:2px dashed var(--dw-violet);border-radius:var(--vi-radius-tile);background:color-mix(in srgb,var(--dw-violet) 12%,transparent)}
-.dw-drop[data-fits=false]{border-color:var(--dw-warn);background:color-mix(in srgb,var(--dw-warn) 12%,transparent)}
 .dw-drop[hidden],.dw-notice[hidden]{display:none}
 .dw-notice{position:fixed;left:50%;bottom:110px;z-index:20;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:10px 18px;border:1px solid var(--vi-border);border-radius:999px;background:var(--vi-float);color:var(--dw-text);font-size:13px;box-shadow:0 12px 30px #0008}
 

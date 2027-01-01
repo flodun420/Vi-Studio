@@ -46,7 +46,7 @@ async function open(page,{size='medium',sources=['planner','tasks','writer','gam
  await page.addInitScript(([chosen,row])=>{
   if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');
   localStorage.setItem('vi.briefing.sources.v1',JSON.stringify(chosen));
-  localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
+  localStorage.removeItem('vi.dashboard.layout.v3');localStorage.setItem('vi.dashboard.layout.v2',JSON.stringify([row,...['weather','writer','loulou','planner','tasks','game','note'].map(id=>({id,hidden:true}))]));
  },[sources,{id:'briefing',size,side:'left'}]);
  await openHome(page);
  await expect(tile(page)).toHaveAttribute('data-state','ready');

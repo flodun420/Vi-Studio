@@ -250,11 +250,15 @@ function toGrid(rows,area){
   return {id,size,...place,hidden,interval};
  });
 }
+// Every widget at its own size, on its own side.
+function defaults(definitions,area){
+ return toGrid(definitions.map(d=>({id:d.id,size:d.defaultSize,side:d.defaultSide,hidden:false,interval:d.interval})),area);
+}
 const isStep=n=>Number.isInteger(n)&&Math.abs(n)<1000;
 const isPlace=v=>ANCHORS.includes(v.anchor)&&isStep(v.x)&&isStep(v.y)&&v.y>=0&&(v.anchor==='center'||v.x>=0);
 function gridLoad(definitions,area){
  if(localStorage.getItem(GRID_KEY)===null)return toGrid(load(definitions,area),area);
- const usual=toGrid(definitions.map(d=>({id:d.id,size:d.defaultSize,side:d.defaultSide,hidden:false,interval:d.interval})),area);
+ const usual=defaults(definitions,area);
  return merge(definitions,savedList(GRID_KEY),(d,v)=>{
   const {anchor,x,y}=isPlace(v)?v:usual.find(r=>r.id===d.id);
   return {id:d.id,size:offered(d,v.size)?v.size:d.defaultSize,anchor,x,y,hidden:v.hidden===true,interval:interval(d,v.interval)};
@@ -263,5 +267,5 @@ function gridLoad(definitions,area){
 function gridSave(rows){
  localStorage.setItem(GRID_KEY,JSON.stringify(rows.map(({id,size,anchor,x,y,hidden,interval})=>({id,size,anchor,x,y,hidden,interval}))));
 }
-window.viGrid=Object.freeze({pack:gridPack,snap,free,load:gridLoad,save:gridSave});
+window.viGrid=Object.freeze({pack:gridPack,snap,free,defaults,load:gridLoad,save:gridSave});
 })();

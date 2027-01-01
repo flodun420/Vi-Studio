@@ -133,8 +133,9 @@ test('A long weather label is cut and given in full by its tooltip',async({page}
 
 test('The saved layout of ten tiles is kept as it is',async({page})=>{
  await open(page,'small');
- const read=()=>page.evaluate(()=>localStorage.getItem('vi.dashboard.layout.v2'));
+ const read=()=>page.evaluate(()=>localStorage.getItem('vi.dashboard.layout.v3'));
  const before=await read();
+ expect(JSON.parse(before)).toHaveLength(10);
  await page.reload();await expect(tile(page,'weather')).toHaveAttribute('data-state','ready');
  expect(await read()).toBe(before);
 });

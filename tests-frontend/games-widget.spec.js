@@ -24,7 +24,7 @@ const title=page=>tile(page).getByRole('button',{name:'Open Quest Log'});
 const dialog=page=>page.locator('.games-dialog');
 const frame=page=>page.frameLocator('.games-dialog iframe');
 const width=page=>page.locator('.daily-hologram').evaluate(n=>Math.round(n.getBoundingClientRect().width));
-const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')).find(r=>r.id==='games'));
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v3')).find(r=>r.id==='games'));
 
 let errors;
 test.beforeEach(async({page})=>{errors=[];page.on('pageerror',e=>errors.push(e.message))});
@@ -151,17 +151,22 @@ test('A full right side sends the new widget to the left',async({page})=>{
  await openHome(page);
  expect(await page.evaluate(()=>Math.floor((dashboardRoom.height+12)/72))).toBe(6);
  await expect(tile(page)).toHaveAttribute('data-side','left');
- expect(await stored(page)).toMatchObject({side:'left',hidden:false});
+ expect(await stored(page)).toMatchObject({anchor:'left',x:0,y:3,hidden:false});
 });
 
-test('A first visit in a low window does not add a column that would shrink Vi once enlarged',async({page})=>{
+test('A first visit in a low window gives it a place that does not shrink Vi once enlarged',async({page})=>{
  await page.setViewportSize({width:1440,height:556});
  await seed(page,[medium('writer','left'),medium('loulou','left'),medium('planner','right'),medium('tasks','right')]);
  await serve(page);
  await openHome(page);
  // Both sides already need two columns here, with room left in the second one.
  expect(await page.evaluate(()=>Math.floor((dashboardRoom.height+12)/72))).toBe(5);
- expect(await stored(page)).toMatchObject({hidden:true});
+ expect(await stored(page)).toMatchObject({anchor:'right',x:0,y:3,hidden:false});
+ await page.setViewportSize({width:1440,height:896});
+ const settled=async()=>{let last=0;await expect.poll(async()=>{const now=await width(page),same=now===last;last=now;return same},{intervals:[500]}).toBe(true);return last};
+ const kept=await settled();
+ await fromGallery(page,'Remove','Quest Log');
+ expect(await settled()).toBe(kept);
 });
 
 test('With both sides full the new widget waits in Customize, and a saved choice is kept',async({page})=>{

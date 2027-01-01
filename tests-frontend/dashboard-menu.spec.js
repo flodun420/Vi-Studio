@@ -1,12 +1,12 @@
 import {test,expect} from '@playwright/test';
-import {openHome} from './dashboard-settings.js';
+import {openHome,seedLayout,storedLayout} from './dashboard-settings.js';
 import {press} from './bars.js';
 
 const REFUSED='Not enough room. Make another widget smaller or hide it.';
 const tile=(page,id)=>page.locator('[data-widget='+id+']');
 const more=(page,title)=>page.getByRole('button',{name:'More actions for '+title,exact:true});
 const menu=page=>page.locator('.dw-menu:popover-open');
-const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('vi.dashboard.layout.v2')));
+const stored=storedLayout;
 const row=async(page,id)=>(await stored(page)).find(r=>r.id===id);
 const order=(page,side)=>page.locator('.daily-widget[data-side='+side+']:not([hidden])').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
 const ready=async page=>{await openHome(page);await expect(tile(page,'writer')).toHaveAttribute('data-state','ready')};
@@ -47,7 +47,7 @@ test('The menu button shows on hover and focus, and lists the settings with the 
  await expect(menu(page).getByRole('menuitemradio',{checked:true})).toHaveText([/Medium/,/Left side/,/On open/]);
  for(const name of ['Small','Medium','Large','Left side','Right side','Under Vi','On open','Every minute','Every 5 minutes'])
   await expect(menu(page).getByRole('menuitemradio',{name,exact:true})).toHaveCount(1);
- for(const name of ['Earlier','Later','Refresh now','Hide'])await expect(menu(page).getByRole('menuitem',{name,exact:true})).toHaveCount(1);
+ for(const name of ['Move up','Move down','Move left','Move right','Refresh now','Hide'])await expect(menu(page).getByRole('menuitem',{name,exact:true})).toHaveCount(1);
  await expect(menu(page).getByRole('menuitemradio',{name:'Small',exact:true})).toBeFocused();
  await page.keyboard.press('End');await expect(menu(page).getByRole('menuitem',{name:'Hide'})).toBeFocused();
  await page.keyboard.press('Home');await expect(menu(page).getByRole('menuitemradio',{name:'Small',exact:true})).toBeFocused();
@@ -70,38 +70,98 @@ test('The three sizes are chosen with the keyboard and kept after a reload',asyn
  await expect(tile(page,'weather')).toHaveAttribute('data-size','large');
 });
 
-test('Every Move entry works with the keyboard and keeps the focus on the tile',async({page})=>{
- // The bars take no room: this height leaves the room of a 1000 px window with them.
- await page.setViewportSize({width:1440,height:896});
+// Two tiles alone: every entry has somewhere to go.
+const PAIR=[{id:'writer',size:'medium',side:'left',hidden:false},{id:'planner',size:'medium',side:'right',hidden:false}];
+const place=async(page,id)=>{const {anchor,x,y}=await row(page,id);return [anchor,x,y].join()};
+
+test('Every Move entry moves one step with the keyboard and keeps the focus on the tile',async({page})=>{
+ await seedLayout(page,PAIR);
  await ready(page);
- expect(await order(page,'left')).toEqual(['weather','writer','loulou','briefing']);
- await choose(page,'Writer','Earlier');
- expect(await order(page,'left')).toEqual(['writer','weather','loulou','briefing']);
- await expect(more(page,'Writer')).toBeFocused();
- await choose(page,'Writer','Later');
- await choose(page,'Writer','Later');
- expect(await order(page,'left')).toEqual(['weather','loulou','writer','briefing']);
- await choose(page,'Writer','Right side');
- expect(await order(page,'right')).toEqual(['planner','tasks','game','note','writer']);
- await expect(more(page,'Writer')).toBeFocused();
+ for(const [entry,expected] of [['Move down','left,0,1'],['Move right','left,1,1'],['Move up','left,1,0'],['Move left','left,0,0'],['Right side','right,0,3'],
+  ['Move left','right,1,3'],['Move right','right,0,3'],['Left side','left,0,0']]){
+  await choose(page,'Writer',entry);
+  expect(await place(page,'writer'),entry).toBe(expected);
+  await expect(more(page,'Writer')).toBeFocused();
+ }
  await choose(page,'Writer','Under Vi');
  await expect(tile(page,'writer')).toHaveAttribute('data-side','below');
  await expect(more(page,'Writer')).toBeFocused();
+ expect((await place(page,'writer')).split(',')[0]).toBe('center');
  await page.reload();
  await expect(tile(page,'writer')).toHaveAttribute('data-side','below');
- expect(await order(page,'left')).toEqual(['weather','loulou','briefing']);
- await choose(page,'Writer','Left side');
- expect(await order(page,'left')).toEqual(['weather','loulou','briefing','writer']);
 });
 
-test('Earlier and Later are off at the ends of a side',async({page})=>{
+test('A side already chosen still sends a tile to the first free place there',async({page})=>{
+ await seedLayout(page,PAIR);
  await ready(page);
- for(const [title,off,on] of [['Weather','Earlier','Later'],['Daily Briefing','Later','Earlier']]){
+ for(const entry of ['Move down','Move down','Move right'])await choose(page,'Writer',entry);
+ expect(await place(page,'writer')).toBe('left,1,2');
+ await choose(page,'Writer','Left side');
+ expect(await place(page,'writer')).toBe('left,0,0');
+});
+
+test('A tile crosses the Dashboard step by step, and the steps that are taken or outside are off',async({page})=>{
+ await seedLayout(page,PAIR);
+ await ready(page);
+ const off=async title=>{
   await more(page,title).focus();await page.keyboard.press('Enter');
+  const names=await menu(page).getByRole('menuitem',{name:/^Move /}).evaluateAll(all=>all.filter(b=>b.disabled).map(b=>b.textContent.trim()));
+  await page.keyboard.press('Escape');
+  return names;
+ };
+ expect(await off('Writer')).toEqual(['Move up','Move left']);
+ expect(await off('Planner')).toEqual(['Move up','Move right']);
+ // Under the room kept for Vi, from one edge to the other.
+ for(let i=0;i<3;i++)await choose(page,'Writer','Move down');
+ let last=-1,steps=0;
+ while(!(await off('Writer')).includes('Move right')){
+  await choose(page,'Writer','Move right');
+  const x=(await tile(page,'writer').boundingBox()).x;
+  expect(x).toBeGreaterThan(last);last=x;
+  expect(++steps).toBeLessThan(20);
+ }
+ expect(await place(page,'writer')).toBe('right,0,3');
+ // Planner is just above it.
+ expect(await off('Writer')).toEqual(['Move up','Move right']);
+ expect(await off('Planner')).toContain('Move down');
+});
+
+test('On a narrow screen Earlier and Later change the order of the stack',async({page})=>{
+ await page.setViewportSize({width:600,height:900});
+ await ready(page);
+ const order=()=>page.locator('.daily-widget:not([hidden])').evaluateAll(all=>all.map(n=>n.dataset.widget));
+ const before=await order();
+ await more(page,'Writer').focus();await page.keyboard.press('Enter');
+ await expect(menu(page).getByRole('menuitem',{name:/^Move /})).toHaveCount(0);
+ await page.keyboard.press('Escape');
+ const i=before.indexOf('writer'),swapped=[...before];[swapped[i-1],swapped[i]]=[swapped[i],swapped[i-1]];
+ await choose(page,'Writer','Earlier');
+ expect(await order()).toEqual(swapped);
+ await expect(more(page,'Writer')).toBeFocused();
+ await choose(page,'Writer','Later');
+ expect(await order()).toEqual(before);
+ for(const [id,off] of [[before[0],'Earlier'],[before.at(-1),'Later']]){
+  await tile(page,id).locator('.dw-more').focus();await page.keyboard.press('Enter');
   await expect(menu(page).getByRole('menuitem',{name:off})).toBeDisabled();
-  await expect(menu(page).getByRole('menuitem',{name:on})).toBeEnabled();
   await page.keyboard.press('Escape');
  }
+ await page.reload();
+ expect(await order()).toEqual(before);
+});
+
+test('Large grows in place when it can, else at the nearest place that holds it',async({page})=>{
+ await seedLayout(page,PAIR);
+ await ready(page);
+ await choose(page,'Writer','Large');
+ expect(await place(page,'writer')).toBe('left,0,0');
+ await choose(page,'Writer','Small');
+ expect(await place(page,'writer')).toBe('left,0,0');
+ // Against the right edge it grows leftwards, and Planner stays where it is.
+ await choose(page,'Writer','Right side');
+ await choose(page,'Writer','Large');
+ await expect(tile(page,'writer')).toHaveAttribute('data-size','large');
+ expect(await place(page,'writer')).toBe('right,0,3');
+ expect(await place(page,'planner')).toBe('right,0,0');
 });
 
 test('Refresh now reads again and the frequency is kept',async({page})=>{
@@ -140,7 +200,7 @@ test('Hide offers Undo, which puts the widget back where it was',async({page})=>
  await expect(tile(page,'writer')).toBeHidden();
 });
 
-test('A change that would leave Vi no room is refused and changes nothing',async({page})=>{
+test('Large is refused only when no place can hold it, and changes nothing',async({page})=>{
  await page.setViewportSize({width:1000,height:1000});
  await ready(page);
  await choose(page,'Weather','Large');
@@ -181,33 +241,6 @@ async function hold(page,id,x,y){
  await page.mouse.move(x,y,{steps:6});
  await page.mouse.move(x+1,y+1);
 }
-
-test('A tile is dragged from a side to the other and under Vi, with a marker where it arrives',async({page})=>{
- // The bars take no room: this height leaves the room of a 1000 px window with them.
- await page.setViewportSize({width:1440,height:896});
- await ready(page);
- const marker=page.locator('.dw-drop');
- await expect(marker).toBeHidden();
- let target=await tile(page,'planner').boundingBox();
- await hold(page,'writer',target.x+100,target.y+10);
- await expect(marker).toBeVisible();
- const shown=await marker.boundingBox();
- await page.mouse.up();
- await expect(marker).toBeHidden();
- expect(await order(page,'right')).toEqual(['writer','planner','tasks','game','note']);
- const arrived=await tile(page,'writer').boundingBox();
- expect([Math.round(arrived.x),Math.round(arrived.y)]).toEqual([Math.round(shown.x),Math.round(shown.y)]);
- const vi=await page.locator('.daily-center').boundingBox();
- await hold(page,'writer',vi.x+vi.width/2,vi.y+vi.height+40);
- await expect(marker).toBeVisible();
- await page.mouse.up();
- await expect(tile(page,'writer')).toHaveAttribute('data-side','below');
- expect((await row(page,'writer')).side).toBe('below');
- target=await tile(page,'loulou').boundingBox();
- await hold(page,'writer',target.x+100,target.y+10);
- await page.mouse.up();
- expect(await order(page,'left')).toEqual(['weather','writer','loulou','briefing']);
-});
 
 test('Escape cancels a drag',async({page})=>{
  await ready(page);
