@@ -230,7 +230,7 @@
  }
  const briefing={
   // The narrow tile reads the next event, the others one line per source.
-  ready:(data,size)=>size==='small'?!!data.agenda:!data.chosen||(!!data.lines&&data.lines.length>=Math.min(data.chosen,size==='large'?6:3)),
+  ready:(data,size)=>size==='small'?!!data.agenda:!data.chosen||(!!data.lines&&data.lines.length>=Math.min(data.chosen,size==='large'?8:3)),
   example(now){
    const lines=[['Agenda','1 today · 14:00 Dentist'],['Tasks','4 open · 1 due'],['Writer','3 saved documents'],['Game Master','1 saved campaign']].map(([title,text])=>({title,text}));
    return {chosen:lines.length,lines,agenda:planner.example(now),reading:'idle'};
@@ -238,7 +238,7 @@
   // While it reads, the narrow tile gives its one line to the button that stops it.
   small:d=>d.reading!=='idle'?[buttons(readButton(d))]:d.agenda?planner.small(d.agenda):text('—'),
   medium:d=>sourced(d,3,[]),
-  large:d=>sourced(d,6,[openAssistant]),
+  large:d=>sourced(d,8,[openAssistant]),
   full:d=>!d.chosen?text('No sources chosen.'):!d.lines?text('Loading…'):[briefingRows(d.lines),buttons(readButton(d),openAssistant)]
  };
 
@@ -360,6 +360,12 @@
    const others=pool.filter(g=>gameKey(g)!==drawn),from=others.length?others:pool;
    return from.length?gameKey(from[Math.floor(Math.random()*from.length)]):'';
   },
+  // What Daily Briefing shows and reads.
+  sentence(data){
+   if(!data.configured)return 'No games file chosen.';
+   const next=gameAt(data,data.next),left=tally(data.games.filter(toPlay).length)+' to play';
+   return next?'Next: '+next.title+' · '+left:left;
+  },
   small(data){
    if(!data.configured)return chooseGames();
    const next=gameAt(data,data.next),last=gameAt(data,data.rated[0]);
@@ -477,6 +483,11 @@
     ...(shelves.length?shelves.flatMap(([label,list])=>[...text(label),shelf(label,list.slice(0,most))]):text('What you watch and read shows here.')),
     buttons(addWork)
    ];
+  },
+  // What Daily Briefing shows and reads: the work last touched, and the next of the queue.
+  sentence(data){
+   const [now]=inProgress(data.works),next=workById(data.works,data.queue[0]);
+   return [now&&'In progress: '+now.title+(now.progress?' ('+now.progress+')':''),next&&'Up next: '+next.title].filter(Boolean).join(' · ')||'Nothing in progress';
   },
   small(data){
    const [now]=inProgress(data.works);

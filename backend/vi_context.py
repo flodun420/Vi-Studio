@@ -25,7 +25,7 @@ ROOM, CLOUD_ROOM = 8_000, 60_000
 # Writer detail keys that describe the file or its layout, not what the user wrote.
 TECHNICAL = ("type", "goal", "status", "blockLayout", "avatar", "sortOrder", "imported", "attachment", "outline", "paused",
              "mime", "size", "source", "original")
-BRIEFING = ("planner", "tasks", "writer", "game", "loulou", "weather")
+BRIEFING = ("planner", "tasks", "writer", "game", "loulou", "weather", "games", "culture")
 READ_ACTION = "vi_core.read"
 REPLY_LANGUAGE = ("Always reply in English, even when the user writes in French or another language. Keep names, titles and "
                   "quotations as they are. Use another language only for text the user explicitly asks you to write or translate.")

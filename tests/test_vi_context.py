@@ -110,6 +110,14 @@ class Core(RouteCase):
         self.assertEqual(vi_context.select(settings, "my briefing"), (["game"], []))
         self.assertEqual(vi_context.select(settings, "my novel"), ([], ["writer"]))
 
+    def test_briefing_can_include_games_and_culture(self):
+        status, _ = self.enable(["games", "culture"], dashboard_preferences={"briefing_sources": ["games", "culture"]})
+        self.assertEqual(status, 200)
+        preferences = self.call("/api/settings")[1]["dashboard_preferences"]
+        self.assertEqual(preferences["briefing_sources"], ["games", "culture"])
+        settings = {"vi_core": {"enabled": True, "sources": ["games", "culture"]}, "dashboard_preferences": preferences}
+        self.assertEqual(vi_context.select(settings, "my briefing"), (["games", "culture"], []))
+
     # Local or cloud
     def test_only_proven_local_models_count_as_local(self):
         expected = {"gemma3:4b": True, "vi": True, "gemini": False, "big-cloud": False, "elsewhere": False,

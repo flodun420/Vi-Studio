@@ -45,7 +45,7 @@ function loadDashboardRows(area){
 function saveDashboardRows(rows){
  try{window.viLayout.save(rows)}catch{toast('Could not save dashboard settings.')}
 }
-const briefingSources=[['planner','Agenda'],['tasks','Tasks'],['writer','Writer'],['game','Game Master'],['loulou','LouLou Tracker'],['weather','Weather']];
+const briefingSources=[['planner','Agenda'],['tasks','Tasks'],['writer','Writer'],['game','Game Master'],['loulou','LouLou Tracker'],['weather','Weather'],['games','Quest Log'],['culture','Culture Corn']];
 const briefingKey='vi.briefing.sources.v1';
 function getBriefingSources(){
  try{const saved=JSON.parse(localStorage.getItem(briefingKey));if(Array.isArray(saved))return saved.filter(id=>briefingSources.some(([k])=>k===id))}catch{}
@@ -205,6 +205,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   return docs.filter(d=>!d.deleted&&!d.attachment).sort((a,b)=>b.updated-a.updated);
  }
  const saved=(n,one)=>n?n+' saved '+one+(n===1?'':'s'):'No '+one+'s yet';
+ const sentenceOf=(id,data)=>dashboardModules.find(m=>m.id===id).content.sentence(data);
  // The sentence Daily Briefing reads for each of its sources.
  const planSummary=async(kind,mode,signal)=>window.viPlanner.summary(kind,await planRead({mode,day:today()},signal));
  const briefingText={
@@ -213,7 +214,9 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   writer:async signal=>saved((await readCatalog(signal)).length,'document'),
   game:()=>saved(loaders.campaigns().campaigns.length,'campaign'),
   loulou:async signal=>louSummary(await loaders.loulou(signal)),
-  weather:async(signal,maxAge)=>dashboardModules.find(m=>m.id==='weather').content.sentence(await readForecast(signal,maxAge))
+  weather:async(signal,maxAge)=>sentenceOf('weather',await readForecast(signal,maxAge)),
+  games:async signal=>sentenceOf('games',await api('/api/games',{signal})),
+  culture:async signal=>sentenceOf('culture',await api('/api/culture',{signal}))
  };
  // A source that cannot be read has no text; the others are still shown and read.
  const briefingLines=(ids,signal,maxAge)=>Promise.all(ids.map(async id=>{

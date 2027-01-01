@@ -10,8 +10,15 @@ const view=page=>page.getByRole('dialog',{name:'Daily Briefing'});
 const lines=host=>host.getByRole('list',{name:'Briefing'}).getByRole('listitem');
 
 // Settings, Planner, Writer and the voice are answered here, so that nothing reaches the shared database or a service.
-async function open(page,{size='medium',sources=['planner','tasks','writer','game'],events=EVENTS}={}){
+const game=(row,title,completion='')=>({row,title,year:'',cover:'',platform:'PC',note:'',completion,progression:''});
+const GAMES={configured:true,next:3,queue:[],finished:[],rated:[],games:[game(2,'Hollow Knight'),game(3,'Hades'),game(4,'Celeste'),game(5,'Portal','2020')]};
+const work=(id,kind,title,status,progress='',updated=0)=>({id,kind,title,status,progress,updated,year:null,cover:'',rating:null,finished:'',step:'',fields:{}});
+const CULTURE={queue:['c'],works:[work('a','book','Piranesi','doing','p. 1',1),work('b','series','Severance','doing','S2 E4',2),work('c','comic','Akira','todo')]};
+
+async function open(page,{size='medium',sources=['planner','tasks','writer','game'],events=EVENTS,games=GAMES,culture=CULTURE}={}){
  const state={events,plannerFails:false,asked:[],saved:[],speech:[],chats:0};
+ await page.route('**/api/games',route=>route.fulfill({json:games}));
+ await page.route('**/api/culture',route=>route.fulfill({json:culture}));
  await page.route('**/api/settings',async route=>{
   if(route.request().method()==='POST'){
    const choices=route.request().postDataJSON().dashboard_preferences;
@@ -121,6 +128,37 @@ test('The full view chooses the sources, and the tile follows',async({page})=>{
  // Settings shows the same choices, so that a later tick there does not undo this one.
  const host=await inLibrary(page,'briefing');
  await expect(host.getByLabel('Agenda')).not.toBeChecked();
+});
+
+test('Quest Log and Culture Corn can be ticked, and are not by default',async({page})=>{
+ await openHome(page);
+ await page.evaluate(()=>localStorage.removeItem('vi.briefing.sources.v1'));
+ const choices=(await inLibrary(page,'briefing')).getByRole('group',{name:'Briefing sources'});
+ for(const name of ['Quest Log','Culture Corn'])await expect(choices.getByLabel(name)).not.toBeChecked();
+});
+
+test('Quest Log and Culture Corn give their line each',async({page})=>{
+ await open(page,{size:'large',sources:['games','culture']});
+ await expect(lines(tile(page))).toHaveText([/^Quest Log Next: Hades · 3 to play$/,/^Culture Corn In progress: Severance \(S2 E4\) · Up next: Akira$/]);
+});
+
+test('Without a games file or a work, the two lines say so',async({page})=>{
+ await open(page,{sources:['games','culture'],games:{configured:false},culture:{works:[],queue:[]}});
+ await expect(lines(tile(page))).toHaveText([/^Quest Log No games file chosen\.$/,/^Culture Corn Nothing in progress$/]);
+});
+
+test('A list saved before these sources stays as it is',async({page})=>{
+ await open(page,{size:'large',sources:['writer','game']});
+ await expect(lines(tile(page))).toHaveText([/^Writer /,/^Game Master /]);
+ expect(await page.evaluate(()=>localStorage.getItem('vi.briefing.sources.v1'))).toBe('["writer","game"]');
+});
+
+test('With the eight sources, the full view and the Large tile list them all',async({page})=>{
+ await open(page,{size:'large',sources:['planner','tasks','writer','game','loulou','weather','games','culture']});
+ await expect(lines(tile(page))).toHaveCount(8);
+ await fits(page);
+ await tile(page).getByRole('button',{name:'Open Daily Briefing'}).click();
+ await expect(lines(view(page))).toHaveCount(8);
 });
 
 test('With no source chosen, the tile offers to choose one',async({page})=>{
