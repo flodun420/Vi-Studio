@@ -28,4 +28,4 @@ Read the current MusicBrainz web service and Cover Art Archive documentation bef
 - [x] Tests: type tab `Music`; `+ Add` → Music → search → card with Artist, Label, Tracks, formats CD/Vinyl/Cassette/Digital file; a pasted list adds albums; the timeline legend, stats, "What to play" and the shelves count music; the card text says "Album"; the Large tile shows five figures without overflow. Fail.
 - [x] `KIND.music={one:"Album",many:"Music",by:"artist"}` with its own colour; a drawn cover for albums (a square sleeve and a disc) and square pictures shown whole (`object-fit:contain`).
 - [x] Tests pass, whole suites, inventory, screenshots of the page and the tile. Update the Culture Corn lines of `AGENTS.md` (sites, what is sent). Commit "Show albums in Culture Corn". Tick step 4.
-- [ ] Ask Flo to try one real search; until then say it is not verified against the real site.
+- [x] Ask Flo to try one real search. Tried by Flo on 2027-01-01, with the artist search: all good.
