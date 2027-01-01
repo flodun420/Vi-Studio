@@ -125,6 +125,38 @@ def build_chat_payload(model_id: str, messages: list[dict[str, str]], permission
         payload["tool_choice"] = "auto"
     return payload
 
+# A local model reads the conversation and writes its answer in one shared context, counted in tokens.
+CONTEXT = 8192
+ANSWER_ROOM = 2048
+
+
+def tokens(text: str) -> int:
+    """A careful guess, on the high side: only the model's own tokenizer knows."""
+    return len(text) // 3 + 8
+
+
+def leave_room(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+    """The latest part of a conversation that leaves a local model room to answer. System text and the last message stay whole."""
+    system = [m for m in messages if m["role"] == "system"]
+    turns = [m for m in messages if m["role"] != "system"]
+    if not turns:
+        return messages
+    *earlier, last = turns
+    room = CONTEXT - ANSWER_ROOM - sum(tokens(m["content"]) for m in system + [last])
+    kept: list[dict[str, str]] = []
+    for message in reversed(earlier):
+        cost = tokens(message["content"])
+        if cost > room:
+            # The end of the latest answer is what the next message is about.
+            if not kept and room > 100:
+                end = message["content"][-(room - 8) * 3:]
+                kept.append({**message, "content": end[end.find(" ") + 1:]})
+            break
+        kept.append(message)
+        room -= cost
+    return system + kept[::-1] + [last]
+
+
 def execute_desktop_tool(name: str, arguments_json: str, permission: dict[str, Any], services: LocalServices,
                          bridge_key: str) -> dict[str, Any]:
     if name == "vi_get_system_report":
@@ -2548,6 +2580,9 @@ class Handler(BaseHTTPRequestHandler):
             about, files = current_settings["personal_info"], self.state.vi_files("personal")
             if (about["text"] or files) and (about["cloud"] or here(answer_model)):
                 system["content"] += "\n" + vi_behaviour.personal(about["text"], files)
+        if here(answer_model) if local is None else local:
+            payload_object["options"] = {"num_ctx": CONTEXT}
+            payload_object["messages"] = leave_room(payload_object["messages"])
         legacy_tool_execution = "tool_ids" in payload_object
         if operation != "regenerate" and permission.get("application_control") is True:
             state.mark_last_turn_side_effects_possible(chat_id)
