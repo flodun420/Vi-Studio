@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
 import {openHome} from './dashboard-settings.js';
+import {go,press,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // The Aurora look of every floating window and dialog.
 const dock=(page,name)=>page.locator('#vi-dock').getByRole('button',{name,exact:true});
@@ -55,7 +58,7 @@ const start=async page=>{await page.goto('/');await expect(page.locator('#vi-poc
 
 test('Quick Note and its note windows: lavender, empty and filled',async({page})=>{
  await start(page);
- await dock(page,'Quick Note').click();const main=page.locator('#pocket-panel');
+ await press(dock(page,'Quick Note'));const main=page.locator('#pocket-panel');
  await look(page,main,'Quick Note empty','#pocket-panel');
  await accent(page,main,'#be9af7','Quick Note');
  await closeLook(page,main.getByRole('button',{name:'Minimize'}),'Quick Note');
@@ -73,7 +76,7 @@ test('Quick Note and its note windows: lavender, empty and filled',async({page})
 test('Vi: cyan, with its messages',async({page})=>{
  await start(page);
  await page.route('**/api/widget/stream',r=>r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'delta',text:'Sure.'})+'\n\ndata: '+JSON.stringify({type:'done',status:'complete',model:'m',cut:false})+'\n\n'}));
- await dock(page,'Vi').click();const vi=page.locator('#ask-vi-panel');
+ await press(dock(page,'Vi'));const vi=page.locator('#ask-vi-panel');
  await look(page,vi,'Vi','#ask-vi-panel');
  await accent(page,vi,'#65ded4','Vi');
  await closeLook(page,vi.getByRole('button',{name:'Minimize'}),'Vi');
@@ -82,21 +85,21 @@ test('Vi: cyan, with its messages',async({page})=>{
 
 test('Logs, the Watcher and the music library',async({page})=>{
  await start(page);
- await dock(page,'Logs').click();const logs=page.locator('#vx-log');
+ await press(dock(page,'Logs'));const logs=page.locator('#vx-log');
  await look(page,logs,'Logs','#vx-log');
  await closeLook(page,logs.getByRole('button',{name:'Hide logs'}).or(logs.locator('#vx-hide')),'Logs');
  await logs.getByRole('button',{name:'Terminal',exact:true}).click();await look(page,logs,'Terminal','#vx-log');
- await dock(page,'Logs').click();
- await page.locator('#watcher-open').click();await look(page,page.locator('#wt-detail'),'Watcher','#wt-detail');
- await page.locator('#watcher-open').click();
- await dock(page,'Open music library').click();const music=page.locator('#music-panel');
+ await press(dock(page,'Logs'));
+ await press(page.locator('#watcher-open'));await look(page,page.locator('#wt-detail'),'Watcher','#wt-detail');
+ await press(page.locator('#watcher-open'));
+ await press(dock(page,'Open music library'));const music=page.locator('#music-panel');
  await look(page,music,'Music','#music-panel');
  await closeLook(page,music.getByRole('button',{name:'Close music'}),'Music');
 });
 
 test('Global search and the confirmation dialog',async({page})=>{
  await start(page);
- await dock(page,'Search').click();const search=page.locator('.vi-global-search');
+ await press(dock(page,'Search'));const search=page.locator('.vi-global-search');
  await search.getByRole('searchbox').fill('zzzz-nothing');
  await look(page,search,'Global search','.vi-global-search');
  await closeLook(page,search.getByRole('button',{name:'Close search'}),'Global search');
@@ -151,7 +154,7 @@ test('Windows from a tile: Weather, Briefing and Quick Note',async({page})=>{
 test('Writer dialogs share the window look',async({page})=>{
  await start(page);
  const title='Look '+Math.random().toString(36).slice(2,8),{note}=await writer(page,{op:'new',title});
- await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#notes .writer-hub-head')).toBeVisible();
+ await go(page,'writer');await expect(page.locator('#notes .writer-hub-head')).toBeVisible();
  await page.evaluate(id=>noteGuard.openNote(id),note.id);await expect(page.locator('#notes [aria-label=Title]')).toHaveValue(title);
  await page.evaluate(()=>{const d=document.createElement('dialog');d.id='zz-probe';d.innerHTML='<header><h2>Probe</h2></header><p>Text</p>';document.querySelector('#notes').append(d);d.showModal()});
  await look(page,page.locator('#zz-probe'),'Writer dialog','#zz-probe');
@@ -163,13 +166,13 @@ test('The dock windows stay opaque and keep their accent over every page',async(
  await start(page);
  const float=await rgb(page,await value(page.locator('html'),'--vi-float'));
  for(const route of ['dashboard','assistant','writer','game-master','library','settings']){
-  await page.locator('.nav-item[data-route="'+route+'"]').click();
+  await go(page,route);
   for(const [name,selector,color] of [['Quick Note','#pocket-panel','#be9af7'],['Vi','#ask-vi-panel','#65ded4'],['Logs','#vx-log',null]]){
-   await dock(page,name).click();const panel=page.locator(selector);await expect(panel,route+' '+name).toBeVisible();await page.waitForTimeout(250);
+   await press(dock(page,name));const panel=page.locator(selector);await expect(panel,route+' '+name).toBeVisible();await page.waitForTimeout(250);
    expect(await rgb(page,await panel.evaluate(n=>getComputedStyle(n).backgroundColor)),route+' '+name+' background').toBe(float);
    expect(low(await contrasts(page,selector+' *')),route+' '+name+' contrast').toEqual([]);
    if(color)await accent(page,panel,color,route+' '+name);
-   await dock(page,name).click();await expect(panel).toBeHidden();
+   await press(dock(page,name));await expect(panel).toBeHidden();
   }
  }
 });
@@ -182,7 +185,7 @@ test('No window writes its close cross as text',()=>{
 test('Vi: its controls keep the header\'s margin, down to the smallest width',async({page})=>{
  for(const width of [440,280]){
   await page.addInitScript(width=>width<440&&localStorage.setItem('vi.pocket.size.vi',JSON.stringify({width,height:500})),width);
-  await start(page);await dock(page,'Vi').click();const vi=page.locator('#ask-vi-panel');await expect(vi).toBeVisible();await page.waitForTimeout(350);
+  await start(page);await press(dock(page,'Vi'));const vi=page.locator('#ask-vi-panel');await expect(vi).toBeVisible();await page.waitForTimeout(350);
   const m=await vi.evaluate(p=>{const box=p.getBoundingClientRect(),pad=parseFloat(getComputedStyle(p.querySelector('header')).paddingLeft);
    const edges=[...p.querySelectorAll('.companion :is([aria-label="Command presets"],[aria-label="Message Vi"],footer)')].filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return [Math.round(r.left-box.left-1),Math.round(box.right-r.right-1)]});
    const buttons=[...p.querySelectorAll('.companion footer button')].filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect(),i=n.querySelector('svg').getBoundingClientRect();return [r.width,r.height,i.width,r.left>=box.left+pad,r.right<=box.right-pad]});

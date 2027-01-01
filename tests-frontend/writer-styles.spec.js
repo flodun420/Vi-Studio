@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go} from './bars.js';
 /* global viEmphasis, InputEvent */
 
 const writer=(page,data)=>page.evaluate(async data=>{
@@ -17,7 +18,7 @@ const open=async(page,body='')=>{
  const title='Style '+tag(),{note}=await writer(page,{op:'new',title});
  if(body)await writer(page,{op:'save',id:note.id,rev:note.rev,title,body});
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('.nav-item[data-route=writer]').click();
+ await go(page,'writer');
  await page.locator('#writer-navigation [data-wact=notes]').click();
  await page.locator('#wrows [data-wact=edit]',{hasText:title}).click();
  await expect(wb(page)).toBeFocused();
@@ -161,7 +162,7 @@ test('A project scene keeps its indent, its blocks take styles, and undo does no
  const book=(await writer(page,{op:'project',guided:true,name,kind:'Novel',group:'Chapters',starter:true,collection:'',universe:''})).node;
  await writer(page,{op:'new',node:book,title:'Quay',meta:{type:'Scene'}});
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('.nav-item[data-route=writer]').click();
+ await go(page,'writer');
  await page.locator('#writer-navigation [data-wact=projects]').click();
  await page.locator('#wrows [data-wact=folder]',{hasText:name}).click();
  await page.locator('#wrows [data-wact=edit]',{hasText:'Quay'}).click();

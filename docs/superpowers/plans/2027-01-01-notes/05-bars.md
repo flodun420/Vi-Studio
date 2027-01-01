@@ -7,7 +7,7 @@
 
 **Interfaces — produces:** on `#app`, attributes `data-bars="auto"` (Dashboard, `(hover:hover) and (pointer:fine) and (min-width:701px)`), `data-top-bar="shown"`, `data-bottom-bar="shown"`. Constants `NEAR=38`, `LEAVE=400`.
 
-- [ ] Tests, at 1440×1000:
+- [x] Tests, at 1440×1000:
   - on the Dashboard, with the pointer at the centre, the nav button `Writer` and the button `Toggle system monitor` are out of the viewport; `main` is as tall as the window;
   - moving to `y=30` shows the top bar only; to `y=970` the bottom one only; `y=60` shows neither;
   - moving away hides it after 400 ms, and not before 200 ms;
@@ -16,8 +16,8 @@
   - the message field stays fully visible and clickable while the bottom bar shows;
   - on Assistant, and at 600 px wide, both bars are visible without moving;
   - with `data-ear="listening"` set on the dock's Vi, a dot is visible while the bar is hidden (purple when `standby`, green when `listening` or `busy`).
-- [ ] See them fail.
-- [ ] Put the two bars out of the grid flow under `[data-bars=auto]`, hidden with `transform`, `opacity:0` and `pointer-events:none` (transition `--vi-fast`; none under reduced motion, through the appearance attribute in CSS). Never `display:none` or `visibility:hidden`: they would stop Tab from reaching the bar.
-- [ ] The script: `pointermove` for nearness, `focusin`/`focusout`, and "held" while the bar holds `[aria-expanded=true]`, `:popover-open` or an open Watcher. A route change is seen through `data-space` on `<html>` (MutationObserver).
-- [ ] Bottom bar shown: the message bar moves up by the bar's height (a CSS variable set by the script).
-- [ ] Tests pass; `shell.spec.js`, `navigation20.spec.js` and the Dashboard specs still pass (a spec that clicks the nav from the Dashboard may need to move the pointer first: prefer a shared helper, not a change of behaviour). Screenshots hidden and shown. Whole suites. Update `AGENTS.md`. Commit "Hide the bars on the Dashboard". Tick step 5.
+- [x] See them fail.
+- [x] Put the two bars out of the grid flow under `[data-bars=auto]`, hidden with `transform`, `opacity:0` and `pointer-events:none` (transition `--vi-fast`; none under reduced motion, through the appearance attribute in CSS). Never `display:none` or `visibility:hidden`: they would stop Tab from reaching the bar.
+- [x] The script: `pointermove` for nearness, `focusin`/`focusout`, and "held" while the bar holds `[aria-expanded=true]`, `:popover-open` or an open Watcher. A route change is seen through `data-space` on `<html>` (MutationObserver).
+- [x] Bottom bar shown: the message bar moves up by the bar's height (a CSS variable set by the script).
+- [x] Tests pass; `shell.spec.js`, `navigation20.spec.js` and the Dashboard specs still pass (a spec that clicks the nav from the Dashboard may need to move the pointer first: prefer a shared helper, not a change of behaviour). Screenshots hidden and shown. Whole suites. Update `AGENTS.md`. Commit "Hide the bars on the Dashboard". Tick step 5.

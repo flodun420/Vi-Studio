@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {press} from './bars.js';
 
 // The widget gallery behind the Customize icon, and the place kept for the Builder's widgets.
 const REFUSED='Not enough room. Make another widget smaller or hide it.';
@@ -292,7 +293,7 @@ test('A size the widget does not offer is not taken from the saved settings',asy
  await ready(page);
  await register(page,BUILT);
  await expect(tile(page,'builder-sample')).toHaveAttribute('data-size','small');
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.locator('summary',{hasText:/^Widget library$/}).click();
  const host=page.locator('[data-config-widget=builder-sample]');
  await page.locator('article').filter({has:host}).locator('summary').click();

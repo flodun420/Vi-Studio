@@ -271,3 +271,6 @@
 .dw-preview[data-size=large]{width:452px;height:420px}
 .dw-add{position:absolute;box-sizing:border-box;padding:0;border:2px dashed var(--dw-violet);border-radius:20px;background:var(--vi-surface);color:var(--dw-violet);font-size:14px;cursor:pointer}
 .dw-add:hover{background:var(--vi-surface-raised)}
+/* The message bar moves up while the bottom bar shows. */
+#app.studio-shell[data-bars=auto] .daily-bar {bottom:0;transition:bottom var(--vi-fast)}
+#app.studio-shell[data-bars=auto][data-bottom-bar] .daily-bar {bottom:var(--bar-lift,var(--dock-space))}

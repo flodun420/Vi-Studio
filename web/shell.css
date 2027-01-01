@@ -164,6 +164,23 @@
 #app.studio-shell :is(.shell-header,#shell-dock-row) :is(a,button,time):focus-visible {
  outline:2px solid var(--vi-accent);outline-offset:2px;
 }
+/* Dashboard, with a mouse: the bars lie over the page and take no room. shell-autohide.js sets the attributes.
+   Hidden with transform and opacity only, so that Tab still reaches them. */
+#app.studio-shell[data-bars=auto]>.workspace:has(#main-content) {position:relative;grid-template-rows:minmax(0,1fr);overflow:clip}
+#app.studio-shell[data-bars=auto]>.workspace:has(#main-content)>:is(.shell-header,#vi-dock) {
+  position:absolute;left:0;right:0;
+  transition:transform var(--vi-fast),opacity var(--vi-fast);
+}
+#app.studio-shell[data-bars=auto]>.workspace:has(#main-content)>.shell-header {top:0;height:var(--shell-height)}
+#app.studio-shell[data-bars=auto]>.workspace:has(#main-content)>#vi-dock {bottom:0;overflow:visible}
+#app.studio-shell[data-bars=auto]:not([data-top-bar])>.workspace:has(#main-content)>.shell-header {transform:translateY(-100%);opacity:0}
+#app.studio-shell[data-bars=auto]:not([data-bottom-bar])>.workspace:has(#main-content)>#vi-dock {transform:translateY(100%);opacity:0}
+#app.studio-shell[data-bars=auto]:not([data-top-bar]) .shell-header *,
+#app.studio-shell[data-bars=auto]:not([data-bottom-bar]) #vi-dock * {pointer-events:none}
+/* Vi Ear's dot stays at the bottom edge while the bar is away. */
+.vi-badge-dot.bars-ear {position:fixed;left:calc(50% - 3px);bottom:3px;z-index:5;pointer-events:none}
+#app[data-bars=auto]:not([data-bottom-bar]) .vi-badge-dot.bars-ear[data-ear=standby] {display:block;background:#c562fb;box-shadow:0 0 6px #c562fb}
+#app[data-bars=auto]:not([data-bottom-bar]) .vi-badge-dot.bars-ear:is([data-ear=listening],[data-ear=busy]) {display:block;background:#62fbba;box-shadow:0 0 6px #62fbba}
 /* As the room shrinks: the date goes, then most of the music (it stays in the library), then the readings. */
 @media(max-width:1100px) {
   #app.studio-shell #studio-clock .studio-date {display:none}

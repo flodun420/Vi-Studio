@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
+import {go,press,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 const browserErrors = [];
 
@@ -37,7 +40,7 @@ test("Dashboard renders, navigation works, and Watcher and Settings respond", as
   await expect(page.locator("#chat-title")).toHaveText("New chat");
   await expect(page.locator("#composer")).toBeVisible();
   await expect(page.locator("#vi-history-panel")).toBeVisible();
-  await page.locator('#vi-settings').click();
+  await press(page.locator('#vi-settings'));
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   const watcher = page.locator("#watcher-open");
   await expect(watcher).toHaveAttribute("aria-expanded", "false");
@@ -47,7 +50,7 @@ test("Dashboard renders, navigation works, and Watcher and Settings respond", as
   await watcher.click();
   await expect(watcher).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("#wt-detail")).not.toBeVisible();
-  await page.locator('#primary-nav [data-route="library"]').click();
+  await go(page,'library');
   await expect(page.getByRole("heading", { name: "Builder", exact: true })).toBeVisible();
 });
 
@@ -94,7 +97,7 @@ test("Persistent shell preserves navigation and controls across pages and viewpo
     }
   }
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.locator('#primary-nav [data-route="writer"]').click();
+  await go(page,'writer');
   await expect(page.locator('.writer-search-shortcut')).toBeVisible();
   await page.locator('.writer-search-shortcut').click();
   await expect(page.locator("#wsearch")).toBeVisible();
@@ -129,7 +132,7 @@ test("Persistent shell preserves navigation and controls across pages and viewpo
   await page.reload();
   await expect(clock).toBeVisible();
   expect(await clock.evaluate(el => Array.from(el.parentElement.children).indexOf(el))).toBe(after);
-  await page.locator('#primary-nav [data-route="assistant"]').click();
+  await go(page,'assistant');
   const created = page.waitForResponse(response => response.url().endsWith("/api/chats") && response.request().method() === "POST");
   await page.locator("#message-input").fill("/new");
   await page.locator("#message-input").press("Enter");

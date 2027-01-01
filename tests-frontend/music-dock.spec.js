@@ -2,6 +2,9 @@ import {test,expect} from '@playwright/test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 const saved={queue:[{id:'a'.repeat(32),title:'Saved title',artist:'Saved artist',album:'Saved album'}],current:'a'.repeat(32),volume:0.5};
 const openDock=async page=>{

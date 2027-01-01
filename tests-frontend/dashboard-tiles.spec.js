@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {fromMenu,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {go,press} from './bars.js';
 
 const SIZE={small:[220,60],medium:[220,204],large:[452,420]};
 const DEFAULTS={weather:'medium',writer:'medium',loulou:'medium',briefing:'small',planner:'medium',tasks:'medium',game:'medium',note:'small'};
@@ -95,13 +96,13 @@ test('The title or an empty part of a tile opens it, its buttons do not',async({
  await expect(page.locator('.daily-dashboard')).toBeVisible();
  await title.focus();await page.keyboard.press('Enter');
  await expect(page.locator('#notes')).toBeVisible();
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'dashboard');
  await expect(writer).toHaveAttribute('data-state','ready');
  const box=await writer.boundingBox();
  await page.mouse.click(box.x+box.width-12,box.y+80);
  await expect(page.locator('#notes')).toBeVisible();
  // Every widget has its own title button.
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'dashboard');
  for(const name of ['Weather','Daily Briefing','Game Master','LouLou Tracker','Planner','Tasks','Quick Note'])
   await expect(page.locator('.daily-widget h3').getByRole('button',{name:'Open '+name,exact:true})).toHaveCount(1);
 });
@@ -150,8 +151,8 @@ test('The greeting keeps its room, so Vi does not change size when it leaves',as
  await expect.poll(()=>width(page)).toBeLessThan(700);
  await page.waitForTimeout(500);
  const before=(await boxes(page)).vi;
- await page.locator('#primary-nav [data-route=writer]').click();
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'writer');
+ await go(page,'dashboard');
  await expect(page.locator('.daily-greeting')).toBeHidden();
  await page.waitForTimeout(500);
  const after=(await boxes(page)).vi;
@@ -171,7 +172,7 @@ test('Text on the tiles has a contrast of at least 4.5 to 1',async({page})=>{
 
 test('Settings → Widget library writes the same settings as the Dashboard',async({page})=>{
  await openHome(page);
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.locator('summary',{hasText:/^Widget library$/}).click();
  const set=async(id,label,value)=>{
   const host=page.locator('[data-config-widget='+id+']'),card=page.locator('article').filter({has:host});
@@ -181,7 +182,7 @@ test('Settings → Widget library writes the same settings as the Dashboard',asy
  await set('writer','Size','Large');
  await set('note','Position','Under Vi');
  await set('note','Size','Medium');
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'dashboard');
  await expect(tile(page,'writer')).toHaveAttribute('data-size','large');
  await expect(tile(page,'note')).toHaveAttribute('data-size','medium');
  await expect(tile(page,'note')).toHaveAttribute('data-side','below');

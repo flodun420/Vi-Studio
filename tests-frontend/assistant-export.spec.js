@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import {test,expect} from '@playwright/test';
+import {go} from './bars.js';
 
 test('A conversation is exported as a text file from its drawer',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -7,7 +8,7 @@ test('A conversation is exported as a text file from its drawer',async({page})=>
  const id=await page.evaluate(async()=>(await (await fetch('/api/chats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model_id:'',project_id:'personal'})})).json()).chat.id);
  await page.route('**/api/chats/'+id,route=>route.fulfill({json:{chat:{id,title:'Tides / basics',model_id:'m',created_at:'2026-12-25T10:00:00',
   messages:[{id:1,role:'user',content:'What are tides?',model_id:'m'},{id:2,role:'assistant',content:'The sea rises and falls.\nTwice a day.',model_id:'local-test'}]}}}));
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const row=page.locator('.chat-row',{has:page.locator('[data-chat-id="'+id+'"]')}),drawer=page.locator('#row-options');
  await row.locator('.chat-more').click();
  const button=drawer.getByRole('button',{name:'Export conversation'});

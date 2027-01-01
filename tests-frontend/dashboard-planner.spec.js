@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {go} from './bars.js';
 
 // The Planner and Tasks tiles, against a mocked Planner on a fixed day: Friday 25 December 2026, 10:00.
 const event=(id,title,start,end,extra={})=>({id,title,occurrence_start:start,occurrence_end:end,start,end,all_day:0,repeat:'none',category:'',...extra});
@@ -291,8 +292,8 @@ test('The month and the filter outlast the redraw of start-up, not a return to t
  await page.evaluate(()=>window.refreshDashboardWidgets());
  await expect(planner.getByRole('group',{name:'January 2027'})).toBeVisible();
  await expect(done).toHaveAttribute('aria-pressed','true');
- await page.locator('#primary-nav [data-route=writer]').click();
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'writer');
+ await go(page,'dashboard');
  await expect(planner.getByRole('group',{name:'December 2026'})).toBeVisible();
 });
 

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go,press} from './bars.js';
 
 const ORDER=['Ollama','Open WebUI','Kokoro','Whisper','Vosk','Vi Bridge'];
 const models=[{id:'alpha',name:'Alpha'}];
@@ -26,7 +27,7 @@ test.afterEach(async({page})=>{await page.unrouteAll({behavior:'ignoreErrors'})}
 test('Services are listed in their start-up order, Whisper included',async({page})=>{
  await fake(page);
  await page.goto('/#ui-test');
- await page.locator('#watcher-open').click();
+ await press(page.locator('#watcher-open'));
  await page.locator('#wt-services').click();
  await expect(page.locator('#op-pills button')).toHaveText(ORDER.map(n=>new RegExp('^'+n+' · ')));
  await page.screenshot({path:'artifacts/startup-services.png'});
@@ -38,7 +39,7 @@ test('Models load as soon as Open WebUI answers, while other services are still 
  const refused=page.waitForResponse(r=>r.url().endsWith('/api/models')&&r.status()===502);
  await page.goto('/#ui-test');
  await refused;
- await page.locator('[data-route=assistant]').click();
+ await go(page,'assistant');
  await expect(page.locator('#assistant-model option[value=alpha]')).toHaveCount(0);
  world.webui='Online';          // the other services are not done yet: busy stays true
  await expect(page.locator('#assistant-model option[value=alpha]')).toHaveCount(1,{timeout:10_000});

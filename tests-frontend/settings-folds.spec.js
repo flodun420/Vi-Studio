@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {press} from './bars.js';
 
-const openSettings=page=>page.locator('#vi-settings').click();
+const openSettings=page=>press(page.locator('#vi-settings'));
 
 test('Every Settings card is a closed, half-width collapsible',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));

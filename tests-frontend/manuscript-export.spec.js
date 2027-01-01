@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import fs from 'node:fs/promises';
+import {go} from './bars.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -16,7 +17,7 @@ const scene=async(page,node,title,body,type='Scene')=>{
 };
 const openProject=async(page,name)=>{
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('.nav-item[data-route=writer]').click();
+ await go(page,'writer');
  await page.locator('#writer-navigation [data-wact=projects]').click();
  await page.locator('#wrows [data-wact=folder]',{hasText:name}).click();
  await expect(page.locator('#notes h1')).toHaveText(name);

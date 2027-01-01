@@ -1,4 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {go,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 /* global state, renderMessages */
 
 const box=locator=>locator.boundingBox();
@@ -8,7 +11,7 @@ test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('
 test('The header holds the six pages only, Settings right after Builder',async({page})=>{
  await expect(page.locator('.shell-header .brand')).toHaveCount(0);
  for(const route of ['dashboard','game-master','settings']){
-  await page.locator('.nav-item[data-route="'+route+'"]').click();
+  await go(page,route);
   await expect(page.locator('#page-title')).toHaveCount(0);
  }
  expect(await page.locator('#primary-nav button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label'))))
@@ -35,6 +38,7 @@ test('The pages float in a centered pill, without a bar across the window',async
  expect(await nav.evaluate(n=>parseFloat(getComputedStyle(n).borderTopLeftRadius))).toBeGreaterThanOrEqual(18);
  for(const width of WIDTHS){
   await page.setViewportSize({width,height:900});
+  await expect.poll(async()=>(await box(nav)).y,'shown at '+width).toBeGreaterThan(0);
   const pill=await box(nav),top=await box(header);
   expect(Math.abs(pill.x+pill.width/2-width/2),'centered at '+width).toBeLessThan(2);
   expect(pill.y).toBeGreaterThan(0);expect(pill.y+pill.height).toBeLessThanOrEqual(top.y+top.height);
@@ -59,7 +63,7 @@ test('The current page is shown by its accent',async({page})=>{
   expect(await page.locator('#main-content').evaluate(n=>[getComputedStyle(n).backgroundColor,getComputedStyle(n).backgroundImage]),route).toEqual(['rgba(0, 0, 0, 0)','none']);
  }
  // The buttons of the page itself stay at the top right.
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const chat=await box(page.getByRole('button',{name:'New chat',exact:true}).locator('visible=true').first()),width=page.viewportSize().width;
  expect(chat.x).toBeGreaterThan(width/2);expect(chat.y).toBeLessThan(160);
 });
@@ -109,7 +113,7 @@ test('The session shows a large portrait and no Vi companion button',async({page
   sheet:{name:'Scout',archetype:'smuggler',photo,attrs:{might:2,reflex:3,grit:2,wits:2,presence:2,insight:2},skills:{},hp:10,hpMax:10,inv:[],credits:0,meters:{light_dark:0,pressure:0,reputation:0}}};
  await page.evaluate(c=>localStorage.setItem('vi-studio-gm-v1',JSON.stringify({v:1,campaigns:[c],current:null})),campaign);
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('.nav-item[data-route=game-master]').click();
+ await go(page,'game-master');
  await page.locator('[data-act=open][data-id=portraitrun]').click();
  await expect(page.locator('.gm-session-head')).toBeVisible();
  await expect(page.locator('.gm-companion')).toHaveCount(0);
@@ -131,7 +135,7 @@ test('A session button looks selected while its panel is shown',async({page})=>{
   sheet:{name:'Scout',archetype:'smuggler',attrs:{might:2,reflex:3,grit:2,wits:2,presence:2,insight:2},skills:{},hp:10,hpMax:10,inv:[],credits:0,meters:{light_dark:0,pressure:0,reputation:0}}};
  await page.evaluate(c=>localStorage.setItem('vi-studio-gm-v1',JSON.stringify({v:1,campaigns:[c],current:null})),campaign);
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('.nav-item[data-route=game-master]').click();
+ await go(page,'game-master');
  await page.locator('[data-act=open][data-id=pressedrun]').click();
  const tab=name=>page.locator('.gm-tabs').getByRole('button',{name,exact:true});
  const look=async name=>{await page.mouse.move(5,300);return tab(name).evaluate(b=>{const s=getComputedStyle(b);return [s.backgroundColor,s.borderTopColor,s.color].join('|')})};
@@ -155,7 +159,7 @@ test('A session button looks selected while its panel is shown',async({page})=>{
 
 test('The narrow header keeps the six pages on one line, without a new adventure button',async({page})=>{
  await page.setViewportSize({width:390,height:844});
- await page.locator('.nav-item[data-route=game-master]').click();
+ await go(page,'game-master');
  await expect(page.locator('#gm-root [data-act=new]')).toBeVisible();
  await expect(page.locator('.shell-header').getByRole('button',{name:'Start new adventure'})).toHaveCount(0);
  const nav=await box(page.locator('#primary-nav')),header=await box(page.locator('.shell-header'));
@@ -166,7 +170,7 @@ test('The narrow header keeps the six pages on one line, without a new adventure
 
 test('The Vi logo sits in the left corner of the conversation, beside the messages',async({page})=>{
  const say=(id,role,content)=>({id,role,content,model_id:'local-test',versions:[],created_at:'2026-12-24T10:00:00Z'});
- await page.locator('.nav-item[data-route=assistant]').click();
+ await go(page,'assistant');
  const face=page.locator('#vx-face'),list=page.locator('#chat-messages');
  await expect(face).toBeVisible();
  await page.screenshot({path:'artifacts/assistant-logo-empty.png'});

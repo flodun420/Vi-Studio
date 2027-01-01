@@ -3,6 +3,9 @@ import {fromMenu} from './dashboard-settings.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {go,pinBars,press,unpinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 test('Local MP3 library, playback, queue, voice ducking and persistent dock',async({page,request})=>{
  test.skip(!!process.env.VI_STUDIO_URL,'Requires isolated test database.');
@@ -80,7 +83,7 @@ test('Local MP3 library, playback, queue, voice ducking and persistent dock',asy
   await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeGreaterThan(3);
   await page.screenshot({path:'artifacts/music-library.png'});
   await panel.getByRole('button',{name:'Close music'}).click();
-  await page.locator('.nav-item[data-route=assistant]').click();
+  await go(page,'assistant');
   await expect.poll(()=>audio.evaluate((a,src)=>!a.paused&&a.src===src,original)).toBe(true);
   await page.evaluate(()=>{window.viMusic.hold('test-mic',true)});
   await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(true);
@@ -127,7 +130,7 @@ test('Local MP3 library, playback, queue, voice ducking and persistent dock',asy
   await expect.poll(()=>audio.evaluate(a=>!a.paused)).toBe(true);
   // An explicit pause during a voice hold must prevent auto-resume.
   await page.evaluate(()=>window.viMusic.hold('test-mic',true));
-  await dock.getByRole('button',{name:'Pause music'}).click();
+  await press(dock.getByRole('button',{name:'Pause music'}));
   await page.evaluate(()=>window.viMusic.hold('test-mic',false));
   await expect.poll(()=>audio.evaluate(a=>a.paused)).toBe(true);
   await dock.getByRole('button',{name:'Play music'}).click();
@@ -135,15 +138,17 @@ test('Local MP3 library, playback, queue, voice ducking and persistent dock',asy
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))});
   await expect.poll(()=>audio.evaluate(a=>!a.paused)).toBe(true);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'))});
-  await page.locator('.nav-item[data-route=dashboard]').click();
+  await go(page,'dashboard');
   // Daily Briefing is Small by default: its buttons show from Medium up.
   await fromMenu(page,'Daily Briefing','Medium');
+  await unpinBars(page);
   await page.getByRole('button',{name:'Read briefing'}).click();
   await mix(false,.09);
   await page.screenshot({path:'artifacts/music-dashboard.png'});
   await page.getByRole('button',{name:'Stop briefing'}).click();
   await mix(false,.45);
-  await dock.getByRole('button',{name:'Pause music'}).click();
+  await press(dock.getByRole('button',{name:'Pause music'}));
+  await unpinBars(page);
   await page.getByRole('button',{name:'Read briefing'}).click();
   await mix(true,.09);
   await page.getByRole('button',{name:'Stop briefing'}).click();

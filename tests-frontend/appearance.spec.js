@@ -1,6 +1,7 @@
 /* global louOpen */
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
+import {go,press} from './bars.js';
 
 const ACCENTS={dashboard:'#9385f8',assistant:'#65ded4',writer:'#be9af7','game-master':'#eba66b',library:'#709eff',settings:'#a7b5ca',planner:'#83cba7',loulou:'#77e6cd'};
 const PAGES=['dashboard','assistant','writer','game-master','library','settings'];
@@ -8,7 +9,6 @@ const rgb=hex=>'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+'
 const luminance=hex=>{const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
 const contrast=(a,b)=>{const [hi,lo]=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (hi+.05)/(lo+.05)};
 const value=(page,name,selector='html')=>page.locator(selector).first().evaluate((n,name)=>getComputedStyle(n).getPropertyValue(name).trim().toLowerCase(),name);
-const go=(page,route)=>page.locator('#primary-nav [data-route='+route+']').click();
 const set=(page,patch)=>page.evaluate(patch=>window.viAppearance.set(patch),patch);
 const moving=page=>page.evaluate(()=>document.getAnimations().length);
 async function start(page){await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible()}
@@ -36,8 +36,8 @@ test('Each page has its own accent, and the attribute alone changes it',async({p
 test('Each small window keeps its own accent over any page',async({page})=>{
  await start(page);await go(page,'game-master');
  const dock=name=>page.locator('#vi-dock').getByRole('button',{name,exact:true});
- await dock('Vi').click();expect(await value(page,'--vi-accent','#ask-vi-panel')).toBe(ACCENTS.assistant);await dock('Vi').click();
- await dock('Quick Note').click();expect(await value(page,'--vi-accent','#pocket-panel')).toBe(ACCENTS.writer);
+ await press(dock('Vi'));expect(await value(page,'--vi-accent','#ask-vi-panel')).toBe(ACCENTS.assistant);await press(dock('Vi'));
+ await press(dock('Quick Note'));expect(await value(page,'--vi-accent','#pocket-panel')).toBe(ACCENTS.writer);
  await page.locator('#pocket-panel').getByRole('button',{name:'New note'}).click();
  expect(await value(page,'--vi-accent','.pocket-note')).toBe(ACCENTS.writer);
  await page.evaluate(()=>window.viPlanner.open(globalThis.api,'tasks'));
@@ -121,11 +121,11 @@ test('A dialog, a menu and a floating window hide what is behind them',async({pa
   const color=await node.evaluate(n=>getComputedStyle(n).backgroundColor);
   expect(color,name).toMatch(/^rgb\(/);
  };
- await dock('Vi').click();await solid('#ask-vi-panel','Vi window');await dock('Vi').click();
- await dock('Quick Note').click();await solid('#pocket-panel','Quick Note window');await dock('Quick Note').click();
- await dock('Logs').click();await solid('#vx-log','Logs window');await dock('Logs').click();
- await page.locator('#watcher-open').click();await solid('#wt-detail','Vi Watcher');await page.locator('#watcher-open').click();
- await dock('Search').click();await solid('dialog[open]','Global search');await page.keyboard.press('Escape');
+ await press(dock('Vi'));await solid('#ask-vi-panel','Vi window');await press(dock('Vi'));
+ await press(dock('Quick Note'));await solid('#pocket-panel','Quick Note window');await press(dock('Quick Note'));
+ await press(dock('Logs'));await solid('#vx-log','Logs window');await press(dock('Logs'));
+ await press(page.locator('#watcher-open'));await solid('#wt-detail','Vi Watcher');await press(page.locator('#watcher-open'));
+ await press(dock('Search'));await solid('dialog[open]','Global search');await page.keyboard.press('Escape');
  await page.evaluate(()=>{document.body.insertAdjacentHTML('beforeend','<div id="probe" style="position:fixed;top:0"><div class="vi-menu">Menu</div><div class="vi-dialog">Dialog</div><div class="dialog-card">Card</div></div>')});
  for(const name of ['vi-menu','vi-dialog','dialog-card']){
   await solid('#probe .'+name,name);

@@ -1,8 +1,9 @@
 import {test, expect} from '@playwright/test';
+import {go} from './bars.js';
 
 test('Numbered and bulleted Assistant text never orbits', async ({page}) => {
   await page.goto('/');
-  await page.locator('.nav-item[data-route=assistant]').click();
+  await go(page,'assistant');
   const result = await page.evaluate(() => {
     const body = document.createElement('div');
     body.className = 'message-content';
@@ -18,6 +19,6 @@ test('Numbered and bulleted Assistant text never orbits', async ({page}) => {
     expect(row.animation).toBe('none');
     expect(row.transform).toBe('none');
   }
-  await page.locator('.nav-item[data-route=dashboard]').click();
+  await go(page,'dashboard');
   await expect(page.locator('.vi-orbit-point').first()).toHaveCSS('animation-name','vi-orbit');
 });

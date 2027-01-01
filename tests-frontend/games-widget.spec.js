@@ -3,6 +3,7 @@ import {fromGallery,openHome} from './dashboard-settings.js';
 import {unfold} from './unfold.js';
 import {contrasts} from './contrast.js';
 import {Buffer} from 'node:buffer';
+import {press as pressBar} from './bars.js';
 /* global dashboardRoom */
 
 // The Quest Log widget on the Dashboard, with /api/games answered by the test.
@@ -127,6 +128,8 @@ test('With one row more, it lands on the right and Vi still keeps its size',asyn
 });
 
 test('Restore defaults does not let the new widget shrink Vi',async({page})=>{
+ // The bars take no room on the Dashboard: this height leaves the room of a 1000 px window with them.
+ await page.setViewportSize({width:1440,height:896});
  await seed(page,[{id:'games',size:'small',side:'right',hidden:false}]);
  await serve(page);
  await openHome(page);
@@ -140,7 +143,7 @@ test('Restore defaults does not let the new widget shrink Vi',async({page})=>{
 });
 
 test('A full right side sends the new widget to the left',async({page})=>{
- await page.setViewportSize({width:1440,height:732});
+ await page.setViewportSize({width:1440,height:628});
  await seed(page,[medium('writer','left'),medium('planner','right'),medium('tasks','right')]);
  await serve(page);
  await openHome(page);
@@ -150,7 +153,7 @@ test('A full right side sends the new widget to the left',async({page})=>{
 });
 
 test('A first visit in a low window does not add a column that would shrink Vi once enlarged',async({page})=>{
- await page.setViewportSize({width:1440,height:660});
+ await page.setViewportSize({width:1440,height:556});
  await seed(page,[medium('writer','left'),medium('loulou','left'),medium('planner','right'),medium('tasks','right')]);
  await serve(page);
  await openHome(page);
@@ -236,7 +239,7 @@ test('The gallery previews an example until a games file is chosen',async({page}
 
 async function gamesCard(page){
  await page.goto('/');
- await page.locator('#vi-settings').click();
+ await pressBar(page.locator('#vi-settings'));
  await unfold(page);
  await page.getByRole('tab',{name:'Workplace and data'}).click();
  return page.locator('.games-card');

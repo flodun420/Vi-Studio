@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {drag} from './drag.js';
+import {go,press} from './bars.js';
 
 const writer=(page,data)=>page.evaluate(async data=>{
  const r=await fetch('/api/writer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -9,12 +10,12 @@ const tag=()=>Math.random().toString(36).slice(2,8);
 const catalog=page=>writer(page,{op:'catalog'});
 const docByTitle=async(page,title)=>(await catalog(page)).docs.find(d=>d.title===title);
 const note=async(page,title)=>(await writer(page,{op:'new',title})).note.id;
-const openWriter=async page=>{await page.reload();await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
+const openWriter=async page=>{await page.reload();await go(page,'writer');await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
 const tree=page=>page.locator('#writer-navigation');
 const treeItem=(page,name)=>tree(page).locator('.tree-row [data-wact]',{hasText:name});
 const expand=async(page,id)=>{const b=tree(page).locator('[data-tree-toggle="'+id+'"]');if(await b.getAttribute('aria-expanded')!=='true')await b.click()};
 const panel=page=>page.locator('#pocket-panel');
-const openWidget=async page=>{await page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}).click();await expect(panel(page)).toBeVisible()};
+const openWidget=async page=>{await press(page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}));await expect(panel(page)).toBeVisible()};
 const pick=async(host,title,choice)=>{
  if(!await host.getByLabel('Find a note').isVisible())await host.getByRole('button',{name:'My notes'}).click();
  await host.locator('.pocket-library button',{hasText:title}).click();

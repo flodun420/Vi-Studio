@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {inLibrary,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {go,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // The Weather tile and its full view, against a mocked forecast on a fixed day: Friday 25 December 2026, 10:00.
 const PLACE={name:'Test town',lat:43.88,lon:4.85};
@@ -122,7 +125,7 @@ test('Without a location nothing is asked, and Settings saves one',async({page})
  await expect(page.getByText('Location saved')).toBeVisible();
  await expect.poll(()=>state.saved.at(-1)).toEqual({weather_location:PLACE});
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vi.weather.location')))).toEqual(PLACE);
- await page.locator('.nav-item[data-route="dashboard"]').click();
+ await go(page,'dashboard');
  await expect(tile(page)).toContainText('18 °C');
 });
 

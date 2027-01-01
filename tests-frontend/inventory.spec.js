@@ -2,6 +2,9 @@ import {test,expect} from '@playwright/test';
 import {checkInventory,compareInventory,controlsOf,lost,mask,readInventory} from './inventory.js';
 import {openHome} from './dashboard-settings.js';
 import {PIXEL,library as cultureLibrary,work} from './culture-data.js';
+import {go,press,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 /* global noteGuard */
 
 // Every control of every page and window, before and after each step of Aurora.
@@ -43,7 +46,6 @@ const campaign=(id,name,more={})=>({id,name,created:1700000000000,lastPlayedAt:1
 const CAMPAIGNS=[campaign('zeph1','Zeph campaign'),campaign('zeph2','Zeph archive',{archivedAt:5})];
 
 const tile=(page,id)=>page.locator('[data-widget='+id+']');
-const go=(page,route)=>page.locator('#primary-nav [data-route='+route+']').click();
 const dock=(page,name)=>page.locator('#vi-dock').getByRole('button',{name,exact:true});
 // The shared test database holds what the other specs left: only this file's data is shown.
 const mine=rows=>rows.filter(r=>/^Zeph/.test(r.title||r.name||''));
@@ -431,32 +433,32 @@ test('Builder and the five Settings categories',async({page})=>{
 test('Windows opened from the bottom buttons',async({page})=>{
  test.setTimeout(90_000);
  await start(page);await clearDocuments(page);await makeDocument(page,'Zeph note');
- await page.locator('#watcher-open').click();await expect(page.locator('#wt-detail')).toBeVisible();await page.waitForTimeout(500);
+ await press(page.locator('#watcher-open'));await expect(page.locator('#wt-detail')).toBeVisible();await page.waitForTimeout(500);
  await checkInventory(page,'Window, Vi Watcher',page.locator('#wt-detail'));
- await page.locator('#watcher-open').click();
- await dock(page,'Logs').click();await expect(page.locator('#vx-log')).toBeVisible();
+ await press(page.locator('#watcher-open'));
+ await press(dock(page,'Logs'));await expect(page.locator('#vx-log')).toBeVisible();
  await checkInventory(page,'Window, Logs',page.locator('#vx-log'));
  await page.locator('#vx-log').getByRole('button',{name:'Terminal',exact:true}).click();
  await checkInventory(page,'Window, Logs, terminal',page.locator('#vx-log'));
- await dock(page,'Logs').click();
- await dock(page,'Vi').click();const vi=page.locator('#ask-vi-panel');await expect(vi).toBeVisible();
+ await press(dock(page,'Logs'));
+ await press(dock(page,'Vi'));const vi=page.locator('#ask-vi-panel');await expect(vi).toBeVisible();
  await expect(vi.locator('select').first().locator('option[value="cloud-test"]')).toHaveCount(1);await vi.locator('select').first().selectOption('cloud-test');
  await checkInventory(page,'Window, Vi',vi);
  await page.route('**/api/widget/stream',r=>r.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'delta',text:'Sure.'})+'\n\ndata: '+JSON.stringify({type:'done',status:'complete',model:'cloud-test',cut:false})+'\n\n'}));
  await vi.getByLabel('Message Vi',{exact:true}).fill('Hello');await page.keyboard.press('Enter');
  await expect(vi.locator('.vi-message.reply')).toContainText('Sure.');await expect(vi.getByRole('button',{name:'Continue in Assistant'})).toBeEnabled();
  await checkInventory(page,'Window, Vi, with an answer',vi);
- await dock(page,'Vi').click();
- await dock(page,'Quick Note').click();const note=page.locator('#pocket-panel');await expect(note).toBeVisible();
+ await press(dock(page,'Vi'));
+ await press(dock(page,'Quick Note'));const note=page.locator('#pocket-panel');await expect(note).toBeVisible();
  await checkInventory(page,'Window, Quick Note',note);
  await note.getByRole('button',{name:'New note'}).click();await expect(page.locator('.pocket-note')).toHaveCount(1);
  await checkInventory(page,'Window, a note',page.locator('.pocket-note'));
  await note.getByRole('button',{name:'My notes'}).click();await expect(note.getByLabel('Find a note')).toBeVisible();
  await checkInventory(page,'Window, Quick Note, my notes',note);
- await dock(page,'Quick Note').click();
- await dock(page,'Search').click();const search=page.getByRole('dialog',{name:'Global search'});await expect(search).toBeVisible();
+ await press(dock(page,'Quick Note'));
+ await press(dock(page,'Search'));const search=page.getByRole('dialog',{name:'Global search'});await expect(search).toBeVisible();
  await checkInventory(page,'Window, Global search',search);await page.keyboard.press('Escape');
- await dock(page,'Open music library').click();await expect(page.locator('#music-panel')).toBeVisible();
+ await press(dock(page,'Open music library'));await expect(page.locator('#music-panel')).toBeVisible();
  const music=page.locator('#music-panel');
  await checkInventory(page,'Window, music library',music);
  await music.getByRole('button',{name:'Folders',exact:true}).click();await expect(music.getByLabel('Folder path')).toBeVisible();

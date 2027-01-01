@@ -1,4 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {go,press,pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 /* global Buffer */
 
 // The wake word and voice chats lower the music to 20%. They never pause it.
@@ -62,7 +65,7 @@ test('The wake word lowers the music without pausing it',async({page})=>{
 
 test('A Vi widget voice chat lowers the music while Vi listens and speaks',async({page})=>{
  await fakeVoice(page);await playMusic(page);
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.locator('#ask-vi-panel');
  await widget.getByRole('button',{name:'Voice chat',exact:true}).click();
  const spoken=page.waitForResponse('**/api/voice/speech');
@@ -81,7 +84,7 @@ test('A Vi widget voice chat lowers the music while Vi listens and speaks',async
 
 test('An Assistant voice chat lowers the music without pausing it',async({page})=>{
  await fakeVoice(page);await playMusic(page);
- await page.locator('.nav-item[data-route="assistant"]').click();
+ await go(page,'assistant');
  await page.getByRole('combobox',{name:'Select a model'}).selectOption('local-test');
  await page.locator('#vi-talk').click();
  await expect(page.locator('#talk-banner')).toBeVisible();
@@ -96,9 +99,9 @@ test('An Assistant voice chat lowers the music without pausing it',async({page})
 // A recording already running is a dictation, not a voice chat turn: it keeps the music paused.
 test('A dictation keeps the music paused when a voice chat cannot start over it',async({page})=>{
  await fakeVoice(page);await playMusic(page);
- await page.locator('.nav-item[data-route="assistant"]').click();
+ await go(page,'assistant');
  await page.getByRole('combobox',{name:'Select a model'}).selectOption('local-test');
- await page.locator('#vi-pocket [aria-label="Vi"]').click();
+ await press(page.locator('#vi-pocket [aria-label="Vi"]'));
  const widget=page.locator('#ask-vi-panel');
  await widget.getByRole('button',{name:'Microphone'}).click();
  const stop=widget.getByRole('button',{name:'Stop recording'});

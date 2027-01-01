@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go} from './bars.js';
 /* global noteGuard, Buffer */
 
 const writer=(page,data)=>page.evaluate(async data=>{
@@ -16,7 +17,7 @@ test.beforeEach(async({page})=>{
  await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();
 });
 test.afterEach(()=>expect(errors).toEqual([]));
-const open=async page=>{await page.reload();await page.locator('.nav-item[data-route=writer]').click();await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
+const open=async page=>{await page.reload();await go(page,'writer');await expect(page.locator('#notes .writer-hub-head')).toBeVisible()};
 const nav=(page,name)=>page.locator('#writer-navigation').getByRole('button',{name:new RegExp('^'+name+', ')}).click();
 
 // Buttons that are the name of a place, a document or a version keep their text. All the others are icons.

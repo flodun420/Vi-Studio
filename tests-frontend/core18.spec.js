@@ -1,11 +1,12 @@
 import {test,expect} from '@playwright/test';
+import {press} from './bars.js';
 test('Shared commands, state, widget lifetime and session',async({page})=>{
  const errors=[],bad=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('response',r=>{if([401,403,404].includes(r.status()))bad.push(new URL(r.url()).pathname)});
  await page.goto('/');
  await expect(page.locator('#vi-pocket')).toBeVisible();
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.getByRole('tab',{name:'Vi Core'}).click();
  await expect(page.locator('.core-commands dt')).toHaveCount(16);
  await expect(page.locator('.core-widgets dt')).toHaveCount(5);

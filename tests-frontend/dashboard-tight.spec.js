@@ -2,6 +2,9 @@ import {test,expect} from '@playwright/test';
 /* global CSSStyleSheet */
 import {contrasts} from './contrast.js';
 import {inLibrary,openHome} from './dashboard-settings.js';
+import {pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // The tiles with the longest content they can meet: freezing days, long titles, a failed reading.
 const LONG='An unusually long title that nobody would ever type but which happens, chapter twenty-two';

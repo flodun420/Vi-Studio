@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {go} from './bars.js';
 
 // The Game Master tile, from campaigns kept in this browser.
 const KEY='vi-studio-gm-v1';
@@ -112,7 +113,7 @@ test('Resume from the tile reaches the campaign on the real Game Master page',as
  await page.locator('[data-hero]').fill('Ona Resume');
  await act('begin').click();await act('start-play').click();
  await expect(page.locator('#gm-root')).toContainText('Rain on the landing pad.');
- await page.locator('#primary-nav [data-route=dashboard]').click();
+ await go(page,'dashboard');
  await expect(tile(page)).toContainText('Rain on the landing pad.');
  await tile(page).getByRole('button',{name:'Resume'}).click();
  await expect(page.locator('#gm-root .gm-scene')).toBeVisible();

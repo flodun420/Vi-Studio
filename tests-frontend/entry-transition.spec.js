@@ -1,4 +1,7 @@
 import {test,expect} from '@playwright/test';
+import {pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // The test vault is never locked: the page is told it is, until the made-up password is accepted.
 async function locked(page,{status=200,down=false}={}){

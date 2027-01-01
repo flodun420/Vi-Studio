@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {go,press} from './bars.js';
 
 const PINK='rgb(255, 154, 165)',BLUE='rgb(141, 187, 255)';
 const tag=()=>Math.random().toString(36).slice(2,8);
@@ -7,7 +8,6 @@ const post=(page,path,data)=>page.evaluate(async([path,data])=>{
  const json=await r.json();if(!r.ok)throw Error(json.error?.message||r.status);return json;
 },[path,data]);
 const writer=(page,data)=>post(page,'/api/writer',data);
-const go=(page,route)=>page.locator('.nav-item[data-route="'+route+'"]').click();
 const errors=[];
 
 test.beforeEach(async({page})=>{
@@ -84,7 +84,7 @@ test('Quick Notes and their folders take a color, in the list, the sidebar and t
  await page.locator('[data-tree-toggle=notes]').click();
  for(const name of [note,folder])await expect(page.locator('#writer-navigation .tree-row',{hasText:name}).locator('.writer-tree-name')).toHaveCSS('color',PINK);
  await page.screenshot({path:'artifacts/colors-quick-notes.png'});
- await page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}).click();
+ await press(page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}));
  await page.locator('#pocket-panel').getByRole('button',{name:'My notes'}).click();
  await expect(page.locator('#pocket-panel .pocket-library button',{hasText:note})).toHaveCSS('color',PINK);
 });

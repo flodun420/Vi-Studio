@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {inLibrary,openHome} from './dashboard-settings.js';
 import {contrasts} from './contrast.js';
+import {pinBars} from './bars.js';
+
+test.beforeEach(({page})=>pinBars(page));
 
 // The Daily Briefing tile and its full view, on a fixed day: Friday 25 December 2026, 10:00.
 const event=(id,title,start,end)=>({id,title,occurrence_start:start,occurrence_end:end,start,end,all_day:0,repeat:'none',category:''});

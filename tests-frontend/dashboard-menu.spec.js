@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {openHome} from './dashboard-settings.js';
+import {press} from './bars.js';
 
 const REFUSED='Not enough room. Make another widget smaller or hide it.';
 const tile=(page,id)=>page.locator('[data-widget='+id+']');
@@ -148,7 +149,7 @@ test('A change that would leave Vi no room is refused and changes nothing',async
  await expect(more(page,'Planner')).toBeFocused();
  expect(await stored(page)).toEqual(before);
  // So does Settings → Widget library.
- await page.locator('#vi-settings').click();
+ await press(page.locator('#vi-settings'));
  await page.locator('summary',{hasText:/^Widget library$/}).click();
  const host=page.locator('[data-config-widget=planner]');
  await page.locator('article').filter({has:host}).locator('summary').click();
