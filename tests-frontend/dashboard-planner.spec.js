@@ -353,3 +353,12 @@ test('The Large tile adds a task in the same small window',async({page})=>{
  await tile(page,'tasks').getByRole('button',{name:'+ Task',exact:true}).click();
  await expect(taskWindow(page).getByRole('heading',{name:'New task'})).toBeVisible();
 });
+
+test('The small Tasks window, with a task being written',async({page})=>{
+ await open(page);
+ await tile(page,'tasks').getByRole('button',{name:'Open Tasks',exact:true}).click();
+ await taskWindow(page).getByRole('button',{name:'+ Task',exact:true}).click();
+ await expect(taskWindow(page).getByRole('heading',{name:'New task'})).toBeVisible();
+ expect(await taskWindow(page).evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(0);
+ await page.screenshot({path:'artifacts/tasks-window.png'});
+});

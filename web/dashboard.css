@@ -117,7 +117,7 @@
 .dw-forecast li{display:grid;gap:2px}
 .dw-field{display:grid;gap:4px;font-size:12px}
 .dw-tile .dw-blocks>.dw-field:last-child{margin-top:auto}
-.dw-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--dw-line);border-radius:10px;background:var(--vi-surface);color:var(--dw-text);font:inherit;resize:none}
+.dw-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;padding:6px 8px;border:1px solid var(--dw-line);border-radius:12px;background:var(--vi-surface);color:var(--dw-text);font:inherit;resize:none}
 
 /* Weather and Daily Briefing. */
 .dw-forecast li{flex:1;min-width:0}
@@ -166,6 +166,8 @@
 .dw-tile:is([data-kind=games],[data-kind=culture])[data-size=medium] .dw-rows li{align-items:flex-start;white-space:normal}
 .dw-tile:is([data-kind=games],[data-kind=culture])[data-size=medium] .dw-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;font-weight:600}
 /* Culture Corn has longer buttons: they are small at once, so that two of them stay on one line. */
+.dw-tile[data-kind=loulou][data-size=medium] .dw-buttons{gap:4px}
+.dw-tile[data-kind=loulou][data-size=medium] .dw-buttons button{min-height:22px;padding:1px 7px;font-size:11px}
 .dw-tile[data-kind=culture][data-size=medium] .dw-buttons{gap:4px}
 .dw-tile[data-kind=culture][data-size=medium] .dw-buttons button{min-height:22px;padding:1px 10px;font-size:11px}
 /* Large: four covers across the tile. */

@@ -19,7 +19,7 @@
  // The closed list of actions, each with the permission it needs.
  const actions={
   'open-weather':'weather','open-briefing':'clock','read-briefing':'clock',
-  'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou',
+  'open-loulou':'loulou','toggle-walk':'loulou','add-meal':'loulou','add-mood':'loulou','quick-walk':'loulou','quick-meal':'loulou',
   'open-document':'documents','new-document':'documents','resume-campaign':'campaigns',
   'save-note':'capture','open-note':'capture','open-notes':'capture',
   'open-games':'games','open-game':'games','add-game':'games','draw-game':'games','show-next':'games','play-next':'games','games-settings':'games',
@@ -297,6 +297,8 @@
   return when+' · '+(next.note||'Reminder');
  }
  const walkButton=d=>({label:d.active?'End walk':'Start walk',action:'toggle-walk',value:d.active?'end':'start',primary:true});
+ // One press saves it, without opening the window: minutes for a walk, grams for a meal.
+ const quick=[{label:'+15 min',name:'Add 15 minute walk',action:'quick-walk',value:'15'},{label:'+30 min',name:'Add 30 minute walk',action:'quick-walk',value:'30'},{label:'+150 g',name:'Add 150 g meal',action:'quick-meal',value:'150'}];
  // The walked minutes of the seven days ending today.
  function week(d){
   const days=Array.from({length:7},(_,i)=>shift(d.today,i-6));
@@ -309,7 +311,7 @@
    return {walks:2,totals:{walk:2700,meal:180},entries,reminders:[{moment:shift(today,12)+'T10:00',note:'Vaccine booster'}],active:null,now,today};
   },
   small:d=>text((d.active?'Walking · ':'')+walks(d)),
-  medium:d=>[{type:'value',value:minutes(d.totals.walk),label:d.active?'Walk in progress':'Walked today'},{type:'text',text:vet(d),clamp:2},buttons(walkButton(d))],
+  medium:d=>[{type:'value',value:minutes(d.totals.walk),label:d.active?'Walk in progress':'Walked today'},{type:'text',text:vet(d),clamp:1},buttons(walkButton(d),...quick)],
   large:d=>[
    {type:'stats',items:[{value:String(d.walks),label:'Walks'},{value:minutes(d.totals.walk),label:'Walked'},{value:(d.totals.meal||0)+' g',label:'Food'}]},
    week(d),{type:'text',text:vet(d),clamp:2},
@@ -493,7 +495,7 @@
  for(const definition of [
   {id:'weather',title:'Weather',description:'The sky and the forecast for your place.',icon:'weather',color:'sky',defaultSize:'medium',defaultSide:'left',source:'weather',interval:1800,content:weather,full:'open-weather',actions:['open-weather'],permissions:['weather']},
   {id:'writer',title:'Writer',description:'Your documents and where you left them.',icon:'writer',color:'violet',defaultSize:'medium',defaultSide:'left',source:'documents',interval:0,content:writer,full:'/go writer',actions:['open-document','new-document','/go writer'],permissions:['documents','navigate']},
-  {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','add-meal','add-mood'],permissions:['loulou']},
+  {id:'loulou',title:'LouLou Tracker',description:'Walks, meals and vet reminders.',icon:'loulou',color:'green',defaultSize:'medium',defaultSide:'left',source:'loulou',interval:60,content:loulou,full:'open-loulou',actions:['open-loulou','toggle-walk','quick-walk','quick-meal','add-meal','add-mood'],permissions:['loulou']},
   {id:'briefing',title:'Daily Briefing',description:'Your day, read aloud on demand.',icon:'briefing',color:'orange',defaultSize:'small',defaultSide:'left',source:'clock',interval:60,content:briefing,full:'open-briefing',actions:['open-briefing','read-briefing','/go assistant'],permissions:['clock','navigate']},
   {id:'planner',title:'Planner',description:'Your next events and the month.',icon:'planner',color:'blue',defaultSize:'medium',defaultSide:'right',source:'planner',interval:60,content:planner,full:'open-planner',actions:['open-planner','new-event','previous-month','next-month','pick-day'],permissions:['planner']},
   {id:'tasks',title:'Tasks',description:'Your to-do list.',icon:'tasks',color:'violet',defaultSize:'medium',defaultSide:'right',source:'tasks',interval:60,content:tasks,full:'open-tasks',actions:['open-tasks','new-task','add-task','complete-task','filter-tasks'],permissions:['tasks']},

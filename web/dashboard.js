@@ -357,6 +357,13 @@ const tasksOnly={only:'tasks'};
   finally{r.busy=false}
   return refresh(r);
  }
+ async function quickEntry(r,kind,value){
+  if(r.busy)return;
+  r.busy=true;
+  try{await louWrite({op:'save',kind,moment:louNow(),value});toast(kind==='walk'?'Walk added':'Meal added')}
+  catch(e){toast(e.message)}
+  try{await refresh(r)}finally{r.busy=false}
+ }
  // A change made from the tile. It stays busy until the tile shows it, so that a second press changes nothing.
  async function changeWork(r,body){
   if(r.busy)return;
@@ -404,6 +411,8 @@ const tasksOnly={only:'tasks'};
    finally{r.busy=false}
    return refresh(r);
   }
+  if(action==='quick-walk')return quickEntry(r,'walk',Number(value)*60);
+  if(action==='quick-meal')return quickEntry(r,'meal',Number(value));
   if(action==='add-meal'||action==='add-mood'){louOpen(()=>refresh(r),action.slice(4));return}
   if(action==='save-note')return saveNote(r);
   if(action==='games-settings')return openGamesSettings();
