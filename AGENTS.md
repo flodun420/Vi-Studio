@@ -22,6 +22,7 @@ Speak with Flo in French. All product UI text, accessibility labels, errors, and
 - `backend/integrations.py`: fixed-route adapters for Vi Bridge, Open WebUI audio, Kokoro, and local service health. Keep arbitrary process execution out of this module.
 - `web/design-system.css`, `web/appearance.js`: the shared look (Aurora). The colors, radii and durations are the `--vi-*` values; the page shown sets `data-space` on `<html>`, which sets `--vi-accent`, and a window sets its own on its root. What covers other content uses `--vi-float`, never `--vi-surface`, which is see-through. Scripts ask `viAppearance.reduced()`, not `matchMedia`, before moving something. Plans: `docs/superpowers/plans/2026-12-26-aurora/`.
 - `tests-frontend/inventory.js`, `tests-frontend/inventory.json`: every control of every page. A control that disappears fails `inventory.spec.js`; one that moves gets `movedTo`.
+- `tests-frontend/old-styles.spec.js`: a class or id that a stylesheet names and no page draws fails it, as does a color outside the `--vi-*` values. A color kept on purpose goes in its `KEPT` list, with the reason.
 - `web/index.html`, `web/app.css`, `web/app.js`: application shell, visual system, and interaction logic.
 - `web/writer.js`, `web/notes-widget.js` (loaded before `app.js`) and `web/game-master.js` (after it): Writer, the Quick Note and Vi widget, Game Master. `web/colors.js` (before `writer.js`) holds the colors given to conversations, projects, notes and folders. They share the page's global scope; a new script must be added to `index.html`, to the served files in `backend/app.py`, and to `eslint.config.js`.
 - `web/voice-focus.js`, `web/voice-focus.css`: Focus mode of the Assistant's voice chat, laid over the page. It never calls `render()`, which ends the chat, and never starts or stops sound by opening or closing. What the chat is doing (`talkState`), mute and interrupt (`muteTalk`, `unmuteTalk`, `interruptTalk`) are in `web/app.js`; `endTalk(message)` shows an error in Focus.
@@ -32,7 +33,7 @@ Speak with Flo in French. All product UI text, accessibility labels, errors, and
 
 ## Runtime and dependencies
 
-Vi Studio is a manual-start Python development server on `127.0.0.1:8776`; it must not configure autostart. The UI strings stay English. Keep the navy, cyan, violet aesthetic, preserve the global Watcher button and right-hand Assistant history, and honor reduced-motion preferences.
+Vi Studio is a manual-start Python development server on `127.0.0.1:8776`; it must not configure autostart. The UI strings stay English. Keep the Aurora look (`DESIGN-SYSTEM.md`): night background, soft rounded panels, one accent per space, floating buttons, no full-width bar; preserve the global Watcher button and right-hand Assistant history, and honor reduced-motion preferences.
 
 Expected local services are Open WebUI on port 3000, Ollama 11434, Vi Bridge 8765, and Kokoro 8880. These are environment expectations; check their real status before reporting them online. The host is Bazzite Linux with KDE Plasma 6 and Wayland. The Bridge source at `~/vi-assistant/main.py` is the authority for Bridge endpoint shapes and allowlists.
 
