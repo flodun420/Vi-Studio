@@ -2013,10 +2013,10 @@
 ],
 "Window from a tile, Weather": [
   {"role":"button","name":"Close","shortcut":""},
-  {"role":"textbox","name":"Location name","shortcut":""},
-  {"role":"textbox","name":"Latitude","shortcut":""},
-  {"role":"textbox","name":"Longitude","shortcut":""},
-  {"role":"button","name":"Save location","shortcut":""}
+  {"role":"textbox","name":"Location name","shortcut":"","movedTo":{"place":"Settings, Appearance"}},
+  {"role":"textbox","name":"Latitude","shortcut":"","movedTo":{"place":"Settings, Appearance"}},
+  {"role":"textbox","name":"Longitude","shortcut":"","movedTo":{"place":"Settings, Appearance"}},
+  {"role":"button","name":"Save location","shortcut":"","movedTo":{"place":"Settings, Appearance"}}
 ],
 "Window, Culture Corn, Collection": [
   {"role":"link","name":"Collection","shortcut":""},
