@@ -14,7 +14,8 @@
 }
 #vi-timer .button {min-height:32px;padding:0 10px;margin:0}
 #vi-timer .vt-error {margin:0;color:var(--vi-error)}
-#vi-timer .vt-chip {display:flex;align-items:center;gap:10px;padding:4px}
+#vi-timer .vt-chip {display:flex;align-items:center;gap:10px;padding:4px;touch-action:none;user-select:none;cursor:grab}
+#vi-timer.vt-moving,#vi-timer.vt-moving * {cursor:grabbing}
 #vi-timer [data-timer=open] {
   min-width:76px;min-height:36px;border:0;border-radius:10px;background:none;color:var(--vi-accent);
   font:600 18px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;

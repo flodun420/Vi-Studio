@@ -77,7 +77,7 @@
  function chip(){
   if(!state)return '';
   if(state.ringing)return '<div class="vt-chip vt-done"><span role="alert">Time\'s up</span>'+button('dismiss','Dismiss','primary')+'</div>';
-  return '<div class="vt-chip"><button type="button" data-timer="open" data-timer-left title="Open the timer"></button></div>';
+  return '<div class="vt-chip"><button type="button" data-timer="open" data-timer-left title="Open the timer · Drag it or use the arrow keys to move it"></button></div>';
  }
  // Rebuilt only when what it offers changes, so that typing and focus are left alone.
  function draw(){
@@ -89,11 +89,72 @@
    place();
    if(held)focusInside();
   }else place();
+  arrange();
   update();
  }
  function focusInside(){
   (root.querySelector('input')||root.querySelector('button:not([data-timer=open])')||root.querySelector('button'))?.focus();
  }
+
+ // Where the user put it: the share of the free width and height before the time left, so that an edge stays an edge
+ // in a window of another size. Null: its usual place, in timer.css.
+ const PLACE_KEY='vi.timer.place.v1',EDGE=8,STEP=20;
+ let spot=readSpot(),held=null,moved=false;
+ function readSpot(){
+  try{
+   const {x,y}=JSON.parse(localStorage.getItem(PLACE_KEY));
+   return [x,y].every(n=>Number.isFinite(n)&&n>=0&&n<=1)?{x,y}:null;
+  }catch{return null}
+ }
+ function saveSpot(){
+  try{localStorage.setItem(PLACE_KEY,JSON.stringify(spot))}catch{/* Kept for this page only. */}
+ }
+ // The time left, or the size it will have while only the panel shows.
+ const chipBox=()=>root.querySelector('.vt-chip')?.getBoundingClientRect()||{width:86,height:46};
+ const room=({width,height})=>({x:Math.max(1,innerWidth-width-2*EDGE),y:Math.max(1,innerHeight-height-2*EDGE)});
+ function moveTo(left,top){
+  const free=room(chipBox()),share=(at,most)=>Math.min(1,Math.max(0,(at-EDGE)/most));
+  spot={x:share(left,free.x),y:share(top,free.y)};
+  arrange();
+ }
+ // Held by its nearest edges: the panel opens towards the middle and the time left does not move.
+ function arrange(){
+  if(!spot||!root.isConnected)return;
+  const free=room(chipBox()),x=EDGE+spot.x*free.x,y=EDGE+spot.y*free.y,right=spot.x>.5,low=spot.y>.5;
+  Object.assign(root.style,{
+   left:right?'auto':x+'px',right:right?2*EDGE+free.x-x+'px':'auto',
+   top:low?'auto':y+'px',bottom:low?2*EDGE+free.y-y+'px':'auto',
+   flexDirection:low?'column':'column-reverse',alignItems:right?'flex-end':'flex-start',translate:'none'
+  });
+  // A panel wider or higher than what is left on its side is brought back inside.
+  const box=root.getBoundingClientRect(),back=(from,to,most)=>Math.max(EDGE-from,Math.min(0,most-EDGE-to));
+  root.style.translate=back(box.left,box.right,innerWidth)+'px '+back(box.top,box.bottom,innerHeight)+'px';
+ }
+ root.addEventListener('pointerdown',e=>{
+  moved=false;
+  if(e.button!==0||!e.target.closest('.vt-chip'))return;
+  const box=chipBox();
+  held={id:e.pointerId,x:e.clientX,y:e.clientY,left:box.left,top:box.top};
+ });
+ // Once the timer has left, the browser would drag the widget that was under it and end the move.
+ root.addEventListener('mousedown',e=>{
+  if(e.button!==0||!e.target.closest('.vt-chip'))return;
+  e.preventDefault();e.target.closest('button')?.focus();
+ });
+ document.addEventListener('pointermove',e=>{
+  if(held?.id!==e.pointerId)return;
+  const across=e.clientX-held.x,down=e.clientY-held.y;
+  // A few pixels are still a click.
+  if(!moved&&Math.hypot(across,down)<5)return;
+  if(!moved){moved=true;root.setPointerCapture(e.pointerId);root.classList.add('vt-moving')}
+  moveTo(held.left+across,held.top+down);
+ },true);
+ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{
+  if(held?.id!==e.pointerId)return;
+  held=null;root.classList.remove('vt-moving');
+  if(moved)saveSpot();
+ },true);
+ window.addEventListener('resize',arrange);
 
  // A modal window makes everything outside it unclickable: the timer goes inside the top one.
  function place(){
@@ -101,7 +162,7 @@
   const host=dialogs.findLast(d=>d.isConnected&&d.matches(':modal'))||document.body;
   if(root.parentElement===host&&root.matches(':popover-open'))return;
   const focused=root.contains(document.activeElement)?document.activeElement:null;
-  host.append(root);root.showPopover();focused?.focus();
+  host.append(root);root.showPopover();arrange();focused?.focus();
  }
  new MutationObserver(changes=>{
   for(const {type,target} of changes){
@@ -129,6 +190,8 @@
 
  function start(minutes){run(minutes*60000);hide()}
  root.addEventListener('click',e=>{
+  // The end of a move is not a click.
+  if(moved){moved=false;return}
   const [action,value]=(e.target.closest('[data-timer]')?.dataset.timer||'').split(':');
   if(action==='open')open();
   else if(action==='preset')start(Number(value));
@@ -145,6 +208,10 @@
  });
  root.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&panelOpen){e.preventDefault();hide()}
+  const way={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!way||!e.target.closest('.vt-chip'))return;
+  e.preventDefault();
+  const box=chipBox();moveTo(box.left+way[0]*STEP,box.top+way[1]*STEP);saveSpot();
  });
  // The windows around the timer must not take its clicks and keys for theirs.
  for(const type of ['click','submit','keydown','input','change','pointerdown'])root.addEventListener(type,e=>e.stopPropagation());

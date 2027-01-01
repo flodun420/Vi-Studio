@@ -271,3 +271,82 @@ test('While the panel is open the time is written once',async({page})=>{
  await left(page).click();
  await expect(float(page).getByText('5:00')).toHaveCount(1);
 });
+
+// Drags the time left so that the pointer, held at its middle, ends on a point of the window.
+async function drag(page,x,y){
+ const box=await left(page).boundingBox();
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
+ await page.mouse.move(x,y,{steps:8});await page.mouse.up();
+}
+const middle=async locator=>{const b=await locator.boundingBox();return [b.x+b.width/2,b.y+b.height/2]};
+const inside=async page=>{
+ const b=await float(page).boundingBox(),{width,height}=page.viewportSize();
+ return b.x>=0&&b.y>=0&&b.x+b.width<=width&&b.y+b.height<=height;
+};
+const near=([x,y],[a,b],by=2)=>Math.abs(x-a)<=by&&Math.abs(y-b)<=by;
+
+test('The timer is dragged anywhere, stays there, and a click still opens it',async({page})=>{
+ await open(page);await start(page);
+ await drag(page,500,300);
+ expect(near(await middle(left(page)),[500,300])).toBe(true);
+ await expect(panel(page)).toHaveCount(0);
+ await go(page,'writer');
+ expect(near(await middle(left(page)),[500,300])).toBe(true);
+ await page.reload();
+ await expect(left(page)).toBeVisible();
+ expect(near(await middle(left(page)),[500,300])).toBe(true);
+ await left(page).click();
+ await expect(panel(page)).toBeVisible();
+ // The panel opens around the time, which does not move.
+ expect(near(await middle(left(page)),[500,300])).toBe(true);
+ await press(page,'Reset');
+ // The next timer comes back there.
+ await start(page);
+ expect(near(await middle(left(page)),[500,300])).toBe(true);
+});
+
+test('In a corner the timer and its panel stay whole, also in a smaller window',async({page})=>{
+ await open(page);await start(page);
+ for(const [x,y] of [[2,2],[1438,2],[2,998],[1438,998]]){
+  await drag(page,x,y);
+  expect(await inside(page),x+','+y).toBe(true);
+  await left(page).click();
+  await expect(panel(page)).toBeVisible();
+  expect(await inside(page),'panel '+x+','+y).toBe(true);
+  await page.keyboard.press('Escape');
+ }
+ await page.setViewportSize({width:600,height:500});
+ await expect.poll(()=>inside(page)).toBe(true);
+ await drag(page,300,250);await left(page).click();
+ await expect(panel(page)).toBeVisible();
+ expect(await inside(page)).toBe(true);
+});
+
+test('The arrow keys move the timer too',async({page})=>{
+ await open(page);await start(page);
+ await drag(page,500,300);
+ await left(page).focus();
+ for(const key of ['ArrowRight','ArrowRight','ArrowDown','ArrowLeft','ArrowUp','ArrowUp'])await page.keyboard.press(key);
+ expect(near(await middle(left(page)),[520,280],3)).toBe(true);
+ await expect(left(page)).toBeFocused();
+ await page.reload();
+ await expect(left(page)).toBeVisible();
+ expect(near(await middle(left(page)),[520,280],3)).toBe(true);
+});
+
+test('The timer is moved inside a window that blocks the page',async({page})=>{
+ await open(page);await start(page);
+ await page.locator('#studio-clock').getByRole('button',{name:'Open calendar'}).click();
+ await expect.poll(()=>parent(page)).toBe('DIALOG.pl-dialog');
+ await drag(page,400,600);
+ expect(near(await middle(left(page)),[400,600])).toBe(true);
+ await expect(page.getByRole('dialog',{name:'Planner & Tasks'})).toBeVisible();
+});
+
+test('An unreadable saved place gives the usual one',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('vi.timer.place.v1','{"x":"a","y":9}'));
+ await open(page);await start(page);
+ const b=await float(page).boundingBox(),size=page.viewportSize();
+ expect(size.width-b.x-b.width).toBe(16);
+ expect(b.y).toBeGreaterThan(size.height/2);
+});
