@@ -114,7 +114,8 @@ test('Refresh now reads again and the frequency is kept',async({page})=>{
   await choose(page,'Writer',name);
   expect((await row(page,'writer')).interval).toBe(seconds);
  }
- await page.reload();
+ // Not a reload: the tiles are put twice, and a menu opened on the first ones closes.
+ await openHome(page);
  await more(page,'Writer').focus();await page.keyboard.press('Enter');
  await expect(menu(page).getByRole('menuitemradio',{name:'Every 5 minutes'})).toHaveAttribute('aria-checked','true');
 });
@@ -219,6 +220,8 @@ test('Escape cancels a drag',async({page})=>{
 test('The open menu, with a clean console',async({page})=>{
  // 428 is the test profile, which has no vault.
  page.on('console',m=>{if(m.type()==='error'&&!/status of 428/.test(m.text()))errors.push(m.text())});
+ // The test server asks Open-Meteo nothing; a location another spec saved would fail here.
+ await page.route('**/api/weather?*',route=>route.fulfill({json:{}}));
  await ready(page);
  await expect(tile(page,'loulou')).toHaveAttribute('data-state','ready');
  await more(page,'Writer').focus();await page.keyboard.press('Enter');

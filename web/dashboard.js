@@ -330,8 +330,10 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   }catch(e){toast(e.message)}finally{saving=false;for(const field of fields(r))field.readOnly=false}
  }
  const failed=(size,error)=>{
-  const locked=error?.code==='vault_locked';
-  return [{type:'text',text:size==='small'?(locked?'Unlock your vault':'Unavailable'):locked?'Unlock your Vi Studio vault first.':'Data unavailable.'}];
+  const locked=error?.code==='vault_locked',limited=error?.code==='weather_limit';
+  const short=locked?'Unlock your vault':limited?'Limit reached':'Unavailable';
+  const long=locked?'Unlock your Vi Studio vault first.':limited?error.message:'Data unavailable.';
+  return [{type:'text',text:size==='small'?short:long}];
  };
  function draw(r){
   if(!r.data){
@@ -363,10 +365,10 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    r.card.dataset.state='ready';r.retry.hidden=true;
   }catch(e){
    if(job.signal.aborted)return;
-   // Quest Log and Culture Corn say why: their page cannot be unlocked from the tile.
-   r.error=Object.hasOwn(framedPages,r.id)?e:null;
+   // Quest Log and Culture Corn say why: their page cannot be unlocked from the tile. Weather says a reached limit.
+   r.error=Object.hasOwn(framedPages,r.id)||e?.code==='weather_limit'?e:null;
    r.data=null;r.card.dataset.sky='';r.card.dataset.state='error';r.retry.hidden=false;draw(r);
-   if(r.window&&!r.window.frame){paint(r.window.content,failed(),r,r.window.shut);r.window.retry.hidden=false}
+   if(r.window&&!r.window.frame){paint(r.window.content,failed(undefined,r.error),r,r.window.shut);r.window.retry.hidden=false}
   }
   if(job.signal.aborted)return;
   drawChoice(r);
