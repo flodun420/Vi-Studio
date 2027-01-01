@@ -7,7 +7,7 @@ test('A task is deleted for good only after a named confirmation',async({page})=
  await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible();
  const title='Delete check '+Date.now();
  await page.locator('[data-widget=tasks]').getByRole('button',{name:'Open Tasks',exact:true}).click();
- const d=page.getByRole('dialog',{name:'Planner & Tasks'});
+ const d=page.getByRole('dialog',{name:'Tasks',exact:true});
  await d.getByRole('button',{name:'+ Task',exact:true}).click();
  await d.getByLabel('Title',{exact:true}).fill(title);
  await d.getByRole('button',{name:'Save task'}).click();

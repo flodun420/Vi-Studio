@@ -154,7 +154,7 @@ test('Large Tasks: the filters and adding a task',async({page})=>{
  expect(read(state,'tasks')).toMatchObject({status:'done'});
  await expect(tasks).not.toContainText('Only the first 100 tasks');
  await tasks.getByRole('button',{name:'+ Task',exact:true}).click();
- const dialog=page.getByRole('dialog',{name:'Planner & Tasks'});
+ const dialog=page.getByRole('dialog',{name:'Tasks',exact:true});
  await expect(dialog.getByRole('heading',{name:'New task'})).toBeVisible();
 });
 
@@ -167,7 +167,7 @@ test('Today and Upcoming say when the first page is not enough',async({page})=>{
  await fits(page,'tasks');
  await expect(tasks.getByRole('button',{name:'Open tasks',exact:true})).toHaveCount(0);
  await tasks.getByRole('button',{name:'Open Tasks',exact:true}).click();
- await expect(page.getByRole('dialog',{name:'Planner & Tasks'})).toBeVisible();
+ await expect(page.getByRole('dialog',{name:'Tasks',exact:true})).toBeVisible();
 });
 
 test('Ticking a task saves it and reads Planner again',async({page})=>{
@@ -328,4 +328,28 @@ test('Medium: the tile does not overflow',async({page})=>{
  await open(page);
  await expect(newTaskField(page)).toBeVisible();
  await fits(page,'tasks');
+});
+
+const taskWindow=page=>page.getByRole('dialog',{name:'Tasks',exact:true});
+
+test('The Tasks widget opens tasks alone',async({page})=>{
+ await open(page);
+ await tile(page,'tasks').getByRole('button',{name:'Open Tasks',exact:true}).click();
+ const dialog=taskWindow(page);
+ await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'All tasks',exact:true})).toBeVisible();
+ for(const name of ['Open','Completed','Archive'])await expect(dialog.locator('.pl-toolbar').getByRole('button',{name,exact:true})).toBeVisible();
+ for(const name of ['Calendar','Missed','History','Import ICS'])await expect(dialog.getByRole('button',{name,exact:true})).toHaveCount(0);
+ await expect(dialog.getByRole('link',{name:'Export ICS'})).toHaveCount(0);
+ expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(560);
+ await dialog.getByRole('button',{name:'Close Tasks'}).click();
+ await expect(dialog).toHaveCount(0);
+ await tile(page,'planner').getByRole('button',{name:'Open planner',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Planner & Tasks'}).getByRole('button',{name:'Calendar',exact:true})).toBeVisible();
+});
+
+test('The Large tile adds a task in the same small window',async({page})=>{
+ await open(page,{tasks:'large'});
+ await tile(page,'tasks').getByRole('button',{name:'+ Task',exact:true}).click();
+ await expect(taskWindow(page).getByRole('heading',{name:'New task'})).toBeVisible();
 });

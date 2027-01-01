@@ -344,7 +344,9 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
  }
  // A change in Planner or in Tasks shows in both.
  const refreshPlanner=()=>Promise.all(rows.filter(x=>['planner','tasks','clock'].includes(x.m.source)).map(refresh));
- const openPlanner=(tab,draft)=>window.viPlanner.open(api,tab,refreshPlanner,undefined,draft);
+ const openPlanner=(tab,draft,options)=>window.viPlanner.open(api,tab,refreshPlanner,undefined,draft,options);
+// The Tasks widget has its own small window.
+const tasksOnly={only:'tasks'};
  // The version read with the tile goes back with it: the server refuses a spreadsheet changed since.
  async function playNext(r,key){
   const game=r.data?.games.find(g=>r.m.content.key(g)===key);
@@ -443,7 +445,7 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
    return;
   }
   if(action==='new-event')return openPlanner('calendar',{kind:'event',day:value});
-  if(action==='new-task')return openPlanner('tasks',{kind:'task'});
+  if(action==='new-task')return openPlanner('tasks',{kind:'task'},tasksOnly);
   if(action==='read-briefing'){
    if(briefingReading==='reading')stopAssistantAudio();else await readBriefing();
    return;
@@ -679,7 +681,8 @@ function mountDashboardWidgets(root,options,toggle,modules=dashboardModules){
   try{
    if(['open-weather','open-briefing','open-notes','open-games','open-culture'].includes(action))return openWindow(r);
    if(action==='open-loulou'){louOpen(()=>refresh(r));return}
-   if(action==='open-planner'||action==='open-tasks'){openPlanner(action==='open-tasks'?'tasks':'calendar');return}
+   if(action==='open-tasks'){openPlanner('tasks',undefined,tasksOnly);return}
+   if(action==='open-planner'){openPlanner('calendar');return}
    if(!r.m.permissions.includes(action==='/note'?'note':'navigate')||!['/go writer','/go assistant','/go game-master','/note'].includes(action))throw Error();
    openView?.window?.dialog.close();
    await window.viCore.run(action,'widget');
