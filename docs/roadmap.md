@@ -21,12 +21,28 @@ The link between these lines matters. A browser test takes about a second: a qua
 Behavior and design stay exactly as they are. Flo must not be able to tell which version is open. This holds for what the page shows, its texts, colors, sizes, movements, keyboard shortcuts, focus, errors, saved data and server addresses.
 
 - **Keep the styles.** Converted screens use the same stylesheets, class names and structure. No component library, no new styling tool.
-- **Behavior first, on the old code.** Before converting a screen, run its tests on the old page. When an important behavior has none, write that test and see it pass there. Then the new page must pass the same tests. A test may change how it finds an element, never what it expects.
+- **Journeys first, on the old page.** `tests-frontend/journeys/` holds what Flo does with each screen, in the real application with the real server and database. A journey knows only what is seen: roles, labels, texts. The journeys of a screen are written and pass on the old page before its conversion starts, in a pull request of their own. Then they pass on the new page **without a change**: `tests-unit/journeys.test.js` fails when one is edited. When a journey fails, the application is repaired, not the journey.
+- **The other browser tests are a help, not the judge.** Most look inside the page. Seven ids of Culture Corn were renamed, which changes nothing for Flo: 75 of its 114 tests failed, and its 9 journeys passed. Keep the class names and ids so that these tests still help, and replace them as the screen is converted.
 - **Compare pictures.** With the same made-up data, take pictures of the old and the new page: each view, each window, empty, loading and error states, wide and narrow, and with reduced motion. Look at every difference and repair it. Put the pairs in the pull request; they are proof for this change, not tests to keep.
 - **Keep the old page until the new one is accepted.** Flo tries the new one, then the old files go.
 - **Improve nothing on the way.** A bug or a better idea goes in a list at the end of the pull request, for Flo to decide. It is never slipped in.
 
 A difference that cannot be avoided stops the work: show it to Flo and ask.
+
+### Journeys to write
+
+Few for each screen, about ten: the main paths, what is kept after a restart, the questions before something is lost, the real errors, the keyboard. A model or a site outside the computer is replaced by a made-up answer; nothing else is.
+
+| Screen | Journeys |
+|---|---|
+| Culture Corn | **Written, 9.** Add, refuse without a title, unsaved typing, filters, progress, queue, delete, a card changed elsewhere, keyboard |
+| Quest Log | Choose the spreadsheet, filter, change a card and find it in the file, order the queue, file changed or missing |
+| Planner | Add, move, repeat and delete an event, tasks, import an ICS file, a wrong date |
+| Settings | Each choice is kept after a restart, keys are saved and never shown again, vault locked |
+| Assistant | Ask and read an answer, stop it, edit, switch version, projects and sharing question, model unreachable |
+| Writer | Write, leave and come back, styles, folders, export, accept or refuse an edit of Vi |
+| Game Master | Create a character, play a turn, roll dice, save and resume, hidden facts never shown |
+| Dashboard, voice | Add, move, resize and remove a widget, layout kept, voice chat started, muted and ended |
 
 ## Stage 1 — The tools, on one small file
 
@@ -48,7 +64,7 @@ A difference that cannot be avoided stops the work: show it to Flo and ask.
 
 - It already is a page of its own, in a frame, with 1,270 lines: nothing else has to change. It keeps its address, its look, its security rules and the messages it exchanges with the Dashboard (`culture:leave`, `culture:close`, `culture:asking`).
 - Its rules (sorting, filters, figures) become functions that read no page, tested in milliseconds. Components only draw. A component test (Vitest and Testing Library, without a browser) types, clicks and checks the result: in a trial, 21 ran in 0.6 seconds.
-- The browser tests keep the main paths, the real errors, the keyboard and dragging. About a third of what they look for is found by a class or an id: the new page keeps those names, so that the same tests run on both.
+- The browser tests keep the main paths, the real errors, the keyboard and dragging. The 9 journeys pass on both pages, unchanged.
 - Compare before and after: lines, browser tests, time of a typical change. Write the result in `docs/decisions.md`.
 
 **Done when** Flo sees no difference, the old files are deleted, and the comparison is written.
@@ -56,7 +72,7 @@ A difference that cannot be avoided stops the work: show it to Flo and ask.
 ## Stage 4 — The other screens, one at a time
 
 - In this order: Quest Log, which is also a page of its own, Planner, Settings, Assistant, Game Master, then the Dashboard and the voice chat, where dragging and sound are fragile.
-- For each: first take the rules out into typed modules, in one pull request; then draw it in React, in another. Do not type old drawing code that is about to go.
+- For each: first write its journeys on the old page, in one pull request; then take the rules out into typed modules; then draw it in React. Do not type old drawing code that is about to go.
 - Text editing in Writer stays as it is, inside a component.
 - A screen that works and does not change can wait. While both kinds exist, a small entry file puts the converted names on `window` for the old scripts.
 

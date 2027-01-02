@@ -14,7 +14,8 @@ const kb=path=>fs.statSync(new URL(path,root)).size/1024,stepUp=size=>Math.ceil(
 const count=(paths,pattern)=>paths.reduce((n,path)=>n+(read(path).match(pattern)||[]).length,0);
 
 const code=[...files('web/').filter(f=>/\.(js|tsx?|css)$/.test(f)),...files('backend/').filter(f=>f.endsWith('.py'))];
-const specs=files('tests-frontend/').filter(f=>f.endsWith('.spec.js')),page=files('web/').filter(f=>/\.(js|tsx?)$/.test(f));
+// The journeys are not counted: journeys.test.js watches them.
+const specs=files('tests-frontend/').filter(f=>f.endsWith('.spec.js')&&!f.includes('/journeys/')),page=files('web/').filter(f=>/\.(js|tsx?)$/.test(f));
 const now={
  files:Object.fromEntries(code.filter(f=>kb(f)>MAX_KB).map(f=>[f,stepUp(kb(f))]).sort()),
  browserTests:count(specs,/^\s*(?:for\s*\(.*\)\s*)?test\(/gm),

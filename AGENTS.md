@@ -28,7 +28,7 @@ Between two options, take the one that is easier to undo, and the one whose mist
 
 Ask first, with your recommendation, only for: a new dependency or service, a change of stored data, credentials or permissions, anything sent out of the computer, a feature that disappears, a limit raised in `tests-unit/limits.json`.
 
-A choice that later work depends on goes in `docs/decisions.md`, with its reason. Read that file before proposing another tool or structure. `docs/roadmap.md` says where the code is going: when you touch a file, leave it one step closer, never further. Work from the roadmap changes neither behavior nor design: follow "the same application" there, and prove it.
+A choice that later work depends on goes in `docs/decisions.md`, with its reason. Read that file before proposing another tool or structure. `docs/roadmap.md` says where the code is going: when you touch a file, leave it one step closer, never further. Work from the roadmap changes neither behavior nor design: follow "the same application" there, and prove it. `tests-frontend/journeys/` is that proof: when one fails, repair the application. Only Flo agrees to change a journey.
 
 After a mistake that could come back, add the check that would have caught it. Add a sentence here only when no check can.
 
