@@ -16,6 +16,18 @@ The aim is code that Claude can change quickly and safely, alone. Each stage lea
 
 The link between these lines matters. A browser test takes about a second: a quarter to open the app, half to click and wait for the page. A unit test takes milliseconds. Part of them exist because a function in a shared scope cannot simply be imported by a quick test. Modules make the quick tests possible, and quick tests let the slow ones go.
 
+## The rule for every stage: the same application
+
+Behavior and design stay exactly as they are. Flo must not be able to tell which version is open. This holds for what the page shows, its texts, colors, sizes, movements, keyboard shortcuts, focus, errors, saved data and server addresses.
+
+- **Keep the styles.** Converted screens use the same stylesheets, class names and structure. No component library, no new styling tool.
+- **Behavior first, on the old code.** Before converting a screen, run its tests on the old page. When an important behavior has none, write that test and see it pass there. Then the new page must pass the same tests. A test may change how it finds an element, never what it expects.
+- **Compare pictures.** With the same made-up data, take pictures of the old and the new page: each view, each window, empty, loading and error states, wide and narrow, and with reduced motion. Look at every difference and repair it. Put the pairs in the pull request; they are proof for this change, not tests to keep.
+- **Keep the old page until the new one is accepted.** Flo tries the new one, then the old files go.
+- **Improve nothing on the way.** A bug or a better idea goes in a list at the end of the pull request, for Flo to decide. It is never slipped in.
+
+A difference that cannot be avoided stops the work: show it to Flo and ask.
+
 ## Stage 1 — The tools, on one small file
 
 - Add `typescript` and `vite`. Sources go in `web/src/`, results in `web/dist/`, ignored by Git.
@@ -35,8 +47,8 @@ The link between these lines matters. A browser test takes about a second: a qua
 ## Stage 3 — The first screen in React: Culture Corn
 
 - It already is a page of its own, in a frame, with 1,270 lines: nothing else has to change. It keeps its address, its look, its security rules and the messages it exchanges with the Dashboard (`culture:leave`, `culture:close`, `culture:asking`).
-- Its rules (sorting, filters, figures) become functions that read no page, tested in milliseconds. Components only draw.
-- The browser tests keep the main paths, the real errors, the keyboard and dragging. They find things by their visible name, so most should pass on the old and the new page.
+- Its rules (sorting, filters, figures) become functions that read no page, tested in milliseconds. Components only draw. A component test (Vitest and Testing Library, without a browser) types, clicks and checks the result: in a trial, 21 ran in 0.6 seconds.
+- The browser tests keep the main paths, the real errors, the keyboard and dragging. About a third of what they look for is found by a class or an id: the new page keeps those names, so that the same tests run on both.
 - Compare before and after: lines, browser tests, time of a typical change. Write the result in `docs/decisions.md`.
 
 **Done when** Flo sees no difference, the old files are deleted, and the comparison is written.
