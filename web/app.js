@@ -1054,7 +1054,8 @@ let talkTurns=0;
 function talkState(){
  if(state.voiceMode==='recording')return 'listening';
  if(state.voiceMode==='starting')return 'starting';
- if(state.audio&&!state.audio.paused)return 'speaking';
+ // A sound that ends is paused for a moment before it is cleared: nobody is thinking then.
+ if(state.audio&&(!state.audio.paused||state.audio.ended))return 'speaking';
  return talkTurns||state.sending||state.audio||state.voiceMode!=='idle'||state.speechWait===playbackEpoch?'thinking':'off'
 }
 function showTalkMuted(muted){
@@ -2402,7 +2403,9 @@ async function init(){
     flight?.end();window.viReportStartupError?.(error);
   }
 }
-init().catch(error=>window.viReportStartupError?.(error));
+// The scripts after this one still have to run: shell-autohide.js changes the room of the Dashboard, and a first
+// visit keeps the layout made for the room it finds.
+document.addEventListener('DOMContentLoaded',()=>init().catch(error=>window.viReportStartupError?.(error)));
 
 /* Logs terminal: explicit local shell access, never started automatically. */
 (function(){
