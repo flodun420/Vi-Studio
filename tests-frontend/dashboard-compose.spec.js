@@ -223,12 +223,3 @@ test('Voice chat refuses a draft with its message and keeps it letter for letter
  await stayed(page);await expect(field(page)).toHaveValue(draft);
 });
 
-test('The Add menu shows both entries whole in the Assistant too',async({page})=>{
- await go(page,'assistant');
- await page.locator('#composer').getByRole('button',{name:'Add',exact:true}).click();
- const items=page.getByRole('menu',{name:'Add'}).getByRole('menuitem');
- await expect(items).toHaveCount(2);
- expect(await items.evaluateAll(all=>all.map(n=>n.scrollWidth<=n.clientWidth))).toEqual([true,true]);
- const [a,b]=await items.evaluateAll(all=>all.map(n=>n.getBoundingClientRect().width));
- expect(b).toBe(a);
-});

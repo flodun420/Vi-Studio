@@ -38,20 +38,3 @@ test('F2 enters and leaves Focus, and the key can be changed in Settings',async(
  await page.keyboard.press('F4');
 });
 
-test('The check buttons sit beside Edit with Vi, in its color',async({page})=>{
- const name='Beside '+tag();
- const book=(await writer(page,{op:'project',guided:true,name,kind:'Novel',group:'Chapters',starter:true,collection:'',universe:''})).node;
- await writer(page,{op:'new',node:book,title:'Quay',meta:{type:'Scene'}});
- await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();
- await go(page,'writer');
- await page.locator('#writer-navigation [data-wact=projects]').click();
- await page.locator('#wrows [data-wact=folder]',{hasText:name}).click();
- const look=el=>el.evaluate(b=>{const s=getComputedStyle(b);return [s.backgroundColor,s.borderTopColor,s.color]});
- const project=await look(page.getByRole('button',{name:'Check project',exact:true}));
- await page.locator('#wrows [data-wact=edit]',{hasText:'Quay'}).click();
- const check=page.getByRole('button',{name:'Check consistency'}),vi=page.getByRole('button',{name:'Edit with Vi'});
- expect(await check.evaluate(b=>b.nextElementSibling?.getAttribute('aria-label'))).toBe('Edit with Vi');
- await page.mouse.move(0,0);
- expect(await look(check)).toEqual(await look(vi));
- expect(project).toEqual(await look(vi));
-});

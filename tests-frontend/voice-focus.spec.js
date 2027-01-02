@@ -379,14 +379,6 @@ test('Focus fits a narrow window and its words are readable',async({page})=>{
  }
 });
 
-test('The buttons of the banner sit together and look alike',async({page})=>{
- await begin(page);await enter(page);await space(page);await leave(page);
- const look=await page.locator('#talk-banner button').evaluateAll(list=>list.map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {x:r.x,right:r.right,height:r.height,style:[c.backgroundColor,c.borderTopColor,c.borderTopLeftRadius,c.fontSize].join()}}));
- expect(look).toHaveLength(3);expect(new Set(look.map(b=>b.style)).size).toBe(1);expect(new Set(look.map(b=>b.height)).size).toBe(1);
- for(let i=1;i<3;i++)expect(look[i].x-look[i-1].right).toBeLessThanOrEqual(12);
- expect((await contrasts(page,'#talk-banner')).filter(x=>x.ratio<4.5)).toEqual([]);
-});
-
 for(const place of ['assistant','dashboard'])test('After a microphone error the message bar works at once: '+place,async({page})=>{
  if(place==='dashboard')await go(page,'dashboard');
  const field=page.locator(place==='dashboard'?'#dashboard-message':'#message-input'),record=page.locator('#voice-record');

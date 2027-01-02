@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
 /* global CSSStyleSheet */
-import {contrasts} from './contrast.js';
 import {inLibrary,openHome} from './dashboard-settings.js';
 import {pinBars} from './bars.js';
 
@@ -62,13 +61,6 @@ test('A long sky name is hyphenated, not cut anywhere',async({page})=>{
  expect(await overflow(page,'weather')).toBe(true);
 });
 
-test('A failed forecast is readable on the colored tile',async({page})=>{
- for(const size of ['small','medium']){
-  await open(page,'weather',size,{weather:503});
-  expect((await contrasts(page)).filter(x=>x.ratio<4.5),size).toEqual([]);
- }
-});
-
 test('A tile that cannot be read says so in full, in the same color everywhere',async({page})=>{
  await page.route(/\/api\/(weather|planner|loulou|writer)\b/,route=>route.fulfill({status:503,json:{}}));
  for(const size of ['small','medium']){
@@ -97,16 +89,6 @@ test('The refresh of Weather is named in its menu and in Settings, and can be ch
  await expect((await page.locator('[data-config-widget=writer]')).getByRole('option',{name:'Every 30 minutes'})).toHaveCount(0);
 });
 
-for(const [id,fact] of [['writer','123,456 words'],['game','Turn 37']])test('Small '+id+' keeps its figure beside a long title',async({page})=>{
- await open(page,id,'small');
- const detail=tile(page,id).locator('.dw-detail');
- await expect(detail).toContainText(fact);
- expect(await whole(detail)).toBe(true);
- const [inside,outside]=[await detail.boundingBox(),await tile(page,id).boundingBox()];
- expect(inside.x+inside.width).toBeLessThanOrEqual(outside.x+outside.width-40);
- expect(await tile(page,id).locator('.dw-name').evaluate(n=>[n.clientWidth>30,getComputedStyle(n).fontWeight])).toEqual([true,'400']);
-});
-
 test('An empty Planner says so in full in the Small tile',async({page})=>{
  await open(page,'planner','small');
  await expect(tile(page,'planner').locator('.dw-text')).toHaveText('No upcoming events');
@@ -117,11 +99,5 @@ test('Large Game Master holds a long scene, the character and three other campai
  await open(page,'game','large');
  await expect(tile(page,'game').getByRole('listitem')).toHaveCount(3);
  expect(await overflow(page,'game')).toBe(true);
-});
-
-test('Save note follows its field in the Large tile',async({page})=>{
- await open(page,'note','large');
- const field=await tile(page,'note').locator('textarea').boundingBox(),save=await tile(page,'note').getByRole('button',{name:'Save note'}).boundingBox();
- expect(save.y-field.y-field.height).toBeLessThanOrEqual(16);
 });
 

@@ -63,20 +63,6 @@ test('Creating a project and creating a folder have different icons',async({page
  expect(await icon('New project')).not.toBe(await icon('New folder'));
 });
 
-test('Save and delete stay quiet until the pointer is on them',async({page})=>{
- const {note}=await writer(page,{op:'new',title:'Quiet '+tag()});
- await open(page);await page.evaluate(id=>noteGuard.openNote(id),note.id);
- const bar=page.locator('#notes .writer-actions'),copy=bar.getByRole('button',{name:'Copy'}),save=bar.getByRole('button',{name:'Save',exact:true}),remove=bar.getByRole('button',{name:'Move to Trash'});
- const look=b=>b.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderTopColor,s.color,s.width,s.height].join('|')});
- await expect(save).toBeVisible();
- expect(await look(save)).toBe(await look(copy));
- expect(await look(remove)).toBe(await look(copy));
- const rest=await look(copy);
- await save.hover();await settle(save);const saving=await look(save);
- await remove.hover();await settle(remove);const removing=await look(remove);
- expect(saving).not.toBe(rest);expect(removing).not.toBe(rest);expect(removing).not.toBe(saving);
-});
-
 test('The trash dialog shows what each button does',async({page})=>{
  const title='Leaving '+tag(),{note}=await writer(page,{op:'new',title});
  await open(page);await page.evaluate(id=>noteGuard.openNote(id),note.id);

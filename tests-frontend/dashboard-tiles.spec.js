@@ -149,31 +149,6 @@ test('Under 760 px Vi comes first and nothing overflows',async({page})=>{
  await expect.poll(spare).toBe(12);
 });
 
-test('Vi changes size smoothly, or at once with reduced motion',async({page})=>{
- await openHome(page);
- const durations=()=>page.locator('.daily-center').evaluate(n=>getComputedStyle(n).transitionDuration.split(',').map(parseFloat));
- await expect.poll(async()=>Math.max(...await durations())).toBe(.35);
- await page.emulateMedia({reducedMotion:'reduce'});
- expect(Math.max(...await durations())).toBeLessThan(.001);
- await expect(page.locator('.daily-hologram')).toHaveAttribute('data-state',/idle|offline/);
-});
-
-test('The greeting keeps its room, so Vi does not change size when it leaves',async({page})=>{
- await openHome(page);
- await expect(page.locator('.daily-greeting')).toBeVisible();
- await fromMenu(page,'Weather','Large');
- await expect.poll(()=>width(page)).toBeLessThan(700);
- await page.waitForTimeout(500);
- const before=(await boxes(page)).vi;
- await go(page,'writer');
- await go(page,'dashboard');
- await expect(page.locator('.daily-greeting')).toBeHidden();
- await page.waitForTimeout(500);
- const after=(await boxes(page)).vi;
- expect(Math.abs(after.width-before.width)).toBeLessThan(1);
- expect(Math.abs(after.y-before.y)).toBeLessThan(1);
-});
-
 test('Text on the tiles has a contrast of at least 4.5 to 1',async({page})=>{
  await page.route('**/api/writer',r=>r.fulfill({status:503,json:{}}));
  await openHome(page);

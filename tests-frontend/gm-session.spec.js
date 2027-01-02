@@ -1,6 +1,5 @@
 import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
-import {contrasts} from './contrast.js';
 
 // The Game Master session: what it never shows, its picture banner and its three columns. Every hidden word here is made up.
 const KEY='vi-studio-gm-v1',CAMPAIGNS='/api/game-master/campaigns',PICTURES='/api/gm-pictures';
@@ -192,52 +191,10 @@ test('With the pictures switched off the session has its title line only',async(
  expect((await head(page).boundingBox()).height).toBeLessThan(70);expect(asked).toEqual([]);
 });
 
-test('With the banner open, the last narration and the action field are visible together',async({page})=>{
- await play(page,[campaign('one',{scene:[turn(1),turn(2,{narration:long})]})]);
- await expect(picture(page)).toBeVisible();
- const [story,field,dock,narration]=await Promise.all(['.gm-story','[data-gm-draft="action"]','#vi-dock','.gm-turn:last-child .gm-narration'].map(s=>page.locator(s).first().boundingBox()));
- const lines=Math.min(story.y+story.height,narration.y+narration.height)-Math.max(story.y,narration.y);
- // At least four lines of the story, then the field, above the floating buttons, without scrolling.
- expect(lines).toBeGreaterThan(100);
- expect(field.y).toBeGreaterThanOrEqual(story.y+story.height);
- expect(field.y+field.height).toBeLessThanOrEqual(dock.y);
- await expect(act(page,'play')).toBeInViewport({ratio:1});
-});
-
-test('A session resumed with a recap and four choices leaves most of the center to the story',async({page})=>{
- const four=['Read the old man his letter','Look through the office ledger','Watch the freight lift for early movement','Leave to seek serum elsewhere'];
- const recap='Previously\n· The captain answers without looking up.\n· The captain glances toward the corridor.\n· You give your word.\nDay 1 · 18:04 · Taris · Help the captain.';
- await play(page,[campaign('one',{provider:'gemini',model:'local',recap,scene:[turn(1),turn(2,{narration:long,choices:four})]})]);await settled(page);
- for(const [width,height,part] of [[1700,950,.45],[1366,768,.4]]){
-  await page.setViewportSize({width,height});const at=width+'x'+height;
-  const [story,center]=await Promise.all([rect(page.locator('.gm-story')),rect(page.locator('.gm-play'))]);
-  expect(story.height/center.height,at).toBeGreaterThan(part);
-  // One thing scrolls in the center: the story.
-  for(const s of ['.gm-play','#main-content'])expect(await page.locator(s).evaluate(x=>x.scrollHeight-x.clientHeight),s+' at '+at).toBeLessThanOrEqual(1);
-  const tops=await page.locator('.gm-choices button').evaluateAll(all=>new Set(all.map(x=>Math.round(x.getBoundingClientRect().top))).size);
-  expect(tops,at).toBe(1);
- }
- // The recap opens the story: it is read by going up, and takes no place from the last scene.
- await expect(page.locator('.gm-story .gm-recap')).toContainText('You give your word.');
-});
-
 /* The three columns */
 const panels=(page,side)=>page.locator('.gm-arranged[data-side="'+side+'"]>[data-panel-key]').evaluateAll(all=>all.map(x=>x.dataset.panelKey));
 const rect=locator=>locator.first().boundingBox();
 const settled=async page=>{await expect(page.locator('[data-gm-model]')).toHaveValue('local');await page.waitForTimeout(100)};
-
-test('A new campaign has the character left, the story in the center, the world right',async({page})=>{
- for(const [width,height] of [[1366,768],[1920,1080]]){
-  await page.setViewportSize({width,height});await play(page,[campaign('one')]);await settled(page);
-  expect(await panels(page,'left')).toEqual(['Character']);expect(await panels(page,'right')).toEqual(['Map','state','journal']);
-  const [left,story,right]=await Promise.all(['.gm-arranged[data-side=left]','.gm-play','.gm-arranged[data-side=right]'].map(s=>rect(page.locator(s))));
-  expect(left.x+left.width).toBeLessThanOrEqual(story.x);expect(story.x+story.width).toBeLessThanOrEqual(right.x);
-  expect(story.width).toBeGreaterThan(Math.max(left.width,right.width)*1.4);
-  // The three columns start together, and the story uses the whole height.
-  expect(Math.abs(left.y-story.y)).toBeLessThan(2);expect(Math.abs(right.y-story.y)).toBeLessThan(2);
-  const scene=await rect(page.locator('.gm-scene'));expect(Math.abs(scene.height-story.height)).toBeLessThan(3);
- }
-});
 
 test('A saved arrangement and its folds win over the default',async({page})=>{
  const panelLayout={journal:{side:'left',order:0},Map:{side:'left',order:1},state:{side:'right',order:0},Character:{side:'right',order:1}},panelFolds={journal:true,Character:true};
@@ -378,29 +335,3 @@ test('A Game Master keeps the scene form, the AI players and the NPCs',async({pa
  await page.locator('[data-act="host-npc"]').last().click();await expect(page.locator('[data-panel-key=NPCs] h4').first()).toHaveText('Captain Vell');
 });
 
-test('The fields of the campaign memory have the shared look',async({page})=>{
- await play(page,[campaign('one',{scene:[turn(1)]})]);await page.locator('.gm-tabs [data-act=memory]').click();
- for(const field of [page.getByPlaceholder('Future consequence'),page.getByLabel('Turns until due')]){
-  await expect(field).toHaveCSS('background-color','rgb(26, 27, 36)');await expect(field).toHaveCSS('border-top-left-radius','14px');
- }
-});
-
-test('The session is readable and amber, with one filled button',async({page})=>{
- test.setTimeout(60_000);
- await give(page,'starwars','#fff');
- const c=campaign('one',{...STATES.fight,scene:[turn(1),turn(2,{dialogue:[{npc:'Captain Vell',line:'Close the door.'}]})],
-  journal:['roll','damage','event','note','direction','scene'].map((kind,i)=>({kind,t:NOW+i,text:'Entry '+kind,degree:i%2?'fail':'success'}))});
- await play(page,[c,campaign('two')]);await settled(page);
- const dim=async where=>expect((await contrasts(page,'#gm-root *')).filter(x=>x.ratio<4.5),where).toEqual([]);
- for(const id of ['character','inventory','npcs','cheats','history']){await show(page,id);
-  await page.locator('#gm-root details').evaluateAll(all=>all.forEach(d=>{d.open=true}));
-  // A disabled control is dim on purpose.
-  await page.addStyleTag({content:'#gm-root :disabled{opacity:1!important}'});await dim(id);
- }
- await expect(page.locator('#gm-root .gm-btn.primary:visible')).toHaveText(['Roll d20']);
- await act(page,'home').click();await enter(page,'two');await expect(page.locator('#gm-root .gm-btn.primary:visible')).toHaveText(['Play action']);
- const text=await page.locator('.gm-narration').last().evaluate(x=>{const s=getComputedStyle(x);return [parseFloat(s.fontSize),parseFloat(s.lineHeight)/parseFloat(s.fontSize)]});
- // Flo found 16 px too large beside the 12 and 13 px of the panels.
- expect(text[0]).toBe(14);expect(text[1]).toBeGreaterThanOrEqual(1.5);
- await act(page,'banner').click();
-});

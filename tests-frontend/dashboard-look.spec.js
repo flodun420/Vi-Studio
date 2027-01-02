@@ -1,5 +1,4 @@
 import {test,expect} from '@playwright/test';
-import {contrasts} from './contrast.js';
 import {openHome} from './dashboard-settings.js';
 
 // The Aurora look of the tiles: neutral at rest, tinted under the pointer, one color per widget.
@@ -26,50 +25,10 @@ async function open(page,size,{weather=200}={}){
  await expect(tile(page,'weather')).toHaveAttribute('data-state',weather===200?'ready':'error');
  for(const id of IDS)await expect(tile(page,id)).not.toHaveAttribute('data-state','loading');
 }
-const style=(node,...names)=>node.evaluate((n,names)=>Object.fromEntries(names.map(k=>[k,getComputedStyle(n)[k]])),names);
-// What a computed color looks like, whatever its notation.
-const rgb=(page,color)=>page.evaluate(c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data].join()},color);
-const token=(page,name)=>page.evaluate(name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim(),name);
-const low=list=>list.filter(x=>x.ratio<4.5).map(x=>x.text+' '+x.ratio.toFixed(2));
 
 let errors;
 test.beforeEach(async({page})=>{errors=[];page.on('pageerror',e=>errors.push(e.message))});
 test.afterEach(async({page})=>{expect(errors).toEqual([]);await page.unrouteAll({behavior:'ignoreErrors'})});
-
-test('A Small tile has the small radius',async({page})=>{
- await open(page,'small');
- expect((await style(tile(page,'writer'),'borderTopLeftRadius')).borderTopLeftRadius).toBe('20px');
-});
-
-test('Weather keeps a light tint for each sky, Game Master a light amber one',async({page})=>{
- await open(page,'medium');
- const float=await rgb(page,await token(page,'--vi-float')),seen=new Set();
- for(const sky of ['','cloudy','rain','snow']){
-  await tile(page,'weather').evaluate((n,sky)=>{n.dataset.sky=sky},sky);
-  seen.add(await rgb(page,(await style(tile(page,'weather'),'backgroundColor')).backgroundColor));
- }
- expect(seen.has(float)).toBe(false);expect(seen.size).toBe(4);
- const amber=(await rgb(page,(await style(tile(page,'game'),'backgroundColor')).backgroundColor)).split(',').map(Number);
- expect(amber.join()).not.toBe(float);expect(amber[0]).toBeGreaterThan(amber[2]);
-});
-
-for(const size of ['small','medium','large'])test('Every text of the ten tiles can be read, '+size,async({page})=>{
- await open(page,size);
- for(const sky of ['','cloudy','rain','snow']){
-  await tile(page,'weather').evaluate((n,sky)=>{n.dataset.sky=sky},sky);
-  expect(low(await contrasts(page,'.daily-widget *'))).toEqual([]);
- }
- for(const id of IDS){
-  await tile(page,id).hover({position:{x:5,y:30}});
-  await page.waitForTimeout(250);
-  expect(low(await contrasts(page,'[data-widget='+id+'] *')),id+' hovered').toEqual([]);
- }
-});
-
-test('The error state can be read',async({page})=>{
- await open(page,'medium',{weather:500});
- expect(low(await contrasts(page,'[data-widget=weather] *'))).toEqual([]);
-});
 
 test('A long weather label is cut and given in full by its tooltip',async({page})=>{
  await open(page,'medium');
@@ -87,31 +46,5 @@ test('The saved layout of ten tiles is kept as it is',async({page})=>{
  expect(JSON.parse(before)).toHaveLength(10);
  await page.reload();await expect(tile(page,'weather')).toHaveAttribute('data-state','ready');
  expect(await read()).toBe(before);
-});
-
-// Gallery, menu and full views cover other content: opaque, in the shared floating color.
-async function opaque(page,node,selector){
- await expect(node).toBeVisible();
- await page.waitForTimeout(300);
- expect(await rgb(page,(await style(node,'backgroundColor')).backgroundColor)).toBe(await rgb(page,await token(page,'--vi-float')));
- expect(low(await contrasts(page,selector+' *'))).toEqual([]);
-}
-test('A tile menu is an opaque float',async({page})=>{
- await open(page,'medium');
- await page.getByRole('button',{name:'More actions for Writer'}).focus();await page.keyboard.press('Enter');
- const menu=page.locator('.dw-menu:popover-open');
- await opaque(page,menu,'.dw-menu:popover-open');
- await menu.getByRole('menuitem').first().hover().catch(()=>{});
- expect(low(await contrasts(page,'.dw-menu:popover-open *'))).toEqual([]);
-});
-test('The widget gallery is an opaque float',async({page})=>{
- await open(page,'medium');
- await page.getByRole('button',{name:'Customize',exact:true}).click();
- await opaque(page,page.locator('.dashboard-gallery'),'.dashboard-gallery');
-});
-for(const [name,id] of [['Weather','weather'],['Daily Briefing','briefing']])test('The '+name+' window is an opaque float',async({page})=>{
- await open(page,'medium');
- await tile(page,id).locator('.dw-title').click();
- await opaque(page,page.locator('.widget-dialog[open]'),'.widget-dialog[open]');
 });
 

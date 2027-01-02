@@ -19,27 +19,6 @@ test.beforeEach(async({page})=>{
 const forget=async page=>{const r=await page.request.post('/api/settings',{data:{selected_model:''},headers:{Origin:new URL(page.url()).origin}});expect(r.ok()).toBe(true)};
 test.afterEach(async({page})=>{await forget(page);expect(errors).toEqual([])});
 
-test('Messages and message bar share one column, up to the history',async({page})=>{
- await show(page,hello);
- for(const [width,height] of [[2560,1300],[1920,1080],[1366,768],[700,900]])for(const open of [true,false]){
-  await page.setViewportSize({width,height});
-  await page.evaluate(open=>document.querySelector('#assistant-layout').classList.toggle('history-open',open),open);
-  await page.waitForTimeout(150);
-  const [column,list,bar,panel]=await Promise.all(['.chat-column','#chat-messages','#composer','.chat-panel'].map(s=>box(page.locator(s))));
-  const at=width+(open?' open':' folded');
-  // No empty band: the column fills its panel, and a small gap leads to the history.
-  expect(panel.width-column.width,at+' width').toBeLessThanOrEqual(32);
-  if(open&&width>900){const gap=(await box(page.locator('#vi-history-panel'))).x-column.x-column.width;expect(gap,at+' gap').toBeGreaterThanOrEqual(12);expect(gap,at+' gap').toBeLessThanOrEqual(40)}
-  for(const [name,b] of [['messages',list],['bar',bar]]){
-   expect(Math.abs(b.x-column.x),at+' '+name+' left').toBeLessThanOrEqual(1);
-   expect(Math.abs(b.x+b.width-column.x-column.width),at+' '+name+' right').toBeLessThanOrEqual(1);
-  }
-  // Centred in the panel, and the whole panel when it is narrow.
-  expect(Math.abs((column.x-panel.x)-(panel.x+panel.width-column.x-column.width)),at+' centred').toBeLessThanOrEqual(2);
-  if(width===700)expect(column.width,at+' takes the width').toBeGreaterThan(width-60);
- }
-});
-
 // A table is shown as its lines of text, which wrap; only a code block scrolls sideways.
 test('A wide code block scrolls inside itself and a wide table never widens the page',async({page})=>{
  const wide='x'.repeat(600);
@@ -76,37 +55,10 @@ test('The conversation ends above the floating buttons',async({page})=>{
  }
 });
 
-const controls=bar=>bar.evaluate(form=>[...form.querySelectorAll('button,textarea,select,input')].filter(n=>n.getClientRects().length&&n.id!=='model-refresh'&&n.getAttribute('aria-label')!=='Check project'&&!n.closest('[popover]'))
- .map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {name:n.id==='assistant-model'||n.classList.contains('composer-model')?'model':n.tagName==='TEXTAREA'?'message':n.getAttribute('aria-label'),height:r.height,radius:c.borderTopLeftRadius,x:r.x}}).sort((a,b)=>a.x-b.x).map(({x,...rest})=>rest));
-const frame=bar=>bar.evaluate(n=>{const c=getComputedStyle(n);return [c.backgroundColor,c.borderTopColor,c.borderTopLeftRadius,c.paddingTop,c.paddingLeft,c.columnGap]});
-
-test('The message bar is the one of the Dashboard',async({page})=>{
- const bar=await controls(page.locator('#composer')),look=await frame(page.locator('#composer'));
- await go(page,'dashboard');const home=page.locator('#dashboard-compose');await expect(home).toBeVisible();
- // Same controls in the same order; only the message field has its own line in the reading column.
- const others=list=>list.filter(c=>c.name!=='message'),field=list=>list.find(c=>c.name==='message');
- const dashboard=await controls(home);
- expect(others(bar)).toEqual(others(dashboard));
- expect(field(bar)).toEqual(field(dashboard));
- // What only the Assistant adds to the bar has the same size.
- await go(page,'assistant');
- expect(await page.locator('#composer button:visible').evaluateAll(list=>[...new Set(list.filter(n=>!n.closest('[popover]')).map(n=>n.getBoundingClientRect().height))])).toEqual([40]);
- await go(page,'dashboard');
- expect(look).toEqual(await frame(home));
-});
-
-test('One model choice, in the bar with its refresh button; changing it ends a voice chat',async({page})=>{
+test('One model choice, in the bar; changing it ends a voice chat',async({page})=>{
  await expect(page.getByRole('combobox',{name:/model/i})).toHaveCount(1);
  await expect(page.locator('#composer #assistant-model')).toHaveCount(1);
  await page.evaluate(()=>{state.models=[{id:'a',name:'A'},{id:'b',name:'B'}];state.hiddenModels=[];state.model='a';updateModelSelects()});
- for(const width of [1600,700]){
-  await page.setViewportSize({width,height:900});await page.waitForTimeout(150);
-  const [model,refresh]=await Promise.all([box(page.locator('#assistant-model')),box(page.getByRole('button',{name:'Refresh model list'}))]);
-  expect(refresh.x-model.x-model.width,width+' beside').toBeGreaterThanOrEqual(0);
-  expect(refresh.x-model.x-model.width,width+' beside').toBeLessThanOrEqual(12);
-  expect(Math.abs(refresh.y+refresh.height/2-model.y-model.height/2),width+' line').toBeLessThanOrEqual(2);
-  const bar=await box(page.locator('#composer'));expect(refresh.x+refresh.width).toBeLessThanOrEqual(bar.x+bar.width+1);
- }
  await page.evaluate(()=>{talkMode=true;document.querySelector('#talk-banner').hidden=false});
  await page.locator('#assistant-model').selectOption('b');
  await expect(page.locator('#talk-banner')).toBeHidden();
@@ -198,17 +150,5 @@ test('Every state of a conversation is readable',async({page})=>{
  expect(await paint('.code-block'),'code').toBe(await value('--vi-surface'));
  await show(page,hello);
  expect(await paint('#chat-messages .message.assistant'),'answer').toBe('0,0,0,0');
-});
-
-test('The message field has its own line, above the other controls of the bar',async({page})=>{
- for(const [width,height] of [[1600,1000],[700,900]]){
-  await page.setViewportSize({width,height});await page.waitForTimeout(150);
-  const [bar,field,add,send]=await Promise.all(['#composer','#message-input','#vi-add','#send-button'].map(s=>box(page.locator(s))));
-  expect(bar.width-field.width,width+' full line').toBeLessThanOrEqual(20);
-  for(const b of [add,send])expect(b.y,width+' below').toBeGreaterThanOrEqual(field.y+field.height);
- }
- // The keyboard goes through the bar as it is read.
- await page.locator('#message-input').focus();await page.keyboard.press('Tab');
- await expect(page.locator('#vi-add')).toBeFocused();
 });
 

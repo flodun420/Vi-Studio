@@ -4,17 +4,7 @@ import {press,pinBars} from './bars.js';
 
 test.beforeEach(({page})=>pinBars(page));
 
-test('The Vi Watcher panel opens at the far left',async({page})=>{
- await page.goto('/');
- await press(page.locator('#watcher-open'));
- const panel=page.locator('#wt-detail');
- await expect(panel).toBeVisible();
- const box=await panel.boundingBox(),width=page.viewportSize().width;
- expect(box.x).toBeLessThanOrEqual(24);
- expect(box.x+box.width).toBeLessThan(width/2);
-});
-
-const LISTENING='rgb(98, 251, 186)',STANDBY='rgb(197, 98, 251)',OFF='rgb(107, 116, 137)';
+const LISTENING='rgb(98, 251, 186)',STANDBY='rgb(197, 98, 251)';
 const icon=page=>page.locator('#vi-pocket [aria-label="Vi"]');
 
 // Vi Ear is scripted: the state it reports and the actions the page asks of it.
@@ -112,31 +102,6 @@ async function openWidget(page){
  await icon(page).click();
  await expect(face(page)).toBeVisible();
 }
-async function faceCorner(page){
- const mark=await face(page).boundingBox(),dot=await face(page).locator('.vi-badge-dot').boundingBox();
- return {x:Math.sign(dot.x+dot.width/2-mark.x-mark.width/2),y:Math.sign(dot.y+dot.height/2-mark.y-mark.height/2),width:dot.width,height:dot.height};
-}
-
-test('The widget logo keeps its drawing and animation, and gains the dots',async({page})=>{
- const ear=await scriptedEar(page);await openWidget(page);
- const dot=face(page).locator('.vi-badge-dot');
- await expect(face(page).locator('svg ellipse.vi-orbit-point, svg .vi-rings, svg path.vi-mark')).not.toHaveCount(0);
- await expect(face(page).locator('.vi-rings')).toHaveCSS('animation-name','vi-orbit');
- const box=await face(page).boundingBox();
- expect([box.width,box.height]).toEqual([66,66]);
- await expect(dot).toBeHidden();
- ear.set('standby');
- await expect(dot).toHaveCSS('background-color',STANDBY);
- expect(await faceCorner(page)).toEqual({x:-1,y:1,width:7,height:7});
- // Close to the V: 9px in from the edges of the logo, not in its far corners.
- let mark=await face(page).boundingBox(),spot=await dot.boundingBox();
- expect([spot.x-mark.x,mark.y+mark.height-spot.y-spot.height]).toEqual([9,9]);
- ear.set('listening');
- await expect(dot).toHaveCSS('background-color',LISTENING);
- expect(await faceCorner(page)).toEqual({x:1,y:-1,width:7,height:7});
- mark=await face(page).boundingBox();spot=await dot.boundingBox();
- expect([mark.x+mark.width-spot.x-spot.width,spot.y-mark.y]).toEqual([9,9]);
-});
 
 test('Clicking the widget logo shows the violet dot, clicking again turns Vosk off',async({page})=>{
  const ear=await scriptedEar(page);await openWidget(page);

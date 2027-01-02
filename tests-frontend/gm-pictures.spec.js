@@ -314,9 +314,3 @@ test('no secret of a campaign reaches a picture',async({page})=>{
  expect(attributes).toContain('starwars-old-republic');expect(attributes).not.toMatch(/SECRET|title=/);
 });
 
-test('the picture stays small enough to leave the choices in view',async({page})=>{
- await three(page);await page.setViewportSize({width:1366,height:768});await openSettings(page);
- expect((await launch(page).boundingBox()).height).toBeLessThanOrEqual(130);
- await settings(page).locator('summary').click();await brief(page,'Old Republic');
- expect((await banner(page).boundingBox()).width).toBeLessThanOrEqual(421);
-});

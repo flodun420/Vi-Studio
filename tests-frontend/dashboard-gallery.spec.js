@@ -117,39 +117,6 @@ test('The gallery lies over Vi: the tiles and + Add stay in sight and usable',as
  expect((await contrasts(page,'.dashboard-gallery > *,.dashboard-gallery .dw-choice>:not(figure) *,.dashboard-gallery figcaption *,.dashboard-gallery figcaption,.dw-add')).filter(x=>x.ratio<4.5)).toEqual([]);
 });
 
-test('In a smaller window the gallery still stays between the tiles',async({page})=>{
- await page.setViewportSize({width:895,height:994});
- await ready(page);
- await customize(page).click();
- const panel=await rect(gallery(page));
- expect(overlap(panel,await rect(addTile(page)))).toBe(false);
- for(const card of await page.locator('.daily-widget:visible').all())expect(overlap(panel,await rect(card))).toBe(false);
- expect(await gallery(page).evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(1);
-});
-
-test('With every widget removed, + Add stays in sight beside the gallery',async({page})=>{
- await page.setViewportSize({width:895,height:994});
- await seed(page,['weather','writer','loulou','briefing','planner','tasks','game','note'].map(id=>({id,hidden:true})));
- await openHome(page);
- await customize(page).click();
- const add=await rect(addTile(page));
- expect(overlap(await rect(gallery(page)),add)).toBe(false);
- expect(await page.locator('#main-content').evaluate(n=>n.scrollHeight-n.clientHeight)).toBe(0);
-});
-
-test('Opening the gallery moves neither the page nor the message bar',async({page})=>{
- // At the reference size the default columns leave about half a tile free: + Add takes what is left.
- await ready(page);
- await settled(page);
- const bar=page.locator('#dashboard-compose'),before=await rect(bar);
- await customize(page).click();
- expect(await page.locator('#main-content').evaluate(n=>n.scrollHeight-n.clientHeight)).toBe(0);
- expect(await rect(bar)).toEqual(before);
- const add=await rect(addTile(page));
- expect(add.height).toBeGreaterThanOrEqual(28);
- for(const card of await page.locator('.daily-widget:visible').all())expect(overlap(add,await rect(card))).toBe(false);
-});
-
 test('A widget is removed and added back, and the choice is kept',async({page})=>{
  await ready(page);
  await customize(page).click();

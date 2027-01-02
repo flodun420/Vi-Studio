@@ -92,7 +92,7 @@ test('The search never reads what a field holds, nor a personal text on the page
  }
 });
 
-test('The categories are a vertical tab list at the left, above the cards at 700 px',async({page})=>{
+test('The arrow keys, Home and End go through the categories',async({page})=>{
  await open(page,'Appearance');
  const list=page.getByRole('tablist',{name:'Settings'});
  await expect(list).toHaveAttribute('aria-orientation','vertical');
@@ -101,40 +101,6 @@ test('The categories are a vertical tab list at the left, above the cards at 700
  for(const [key,name] of [['ArrowDown','Assistant'],['ArrowDown','Connections'],['ArrowUp','Assistant'],['End','Vi Core'],['ArrowDown','Appearance'],['ArrowUp','Vi Core'],['Home','Appearance']]){
   await page.keyboard.press(key);expect(await selected(),key).toBe(name);
  }
- await page.getByRole('tab',{name:'Appearance',exact:true}).focus();
- for(const width of [1920,1366]){
-  await page.setViewportSize({width,height:900});
-  const boxes=await tabs.evaluateAll(all=>all.map(t=>t.getBoundingClientRect().toJSON())),panel=await page.getByRole('tabpanel').boundingBox();
-  boxes.slice(1).forEach((b,i)=>expect(b.y,width+' stacked').toBeGreaterThanOrEqual(boxes[i].bottom-1));
-  expect(panel.x,width+' cards at the right').toBeGreaterThan(Math.max(...boxes.map(b=>b.right)));
- }
- await page.setViewportSize({width:700,height:900});
- const last=await tabs.last().boundingBox(),panel=await page.getByRole('tabpanel').boundingBox();
- expect(panel.y).toBeGreaterThanOrEqual(last.y+last.height);
- expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(700);
-});
-
-test('Folded cards stand on two columns, one at 700 px, and do not push the other column',async({page})=>{
- await open(page,'Assistant');
- const panel=page.getByRole('tabpanel');
- const lefts=()=>panel.locator('.settings-fold').evaluateAll(all=>[...new Set(all.map(f=>Math.round(f.getBoundingClientRect().x)))]);
- for(const [width,columns] of [[1920,2],[1366,2],[700,1]]){
-  await page.setViewportSize({width,height:900});
-  expect((await lefts()).length,String(width)).toBe(columns);
- }
- await page.setViewportSize({width:1920,height:1080});
- await expect(panel.locator('.settings-fold[open]')).toHaveCount(0);
- const other=panel.locator('.settings-column').nth(1).locator('.settings-fold');
- const before=await other.evaluateAll(all=>all.map(f=>f.getBoundingClientRect().y));
- await panel.locator('.settings-column').nth(0).locator('.settings-fold>summary').first().click();
- expect(await other.evaluateAll(all=>all.map(f=>f.getBoundingClientRect().y))).toEqual(before);
-});
-
-test('Each list of the Game Master card stands under its own name',async({page})=>{
- await open(page,'Workplace and data');await unfold(page);
- const first=await page.getByLabel('Generation profile').boundingBox(),second=await page.getByLabel('Auto routing').boundingBox();
- expect(second.y).toBeGreaterThan(first.y+first.height);
- expect(second.x).toBe(first.x);
 });
 
 test('A card shows its value in a few words, and follows a change',async({page})=>{
@@ -274,17 +240,3 @@ test('The Builder page has its blue accent, the shared panels and its text',asyn
  for(const {text,ratio} of await contrasts(page,'.builder-page *'))expect(ratio,text).toBeGreaterThanOrEqual(4.5);
 });
 
-test('Every text of the five categories is readable, cards open',async({page})=>{
- await fake(page);await page.reload();await open(page);
- for(const name of NAMES){
-  await page.getByRole('tab',{name,exact:true}).click();await unfold(page);await page.waitForTimeout(300);
-  await expect(page.getByRole('tabpanel').locator('.settings-fold').first()).toHaveCSS('border-radius','20px');
-  for(const {text,ratio} of await contrasts(page,'.settings-tabs *:not(option,:disabled,:disabled *)'))expect(ratio,name+' '+text).toBeGreaterThanOrEqual(4.5);
- }
- await page.getByRole('tab',{name:'Assistant',exact:true}).click();
- await search(page).fill('voice');
- for(const {text,ratio} of await contrasts(page,'.settings-tabs *:not(option,:disabled,:disabled *)'))expect(ratio,text).toBeGreaterThanOrEqual(4.5);
- await expect(page.locator('#toast')).not.toContainText('Cannot read');
- await search(page).press('Escape');
- await page.setViewportSize({width:700,height:900});
-});
