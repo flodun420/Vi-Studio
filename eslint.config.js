@@ -43,6 +43,11 @@ export default [
     files: ["web/app.js", "web/core.js", "web/loulou.js", "web/settings-cards.js", "web/settings.js", "web/messages.js", "web/projects.js", "web/voice-chat.js", "web/composer.js", "web/chat.js", "web/sign-in.js", "web/watcher.js"],
     languageOptions: { sourceType: "script", globals: { ...pageNames, MutationObserver: "readonly", globalThis: "readonly" } }
   },
+  // These stay small enough to be read whole: past the limit, give a part its own file.
+  {
+    files: ["web/core.js", "web/loulou.js", "web/settings-cards.js", "web/settings.js", "web/messages.js", "web/projects.js", "web/voice-chat.js", "web/composer.js", "web/chat.js", "web/sign-in.js", "web/watcher.js"],
+    rules: { "max-lines": ["error", 1100] }
+  },
   {
     files: ["web/dashboard.js"],
     languageOptions: {
