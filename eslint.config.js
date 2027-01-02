@@ -1,3 +1,14 @@
+import fs from "node:fs";
+import { parse } from "espree";
+
+// The scripts of index.html share one scope. Their top-level names are read from the files, so that a
+// name used in one file and declared in another is known, and one declared nowhere is an error.
+const PAGE = [...fs.readFileSync(new URL("web/index.html", import.meta.url), "utf8").matchAll(/<script defer src="\/([\w-]+\.js)"/g)].map(m => "web/" + m[1]);
+const pageNames = Object.fromEntries(PAGE.flatMap(file =>
+  parse(fs.readFileSync(new URL(file, import.meta.url), "utf8"), { ecmaVersion: "latest" }).body.flatMap(node =>
+    node.type === "FunctionDeclaration" ? [[node.id.name, "readonly"]]
+      : node.type === "VariableDeclaration" ? node.declarations.map(d => [d.id.name, node.kind === "let" ? "writable" : "readonly"])
+        : [])));
 const shared = names => Object.fromEntries(names.split(" ").map(name => [name, "readonly"]));
 
 export default [
@@ -29,8 +40,8 @@ export default [
   { files: ["tests-unit/**/*.js"], languageOptions: { globals: { structuredClone: "readonly" } } },
   // What each file split out of app.js uses from the other page scripts.
   {
-    files: ["web/app.js"],
-    languageOptions: { globals: { ...shared("writer setupNotes bindNotes colorAttributes paintColor colorSwatches placeDrawer focusKey keyPress"), ...shared("dashboard bindDashboard refreshDashboardWidgets bindWidgetLibrary dashboardModules showGreeting sizeGreeting"), noteGuard: "writable", quickFolder: "writable", disposeDashboard: "writable", greetingDone: "writable" } }
+    files: ["web/app.js", "web/core.js", "web/loulou.js", "web/settings-cards.js", "web/settings.js", "web/messages.js", "web/projects.js", "web/voice-chat.js", "web/composer.js", "web/chat.js", "web/sign-in.js", "web/watcher.js"],
+    languageOptions: { sourceType: "script", globals: { ...pageNames, MutationObserver: "readonly", globalThis: "readonly" } }
   },
   {
     files: ["web/dashboard.js"],
