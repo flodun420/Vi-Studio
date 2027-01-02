@@ -5,8 +5,6 @@ description: "Use when validating Vi Studio behavior after code changes or prepa
 
 # Vi Regression Testing
 
-## Test surface
+"Tests" in `AGENTS.md` says at which level a check belongs and which command to run.
 
-Run `python3 -m unittest discover -s tests -v` and `python3 -m py_compile backend/app.py backend/integrations.py` from `Vi-Studio/`. Use temporary databases and dummy-only secrets. The encrypted vault test exercises real AES-GCM/scrypt filesystem behavior.
-
-For integrations, distinguish mocks from live service tests. Check model/tool permission defaults, vault exclusivity, Bridge allowlists, Watcher truthfulness, voice resource cleanup, chat persistence, and responsive states. If browser automation or the host services are unavailable, record the exact blocker instead of marking end-to-end checks passed.
+Report mocks and live services apart. Before a release, also check: permissions of a new model (off by default), vault or keyring but never both, the Bridge's own list of applications, what Vi Watcher shows when a sensor is missing, the microphone freed on every way out of a voice chat, and conversations after a restart. When a service or the browser is not available, write what blocked instead of marking the check as passed.

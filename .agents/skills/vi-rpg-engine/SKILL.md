@@ -20,7 +20,7 @@ Game Master is implemented in web/game-master.js with campaigns, character creat
 
 Campaigns persist through web/gm-store.js (browser working copy) and backend/gm_store.py (SQLite, revisions). Keep save() synchronous. Run tests-frontend/gmstore20.spec.js after any change to either.
 
-Use web/gm-rules.js as the live rules module and web/game-master.js for campaign handlers. Run tests/test_gm_live.py with Node available. See GM-14.md.
+backend/gm_checks.py decides checks, dice and damage, with no fallback in the page; web/gm-rules.js only helps the interface and the comparison tests. web/game-master.js holds the campaign handlers. Run tests/test_gm_live.py with Node available. See GM-14.md.
 
 ## Old Republic dossiers
 
