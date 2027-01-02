@@ -5,13 +5,10 @@ description: "Use when editing Vi Studio visual components, interaction states, 
 
 # Vi Design System
 
-## Project facts
+The look is Aurora: `DESIGN-SYSTEM.md` describes it, `web/design-system.css` holds its values (`--vi-*`) and `docs/areas/shell.md` the rules of the page. The application is in English.
 
-Styles and interaction are in `web/app.css` and `web/app.js`; the full application UI is English. The visual reference is `reference/Vi-Studio.html`. The existing palette is navy with cyan and violet accents, thin borders, restrained glow, and reduced-motion support.
-
-## Guidance
-
-- Reuse the current CSS tokens, spacing, button, card, and status styles before adding new variants.
-- Keep the Watcher entry in the global header and the assistant history in the right column.
-- Represent connection state only after a real health check; never style unavailable data as live.
-- Keep animations lightweight and honor `prefers-reduced-motion` and keyboard focus.
+- Use the `--vi-*` values, never a color written by hand: `old-styles.spec.js` refuses one. What covers other content uses `--vi-float`, never `--vi-surface`.
+- Reuse the buttons, cards and windows that exist before adding a variant.
+- Ask `viAppearance.reduced()` before moving something from a script. Keep a visible keyboard focus.
+- Show a service as online only after a real answer, and never style missing data as live.
+- Look at the result once at 1440 and once at 700 px wide. Do not freeze the look in a browser test.

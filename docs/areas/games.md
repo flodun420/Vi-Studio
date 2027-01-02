@@ -1,0 +1,4 @@
+# Quest Log
+
+- `backend/games.py`, `backend/game_covers.py`: Quest Log (ids, routes and file names still say `games`). `games.py` reads and writes the user's `GAMES.xlsx` in place (a copy in `<data_dir>/games-backups/` before each write) and keeps the categories, the queue of next games, the last rated ones and the order in which games were finished; `game_covers.py` searches, stores and serves covers (vault entry `igdb`). The games folder is shared with the separate "Mes Jeux" app. Tests use made-up workbooks in temporary folders only, never the real spreadsheet.
+- `web/games.html`, `web/games.css`, `web/games.js`: the games page, shown by the Dashboard window in a same-origin frame (only this page and `culture.html` allow it; the main page keeps `X-Frame-Options: DENY`). The tile is the `games` record in `web/dashboard-widgets.js`. Design: `docs/superpowers/specs/2026-12-26-games-widget-design.md`.
