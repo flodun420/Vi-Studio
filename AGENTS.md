@@ -24,10 +24,17 @@ Always:
 - Before each commit: `bash scripts/npm.sh run lint`, `bash scripts/npm.sh run test:unit`, and the tests of the areas touched. Never commit with a failure caused by the change.
 - The whole interface suite is for GitHub, or once before the pull request of a large change, in the background.
 - One subject per pull request, small enough to read.
-- **Never merge before the `checks` job is green**, and never around it. Use `gh pr merge --auto --merge`: GitHub merges when everything passed. A red check is repaired in the same pull request, not after.
+- **Never merge before the `checks` job is green**, and never around it. Use `gh pr merge --auto --merge`: GitHub merges when everything passed. A red check is repaired in the same pull request, not after. GitHub tries a failed test once more and lists it as "flaky" when it then passes: repair that test soon, it is waiting for the wrong thing.
 - `master` is red: repairing it comes before any other work.
 
 ## Tests
+
+**A test checks what the app does, not how it is made.** It does something a person does, then checks what they get: the message is sent, the note is still there after a reload, the error says what to do. Its name says that result.
+
+- Yes: clicking Save keeps the note. Escape closes the window and gives the focus back.
+- No: the button has this class, this color, this radius, or stands 12 px from the next one.
+
+Ask of each test: would it fail if the feature broke, and pass if only the style or the code inside changed? If not, do not write it, and delete it when you meet it. How much code the tests run is not a goal. Look at a screenshot to judge a style.
 
 Put each check at the lowest level that can hold it:
 
@@ -39,7 +46,7 @@ Before adding a browser test:
 
 - Look for an existing one on the same path and extend it. Opening the app is what costs.
 - Do not repeat a test for several sizes, themes or values. Take the extreme one, or go to level 1.
-- Do not freeze a color, a size or a position by its value. `appearance.spec.js`, `inventory.spec.js` and `old-styles.spec.js` already watch contrast, controls and colors on every page.
+- Check a size or a position only when it decides whether a person can act: a button covered, out of the window, or a tile dropped in the wrong place. Readable text is already checked on every page by `appearance.spec.js`.
 - Wait for a condition, never for a time. Clear what the test creates.
 - A new feature usually needs one to five browser tests, not thirty.
 
@@ -52,7 +59,7 @@ bash scripts/npm.sh run test:frontend -- writer timer    # the spec files whose 
 bash scripts/npm.sh run test:frontend                    # everything, in the background
 ```
 
-A control that disappears fails `inventory.spec.js`; one that moves gets `movedTo` in `inventory.json`. A class that no page draws, or a color outside `--vi-*`, fails `old-styles.spec.js`; one kept on purpose goes in its `KEPT` list, with the reason. Tests use `.dev-data/`, made-up data and dummy keys. They never use the real files, credentials or conversations of Flo, and never reach a site.
+A control that disappears fails `inventory.spec.js`; one that moves gets `movedTo` in `inventory.json`. A class that no page draws, or a color outside `--vi-*`, fails `tests-unit/old-styles.test.js`; one kept on purpose goes in its `KEPT` list, with the reason. Tests use `.dev-data/`, made-up data and dummy keys. They never use the real files, credentials or conversations of Flo, and never reach a site.
 
 ## Code
 
