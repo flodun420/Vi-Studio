@@ -32,7 +32,6 @@ async function threeWindows(page){
 test('The Quick Note icon hides every note window, then brings them all back',async({page})=>{
  await threeWindows(page);
  const before=[await main(page).boundingBox(),await extra(page).nth(0).boundingBox(),await extra(page).nth(1).boundingBox()];
- await page.screenshot({path:'artifacts/note-windows.png'});
  await expect(icon(page)).toHaveAttribute('aria-expanded','true');
  await icon(page).click();
  await expect(main(page)).toBeHidden();
@@ -133,7 +132,7 @@ test('A note is deleted from the drawer of the note list',async({page})=>{
  await main(page).getByRole('button',{name:'My notes'}).click();
  const list=main(page).locator('.pocket-library'),search=main(page).getByLabel('Find a note'),drawer=page.getByRole('group',{name:'Open note'});
  await search.fill(id);
- const ask=async()=>{await list.getByRole('button',{name:gone}).click();await page.screenshot({path:'artifacts/note-drawer-delete.png'});await drawer.getByRole('button',{name:'Delete'}).click()};
+ const ask=async()=>{await list.getByRole('button',{name:gone}).click();await drawer.getByRole('button',{name:'Delete'}).click()};
  const dialog=page.locator('dialog[open]'),state=async()=>(await writer(page,{op:'catalog'})).docs.find(d=>d.title===gone);
  await ask();
  await expect(drawer).toHaveCount(0);

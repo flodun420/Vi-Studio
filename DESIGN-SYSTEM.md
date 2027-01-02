@@ -18,7 +18,7 @@ One night background, rounded panels, a quiet light, and one color per space. Th
 | `--vi-fast`, `--vi-page` | 200 ms for an interaction, 300 ms for a page |
 | `--vi-glow` | the fixed light behind a page |
 
-Never write a new literal color. `tests-frontend/old-styles.spec.js` refuses one, and lists the ones kept with their reason: shadows, masks, Vi's portrait and states, warnings, the monitor scale, the startup error, the map pin, the gradient of each game, charts, the own color of a tile, and the blue of Projects in the Assistant. It also refuses a selector whose class no page draws.
+Never write a new literal color. `tests-unit/old-styles.test.js` refuses one, and lists the ones kept with their reason: shadows, masks, Vi's portrait and states, warnings, the monitor scale, the startup error, the map pin, the gradient of each game, charts, the own color of a tile, and the blue of Projects in the Assistant. It also refuses a selector whose class no page draws.
 
 - The accent marks the selection, the main action, the keyboard focus and the glow. Nothing else.
 - Text keeps a contrast of at least 4.5, measured with `contrasts()` from `tests-frontend/contrast.js`. Text on a filled accent is always `--vi-on-accent`.

@@ -23,13 +23,11 @@ test('A conversation takes a color from its options drawer and keeps it',async({
  await row.locator('.chat-more').click();
  const drawer=page.locator('#row-options'),colors=drawer.getByRole('group',{name:'Conversation color'});
  await expect(colors.getByRole('button',{name:'No color'})).toHaveAttribute('aria-pressed','true');
- await page.screenshot({path:'artifacts/colors-conversation-drawer.png'});
  await colors.getByRole('button',{name:'Pink'}).click();
  await expect(drawer).toBeHidden();
  await expect(title).toHaveCSS('color',PINK);
  await page.reload();await expect(page.locator('#vi-pocket')).toBeVisible();await go(page,'assistant');
  await expect(title).toHaveCSS('color',PINK);
- await page.screenshot({path:'artifacts/colors-conversations.png'});
  await row.locator('.chat-more').click();
  await expect(colors.getByRole('button',{name:'Pink'})).toHaveAttribute('aria-pressed','true');
  await colors.getByRole('button',{name:'No color'}).click();
@@ -56,10 +54,8 @@ test('A project takes a color from its settings',async({page})=>{
  const colors=page.locator('.project-dialog').getByRole('group',{name:'Project color'});
  await colors.getByRole('button',{name:'Blue'}).click();
  await expect(colors.getByRole('button',{name:'Blue'})).toHaveAttribute('aria-pressed','true');
- await page.screenshot({path:'artifacts/colors-project-settings.png'});
  await page.getByRole('button',{name:'Save changes'}).click();
  await expect(row.locator('span')).toHaveCSS('color',BLUE);
- await page.screenshot({path:'artifacts/colors-projects.png'});
  await row.click();
  await expect(page.locator('#history-project-name span')).toHaveCSS('color',BLUE);
 });
@@ -74,7 +70,6 @@ test('Quick Notes and their folders take a color, in the list, the sidebar and t
   await row.getByRole('button',{name:'Color of '+name}).click();
   const drawer=page.getByRole('group',{name:'Color',exact:true});
   await expect(drawer).toBeVisible();
-  if(name===note)await page.screenshot({path:'artifacts/colors-note-drawer.png'});
   await drawer.getByRole('button',{name:'Pink'}).click();
   await expect(drawer).toBeHidden();
   await expect(row.locator('b')).toHaveCSS('color',PINK);
@@ -83,7 +78,6 @@ test('Quick Notes and their folders take a color, in the list, the sidebar and t
  }
  await page.locator('[data-tree-toggle=notes]').click();
  for(const name of [note,folder])await expect(page.locator('#writer-navigation .tree-row',{hasText:name}).locator('.writer-tree-name')).toHaveCSS('color',PINK);
- await page.screenshot({path:'artifacts/colors-quick-notes.png'});
  await press(page.locator('#vi-pocket').getByRole('button',{name:'Quick Note',exact:true}));
  await page.locator('#pocket-panel').getByRole('button',{name:'My notes'}).click();
  await expect(page.locator('#pocket-panel .pocket-library button',{hasText:note})).toHaveCSS('color',PINK);
@@ -112,7 +106,6 @@ test('Every Writer folder takes a color: shelf, project and folders inside it',a
  await pick('Pink');
  await expect(summary).toHaveCSS('color',PINK);
  await expect(folder).toHaveAttribute('open','');
- await page.screenshot({path:'artifacts/colors-project-folders.png'});
  // An open folder is colored from its own page too.
  await page.locator('.writer-list-head').getByRole('button',{name:'Color of '+project}).click();await pick('Pink');
  await expect(page.locator('#notes h1')).toHaveCSS('color',PINK);
@@ -131,7 +124,6 @@ test('Export and History are icons, and still work',async({page})=>{
  await expect(page.locator('.writer-export')).toHaveAttribute('title','Export');
  await expect(page.locator('.writer-export svg')).toBeVisible();
  await expect(format).toHaveCSS('opacity','0');
- await page.screenshot({path:'artifacts/writer-actions.png'});
  for(const control of [history,page.locator('.writer-export')]){
   const box=await control.boundingBox();expect([box.width,box.height]).toEqual([32,32]);
  }

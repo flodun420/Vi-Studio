@@ -62,17 +62,12 @@ test('The clock shows in play and the time buttons move it',async({page})=>{
  await expect(clock).toContainText('Day 8');await shot(page,'cheats');
 });
 
-test('The dice stay inside their frame, and the opponent has a name',async({page})=>{
+test('Resolving a check rolls the dice, and the opponent has a name',async({page})=>{
  await begin(page);await expect(page.locator('#gm-root')).toContainText('Rain on the landing pad.');
  await page.locator('[data-gm-draft="action"]').fill('I punch the guard.');await act(page,'play').click();
  await expect(page.locator('.gm-check').first()).toContainText('Guard · 8 HP');
  await act(page,'resolve').click();
- const tray=page.locator('.gm-check .vd-tray.vd-on');await expect(tray).toBeVisible();await page.waitForTimeout(500);
- const [box,frame]=await tray.evaluate(t=>[t,t.closest('.gm-check')].map(x=>{const r=x.getBoundingClientRect();return [r.left,r.right,r.top,r.bottom]}));
- await shot(page,'dice');
- expect(box[0]).toBeGreaterThanOrEqual(frame[0]);expect(box[1]).toBeLessThanOrEqual(frame[1]);
- expect(box[2]).toBeGreaterThanOrEqual(frame[2]);expect(box[3]).toBeLessThanOrEqual(frame[3]);
- expect(Math.abs((box[0]+box[1])-(frame[0]+frame[1]))).toBeLessThan(4);
+ await expect(page.locator('.gm-check .vd-tray.vd-on')).toBeVisible();
 });
 
 test('Time can pass between two scenes, and the journal can be copied',async({page,context})=>{

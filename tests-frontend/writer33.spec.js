@@ -65,7 +65,6 @@ test('Archive moves a note to the Archive folder, without a drafts option',async
  await expect(drawer).toHaveText('');
  expect(await drawer.getByRole('button').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label')))).toEqual(['Details & word goal','Daily word goal','Move, copy or convert','Archive','Move to Trash']);
  const [from,menu]=[await options.boundingBox(),await drawer.boundingBox()];
- await page.screenshot({path:'artifacts/writer-options.png'});
  expect(menu.width).toBeLessThan(200);
  expect(menu.y).toBeGreaterThanOrEqual(from.y+from.height);
  expect(menu.y-from.y-from.height).toBeLessThan(10);
@@ -157,7 +156,6 @@ test('Continue writing opens its document from the whole card, without a label',
  const card=page.locator('.writer-resume');
  await expect(card).toContainText(title);
  await expect(card).not.toContainText('Open document');
- await page.screenshot({path:'artifacts/writer-continue.png'});
  await card.click();
  await expect(page.locator('#notes [aria-label=Title]')).toHaveValue(title);
 });

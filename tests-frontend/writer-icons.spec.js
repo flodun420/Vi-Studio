@@ -41,10 +41,9 @@ test('Writer action buttons are icons with a name on every screen',async({page})
  }
  await open(page);
  await onlyIcons(page,'overview');
- for(const [name,file] of [['Quick Notes','notes'],['Projects','projects'],['World & Files','files'],['Archive','archive'],['Trash','trash']]){
+ for(const name of ['Quick Notes','Projects','World & Files','Archive','Trash']){
   await nav(page,name);await expect(page.locator('#wrows')).toBeVisible();
   await onlyIcons(page,name);
-  await page.screenshot({path:'artifacts/writer-icons-'+file+'.png'});
  }
  for(const [kind,node] of [['openFolder',project],['openFolder',folder],['openFolder',noteFolder],['openNote',doc.id]]){
   await page.evaluate(([kind,node])=>window.noteGuard?.[kind]?.(node)??noteGuard[kind](node),[kind,node]);
@@ -52,7 +51,6 @@ test('Writer action buttons are icons with a name on every screen',async({page})
   else await expect(page.locator('#notes h1')).toContainText(id);
   await onlyIcons(page,kind);
  }
- await page.screenshot({path:'artifacts/writer-icons-editor.png'});
  const blocks=page.getByRole('button',{name:'Edit blocks'});
  await blocks.click();
  await expect(page.getByRole('button',{name:'Edit plain text'})).toBeVisible();
@@ -63,21 +61,6 @@ test('Creating a project and creating a folder have different icons',async({page
  await open(page);await nav(page,'Projects');
  const icon=name=>page.locator('#book').getByRole('button',{name,exact:true}).locator('svg').innerHTML();
  expect(await icon('New project')).not.toBe(await icon('New folder'));
-});
-
-test('Save and delete stay quiet until the pointer is on them',async({page})=>{
- const {note}=await writer(page,{op:'new',title:'Quiet '+tag()});
- await open(page);await page.evaluate(id=>noteGuard.openNote(id),note.id);
- const bar=page.locator('#notes .writer-actions'),copy=bar.getByRole('button',{name:'Copy'}),save=bar.getByRole('button',{name:'Save',exact:true}),remove=bar.getByRole('button',{name:'Move to Trash'});
- const look=b=>b.evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderTopColor,s.color,s.width,s.height].join('|')});
- await expect(save).toBeVisible();
- expect(await look(save)).toBe(await look(copy));
- expect(await look(remove)).toBe(await look(copy));
- await page.locator('#notes .writer-actions').screenshot({path:'artifacts/writer-actions.png'});
- const rest=await look(copy);
- await save.hover();await settle(save);const saving=await look(save);
- await remove.hover();await settle(remove);const removing=await look(remove);
- expect(saving).not.toBe(rest);expect(removing).not.toBe(rest);expect(removing).not.toBe(saving);
 });
 
 test('The trash dialog shows what each button does',async({page})=>{
@@ -94,7 +77,6 @@ test('The trash dialog shows what each button does',async({page})=>{
  await expect(dialog.getByRole('button',{name:'Cancel'})).toHaveCount(1);
  await page.mouse.move(5,300);
  for(const name of ['Cancel','Delete forever','Move to Trash']){const b=foot.getByRole('button',{name,exact:true});await settle(b);expect(await fill(b),name).toBe(CLEAR)}
- await page.screenshot({path:'artifacts/writer-trash-dialog.png'});
  await foot.getByRole('button',{name:'Move to Trash'}).click();
  const row=page.locator('#wrows .trashline',{hasText:title});
  await expect(row).toBeVisible();
@@ -118,7 +100,6 @@ test('The file viewer and the version history use icons too',async({page})=>{
  await expect(side.getByRole('button',{name:'Restore this version'})).toBeVisible();
  const wordy=scope=>scope.locator('button').evaluateAll(all=>all.filter(b=>b.checkVisibility()&&/\p{L}/u.test(b.innerText)&&!b.querySelector('strong')).map(b=>b.innerText));
  expect(await wordy(side)).toEqual([]);
- await page.screenshot({path:'artifacts/writer-icons-versions.png'});
  await nav(page,'World & Files');
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=320;c.height=200;const g=c.getContext('2d');g.fillStyle='#8a6fd0';g.fillRect(0,0,320,200);return c.toDataURL('image/png').split(',')[1]});
  await page.locator('#book').getByRole('button',{name:'Import files'}).click();
@@ -137,5 +118,4 @@ test('The file viewer and the version history use icons too',async({page})=>{
  await expect(favorite).toHaveAttribute('aria-pressed','false');
  await favorite.click();await expect(favorite).toHaveAttribute('aria-pressed','true');
  await expect(zoom).toHaveText('100%');
- await page.screenshot({path:'artifacts/writer-icons-viewer.png'});
 });

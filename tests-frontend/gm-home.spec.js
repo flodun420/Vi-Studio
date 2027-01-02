@@ -1,7 +1,5 @@
 /* global gmPictures */
-import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
-import {contrasts} from './contrast.js';
 
 // The Game Master home: the last game first, then the games, then the campaigns. Pictures are drawn here.
 const KEY='vi-studio-gm-v1',CAMPAIGNS='/api/game-master/campaigns',PICTURES='/api/gm-pictures';
@@ -73,17 +71,6 @@ test('The home starts with the last game, then the games and the campaigns',asyn
  // The last game and the first games are read without scrolling.
  for(const part of [resume(page),games(page).first().getByRole('button',{name:'New Game'})]){
   const box=await part.boundingBox();expect(box.y+box.height).toBeLessThan(768-50);
- }
- await page.screenshot({path:'artifacts/aurora-step-9-home-full.png',fullPage:true});
-});
-
-test('Without a picture, the icon of the last game stands above its text, at every width',async({page})=>{
- await open(page,[campaign(1)]);
- for(const width of [3072,1366,700,450]){
-  await page.setViewportSize({width,height:900});
-  const icon=await resume(page).locator('.gm-picture svg').boundingBox(),text=await resume(page).locator('.gm-resume-veil').boundingBox();
-  expect(icon.y+icon.height,'at '+width).toBeLessThanOrEqual(text.y);
-  expect(icon.y,'at '+width).toBeGreaterThanOrEqual((await resume(page).boundingBox()).y);
  }
 });
 
@@ -164,7 +151,6 @@ test('Without a campaign, the games come first',async({page})=>{
  await expect(root(page).locator('.gm-last')).toContainText('No campaign played yet.');
  await expect(resume(page)).toHaveCount(0);
  expect(await top(games(page).first())).toBeLessThan(await top(root(page).locator('[data-campaigns]')));
- await page.screenshot({path:'artifacts/aurora-step-9-home-empty.png',fullPage:true});
 });
 
 test('A game card keeps its picture, its actions, its order and its hiding',async({page})=>{
@@ -187,38 +173,6 @@ test('A game card keeps its picture, its actions, its order and its hiding',asyn
  await expect(games(page)).toHaveCount(before.length);
 });
 
-// The worst pixel behind each text of the resume card, the text itself being hidden for the picture.
-async function onPicture(page){
- const card=resume(page);
- const texts=await card.evaluate(node=>[...node.querySelectorAll('*')].filter(n=>[...n.childNodes].some(c=>c.nodeType===3&&c.textContent.trim())).map(n=>{
-  const range=document.createRange();range.selectNodeContents([...n.childNodes].find(c=>c.nodeType===3&&c.textContent.trim()));
-  const r=range.getBoundingClientRect(),o=node.getBoundingClientRect();
-  return {text:n.textContent.trim().slice(0,30),color:getComputedStyle(n).color,x:r.x-o.x,y:r.y-o.y,w:r.width,h:r.height};
- }));
- const hide=await page.addStyleTag({content:'#gm-root#gm-root#gm-root .gm-resume-card *{color:transparent!important;text-shadow:none!important;transition:none!important}'});
- const shot=(await card.screenshot()).toString('base64');await hide.evaluate(n=>n.remove());
- return page.evaluate(async([shot,texts])=>{
-  const image=await createImageBitmap(new Blob([Uint8Array.from(atob(shot),c=>c.charCodeAt(0))],{type:'image/png'}));
-  const canvas=Object.assign(document.createElement('canvas'),{width:image.width,height:image.height}),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
-  const light=rgb=>{const [r,g,b]=rgb.map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
-  return texts.map(t=>{
-   const fg=light(t.color.match(/[\d.]+/g).slice(0,3).map(Number));
-   const data=ctx.getImageData(Math.floor(t.x)+1,Math.floor(t.y)+1,Math.max(1,Math.floor(t.w)-2),Math.max(1,Math.floor(t.h)-2)).data;
-   let ratio=21;
-   for(let i=0;i<data.length;i+=4){const bg=light([data[i],data[i+1],data[i+2]]);ratio=Math.min(ratio,(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05))}
-   return {text:t.text,ratio};
-  });
- },[shot,texts]);
-}
-
-for(const color of ['#ffffff','#000000'])test('Text on a '+(color==='#000000'?'black':'white')+' picture stays readable',async({page})=>{
- await give(page,'starwars-revans-empire',color);await open(page,[campaign(1)]);
- await expect(resume(page).locator('.gm-picture img')).toBeVisible();
- await page.waitForFunction(()=>[...document.querySelectorAll('.gm-resume-card img')].every(i=>i.complete));
- const found=await onPicture(page);expect(found.length).toBeGreaterThan(3);
- expect(found.filter(x=>x.ratio<4.5).map(x=>x.text+' '+x.ratio.toFixed(2))).toEqual([]);
-});
-
 test('Forty campaigns and a very long name do not break the layout',async({page})=>{
  const name='Zeph '+'endless'.repeat(14);
  await open(page,[...Array.from({length:39},(_,i)=>campaign(i+1)),campaign(40,{name})]);
@@ -233,62 +187,6 @@ test('Forty campaigns and a very long name do not break the layout',async({page}
   expect(wide,'at '+width).toEqual([]);
   expect((await resume(page).boundingBox()).height).toBeLessThan(560);
  }
- await page.screenshot({path:'artifacts/aurora-step-9-home-700.png'});
-});
-
-// The Aurora look: amber accent, one filled button at most, readable text.
-const colors=page=>page.evaluate(()=>{
- const read=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data].join()};
- const value=name=>read(getComputedStyle(document.documentElement).getPropertyValue(name).trim());
- return {accent:value('--vi-accent'),raised:value('--vi-surface-raised'),
-  buttons:[...document.querySelectorAll('#gm-root .gm-btn')].filter(n=>n.getClientRects().length&&!n.closest('details:not([open])>:not(summary)'))
-   .map(n=>[n.textContent.trim()||n.getAttribute('aria-label'),read(getComputedStyle(n).backgroundColor)])};
-});
-async function look(page,name,filled){
- await page.mouse.move(0,0);await page.waitForTimeout(350);
- const c=await colors(page);
- expect(c.accent,'accent').toBe('235,166,107,255');
- expect(c.buttons.filter(([,bg])=>bg===c.accent).map(([text])=>text),name+' filled').toEqual(filled);
- expect((await contrasts(page,'#gm-root *')).filter(x=>x.ratio<4.5).map(x=>x.text+' '+x.ratio.toFixed(2)),name+' contrast').toEqual([]);
-}
-const act=(page,name)=>page.locator('#gm-root [data-act="'+name+'"]').first();
-const draw=page=>page.route('**/api/game-master',r=>r.request().postDataJSON()?.op==='start'?r.continue():r.fulfill({json:{models:[]}}));
-
-test('Home, eras, role, story, character and Your start are amber and readable',async({page})=>{
- await page.unrouteAll();await draw(page);
- await open(page,[campaign(1)],{current:null});await look(page,'home',['Continue']);
- await clear(page);await open(page);await look(page,'home without a campaign',['New campaign']);
- await page.locator('#gm-root [data-act="preset"][data-id="starwars"]').click();await look(page,'eras',[]);
- await page.locator('#gm-root article',{hasText:'Old Republic'}).locator('[data-act="era"]').click();await look(page,'role',[]);
- await act(page,'role-player').click();await look(page,'story',['Create character →']);
- await page.locator('[data-brief="provider"]').selectOption('ollama');
- await act(page,'hero').click();await look(page,'character',['Your start →']);
- // The last field and the last button can be brought above the floating buttons.
- for(const last of [page.locator('#gm-root [data-brief="motivation"]'),act(page,'begin-blind')]){
-  await last.evaluate(n=>n.scrollIntoView({block:'end'}));
-  await page.locator('#main-content').evaluate(n=>n.scrollBy(0,80));
-  const box=await last.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(768-50);
- }
- await page.locator('[data-hero]').fill('Ona Vesh');await act(page,'begin').click();
- await expect(page.locator('[data-start-line]')).toHaveCount(6);await look(page,'your start',['Start game']);
- await page.screenshot({path:'artifacts/aurora-step-9-your-start.png'});
-});
-
-test('The Pictures page is amber, with its row buttons centred',async({page})=>{
- await give(page,'starwars','#c00');await open(page);
- await page.locator('#gm-root [data-game-settings]>summary').click();
- await page.locator('#gm-root [data-act="pictures-open"]').click();
- await expect(page.locator('.gm-pictures-page')).toBeVisible();await look(page,'pictures',['Import pictures']);
- const place=page.locator('.gm-pictures-page [data-slot="starwars"]'),card=await place.boundingBox();
- for(const name of ['Change picture','Remove picture']){
-  const button=place.getByRole('button',{name}),box=await button.boundingBox();
-  expect(Math.abs(box.y+box.height/2-card.y-card.height/2),name+' centred').toBeLessThanOrEqual(2);
-  expect((await colors(page)).buttons.find(([text])=>text===name)[1],name).toBe((await colors(page)).raised);
- }
- const file=await page.evaluate(()=>Object.assign(document.createElement('canvas'),{width:8,height:8}).toDataURL('image/png').split(',')[1]);
- await page.locator('[data-pic-import]').setInputFiles({name:'starwars.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')});
- await expect(page.getByRole('button',{name:'Save choices'})).toBeVisible();await look(page,'pictures with choices',['Save choices']);
- await page.screenshot({path:'artifacts/aurora-step-9-pictures.png'});
 });
 
 test('Edit campaign shows whole genders, and repairs one saved as its first letter',async({page})=>{

@@ -14,7 +14,6 @@ test('3.2 build and all six pages load without JavaScript errors', async ({page}
     await expect(page.locator('.nav-item[data-route="'+route+'"]')).toHaveAttribute('aria-current','page');
     await expect(page.locator('#view')).toBeVisible();
     await expect(page.locator('#startup-error')).toBeHidden();
-    await page.screenshot({path:'artifacts/validation-'+route+'.png'});
   }
   for(const name of ['Appearance','Assistant','Connections','Workplace and data','Vi Core']){
     await page.getByRole('tab',{name,exact:true}).click();

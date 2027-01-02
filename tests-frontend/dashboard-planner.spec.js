@@ -267,7 +267,6 @@ test('Planner and Tasks at the three sizes',async({page})=>{
   await page.evaluate(()=>document.activeElement.blur());
   await page.mouse.move(0,0);
   await page.waitForTimeout(500);
-  await page.screenshot({path:'artifacts/dashboard-etape-5-'+size+'.png'});
  }
  expect(state.posts).toEqual([]);
 });
@@ -361,5 +360,4 @@ test('The small Tasks window, with a task being written',async({page})=>{
  await taskWindow(page).getByRole('button',{name:'+ Task',exact:true}).click();
  await expect(taskWindow(page).getByRole('heading',{name:'New task'})).toBeVisible();
  expect(await taskWindow(page).evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(0);
- await page.screenshot({path:'artifacts/tasks-window.png'});
 });
