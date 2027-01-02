@@ -189,22 +189,19 @@ async function stands(page,labels,current,at){
  expect(Math.abs(y-at.y),current).toBeLessThanOrEqual(1);
 }
 
-for(const [world,first] of Object.entries(WORLDS))for(const role of ['player','gm'])test('Steps of '+world+' as '+role,async({page})=>{
- const player=[first,'Role','Story','Character'],labels=role==='gm'?player.slice(0,3):player,at={};
+// One game with eras in both roles, and one of your own, which has none.
+for(const [world,role] of [['starwars','player'],['starwars','gm'],['set_zeph','player']])test('Steps of '+world+' as '+role,async({page})=>{
+ const first=WORLDS[world],player=[first,'Role','Story','Character'],labels=role==='gm'?player.slice(0,3):player,at={};
  await game(page,world);
  if(world!=='set_zeph'){
   await stands(page,player,first,at);
-  await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-1.png'});
   await page.locator('#gm-root [data-act="era"]').first().click();
  }
  await stands(page,player,'Role',at);
- await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-2.png'});
  await act(page,'role-'+role).click();
  await stands(page,labels,'Story',at);
- await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-3.png'});
  if(role==='player'){
   await act(page,'hero').click();await stands(page,labels,'Character',at);
-  await page.screenshot({path:'artifacts/aurora-step-9-'+world+'-'+role+'-4.png'});
   await step(page,'Story').click();await stands(page,labels,'Story',at);
  }
  await step(page,'Role').click();

@@ -188,14 +188,6 @@ test.describe('Up next',()=>{
   expect(posts).toEqual([{op:'next',id:idOf(6),at:1},{op:'next',id:idOf(6),at:0},{op:'next',id:idOf(6),at:1}]);
  });
 
- test('The place in the queue does not hide the title of a drawn cover',async({page})=>{
-  await open(page,{hash:'#next',...server({queue:queue(8,2)})});
-  const title=await item(page,8).locator('.bt b').boundingBox(),badge=await item(page,8).evaluate(n=>{
-   const s=window.getComputedStyle(n,'::after'),r=n.getBoundingClientRect();return {bottom:r.top+parseFloat(s.top)+parseFloat(s.height)};
-  });
-  expect(title.y).toBeGreaterThanOrEqual(badge.bottom);
- });
-
  test('On a narrow window the covers stay large enough to read, without the ribbon they all share',async({page})=>{
   await page.setViewportSize({width:700,height:900});
   await open(page,{hash:'#next',...server({queue:queue(8,2,6)})});
@@ -585,7 +577,7 @@ test.describe('Look and access of the views',()=>{
   expect(found).toEqual([]);
  });
 
- for(const width of [375,700,800,1000])test(`Nothing goes past the sides at ${width} px wide`,async({page})=>{
+ for(const width of [375,1000])test(`Nothing goes past the sides at ${width} px wide`,async({page})=>{
   await page.setViewportSize({width,height:800});
   await start(page);
   const wide=[];

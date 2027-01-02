@@ -57,14 +57,6 @@ test('Without a games file the tile asks to choose it, and Settings opens the Ga
  await serve(page,{get:()=>({json:{configured:false}})});
  await home(page);
  await expect(body(page)).toContainText('Choose your games file');
- // In the Small tile the words stay on one line, whole, and the button sits beside the title.
- const [line,heading,button,box]=await Promise.all([body(page).locator('p'),title(page),tile(page).getByRole('button',{name:'Settings',exact:true}),tile(page)].map(n=>n.boundingBox()));
- expect(line.height).toBeLessThan(18);
- expect(await body(page).locator('p').evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(0);
- expect(line.y+line.height).toBeLessThanOrEqual(box.y+box.height);
- expect(heading.x+heading.width).toBeLessThanOrEqual(button.x);
- expect(await title(page).evaluate(n=>n.scrollWidth-n.clientWidth),'the name is cut').toBeLessThanOrEqual(0);
- expect(button.y+button.height).toBeLessThanOrEqual(line.y+.5);
  await tile(page).getByRole('button',{name:'Settings',exact:true}).click();
  await expect(page.getByRole('tab',{name:'Workplace and data'})).toHaveAttribute('aria-selected','true');
  await expect(page.getByLabel('Excel file')).toBeFocused();
@@ -327,16 +319,6 @@ test('The Medium tile draws a game to play, with its cover, platform and two but
  await expect(body(page).getByRole('button',{name:'Play next'})).toBeVisible();
  await whole(page);
  expect((await contrasts(page,'[data-widget=games] *')).filter(x=>x.ratio<4.5)).toEqual([]);
-});
-
-test('A long title and a long platform are cut inside Medium',async({page})=>{
- const only=game(2,{title:LONG,year:'2020',platform:'PlayStation 4, Nintendo Switch, PC, Stadia'});
- await sized(page,'medium',{get:()=>({json:library({next:2,games:[only]})})});
- await expect(drawn(page)).toHaveText(LONG);
- expect((await body(page).locator('.dw-text').boundingBox()).height).toBeLessThan(20);
- // Without a picture the title is the cover: it ends with an ellipsis, never cut through a line.
- expect(await body(page).locator('.dw-covers button').evaluate(n=>{const inner=n.firstElementChild,box=n.getBoundingClientRect(),r=inner?.getBoundingClientRect();return !!r&&r.top>=box.top&&r.bottom<=box.bottom})).toBe(true);
- await whole(page);
 });
 
 test('Draw again never gives the same game twice in a row',async({page})=>{

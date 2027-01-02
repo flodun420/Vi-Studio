@@ -54,6 +54,8 @@ progress::-moz-progress-bar{background:var(--c)}
 .col .lab{display:flex;justify-content:center;white-space:nowrap;min-height:28px}
 .col.jump{margin-left:14px}
 .cols.many .col.jump{margin-left:4px}
+/* A year written under the first or last thin column is wider than it. */
+.cols.many{padding-inline:4px}
 .undated{margin-top:22px}
 .undated h2{font-size:18px;margin-bottom:10px}.undated h2 span{font-size:14px;font-weight:400}
 .undated>div{display:flex;flex-wrap:wrap;gap:4px}

@@ -77,7 +77,6 @@ test('A browser with no data recovers campaigns from the database',async({page})
  await open(page);
  await expect.poll(async()=>(await local(page))?.campaigns.length).toBe(1);
  await expect(page.locator('#gm-root')).toContainText('Sample one');
- await page.screenshot({path:'artifacts/gm-recovered.png'});
 });
 
 test('Full browser storage never deletes campaigns from the database',async({page})=>{

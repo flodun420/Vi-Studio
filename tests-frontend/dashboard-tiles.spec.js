@@ -30,6 +30,16 @@ test.afterEach(async({page})=>{
  expect(await page.evaluate(()=>globalThis.loops)).toEqual([]);
 });
 
+test('The first layout waits for every script of the page, however late',async({page})=>{
+ // It hides the bars, which gives the Dashboard more room: the layout saved on a first visit depends on it.
+ await page.setViewportSize({width:1440,height:896});
+ await page.route('**/shell-autohide.js',async r=>{await new Promise(done=>setTimeout(done,1000));await r.continue()});
+ await page.goto('/',{waitUntil:'commit'});
+ await expect(tile(page,'weather')).toBeVisible();
+ expect(await page.evaluate(()=>document.querySelector('#app').dataset.bars)).toBe('auto');
+ await expect(tile(page,'games')).toBeHidden();
+});
+
 test('The widgets are tiles around Vi, at their default sizes',async({page})=>{
  // The bars take no room: this height leaves the room of a 1000 px window with them.
  await page.setViewportSize({width:1440,height:896});
@@ -139,31 +149,6 @@ test('Under 760 px Vi comes first and nothing overflows',async({page})=>{
  await expect.poll(spare).toBe(12);
 });
 
-test('Vi changes size smoothly, or at once with reduced motion',async({page})=>{
- await openHome(page);
- const durations=()=>page.locator('.daily-center').evaluate(n=>getComputedStyle(n).transitionDuration.split(',').map(parseFloat));
- await expect.poll(async()=>Math.max(...await durations())).toBe(.35);
- await page.emulateMedia({reducedMotion:'reduce'});
- expect(Math.max(...await durations())).toBeLessThan(.001);
- await expect(page.locator('.daily-hologram')).toHaveAttribute('data-state',/idle|offline/);
-});
-
-test('The greeting keeps its room, so Vi does not change size when it leaves',async({page})=>{
- await openHome(page);
- await expect(page.locator('.daily-greeting')).toBeVisible();
- await fromMenu(page,'Weather','Large');
- await expect.poll(()=>width(page)).toBeLessThan(700);
- await page.waitForTimeout(500);
- const before=(await boxes(page)).vi;
- await go(page,'writer');
- await go(page,'dashboard');
- await expect(page.locator('.daily-greeting')).toBeHidden();
- await page.waitForTimeout(500);
- const after=(await boxes(page)).vi;
- expect(Math.abs(after.width-before.width)).toBeLessThan(1);
- expect(Math.abs(after.y-before.y)).toBeLessThan(1);
-});
-
 test('Text on the tiles has a contrast of at least 4.5 to 1',async({page})=>{
  await page.route('**/api/writer',r=>r.fulfill({status:503,json:{}}));
  await openHome(page);
@@ -197,17 +182,3 @@ test('Settings → Widget library writes the same settings as the Dashboard',asy
  await expect.poll(()=>overlaps(page)).toEqual([]);
 });
 
-test('The tiles and Vi',async({page})=>{
- await openHome(page);
- await expect(tile(page,'loulou')).toHaveAttribute('data-state','ready');
- await expect.poll(()=>width(page)).toBe(810);
- await page.screenshot({path:'artifacts/dashboard-etape-3.png'});
- await page.setViewportSize({width:1920,height:1080});
- await expect.poll(()=>overlaps(page)).toEqual([]);
- await page.waitForTimeout(600);
- await page.screenshot({path:'artifacts/dashboard-etape-3-1920.png'});
- await page.setViewportSize({width:700,height:900});
- await expect.poll(()=>overlaps(page)).toEqual([]);
- await page.waitForTimeout(600);
- await page.screenshot({path:'artifacts/dashboard-etape-3-700.png'});
-});

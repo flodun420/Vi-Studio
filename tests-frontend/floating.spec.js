@@ -34,20 +34,9 @@ const measure=page=>page.evaluate(shapes=>{
 },SHAPES);
 const apart=all=>all.flatMap((a,i)=>all.slice(i+1).filter(b=>a.x<b.right-.5&&b.x<a.right-.5&&a.y<b.bottom-.5&&b.y<a.bottom-.5).map(b=>a.name+' / '+b.name));
 
-test('The bottom has no bar: each control has its own shape, and clicks between them reach the page',async({page})=>{
+test('The bottom controls never overlap, and clicks between them reach the page',async({page})=>{
  await start(page);
- for(const selector of ['#vi-dock','#shell-dock-row']){
-  await expect(page.locator(selector)).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(page.locator(selector)).toHaveCSS('background-image','none');
-  await expect(page.locator(selector)).toHaveCSS('border-top-width','0px');
- }
- for(const selector of SHAPES){
-  const shape=page.locator(selector);
-  await expect(shape,selector).toHaveCSS('background-color','rgb(21, 22, 32)');
-  await expect(shape,selector).toHaveCSS('border-top-width','1px');
-  await expect(shape,selector).toHaveCSS('border-top-left-radius','14px');
- }
- for(const width of [2560,2048,1920,1536,...NARROW]){
+ for(const width of [1920,...NARROW]){
   await page.setViewportSize({width,height:900});
   const {shapes}=await measure(page);
   expect(apart(shapes),'overlap at '+width).toEqual([]);

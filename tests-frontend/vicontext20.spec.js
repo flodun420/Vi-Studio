@@ -29,7 +29,6 @@ test('Vi Core reading is off by default, then source by source',async({page})=>{
  await expect(page.locator('.core-preview')).toContainText('Culture Corn: ');
  await page.getByRole('button',{name:'Preview LouLou Tracker'}).click();
  await expect(page.locator('.core-preview')).toContainText('LouLou: Today:');
- await page.screenshot({path:'artifacts/vi-core-reading.png'});
  await page.locator('.core-sources').getByLabel('Game Master',{exact:true}).uncheck();
  await expect(page.getByRole('button',{name:'Preview Game Master'})).toBeDisabled();
  await expect(page.locator('.core-preview')).toBeHidden();
@@ -90,7 +89,6 @@ test('Auto and Local models are two separate choices',async({page})=>{
  await expect(page.locator('.core-models .core-model')).toContainText('Application control: off');
  await auto.selectOption('cloud-test');
  await expect.poll(()=>saved).toEqual([{vi_local_model:'local-test'},{selected_model:'cloud-test',vi_auto_model:'cloud-test'}]);
- await page.screenshot({path:'artifacts/vi-core-models.png'});
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

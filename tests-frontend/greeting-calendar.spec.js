@@ -61,7 +61,6 @@ test('Planner calendar offers events and tasks, and shows dated tasks',async({pa
   await d.getByRole('button',{name:view,exact:true}).click();
   if(view!=='Month')await expect(card).toBeVisible();
  }
- await page.screenshot({path:'artifacts/planner-calendar-tasks.png'});
  await card.click();
  await expect(d.getByRole('heading',{name:'Edit task'})).toBeVisible();
  page.once('dialog',x=>x.accept());

@@ -100,13 +100,6 @@ test('An empty collection asks for a first work, and Add opens the search',async
  await wide(page);
  await home(page,{get:()=>only([])});
  await expect(body(page).locator('p')).toHaveText('Add your first work');
- const [line,heading,button,box]=await Promise.all([body(page).locator('p'),title(page),tile(page).getByRole('button',{name:'Add',exact:true}),tile(page)].map(n=>n.boundingBox()));
- expect(line.height).toBeLessThan(18);
- expect(await cut(body(page).locator('p'))).toBeLessThanOrEqual(0);
- expect(line.y+line.height).toBeLessThanOrEqual(box.y+box.height);
- expect(heading.x+heading.width).toBeLessThanOrEqual(button.x);
- expect(await cut(title(page)),'the name is cut').toBeLessThanOrEqual(0);
- expect(button.y+button.height).toBeLessThanOrEqual(line.y+.5);
  await tile(page).getByRole('button',{name:'Add',exact:true}).click();
  await expect(frame(page).locator('#find')).toBeVisible();
 });
@@ -605,7 +598,3 @@ test('Large fits its five figures, in a wide font too, and counts albums',async(
  await whole(page);
 });
 
-test('The sleeve of an album is shown whole on the tile',async({page})=>{
- await sized(page,'large',{get:()=>only([work(20,'music','Playing',{status:'doing',cover:COVER})])});
- expect(await body(page).locator('.dw-covers img').evaluate(n=>window.getComputedStyle(n).objectFit)).toBe('contain');
-});

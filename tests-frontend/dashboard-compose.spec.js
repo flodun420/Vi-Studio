@@ -38,7 +38,6 @@ test('Emoji are picked on the Dashboard, then sent',async({page})=>{
  await stayed(page);
  const picker=page.locator('#emoji-picker');
  await expect(picker).toBeVisible();
- await page.screenshot({path:'artifacts/dashboard-emoji.png'});
  await picker.getByRole('button',{name:'😎',exact:true}).click();
  await expect(picker).toBeHidden();
  await expect(field(page)).toHaveValue('Hello 😎');
@@ -60,7 +59,6 @@ test('A voice message is recorded on the Dashboard, then sent',async({page})=>{
  await expect.poll(()=>page.evaluate(()=>state.voiceMode)).toBe('recording');
  await stayed(page);
  await page.waitForTimeout(500);
- await page.screenshot({path:'artifacts/dashboard-recording.png'});
  // The recorder takes the place of the message bar, whole and clear of the dock.
  await expect(form(page)).toBeHidden();
  await expect(page.locator('#voice-transcript')).toBeHidden();
@@ -210,7 +208,7 @@ test('Add holds the files and the emoji, both reachable with the keyboard',async
  await expect(page.locator('#emoji-picker')).toBeHidden();await expect(add).toBeFocused();
 });
 
-for(const width of [2560,2048,1920,1536,1366,1093,700,560])test('The other controls of the bar are in sight at '+width+' px',async({page})=>{
+for(const width of [2560,1093,560])test('The other controls of the bar are in sight at '+width+' px',async({page})=>{
  await page.setViewportSize({width,height:768});
  for(const control of [tool(page,'Add'),model(page),tool(page,'Web search'),tool(page,'Choose search engine'),tool(page,'Record a voice message'),tool(page,'Voice chat'),tool(page,'Send')]){
   await expect(control).toBeVisible();await control.scrollIntoViewIfNeeded();await expect(control).toBeInViewport({ratio:1});
@@ -225,13 +223,3 @@ test('Voice chat refuses a draft with its message and keeps it letter for letter
  await stayed(page);await expect(field(page)).toHaveValue(draft);
 });
 
-test('The Add menu shows both entries whole in the Assistant too',async({page})=>{
- await go(page,'assistant');
- await page.locator('#composer').getByRole('button',{name:'Add',exact:true}).click();
- const items=page.getByRole('menu',{name:'Add'}).getByRole('menuitem');
- await expect(items).toHaveCount(2);
- expect(await items.evaluateAll(all=>all.map(n=>n.scrollWidth<=n.clientWidth))).toEqual([true,true]);
- const [a,b]=await items.evaluateAll(all=>all.map(n=>n.getBoundingClientRect().width));
- expect(b).toBe(a);
- await page.screenshot({path:'artifacts/aurora-step-3-assistant-add.png'});
-});

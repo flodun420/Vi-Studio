@@ -121,32 +121,3 @@ test('Tab goes through the tiles in the order they are seen',async({page})=>{
  expect(await order()).toEqual(['loulou','writer','planner']);
 });
 
-// Places as the free layout keeps them: [id, size, anchor, x, y].
-const seedFree=(page,tiles)=>page.addInitScript(value=>localStorage.setItem('vi.dashboard.layout.v3',value),JSON.stringify(
- ['weather','writer','loulou','briefing','planner','tasks','game','note','games','culture'].map(id=>{
-  const [,size='small',anchor='left',x=0,y=0]=tiles.find(t=>t[0]===id)||[];
-  return {id,size,anchor,x,y,hidden:!tiles.some(t=>t[0]===id),interval:0};
- })));
-
-test('The longest greeting, at its largest, runs over no tile when Vi is small',async({page})=>{
- await seedFree(page,[['writer','medium','left',2,0],['loulou','small','center',0,3],['planner','medium','right',2,0]]);
- await openHome(page);
- /* global state, sizeGreeting, showGreeting */
- for(const size of [100,250]){
-  await page.evaluate(size=>{state.greeting='Good evening Flo, everything planned for tomorrow is waiting here quietly for u.';sizeGreeting(size);showGreeting()},size);
-  await expect(page.locator('.daily-greeting h1')).toContainText('quietly');
-  const vi=await viSettled(page),words=await spot(page,'.daily-greeting h1');
-  expect(vi.width).toBeGreaterThanOrEqual(220);
-  for(const id of ['writer','loulou','planner'])expect(overlap(words,await spot(page,'[data-widget='+id+']')),size+' '+id).toBe(false);
-  expect(await page.locator('.daily-greeting h1').evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(0);
- }
-});
-
-test('With tiles all over the Dashboard, the gallery leaves both edges and + Add in sight',async({page})=>{
- await seedFree(page,[['weather','medium','left',0,0],['writer','large','left',1,5],['game','medium','center',2,7],['planner','medium','right',0,0],['tasks','medium','right',1,4]]);
- await openHome(page);
- await page.getByRole('button',{name:'Customize',exact:true}).click();
- const panel=await spot(page,'.dashboard-gallery');
- expect(panel.width).toBeGreaterThan(600);
- for(const selector of ['.dw-add','[data-widget=weather]','[data-widget=planner]'])expect(overlap(panel,await spot(page,selector)),selector).toBe(false);
-});

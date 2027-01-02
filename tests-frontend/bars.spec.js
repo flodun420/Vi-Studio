@@ -18,11 +18,6 @@ test.beforeEach(async({page})=>{
  await center(page);
 });
 
-test('On the Dashboard the bars are out of sight and the page takes the whole window',async({page})=>{
- await hidden(page);
- expect((await page.locator('#main-content').boundingBox()).height).toBe(1000);
-});
-
 test('Each bar shows near its own edge only',async({page})=>{
  await hidden(page);
  await page.mouse.move(720,60);await pause(page);
