@@ -18,6 +18,20 @@ Always:
 - Report only what you checked. A mock proves the adapter, not Open WebUI, the Bridge, Whisper or Kokoro: say what still needs Flo's computer.
 - Say where the result can be seen: folder, branch and port.
 
+## Decide by yourself
+
+Most choices do not need Flo. Take the first of these that solves the problem, say it in one line, and go on:
+
+1. Remove something. 2. Extend what exists. 3. Move existing code to a better place. 4. Add a small new file. 5. Add a new mechanism.
+
+Between two options, take the one that is easier to undo, and the one whose mistakes are caught by the quickest check: a type, then a unit test, then a browser test.
+
+Ask first, with your recommendation, only for: a new dependency or service, a change of stored data, credentials or permissions, anything sent out of the computer, a feature that disappears, a limit raised in `tests-unit/limits.json`.
+
+A choice that later work depends on goes in `docs/decisions.md`, with its reason. Read that file before proposing another tool or structure. `docs/roadmap.md` says where the code is going: when you touch a file, leave it one step closer, never further.
+
+After a mistake that could come back, add the check that would have caught it. Add a sentence here only when no check can.
+
 ## Commits and pull requests
 
 - Work on a branch, never on `master`.
@@ -67,6 +81,7 @@ A control that disappears fails `inventory.spec.js`; one that moves gets `movedT
 - Functions of about 50 lines at most, lines under 130 characters. `npx prettier --write` on a file you create, never on a whole old file inside another change.
 - Search before writing a helper: `web/core.js` and `backend/common.py` hold the shared ones. Extend one instead of copying it.
 - Delete what a change makes useless, in the same change.
+- `tests-unit/limits.test.js` keeps the size of files and the number of browser tests, fixed waits and `innerHTML` writes from growing. When it fails, do what its message says.
 - Comments say why, not what.
 - No new dependency without asking.
 

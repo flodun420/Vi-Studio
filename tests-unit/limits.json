@@ -1,0 +1,24 @@
+{
+ "files": {
+  "backend/app.py": 175,
+  "backend/game_master.py": 55,
+  "backend/vi_context.py": 50,
+  "backend/writer.py": 65,
+  "web/app.css": 120,
+  "web/app.js": 75,
+  "web/culture-card.js": 40,
+  "web/dashboard-widgets.js": 40,
+  "web/dashboard.js": 60,
+  "web/game-master.js": 290,
+  "web/games.js": 60,
+  "web/music.js": 45,
+  "web/notes-widget.js": 75,
+  "web/settings-cards.js": 35,
+  "web/settings.js": 50,
+  "web/shell.css": 75,
+  "web/writer.js": 130
+ },
+ "browserTests": 779,
+ "fixedWaits": 77,
+ "htmlWrites": 224
+}
