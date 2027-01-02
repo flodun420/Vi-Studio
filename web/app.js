@@ -2402,7 +2402,9 @@ async function init(){
     flight?.end();window.viReportStartupError?.(error);
   }
 }
-init().catch(error=>window.viReportStartupError?.(error));
+// The scripts after this one still have to run: shell-autohide.js changes the room of the Dashboard, and a first
+// visit keeps the layout made for the room it finds.
+document.addEventListener('DOMContentLoaded',()=>init().catch(error=>window.viReportStartupError?.(error)));
 
 /* Logs terminal: explicit local shell access, never started automatically. */
 (function(){
