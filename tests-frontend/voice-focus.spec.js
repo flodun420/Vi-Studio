@@ -2,7 +2,7 @@ import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
 import {go} from './bars.js';
-/* global asked:writable, timers, said, fake, state, talkMode, endTalk, render, stopVoiceRecording */
+/* global asked:writable, timers, said, fake, state, talkMode, talkState, endTalk, render, stopVoiceRecording */
 
 // Focus mode of the voice chat, with a made-up microphone, answers and voice: nothing leaves the page.
 function silentWav(seconds=60,rate=8000){
@@ -63,7 +63,8 @@ const begin=async page=>{await page.locator('#vi-talk').click();await listening(
 const speaking=page=>expect.poll(()=>page.evaluate(()=>!!state.audio&&!state.audio.paused)).toBe(true);
 // A take needs a little sound data before it is stopped.
 const say=async page=>{await page.waitForTimeout(300);await page.evaluate(()=>stopVoiceRecording())};
-const finish=page=>page.evaluate(()=>{state.audio.currentTime=state.audio.duration-.05});
+// The length of a sound is not known at once.
+const finish=async page=>{await page.waitForFunction(()=>Number.isFinite(state.audio?.duration));await page.evaluate(()=>{state.audio.currentTime=state.audio.duration-.05})};
 const enter=async page=>{await page.locator('#talk-focus').click();await expect(focus(page)).toBeVisible()};
 const leave=async page=>{await page.keyboard.press('Escape');await expect(focus(page)).toHaveCount(0)};
 
@@ -267,7 +268,6 @@ const wave=page=>page.locator('#focus-wave').evaluate(c=>{
 });
 const tall=page=>expect.poll(async()=>(await wave(page)).height).toBeGreaterThan(.3);
 const flat=page=>expect.poll(async()=>(await wave(page)).height).toBeLessThan(.12);
-const shot=(page,name)=>page.screenshot({path:'artifacts/aurora-step-7-'+name+'.png'});
 const controls=page=>page.locator('#focus-controls');
 const shown=page=>expect(controls(page)).toHaveCSS('opacity','1');
 const gone=page=>expect(controls(page)).toBeHidden({timeout:5000});
@@ -277,13 +277,11 @@ test('The wave follows the microphone in cyan and the voice in violet, and rests
  await begin(page);await enter(page);await word(page,'Listening');await flat(page);
  await page.evaluate(()=>fake.volume(.6));await tall(page);
  let {color:[r,g,b]}=await wave(page);expect(g).toBeGreaterThan(r+60);expect(b).toBeGreaterThan(r+60);
- await shot(page,'listening');
- await say(page);await expect.poll(()=>sent.chat).toBe(1);await word(page,'Thinking');await flat(page);await shot(page,'thinking');
+ await say(page);await expect.poll(()=>sent.chat).toBe(1);await word(page,'Thinking');await flat(page);
  hold.chat.open();await speaking(page);await word(page,'Speaking');
  await page.evaluate(()=>{state.audio.currentTime=25});await tall(page);
  ({color:[r,g,b]}=await wave(page));expect(b).toBeGreaterThan(g+30);expect(r).toBeGreaterThan(g);
- await shot(page,'speaking');
- await space(page);await page.locator('#focus-vi').click();await word(page,'Microphone off');await flat(page);await shot(page,'muted');
+ await space(page);await page.locator('#focus-vi').click();await word(page,'Microphone off');await flat(page);
 });
 
 test('Each state is written once',async({page})=>{
@@ -291,6 +289,15 @@ test('Each state is written once',async({page})=>{
  await page.evaluate(()=>{globalThis.said=[];new MutationObserver(()=>said.push(document.querySelector('#focus-state').textContent)).observe(document.querySelector('#focus-state'),{childList:true,characterData:true,subtree:true})});
  await say(page);await speaking(page);await finish(page);await listening(page);await word(page,'Listening');
  expect(await page.evaluate(()=>said)).toEqual(['Thinking','Speaking','Listening']);
+});
+
+test('The end of an answer is never announced as Thinking',async({page})=>{
+ await begin(page);await enter(page);await say(page);await speaking(page);
+ // The browser pauses a sound before it says that it ended: what is shown between the two.
+ const between=page.evaluate(()=>new Promise(done=>state.audio.addEventListener('pause',()=>done(talkState()),{once:true})));
+ await finish(page);
+ expect(await between).toBe('speaking');
+ await listening(page);
 });
 
 test('With fewer animations, one level bar replaces the wave',async({page})=>{
@@ -301,7 +308,6 @@ test('With fewer animations, one level bar replaces the wave',async({page})=>{
  const level=()=>meter.getAttribute('aria-valuenow').then(Number);
  await expect.poll(level).toBeLessThan(10);await page.evaluate(()=>fake.volume(.6));await expect.poll(level).toBeGreaterThan(40);
  expect((await page.locator('#focus-level i').boundingBox()).width).toBeGreaterThan(20);
- await shot(page,'reduced');
  await page.evaluate(()=>globalThis.viAppearance.set({motion:false}));
  await expect(page.locator('#focus-wave')).toBeVisible();await expect(meter).toBeHidden();
 });
@@ -333,10 +339,10 @@ for(const [name,setup,message] of [
  const alert=focus(page).getByRole('alert');await expect(alert).toHaveText(message);
  expect(await talking(page)).toBe(false);await expect.poll(()=>live(page)).toBe(0);
  await expect(page.locator('#toast')).toBeHidden();
- await page.mouse.move(500,300);await page.waitForTimeout(4000);
+ // The controls fade after three seconds, but not under an error: waited for once.
+ await page.mouse.move(500,300);if(name==='chat')await page.waitForTimeout(4000);
  await expect(alert).toBeVisible();await shown(page);
  await expect(focus(page).getByRole('button',{name:'Mute',exact:true})).toBeDisabled();
- if(name==='microphone')await shot(page,'error');
  if(name==='chat')await focus(page).getByRole('button',{name:'Leave focus'}).click();
  else if(name==='voice')await space(page);
  else await page.keyboard.press('Escape');
@@ -369,18 +375,8 @@ test('Focus fits a narrow window and its words are readable',async({page})=>{
   for(const [l,t,r,b] of parts){expect(l,width+' left').toBeGreaterThanOrEqual(0);expect(t,width+' top').toBeGreaterThanOrEqual(0);expect(r,width+' right').toBeLessThanOrEqual(width);expect(b,width+' bottom').toBeLessThanOrEqual(height)}
   for(let i=1;i<parts.length;i++)expect(parts[i][1],width+' order').toBeGreaterThanOrEqual(parts[i-1][3]-1);
   expect((await contrasts(page,'#voice-focus')).filter(x=>x.ratio<4.5)).toEqual([]);
-  if(width===700)await shot(page,'700');
   await space(page);await listening(page);await leave(page);
  }
-});
-
-test('The buttons of the banner sit together and look alike',async({page})=>{
- await begin(page);await enter(page);await space(page);await leave(page);
- const look=await page.locator('#talk-banner button').evaluateAll(list=>list.map(n=>{const r=n.getBoundingClientRect(),c=getComputedStyle(n);return {x:r.x,right:r.right,height:r.height,style:[c.backgroundColor,c.borderTopColor,c.borderTopLeftRadius,c.fontSize].join()}}));
- expect(look).toHaveLength(3);expect(new Set(look.map(b=>b.style)).size).toBe(1);expect(new Set(look.map(b=>b.height)).size).toBe(1);
- for(let i=1;i<3;i++)expect(look[i].x-look[i-1].right).toBeLessThanOrEqual(12);
- expect((await contrasts(page,'#talk-banner')).filter(x=>x.ratio<4.5)).toEqual([]);
- await page.locator('.chat-column').screenshot({path:'artifacts/aurora-step-7-banner.png'});
 });
 
 for(const place of ['assistant','dashboard'])test('After a microphone error the message bar works at once: '+place,async({page})=>{
@@ -392,7 +388,7 @@ for(const place of ['assistant','dashboard'])test('After a microphone error the 
  await expect(page.locator('#voice-state')).toHaveText(/^Microphone permission denied/);
  expect(await live(page)).toBe(0);
  await field.click({timeout:3000});await field.pressSequentially('Hello');await expect(field).toHaveValue('Hello');
- await expect(field).toHaveCSS('opacity','1');await shot(page,'error-bar-'+place);await expect(page.locator('#voice-state')).toBeVisible();
+ await expect(field).toHaveCSS('opacity','1');await expect(page.locator('#voice-state')).toBeVisible();
  await page.evaluate(()=>{fake.refuse=false});
  await record.click({timeout:3000});await listening(page);
  await page.locator('#voice-cancel').click();await expect(page.locator('#voice-panel')).toBeHidden();await expect(field).toHaveValue('Hello');

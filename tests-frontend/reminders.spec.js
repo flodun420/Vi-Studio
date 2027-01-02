@@ -19,7 +19,6 @@ test('Reminder switches are saved from Settings',async({page})=>{
  await expect.poll(()=>saved(page)).toEqual({enabled:true,speak:true});
  await card.getByLabel('Desktop reminders').uncheck();
  await expect.poll(()=>saved(page)).toEqual({enabled:false,speak:true});
- await page.screenshot({path:'artifacts/settings-reminders.png'});
  expect(errors).toEqual([]);
 });
 

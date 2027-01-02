@@ -49,7 +49,6 @@ test.describe('Video player',()=>{
    // By default it must not sit on the message box.
    const send=await page.getByRole('button',{name:'Send',exact:true}).boundingBox();
    expect(box.y+box.height).toBeLessThanOrEqual(send.y);
-   await page.screenshot({path:'artifacts/music-video-floating.png'});
    await ui.playTrack('Test track');
    await expect(ui.box).toBeHidden();
   });
@@ -121,7 +120,6 @@ test.describe('Video player',()=>{
    await expect.poll(opacity).toBe('1');
    await bar.getByRole('button',{name:'Pause music'}).hover();
    await expect.poll(opacity).toBe('1');
-   await page.screenshot({path:'artifacts/music-video-controls.png'});
    await page.mouse.move(5,5);
    await expect.poll(opacity).toBe('0');
    // Keyboard users see it too.

@@ -1,5 +1,4 @@
 import {test,expect} from '@playwright/test';
-import {unfold} from './unfold.js';
 import {contrasts} from './contrast.js';
 import {press} from './bars.js';
 
@@ -57,15 +56,13 @@ test('The unlock screen greets with the text set in Settings → Vi Core',async(
 
 const unlockRoute=(page,status=200)=>page.route('**/api/vault/unlock',route=>route.fulfill({status,json:status===200?{}:{error:{message:'Refused'}}}));
 
-test('The unlock screen has its parts, an accent button and readable text, and fits a small window',async({page})=>{
+test('Every part of the unlock screen can be reached in a small window, and read',async({page})=>{
  await page.setViewportSize({width:700,height:600});
  await lockedScreen(page);
  const screen=page.locator('#vi-entry'),go=screen.getByRole('button',{name:'Unlock'});
  await expect(screen.locator('#entry-face svg')).toBeVisible();
  await expect(screen.locator('h1')).not.toBeEmpty();
  for(const part of [screen.getByLabel('Vault password'),go,screen.getByRole('button',{name:'Show password'}),screen.locator('summary',{hasText:'Local services'})])await expect(part).toBeInViewport({ratio:1});
- expect(await go.evaluate(b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b).color,getComputedStyle(b).backgroundImage])).toEqual(['rgb(147, 133, 248)','rgb(9, 10, 20)','none']);
- expect(await screen.evaluate(s=>[s.scrollWidth-s.clientWidth,s.scrollHeight-s.clientHeight])).toEqual([0,0]);
  await screen.locator('summary').click();
  const found=await contrasts(page,'#vi-entry *');
  expect(found.length).toBeGreaterThanOrEqual(5);

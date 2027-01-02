@@ -42,7 +42,6 @@ test('Unchecked models are left out of the Assistant',async({page})=>{
  await expect(list.getByLabel('Beta')).toBeChecked();
  await list.getByLabel('Beta').uncheck();
  await expect.poll(()=>page.evaluate(async()=>(await (await fetch('/api/settings')).json()).hidden_models)).toEqual(['beta']);
- await page.screenshot({path:'artifacts/settings-models-shown.png'});
  await go(page,'assistant');
  await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha','gamma']);
  await expect(page.locator('#assistant-model')).toHaveValue('alpha');
@@ -98,7 +97,6 @@ test('The briefing choice is off by default and is kept',async({page})=>{
  await expect(briefing).not.toBeChecked();
  await briefing.check();
  await expect(briefing).toBeEnabled();
- await page.screenshot({path:'artifacts/settings-session-start.png'});
  await page.reload();await open(page,'Vi Core');
  await expect(briefing).toBeChecked();
 });
@@ -163,13 +161,11 @@ test('The Vi widget lists the models ticked in Settings, Claude included',async(
  await open(page,'Assistant');
  const list=page.getByRole('group',{name:'Models shown'});
  await expect(list.getByLabel(haiku.name)).toBeChecked();
- await page.screenshot({path:'artifacts/claude-models-shown.png'});
  // The open widget follows at once.
  await list.getByLabel('Gamma').uncheck();
  await expect.poll(()=>values(widget)).toEqual(['alpha',haiku.id]);
  await go(page,'assistant');
  await expect.poll(()=>values(page.locator('#assistant-model'))).toEqual(['alpha',haiku.id]);
- await page.screenshot({path:'artifacts/claude-assistant.png'});
  expect(errors).toEqual([]);
 });
 

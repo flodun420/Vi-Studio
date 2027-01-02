@@ -1,0 +1,24 @@
+{
+  "env": {
+    "BASH_DEFAULT_TIMEOUT_MS": "600000"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(bash scripts/npm.sh run lint)",
+      "Bash(bash scripts/npm.sh run test:unit)",
+      "Bash(bash scripts/npm.sh run test:backend)",
+      "Bash(bash scripts/npm.sh run test:frontend)",
+      "Bash(bash scripts/npm.sh run test:frontend -- *)",
+      "Bash(bash scripts/npm.sh run dev:restart)",
+      "Bash(python3 -m unittest *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/check-edited-file.py\"" }]
+      }
+    ]
+  }
+}

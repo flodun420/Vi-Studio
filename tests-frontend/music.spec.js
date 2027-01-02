@@ -81,7 +81,6 @@ test('Local MP3 library, playback, queue, voice ducking and persistent dock',asy
   await expect.poll(()=>audio.evaluate(a=>a.volume)).toBeCloseTo(0.27);
   await panel.getByRole('slider',{name:'Music progress'}).evaluate(el=>{el.value='4';el.dispatchEvent(new Event('input',{bubbles:true}))});
   await expect.poll(()=>audio.evaluate(a=>a.currentTime)).toBeGreaterThan(3);
-  await page.screenshot({path:'artifacts/music-library.png'});
   await panel.getByRole('button',{name:'Close music'}).click();
   await go(page,'assistant');
   await expect.poll(()=>audio.evaluate((a,src)=>!a.paused&&a.src===src,original)).toBe(true);
@@ -144,7 +143,6 @@ test('Local MP3 library, playback, queue, voice ducking and persistent dock',asy
   await unpinBars(page);
   await page.getByRole('button',{name:'Read briefing'}).click();
   await mix(false,.09);
-  await page.screenshot({path:'artifacts/music-dashboard.png'});
   await page.getByRole('button',{name:'Stop briefing'}).click();
   await mix(false,.45);
   await press(dock.getByRole('button',{name:'Pause music'}));

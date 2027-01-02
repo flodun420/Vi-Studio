@@ -18,7 +18,6 @@ test('A conversation is exported as a text file from its drawer',async({page})=>
  const [above,below]=[await button.boundingBox(),await drawer.getByRole('button',{name:'Delete conversation'}).boundingBox()];
  expect(above.y+above.height).toBeLessThanOrEqual(below.y+1);
  expect(await button.evaluate(b=>b.nextElementSibling.hasAttribute('data-remove'))).toBe(true);
- await drawer.screenshot({path:'artifacts/assistant-drawer-export.png'});
  const [download]=await Promise.all([page.waitForEvent('download'),button.click()]);
  expect(download.suggestedFilename()).toBe('Tides _ basics.txt');
  const text=await fs.readFile(await download.path(),'utf8');

@@ -1,4 +1,4 @@
-/* Vi Studio · Game Master: dice tray and turn choices. Uses the app tokens, with fallbacks. */
+/* Vi Studio · Game Master: dice tray. Uses the app tokens, with fallbacks. */
 .vd-tray{position:fixed;left:50%;bottom:110px;transform:translate(-50%,14px);z-index:60;pointer-events:none;opacity:0;
   transition:opacity .25s,transform .25s;min-width:230px;max-width:min(92vw,560px);padding:14px 18px 16px;
   border:1px solid var(--vi-border);border-radius:var(--vi-radius-panel);background:var(--vi-float);
@@ -32,23 +32,3 @@
   50%{transform:rotate(190deg) translateY(0)}75%{transform:rotate(290deg) translateY(-8px)}100%{transform:rotate(360deg) translateY(0)}}
 @keyframes vd-land{0%{transform:scale(1.35) rotate(-14deg)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.vd-tray,.vd-total,.vd-slot{transition:none}.vd-roll,.vd-set{animation:none}}
-
-/* Turn choices: 4 to 7 proposals, plus a free action on key 8 */
-.vc{display:grid;gap:8px}
-.vc-item{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;
-  border:1px solid var(--vi-border);border-radius:12px;background:var(--vi-surface);color:var(--vi-text);font:inherit;
-  cursor:pointer;transition:border-color .15s,background .15s}
-.vc-item:hover{border-color:var(--vi-text);background:var(--vi-surface-raised)}
-.vc-item:focus-visible,.vc-go:focus-visible{outline:2px solid var(--vi-accent);outline-offset:2px}
-.vc-key{width:26px;height:26px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--vi-border);
-  background:var(--vi-surface-raised);font-size:12px;color:var(--vi-muted)}
-.vc-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.vc-tag{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--vi-border);color:var(--vi-violet)}
-.vc-tag.vc-roll{color:var(--vi-text)}
-.vc-free{cursor:default;border-style:dashed}
-.vc-free:hover{background:var(--vi-surface)}
-.vc-free input{min-width:0;padding:6px 8px;border:0;border-bottom:1px solid var(--vi-border);background:none;color:inherit;font:inherit}
-.vc-free input:focus{outline:none;border-color:var(--vi-accent)}
-.vc-go{padding:6px 12px;border-radius:9px;border:1px solid var(--vi-border);background:var(--vi-surface-raised);color:inherit;font:inherit;cursor:pointer}
-.vc[aria-busy="true"]{opacity:.5;pointer-events:none}
-@media (prefers-reduced-motion:reduce){.vc-item{transition:none}}

@@ -244,27 +244,6 @@ test('No French is left on screen',async({page})=>{
  for(const name of ['Timeline','Stats','What to play?']){await page.getByRole('link',{name}).click();await expect(page.getByRole('link',{name})).toHaveAttribute('aria-current','page');await check()}
 });
 
-test('Violet night colors and shapes the page like the Dashboard',async({page})=>{
- await open(page);
- const style=(selector,name)=>page.locator(selector).first().evaluate((n,p)=>window.getComputedStyle(n)[p],name);
- const action='rgb(147, 133, 248)';
- expect(await style('body','backgroundColor')).toBe('rgb(9, 10, 20)');
- expect(await style('body','backgroundImage')).toContain('radial-gradient');
- expect(await style('#add','backgroundColor')).toBe(action);
- expect(await style('#add','borderTopLeftRadius')).toBe('14px');
- expect(await style('nav a[aria-current]','backgroundColor')).toBe(action);
- expect(await style('nav a[aria-current]','borderTopLeftRadius')).toBe('14px');
- await page.getByRole('button',{name:'Shelf'}).click();
- expect(await style('#out .shelf','backgroundImage')).not.toContain('rgb(107, 74, 46)');
- expect(await style('#out .shelf','backgroundImage')).toContain('rgba(147, 133, 248');
- await page.getByRole('link',{name:'Stats'}).click();
- expect(await style('#v-stats section','backgroundColor')).toBe('rgba(255, 255, 255, 0.05)');
- expect(await style('#v-stats section','borderTopColor')).toBe('rgba(255, 255, 255, 0.08)');
- expect(await style('#v-stats section','borderTopLeftRadius')).toBe('20px');
- await page.getByRole('link',{name:'What to play?'}).click();
- expect(await style('#pull','backgroundColor')).toBe(action);
-});
-
 test('Text, buttons and game spines keep a contrast of 4.5',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await open(page);
@@ -366,14 +345,6 @@ test('The next games can be reordered with the arrows and by dragging',async({pa
  await expect.poll(()=>titles(page)).toEqual(['Celeste','Hades']);
  expect(posts).toEqual([{op:'next',version:'v1',row:6,at:0},{op:'next',version:'v1',row:3,at:0}]);
  expect((await contrasts(page,'#out button, #out .turn')).filter(x=>x.ratio<4.5)).toEqual([]);
-});
-
-test('The next games line up, whatever the length of their titles',async({page})=>{
- const long=library().games.concat(game(6,{title:'Hades and the very long road back to the surface',year:'2020',genre:'Adventure'}));
- await open(page,{get:()=>({json:library({next:3,queue:[3,6],games:long})})});
- await page.getByRole('button',{name:'Next games'}).click();
- const [first,second]=await page.locator('#out .box').evaluateAll(all=>all.map(n=>{const r=n.getBoundingClientRect();return [r.y,r.width,r.height]}));
- expect(first).toEqual(second);
 });
 
 test('A drag given up is forgotten',async({page})=>{

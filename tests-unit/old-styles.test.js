@@ -1,4 +1,5 @@
-import {test,expect} from '@playwright/test';
+import {test} from 'node:test';
+import {expect} from '@playwright/test';
 import fs from 'node:fs';
 
 // The style sheets hold nothing of the look before Aurora: no selector for a class that is gone,

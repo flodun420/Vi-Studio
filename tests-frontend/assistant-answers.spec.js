@@ -58,7 +58,6 @@ test('An answer that is not finished says so, during the conversation and after 
  await expect(notice).toContainText(CUT);
  await open();
  await expect(notice).toContainText(CUT);
- await page.screenshot({path:'artifacts/assistant-cut-answer.png'});
  // Another model is selected: the one that wrote the answer finishes it, and the choice stays.
  const picker=page.getByRole('combobox',{name:'Select a model'});await picker.selectOption('local-test');
  await page.locator('#message-input').fill('My draft');
@@ -113,7 +112,6 @@ test('The Vi widget says that an answer was cut, and tells the Assistant',async(
  await box.fill('Tell me about tides');await box.press('Enter');
  await expect(widget.locator('.vi-message.reply .answer-notice')).toHaveText(CUT);
  await expect(widget.getByRole('button',{name:'Continue',exact:true})).toHaveCount(0);
- await page.screenshot({path:'artifacts/widget-cut-answer.png'});
  await widget.getByRole('button',{name:'Continue in Assistant'}).click();
  await expect.poll(()=>saved?.metadata?.[1]?.cut).toBe(true);
  expect(errors).toEqual([]);
@@ -143,7 +141,6 @@ for(const [button,cloud] of [['Share this project','yes'],['Send without it','no
  await write('Describe the harbour');
  await expect(dialog).toContainText(EXPLAIN);
  await expect(dialog.getByRole('button')).toHaveText(['Cancel','Send without it','Share this project']);
- await page.screenshot({path:'artifacts/project-share-question.png'});
  await dialog.getByRole('button',{name:button,exact:true}).click();
  await expect(page.locator('.message.assistant:not(.pending-message)')).toHaveCount(1);
  await expect(page.locator('.message.user')).toHaveCount(1);
@@ -226,12 +223,28 @@ test('Project settings and Settings say what cloud models receive',async({page})
  await expect(d.locator('.project-notice')).toHaveText('Stored locally. Models that run on this computer always receive the instructions, memory and matching parts of the files. Cloud models receive them only when the box is ticked. Until you choose, Vi asks before the first message. Keep secrets out of this project.');
  await d.getByLabel('Instructions').fill('Say hello.');const [tick,words]=[await box.boundingBox(),await d.getByText('Share with cloud models',{exact:true}).boundingBox()];
  expect(tick.width).toBeLessThan(24);expect(tick.x-words.x).toBeLessThan(8);
- await d.screenshot({path:'artifacts/project-settings-cloud.png'});await save(d);
+ await save(d);
  expect(await cloud()).toBe('');
  d=await open();await box.check();await save(d);expect(await cloud()).toBe('yes');
  d=await open();await expect(box).toBeChecked();await box.uncheck();await save(d);expect(await cloud()).toBe('no');
  await press(page.locator('#vi-settings'));await page.getByRole('tab',{name:'Assistant',exact:true}).click();
  const card=page.locator('details.personal-settings');await card.locator('summary').click();
  await expect(card.locator('[role=status]')).toHaveText('Cloud models receive nothing about you or your work, except projects you chose to share.');
+ expect(errors).toEqual([]);
+});
+
+test('An edited message sent twice in a hurry is sent once',async({page})=>{
+ const {chat,sent,errors}=await conversation(page,[question(1,'Why do tides turn?'),answer(2,'The Moon.')],{stream:route=>reply(route,'The Sun too.')});
+ let branches=0,release;const held=new Promise(done=>release=done);
+ await page.route('**/api/chats/made-up/messages/1/branch',async route=>{branches++;await held;return route.fulfill({json:{chat:{...chat,messages:[]}}})});
+ await page.locator('.message.user').hover();await page.locator('.message.user').getByRole('button',{name:'Edit message'}).click();
+ const field=page.locator('.message.user textarea');
+ await field.fill('Why do tides turn twice?');
+ await field.press('Control+Enter');await field.press('Control+Enter');
+ await expect.poll(()=>branches).toBeGreaterThan(0);
+ release();
+ await expect.poll(()=>sent.length).toBeGreaterThan(0);
+ await page.waitForTimeout(300);
+ expect([branches,sent.length]).toEqual([1,1]);
  expect(errors).toEqual([]);
 });

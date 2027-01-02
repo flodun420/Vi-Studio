@@ -46,7 +46,6 @@ test('LouLou local walk, journal, health and export',async({page})=>{
  await expect(dialog.getByText('Checkup',{exact:true})).toBeVisible();
  await dialog.getByRole('button',{name:'Week',exact:true}).click();
  await expect(dialog.getByText('Walk minutes')).toBeVisible();
- await page.screenshot({path:'artifacts/loulou-week.png'});
  await dialog.getByRole('button',{name:'Health',exact:true}).click();
  await expect(dialog.getByRole('img',{name:'Weight history'})).toBeVisible();
  await dialog.getByRole('button',{name:'Done',exact:true}).first().click();
@@ -57,7 +56,6 @@ test('LouLou local walk, journal, health and export',async({page})=>{
  await expect(widget).toHaveAttribute('data-state','ready');
  await fromMenu(page,'LouLou Tracker','Large');
  await expect(widget.locator('.dw-stats')).toContainText('125 g');
- await page.screenshot({path:'artifacts/loulou-dashboard.png'});
  await fromGallery(page,'Remove','LouLou Tracker');
  await expect(widget).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.viCore.snapshot().widgets['dashboard.loulou'])).toBe('closed');
@@ -179,6 +177,5 @@ test('LouLou Medium: a walk or a meal in one press',async({page})=>{
  await expect(widget.getByRole('button',{name:'End walk'})).toBeVisible();
  await widget.getByRole('button',{name:'End walk'}).click();
  await expect(widget.getByRole('button',{name:'Start walk'})).toBeVisible();
- await page.screenshot({path:'artifacts/loulou-quick-medium.png'});
  expect(errors).toEqual([]);
 });

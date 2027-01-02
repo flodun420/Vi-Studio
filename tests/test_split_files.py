@@ -23,6 +23,17 @@ SCRIPTS = {
     "game-master.js": ["window.__viGm=true"],
     "writer.js": ["function imageViewer(", "function writer(", "let noteGuard=", "function setupNotes("],
     "notes-widget.js": ["function mountViPresets(", "function bindNotes("],
+    "core.js": ["const state = ", "async function api(", "function toast(", "function iconSvg("],
+    "loulou.js": ["function louOpen("],
+    "settings-cards.js": ["function greetingsCard(", "function voiceCommandsCard("],
+    "settings.js": ["function settingsSearch(", "async function bindSettings("],
+    "messages.js": ["function renderMessages(", "function sourceLinks("],
+    "projects.js": ["async function loadChats(", "async function editProject("],
+    "voice-chat.js": ["function endTalk(", "async function playAssistantAudio("],
+    "composer.js": ["const composerParts = ", "function bindWeb("],
+    "chat.js": ["function assistant(", "async function sendOneMessage("],
+    "sign-in.js": ["async function welcome("],
+    "watcher.js": ["function bindWatcher("],
 }
 
 # Module -> the names it owns; True when app.py still offers them too.
@@ -80,6 +91,11 @@ class PageScriptTests(unittest.TestCase):
         self.assertLess(order.index("writer.js"), order.index("app.js"))
         self.assertLess(order.index("notes-widget.js"), order.index("app.js"))
         self.assertLess(order.index("dashboard.js"), order.index("app.js"))
+        # core.js holds the helpers of the files between it and app.js, which starts the page.
+        first, last = order.index("core.js"), order.index("app.js")
+        for name in ("settings-cards", "settings", "messages", "projects", "voice-chat", "composer", "chat", "sign-in", "watcher", "loulou"):
+            with self.subTest(name):
+                self.assertTrue(first < order.index(name + ".js") < last)
         # The records of the widgets are read as soon as dashboard.js runs.
         self.assertLess(order.index("dashboard-widgets.js"), order.index("dashboard.js"))
 
