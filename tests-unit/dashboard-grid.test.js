@@ -1,5 +1,8 @@
-import {test,expect} from '@playwright/test';
-import {openHome} from './dashboard-settings.js';
+import {beforeEach,test} from 'node:test';
+import {expect} from '@playwright/test';
+import {pageScripts,stored} from './page-script.js';
+
+const window=pageScripts('dashboard-layout.js'),{localStorage}=window;
 
 // The default layout of the design, in its display order.
 const DEFS=[
@@ -24,13 +27,9 @@ const overlap=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y
 const reserved=width=>({x:Math.round((width-220)/2),y:0,width:220,height:204});
 const at=(result,id)=>{const t=result.tiles.find(t=>t.id===id);return [t.x,t.y]};
 
-test.beforeEach(async({page})=>{
- await openHome(page);
- await page.evaluate(()=>localStorage.clear());
-});
-const grid=(page,name,input)=>page.evaluate(({name,input})=>window.viGrid[name](input),{name,input});
-const packAll=(page,list)=>page.evaluate(list=>list.map(input=>window.viGrid.pack(input)),list);
-const pack=(page,tiles,area=AREA)=>grid(page,'pack',{...area,tiles,greeting:GREETING});
+beforeEach(()=>localStorage.clear());
+const grid=window.viGrid;
+const pack=(tiles,area=AREA)=>grid.pack({...area,tiles,greeting:GREETING});
 
 // Everything that must hold whatever the window and the places are.
 function problems(result,tiles,width){
@@ -48,71 +47,69 @@ function problems(result,tiles,width){
  return found;
 }
 
-test('each anchor counts its steps from its own edge or from the centre',async({page})=>{
+test('each anchor counts its steps from its own edge or from the centre',()=>{
  for(const width of [1380,1381,1901]){
   const tiles=[tile('a','medium','left',1,1),tile('b','small','right',2,0),tile('c','large','center',0,4),tile('d','small','center',-2,3)];
-  const result=await pack(page,tiles,{width,height:780});
+  const result=pack(tiles,{width,height:780});
   expect(result.tiles).toEqual(tiles.map(t=>({id:t.id,x:pixelX(width,t),y:t.y*72,width:SIZE[t.size][0],height:SIZE[t.size][1]})));
   expect(result.fits).toBe(true);
  }
 });
 
-test('a dropped tile takes the anchor of its third and the nearest step',async({page})=>{
+test('a dropped tile takes the anchor of its third and the nearest step',()=>{
  const width=1380;
  for(const size of SIZES)for(const [anchor,x] of [['left',0],['left',1],['right',0],['right',1],['center',-1],['center',0],['center',1]]){
   const left=pixelX(width,{size,anchor,x});
-  expect(await grid(page,'snap',{width,left,top:216,size})).toEqual({anchor,x,y:3});
-  expect(await grid(page,'snap',{width,left:left+50,top:245,size})).toEqual({anchor,x,y:3});
+  expect(grid.snap({width,left,top:216,size})).toEqual({anchor,x,y:3});
+  expect(grid.snap({width,left:left+50,top:245,size})).toEqual({anchor,x,y:3});
  }
- expect(await grid(page,'snap',{width,left:-90,top:-200,size:'medium'})).toEqual({anchor:'left',x:0,y:0});
- expect(await grid(page,'snap',{width,left:1300,top:0,size:'medium'})).toEqual({anchor:'right',x:0,y:0});
+ expect(grid.snap({width,left:-90,top:-200,size:'medium'})).toEqual({anchor:'left',x:0,y:0});
+ expect(grid.snap({width,left:1300,top:0,size:'medium'})).toEqual({anchor:'right',x:0,y:0});
 });
 
-test('a place that is taken, kept for Vi or outside the window gives way to the nearest free one',async({page})=>{
+test('a place that is taken, kept for Vi or outside the window gives way to the nearest free one',()=>{
  const over=[tile('a','medium','left',0,0),tile('b','small','left',0,2)];
- expect(at(await pack(page,over),'b')).toEqual([0,216]);
- expect(at(await pack(page,[tile('v','small','center',0,2)]),'v')).toEqual([580,216]);
- const narrow=await pack(page,[tile('far','small','left',9,0)],{width:900,height:780});
+ expect(at(pack(over),'b')).toEqual([0,216]);
+ expect(at(pack([tile('v','small','center',0,2)]),'v')).toEqual([580,216]);
+ const narrow=pack([tile('far','small','left',9,0)],{width:900,height:780});
  expect(at(narrow,'far')).toEqual([680,0]);
- const low=await pack(page,[tile('deep','small','left',0,9)],{width:1380,height:500});
+ const low=pack([tile('deep','small','left',0,9)],{width:1380,height:500});
  expect(at(low,'deep')).toEqual([0,432]);
  expect(low.fits).toBe(true);
 });
 
-test('a tile without its place never takes the free place of a later one',async({page})=>{
+test('a tile without its place never takes the free place of a later one',()=>{
  const tiles=[tile('a','medium','left',0,0),tile('b','medium','left',0,0),tile('c','medium','left',0,3)];
- const result=await pack(page,tiles);
+ const result=pack(tiles);
  expect(at(result,'c')).toEqual([0,216]);
  expect(problems(result,tiles,1380)).toEqual([]);
 });
 
-test('the places passed in are left as they were',async({page})=>{
+test('the places passed in are left as they were',()=>{
  const tiles=[tile('a','large','left',9,9),tile('b','medium','left',9,9)];
- const after=await page.evaluate(tiles=>{
-  window.viGrid.pack({width:800,height:500,tiles});
-  window.viGrid.free({width:800,height:500,tiles,size:'small',near:'left'});
-  return tiles;
- },tiles);
- expect(after).toEqual(tiles);
- expect(at(await pack(page,[tile('a','small','left',4,0)],{width:1900,height:780}),'a')).toEqual([464,0]);
+ const before=structuredClone(tiles);
+ grid.pack({width:800,height:500,tiles});
+ grid.free({width:800,height:500,tiles,size:'small',near:'left'});
+ expect(tiles).toEqual(before);
+ expect(at(pack([tile('a','small','left',4,0)],{width:1900,height:780}),'a')).toEqual([464,0]);
 });
 
-test('tiles of different anchors that meet in a narrower window keep the usual gap',async({page})=>{
+test('tiles of different anchors that meet in a narrower window keep the usual gap',()=>{
  // At these places and this width only 4 px would be left between them.
  const tiles=[tile('a','small','left',3,4),tile('b','small','right',0,4)];
- const [a,b]=(await pack(page,tiles,{width:792,height:780})).tiles;
+ const [a,b]=(pack(tiles,{width:792,height:780})).tiles;
  expect([a.x,a.y]).toEqual([348,288]);
  expect(b.y>=a.y+a.height+12||a.y>=b.y+b.height+12||Math.abs(a.x-b.x)>=232).toBe(true);
 });
 
-test('the default tiles never overlap, whatever the width',async({page})=>{
+test('the default tiles never overlap, whatever the width',()=>{
  const cases=[];
  for(const height of [500,780,1100])for(let width=700;width<=2560;width+=31)cases.push({width,height,tiles:EIGHT,greeting:GREETING});
- const results=await packAll(page,cases);
+ const results=cases.map(c=>grid.pack(c));
  expect(results.flatMap((r,i)=>problems(r,EIGHT,cases[i].width).map(p=>cases[i].width+'x'+cases[i].height+': '+p)).slice(0,5)).toEqual([]);
 });
 
-test('mixes of sizes, places and windows never overlap',async({page})=>{
+test('mixes of sizes, places and windows never overlap',()=>{
  let seed=7;
  const next=n=>{seed=(seed*48271)%2147483647;return seed%n};
  const cases=[];
@@ -123,24 +120,24 @@ test('mixes of sizes, places and windows never overlap',async({page})=>{
   });
   cases.push({width:[700,760,964,1148,1380,1861,2560][next(7)],height:[100,420,780,960][next(4)],tiles,greeting:GREETING});
  }
- const results=await packAll(page,cases);
+ const results=cases.map(c=>grid.pack(c));
  expect(results.flatMap((r,i)=>problems(r,cases[i].tiles,cases[i].width).map(p=>'#'+i+': '+p)).slice(0,5)).toEqual([]);
  results.forEach((r,i)=>expect(r.fits).toBe(r.tiles.every(t=>t.y+t.height<=cases[i].height)));
 });
 
-test('too many widgets go on downwards, without a hole, and report no room',async({page})=>{
+test('too many widgets go on downwards, without a hole, and report no room',()=>{
  const tiles=Array.from({length:30},(_,i)=>tile('m'+i,'medium','left',0,0));
- const result=await pack(page,tiles);
+ const result=pack(tiles);
  expect(result.fits).toBe(false);
  expect(problems(result,tiles,1380)).toEqual([]);
  const rows=[...new Set(result.tiles.map(t=>t.y))].sort((a,b)=>a-b);
  rows.slice(1).forEach((y,i)=>expect(y-rows[i]).toBeLessThanOrEqual(216));
 });
 
-test('Vi is the largest that covers no tile',async({page})=>{
- expect(await pack(page,[])).toEqual({tiles:[],vi:{x:285,y:36,width:810,height:439},fits:true,contentHeight:527});
- expect((await pack(page,[],{width:760,height:780})).vi.width).toBe(760);
- const {vi,tiles:[large]}=await pack(page,[tile('l','large','center',0,4)]);
+test('Vi is the largest that covers no tile',()=>{
+ expect(pack([])).toEqual({tiles:[],vi:{x:285,y:36,width:810,height:439},fits:true,contentHeight:527});
+ expect((pack([],{width:760,height:780})).vi.width).toBe(760);
+ const {vi,tiles:[large]}=pack([tile('l','large','center',0,4)]);
  expect(vi.width).toBeGreaterThan(220);
  expect(vi.width).toBeLessThan(810);
  const rect=width=>{
@@ -152,76 +149,75 @@ test('Vi is the largest that covers no tile',async({page})=>{
  expect(overlap(rect(vi.width+1),large)).toBe(true);
 });
 
-test('surrounded, Vi keeps 220 px inside the room kept for it',async({page})=>{
+test('surrounded, Vi keeps 220 px inside the room kept for it',()=>{
  const tiles=[tile('a','medium','center',-2,0),tile('b','medium','center',2,0),tile('c','medium','center',0,3)];
- const result=await pack(page,tiles);
+ const result=pack(tiles);
  expect(result.tiles.map(t=>[t.x,t.y])).toEqual([[348,0],[812,0],[580,216]]);
  expect(result.vi).toEqual({x:580,y:33,width:220,height:119});
  expect(problems(result,tiles,1380)).toEqual([]);
 });
 
-test('under 700 px the tiles are stacked from top to bottom, then from left to right',async({page})=>{
+test('under 700 px the tiles are stacked from top to bottom, then from left to right',()=>{
  const tiles=[tile('e','small','left',0,5),tile('d','small','right',0,1),tile('c','small','right',2,1),tile('b','small','center',0,1),tile('a','medium','left',1,1),tile('z','large','left',0,0)];
  const order=['z','a','b','c','d','e'].map(id=>tiles.find(t=>t.id===id));
  for(const width of [375,640,699]){
-  const stacked=await page.evaluate(input=>window.viLayout.pack(input),{width,height:780,tiles:order,greeting:GREETING});
-  expect(await pack(page,tiles,{width,height:780})).toEqual(stacked);
+  const stacked=window.viLayout.pack({width,height:780,tiles:order,greeting:GREETING});
+  expect(pack(tiles,{width,height:780})).toEqual(stacked);
  }
 });
 
-const free=(page,tiles,size,near,area=AREA)=>grid(page,'free',{...area,tiles,size,near});
+const free=(tiles,size,near,area=AREA)=>grid.free({...area,tiles,size,near});
 
-test('free gives the place asked for, or the nearest one',async({page})=>{
- expect(await free(page,[],'medium',{anchor:'left',x:1,y:2})).toEqual({anchor:'left',x:1,y:2});
- expect(await free(page,[],'small',{anchor:'center',x:0,y:2})).toEqual({anchor:'center',x:0,y:3});
- expect(await free(page,[tile('a','medium','right',0,0)],'small',{anchor:'right',x:0,y:2})).toEqual({anchor:'right',x:0,y:3});
+test('free gives the place asked for, or the nearest one',()=>{
+ expect(free([],'medium',{anchor:'left',x:1,y:2})).toEqual({anchor:'left',x:1,y:2});
+ expect(free([],'small',{anchor:'center',x:0,y:2})).toEqual({anchor:'center',x:0,y:3});
+ expect(free([tile('a','medium','right',0,0)],'small',{anchor:'right',x:0,y:2})).toEqual({anchor:'right',x:0,y:3});
 });
 
-test('free avoids a tile where it is shown, not where it was saved',async({page})=>{
+test('free avoids a tile where it is shown, not where it was saved',()=>{
  const moved=[tile('far','small','left',9,0)],area={width:900,height:780};
- expect(at(await pack(page,moved,area),'far')).toEqual([680,0]);
- expect(await free(page,moved,'small',{anchor:'right',x:0,y:0},area)).toEqual({anchor:'right',x:0,y:1});
+ expect(at(pack(moved,area),'far')).toEqual([680,0]);
+ expect(free(moved,'small',{anchor:'right',x:0,y:0},area)).toEqual({anchor:'right',x:0,y:1});
 });
 
-test('free on a side fills its columns from the edge, and under Vi from the bottom',async({page})=>{
- expect(await free(page,EIGHT.slice(0,2),'medium','left')).toEqual({anchor:'left',x:0,y:6});
- expect(await free(page,EIGHT.slice(0,3),'medium','left')).toEqual({anchor:'left',x:2,y:0});
- expect(await free(page,EIGHT.slice(4,7),'medium','right')).toEqual({anchor:'right',x:2,y:0});
- const under=await free(page,EIGHT,'small','below');
+test('free on a side fills its columns from the edge, and under Vi from the bottom',()=>{
+ expect(free(EIGHT.slice(0,2),'medium','left')).toEqual({anchor:'left',x:0,y:6});
+ expect(free(EIGHT.slice(0,3),'medium','left')).toEqual({anchor:'left',x:2,y:0});
+ expect(free(EIGHT.slice(4,7),'medium','right')).toEqual({anchor:'right',x:2,y:0});
+ const under=free(EIGHT,'small','below');
  expect(under).toEqual({anchor:'center',x:0,y:10});
- expect((await pack(page,[...EIGHT,{id:'u',size:'small',...under}])).vi.width).toBe(810);
+ expect((pack([...EIGHT,{id:'u',size:'small',...under}])).vi.width).toBe(810);
 });
 
-test('free gives nothing once the height is full, and never a place over Vi',async({page})=>{
+test('free gives nothing once the height is full, and never a place over Vi',()=>{
  const area={width:1380,height:204};
  const full=[tile('a','medium','left',0,0),tile('b','medium','left',2,0),tile('c','medium','right',0,0),tile('d','medium','right',2,0)];
  for(const near of ['left','right','below',{anchor:'center',x:0,y:0}]){
-  expect(await free(page,full,'medium',near,area)).toBeNull();
-  expect(await free(page,full,'large',near,area)).toBeNull();
-  expect(await free(page,full.slice(0,3),'medium',near,area)).toEqual({anchor:'right',x:near==='right'?2:3,y:0});
+  expect(free(full,'medium',near,area)).toBeNull();
+  expect(free(full,'large',near,area)).toBeNull();
+  expect(free(full.slice(0,3),'medium',near,area)).toEqual({anchor:'right',x:near==='right'?2:3,y:0});
  }
 });
 
-test('in a window that stacks, free answers for a wide one',async({page})=>{
+test('in a window that stacks, free answers for a wide one',()=>{
  const phone={width:375,height:500};
- expect(await free(page,[],'large','left',phone)).toEqual({anchor:'left',x:0,y:0});
- expect(await free(page,EIGHT.slice(0,1),'medium','left',phone)).toEqual({anchor:'left',x:0,y:3});
+ expect(free([],'large','left',phone)).toEqual({anchor:'left',x:0,y:0});
+ expect(free(EIGHT.slice(0,1),'medium','left',phone)).toEqual({anchor:'left',x:0,y:3});
 });
 
-const load=(page,stored,area=AREA)=>page.evaluate(({stored,area,defs})=>{
+const load=(saved,area=AREA)=>{
  localStorage.clear();
- for(const [key,value] of Object.entries(stored))localStorage.setItem(key,value);
- const rows=window.viGrid.load(defs,area??undefined);
- return {rows,after:Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]))};
-},{stored,area,defs:DEFS});
+ for(const [key,value] of Object.entries(saved))localStorage.setItem(key,value);
+ return {rows:grid.load(DEFS,area??undefined),after:stored(window)};
+};
 
-test('without saved settings, load gives the default places',async({page})=>{
- expect((await load(page,{})).rows).toEqual(DEFAULT_ROWS);
- expect((await load(page,{},null)).rows).toEqual(DEFAULT_ROWS);
- expect((await load(page,{},{width:375,height:500})).rows).toEqual(DEFAULT_ROWS);
+test('without saved settings, load gives the default places',()=>{
+ expect((load({})).rows).toEqual(DEFAULT_ROWS);
+ expect((load({},null)).rows).toEqual(DEFAULT_ROWS);
+ expect((load({},{width:375,height:500})).rows).toEqual(DEFAULT_ROWS);
 });
 
-test('the places of the former Dashboard are taken over, within one step',async({page})=>{
+test('the places of the former Dashboard are taken over, within one step',()=>{
  const row=(id,size,side,hidden=false)=>({id,size,side,hidden,interval:0});
  const layouts=[
   [row('note','small','below'),row('weather','medium','left'),row('writer','large','left'),row('loulou','medium','left'),row('briefing','small','below'),
@@ -234,14 +230,14 @@ test('the places of the former Dashboard are taken over, within one step',async(
  let compared=0;
  for(const layout of layouts)for(const area of [AREA,{width:1341,height:800},{width:1860,height:861},{width:1600,height:700}]){
   const v2=JSON.stringify(layout),v1='[{"id":"note","side":0}]';
-  const {rows,after}=await load(page,{[V2]:v2,[V1]:v1},area);
+  const {rows,after}=load({[V2]:v2,[V1]:v1},area);
   expect(after).toEqual({[V2]:v2,[V1]:v1});
   const tiles=layout.filter(r=>!r.hidden);
   expect(rows.map(r=>[r.id,r.size,r.hidden])).toEqual(layout.map(r=>[r.id,r.size,r.hidden]));
-  const before=await page.evaluate(input=>window.viLayout.pack(input),{...area,tiles});
+  const before=window.viLayout.pack({...area,tiles});
   if(!before.fits)continue;
   compared++;
-  const now=await pack(page,rows.filter(r=>!r.hidden),area);
+  const now=pack(rows.filter(r=>!r.hidden),area);
   for(const t of before.tiles){
    const [x,y]=at(now,t.id),where=[area.width,t.id,t.x,t.y,x,y].join(' ');
    expect(Math.abs(x-t.x),where).toBeLessThanOrEqual(116);
@@ -251,35 +247,31 @@ test('the places of the former Dashboard are taken over, within one step',async(
  expect(compared).toBeGreaterThan(8);
 });
 
-test('a hidden widget of the former Dashboard gets a free place on its side',async({page})=>{
+test('a hidden widget of the former Dashboard gets a free place on its side',()=>{
  const v2=JSON.stringify(DEFS.map(d=>({id:d.id,size:d.defaultSize,side:d.defaultSide,hidden:d.id==='writer',interval:d.interval})));
- const {rows}=await load(page,{[V2]:v2});
+ const {rows}=load({[V2]:v2});
  expect(rows.find(r=>r.id==='writer')).toEqual({...tile('writer','medium','left',0,7),hidden:true,interval:0});
 });
 
-test('unreadable places give the default ones, each widget for itself',async({page})=>{
- for(const broken of ['{oops','{"a":1}','null'])expect((await load(page,{[V3]:broken,[V2]:'[{"id":"note","side":"left"}]'})).rows).toEqual(DEFAULT_ROWS);
+test('unreadable places give the default ones, each widget for itself',()=>{
+ for(const broken of ['{oops','{"a":1}','null'])expect((load({[V3]:broken,[V2]:'[{"id":"note","side":"left"}]'})).rows).toEqual(DEFAULT_ROWS);
  const odd=[null,3,{id:'gone'},
   {id:'weather',size:'huge',anchor:'top',x:1,y:1,hidden:'yes',interval:7},{id:'writer',anchor:'left',x:1.5,y:1},{id:'loulou',anchor:'left',x:-1,y:1},
   {id:'briefing',anchor:'left',x:1,y:-1},{id:'planner',anchor:'left',x:1},{id:'tasks',anchor:'left',x:1e9,y:1},{id:'game',side:'left',x:'1',y:'1'}];
- expect((await load(page,{[V3]:JSON.stringify(odd)})).rows).toEqual(DEFAULT_ROWS);
+ expect((load({[V3]:JSON.stringify(odd)})).rows).toEqual(DEFAULT_ROWS);
 });
 
-test('save keeps the order and only the layout fields, and new widgets are added at the end',async({page})=>{
- const result=await page.evaluate(({defs,area,v2,v3})=>{
-  localStorage.setItem(v2,'[]');
-  const rows=[
-   {id:'note',size:'large',anchor:'center',x:-2,y:4,hidden:false,interval:300,card:{},side:'left'},
-   {id:'weather',size:'small',anchor:'right',x:3,y:1,hidden:true,interval:1800}
-  ];
-  window.viGrid.save(rows);
-  return {saved:JSON.parse(localStorage.getItem(v3)),loaded:window.viGrid.load(defs,area),v2:localStorage.getItem(v2)};
- },{defs:DEFS,area:AREA,v2:V2,v3:V3});
+test('save keeps the order and only the layout fields, and new widgets are added at the end',()=>{
+ localStorage.setItem(V2,'[]');
+ grid.save([
+  {id:'note',size:'large',anchor:'center',x:-2,y:4,hidden:false,interval:300,card:{},side:'left'},
+  {id:'weather',size:'small',anchor:'right',x:3,y:1,hidden:true,interval:1800}
+ ]);
  const expected=[
   {id:'note',size:'large',anchor:'center',x:-2,y:4,hidden:false,interval:300},
   {id:'weather',size:'small',anchor:'right',x:3,y:1,hidden:true,interval:1800}
  ];
- expect(result.saved).toEqual(expected);
- expect(result.loaded).toEqual([...expected,...DEFAULT_ROWS.filter(r=>!['note','weather'].includes(r.id))]);
- expect(result.v2).toBe('[]');
+ expect(JSON.parse(localStorage.getItem(V3))).toEqual(expected);
+ expect(grid.load(DEFS,AREA)).toEqual([...expected,...DEFAULT_ROWS.filter(r=>!['note','weather'].includes(r.id))]);
+ expect(localStorage.getItem(V2)).toBe('[]');
 });

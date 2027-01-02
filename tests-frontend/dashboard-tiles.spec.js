@@ -30,6 +30,16 @@ test.afterEach(async({page})=>{
  expect(await page.evaluate(()=>globalThis.loops)).toEqual([]);
 });
 
+test('The first layout waits for every script of the page, however late',async({page})=>{
+ // It hides the bars, which gives the Dashboard more room: the layout saved on a first visit depends on it.
+ await page.setViewportSize({width:1440,height:896});
+ await page.route('**/shell-autohide.js',async r=>{await new Promise(done=>setTimeout(done,1000));await r.continue()});
+ await page.goto('/',{waitUntil:'commit'});
+ await expect(tile(page,'weather')).toBeVisible();
+ expect(await page.evaluate(()=>document.querySelector('#app').dataset.bars)).toBe('auto');
+ await expect(tile(page,'games')).toBeHidden();
+});
+
 test('The widgets are tiles around Vi, at their default sizes',async({page})=>{
  // The bars take no room: this height leaves the room of a 1000 px window with them.
  await page.setViewportSize({width:1440,height:896});
