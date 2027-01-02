@@ -19,6 +19,7 @@ Run `bash scripts/setup-dev.sh` once to install a pinned Node.js runtime under `
 ```sh
 bash scripts/npm.sh run dev:restart
 bash scripts/npm.sh run dev:browser
+bash scripts/npm.sh run test:unit
 bash scripts/npm.sh run test:frontend
 bash scripts/npm.sh run test:backend
 bash scripts/npm.sh run lint
@@ -75,10 +76,13 @@ Vi Studio remains a local development preview. Service integrations require the 
 ## Tests
 
 ```sh
+bash scripts/npm.sh run test:unit
 bash scripts/npm.sh run test:backend
 bash scripts/npm.sh run test:frontend
 bash scripts/npm.sh run lint
 ```
+
+`test:unit` checks page logic in Node, without a browser, in about two seconds. `test:frontend` runs several spec files at once, each worker with its own server and database: half the processor's cores by default, `VI_TEST_WORKERS=2` to leave room for a local model. One area only: `bash scripts/npm.sh run test:frontend -- writer timer`.
 
 The wrappers use the project-pinned Node runtime under `.tools/`. Backend and frontend tests use isolated data and dummy credentials; they do not prove compatibility with running Open WebUI, Vi Bridge, Whisper, Kokoro, microphone permissions, or visual behavior in the user's browser session. `bash scripts/npm.sh run dev:browser` checks a separate development instance and captures a Dashboard screenshot. Tests do not need real API keys, production conversations, or the original widget's local storage.
 

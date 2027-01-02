@@ -76,9 +76,11 @@ test('Two hundred messages open on the last one and stay where one scrolls',asyn
  await page.waitForTimeout(400);expect(await gap(),'last message shown').toBeLessThanOrEqual(2);
  await page.screenshot({path:'artifacts/aurora-step-6-long.png'});
  await list.hover();
+ const top=()=>list.evaluate(n=>n.scrollTop),at=await top()-3500;
  for(let i=0;i<5;i++)await page.mouse.wheel(0,-700);
- await page.waitForTimeout(300);const at=await list.evaluate(n=>n.scrollTop);await page.waitForTimeout(600);
- expect(await list.evaluate(n=>n.scrollTop),'no jump').toBe(at);
+ // The five turns of the wheel have all arrived, then nothing moves.
+ await expect.poll(top).toBe(at);
+ await page.waitForTimeout(600);expect(await top(),'no jump').toBe(at);
 });
 
 test('The conversation ends above the floating buttons',async({page})=>{
