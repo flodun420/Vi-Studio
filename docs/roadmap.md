@@ -96,4 +96,8 @@ Few for each screen, about ten: the main paths, what is kept after a restart, th
 | `checks` on GitHub | everything else | before each merge |
 | `docs/decisions.md` | the same debate twice | before a new tool or structure |
 
-Once a month, or after ten pull requests: lower the limits, delete what nothing uses, and correct `AGENTS.md` where a session went wrong.
+### Weekly cleanup
+
+A scheduled task can do it, when at least five pull requests were merged since the last one. It looks for code that nothing uses, tests that fail by chance, sentences that are no longer true in `AGENTS.md` and `docs/areas/`, limits to lower, and mistakes that came back and that a check would have stopped.
+
+It repairs the most useful point only, in one small pull request named "Entretien : …", and lists the others there. It never merges, changes a journey, raises a limit or adds a dependency. The stages above are not scheduled: each needs Flo to try the application.
