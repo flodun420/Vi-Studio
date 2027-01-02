@@ -13,7 +13,7 @@ if not file.is_file() or ROOT not in file.resolve().parents:
 
 if file.suffix == ".py":
     try:
-        ast.parse(file.read_text(encoding="utf-8"), str(file))
+        ast.parse(file.read_text(encoding="utf-8-sig"), str(file))
     except SyntaxError as error:
         print(f"{file}:{error.lineno}: {error.msg}", file=sys.stderr)
         sys.exit(2)  # 2: Claude reads the message.
