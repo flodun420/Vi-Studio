@@ -7,18 +7,19 @@ import {expect} from '@playwright/test';
 const FILE=new URL('limits.json',import.meta.url),LIMITS=JSON.parse(fs.readFileSync(FILE,'utf8'));
 const MAX_KB=30,STEP=5;
 const root=new URL('../',import.meta.url),read=path=>fs.readFileSync(new URL(path,root),'utf8');
-const files=folder=>fs.readdirSync(new URL(folder,root)).map(name=>folder+name);
+// With the folders inside, but not what is built (web/dist/).
+const files=folder=>fs.readdirSync(new URL(folder,root),{withFileTypes:true}).flatMap(e=>e.isDirectory()?(e.name==='dist'||e.name==='__pycache__'?[]:files(folder+e.name+'/')):[folder+e.name]);
 // Kilobytes, not lines: joining lines does not make a file smaller. At least 2 KB stay free for a repair.
 const kb=path=>fs.statSync(new URL(path,root)).size/1024,stepUp=size=>Math.ceil((size+2)/STEP)*STEP;
 const count=(paths,pattern)=>paths.reduce((n,path)=>n+(read(path).match(pattern)||[]).length,0);
 
-const code=[...files('web/').filter(f=>/\.(js|ts|css)$/.test(f)),...files('backend/').filter(f=>f.endsWith('.py'))];
-const specs=files('tests-frontend/').filter(f=>f.endsWith('.spec.js')),page=files('web/').filter(f=>/\.(js|ts)$/.test(f));
+const code=[...files('web/').filter(f=>/\.(js|tsx?|css)$/.test(f)),...files('backend/').filter(f=>f.endsWith('.py'))];
+const specs=files('tests-frontend/').filter(f=>f.endsWith('.spec.js')),page=files('web/').filter(f=>/\.(js|tsx?)$/.test(f));
 const now={
  files:Object.fromEntries(code.filter(f=>kb(f)>MAX_KB).map(f=>[f,stepUp(kb(f))]).sort()),
  browserTests:count(specs,/^\s*(?:for\s*\(.*\)\s*)?test\(/gm),
  fixedWaits:count(specs,/waitForTimeout\(/g),
- htmlWrites:count(page,/\.innerHTML\s*=|insertAdjacentHTML\(/g)
+ htmlWrites:count(page,/\.innerHTML\s*=|insertAdjacentHTML\(|dangerouslySetInnerHTML/g)
 };
 
 if(process.argv.includes('--lower')){
