@@ -2,7 +2,7 @@ import {Buffer} from 'node:buffer';
 import {test,expect} from '@playwright/test';
 import {contrasts} from './contrast.js';
 import {go} from './bars.js';
-/* global asked:writable, timers, said, fake, state, talkMode, endTalk, render, stopVoiceRecording */
+/* global asked:writable, timers, said, fake, state, talkMode, talkState, endTalk, render, stopVoiceRecording */
 
 // Focus mode of the voice chat, with a made-up microphone, answers and voice: nothing leaves the page.
 function silentWav(seconds=60,rate=8000){
@@ -292,6 +292,15 @@ test('Each state is written once',async({page})=>{
  await page.evaluate(()=>{globalThis.said=[];new MutationObserver(()=>said.push(document.querySelector('#focus-state').textContent)).observe(document.querySelector('#focus-state'),{childList:true,characterData:true,subtree:true})});
  await say(page);await speaking(page);await finish(page);await listening(page);await word(page,'Listening');
  expect(await page.evaluate(()=>said)).toEqual(['Thinking','Speaking','Listening']);
+});
+
+test('The end of an answer is never announced as Thinking',async({page})=>{
+ await begin(page);await enter(page);await say(page);await speaking(page);
+ // The browser pauses a sound before it says that it ended: what is shown between the two.
+ const between=page.evaluate(()=>new Promise(done=>state.audio.addEventListener('pause',()=>done(talkState()),{once:true})));
+ await finish(page);
+ expect(await between).toBe('speaking');
+ await listening(page);
 });
 
 test('With fewer animations, one level bar replaces the wave',async({page})=>{

@@ -1054,7 +1054,8 @@ let talkTurns=0;
 function talkState(){
  if(state.voiceMode==='recording')return 'listening';
  if(state.voiceMode==='starting')return 'starting';
- if(state.audio&&!state.audio.paused)return 'speaking';
+ // A sound that ends is paused for a moment before it is cleared: nobody is thinking then.
+ if(state.audio&&(!state.audio.paused||state.audio.ended))return 'speaking';
  return talkTurns||state.sending||state.audio||state.voiceMode!=='idle'||state.speechWait===playbackEpoch?'thinking':'off'
 }
 function showTalkMuted(muted){
