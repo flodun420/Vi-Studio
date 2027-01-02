@@ -63,7 +63,8 @@ const begin=async page=>{await page.locator('#vi-talk').click();await listening(
 const speaking=page=>expect.poll(()=>page.evaluate(()=>!!state.audio&&!state.audio.paused)).toBe(true);
 // A take needs a little sound data before it is stopped.
 const say=async page=>{await page.waitForTimeout(300);await page.evaluate(()=>stopVoiceRecording())};
-const finish=page=>page.evaluate(()=>{state.audio.currentTime=state.audio.duration-.05});
+// The length of a sound is not known at once.
+const finish=async page=>{await page.waitForFunction(()=>Number.isFinite(state.audio?.duration));await page.evaluate(()=>{state.audio.currentTime=state.audio.duration-.05})};
 const enter=async page=>{await page.locator('#talk-focus').click();await expect(focus(page)).toBeVisible()};
 const leave=async page=>{await page.keyboard.press('Escape');await expect(focus(page)).toHaveCount(0)};
 
