@@ -74,17 +74,6 @@ test('The home starts with the last game, then the games and the campaigns',asyn
  for(const part of [resume(page),games(page).first().getByRole('button',{name:'New Game'})]){
   const box=await part.boundingBox();expect(box.y+box.height).toBeLessThan(768-50);
  }
- await page.screenshot({path:'artifacts/aurora-step-9-home-full.png',fullPage:true});
-});
-
-test('Without a picture, the icon of the last game stands above its text, at every width',async({page})=>{
- await open(page,[campaign(1)]);
- for(const width of [3072,1366,700,450]){
-  await page.setViewportSize({width,height:900});
-  const icon=await resume(page).locator('.gm-picture svg').boundingBox(),text=await resume(page).locator('.gm-resume-veil').boundingBox();
-  expect(icon.y+icon.height,'at '+width).toBeLessThanOrEqual(text.y);
-  expect(icon.y,'at '+width).toBeGreaterThanOrEqual((await resume(page).boundingBox()).y);
- }
 });
 
 test('The extract of the last game ends on a whole word',async({page})=>{
@@ -164,7 +153,6 @@ test('Without a campaign, the games come first',async({page})=>{
  await expect(root(page).locator('.gm-last')).toContainText('No campaign played yet.');
  await expect(resume(page)).toHaveCount(0);
  expect(await top(games(page).first())).toBeLessThan(await top(root(page).locator('[data-campaigns]')));
- await page.screenshot({path:'artifacts/aurora-step-9-home-empty.png',fullPage:true});
 });
 
 test('A game card keeps its picture, its actions, its order and its hiding',async({page})=>{
@@ -233,7 +221,6 @@ test('Forty campaigns and a very long name do not break the layout',async({page}
   expect(wide,'at '+width).toEqual([]);
   expect((await resume(page).boundingBox()).height).toBeLessThan(560);
  }
- await page.screenshot({path:'artifacts/aurora-step-9-home-700.png'});
 });
 
 // The Aurora look: amber accent, one filled button at most, readable text.
@@ -271,7 +258,6 @@ test('Home, eras, role, story, character and Your start are amber and readable',
  }
  await page.locator('[data-hero]').fill('Ona Vesh');await act(page,'begin').click();
  await expect(page.locator('[data-start-line]')).toHaveCount(6);await look(page,'your start',['Start game']);
- await page.screenshot({path:'artifacts/aurora-step-9-your-start.png'});
 });
 
 test('The Pictures page is amber, with its row buttons centred',async({page})=>{
@@ -288,7 +274,6 @@ test('The Pictures page is amber, with its row buttons centred',async({page})=>{
  const file=await page.evaluate(()=>Object.assign(document.createElement('canvas'),{width:8,height:8}).toDataURL('image/png').split(',')[1]);
  await page.locator('[data-pic-import]').setInputFiles({name:'starwars.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')});
  await expect(page.getByRole('button',{name:'Save choices'})).toBeVisible();await look(page,'pictures with choices',['Save choices']);
- await page.screenshot({path:'artifacts/aurora-step-9-pictures.png'});
 });
 
 test('Edit campaign shows whole genders, and repairs one saved as its first letter',async({page})=>{

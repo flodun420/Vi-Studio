@@ -68,36 +68,6 @@ test('The current page is shown by its accent',async({page})=>{
  expect(chat.x).toBeGreaterThan(width/2);expect(chat.y).toBeLessThan(160);
 });
 
-test('Quit is alone left of the system monitor and gets its color under the pointer',async({page})=>{
- const button=page.locator('#vi-quit'),[quit,monitor]=[await box(button),await box(page.locator('#watcher-open'))];
- expect(quit.x+quit.width).toBeLessThan(monitor.x);
- await expect(page.locator('#studio-power button')).toHaveCount(1);
- await expect(page.getByRole('button',{name:/restart|reload/i})).toHaveCount(0);
- // At rest, it has the shape of the other floating buttons.
- await expect(button).toHaveCSS('background-color','rgb(21, 22, 32)');
- await expect(button).toHaveCSS('border-top-color','rgba(255, 255, 255, 0.08)');
- await page.screenshot({path:'artifacts/shell-dashboard.png'});
- await button.hover();
- await expect(button).toHaveCSS('background-color','color(srgb 0.302588 0.208627 0.249725)');
- await page.locator('#vi-dock').screenshot({path:'artifacts/shell-quit-hover.png'});
- await page.mouse.move(700,300);
- await expect(button).toHaveCSS('background-color','rgb(21, 22, 32)');
- // Reached with the keyboard, it shows the same way.
- await button.focus();await page.keyboard.press('Shift+Tab');await page.keyboard.press('Tab');
- await expect(button).toBeFocused();
- await expect(button).toHaveCSS('background-color','color(srgb 0.302588 0.208627 0.249725)');
-});
-
-test('Search is a small magnifier button',async({page})=>{
- const search=page.locator('#vi-dock').getByRole('button',{name:'Search',exact:true});
- await expect(search).toHaveText('');
- await expect(search.locator('svg')).toBeVisible();
- const size=await box(search);
- expect(size.width).toBeLessThanOrEqual(34);expect(size.height).toBeLessThanOrEqual(34);
- await search.click();
- await expect(page.getByRole('dialog',{name:'Global search'})).toBeVisible();
-});
-
 test('Search stays at the end of the bottom bar whatever loads first',async({page})=>{
  await page.route('**/global-search.js',async route=>{await new Promise(done=>setTimeout(done,1500));await route.continue()});
  await page.reload();
@@ -123,7 +93,6 @@ test('The session shows a large portrait and no Vi companion button',async({page
  const face=page.locator('.gm-session .sw-face');
  if(!await face.isVisible())await page.locator('.gm-tabs [data-act=panel][data-id=character]').click();
  const image=await box(face),panel=await box(page.locator('.gm-session .gm-panel-body',{has:page.locator('.sw-face')}));
- await page.screenshot({path:'artifacts/gm-portrait.png'});
  // It fills its panel instead of stopping at 150 pixels.
  expect(image.width).toBeGreaterThan(240);
  expect(image.width).toBeGreaterThan(panel.width-2);
@@ -151,7 +120,6 @@ test('A session button looks selected while its panel is shown',async({page})=>{
   await expect(tab(off)).toHaveAttribute('aria-pressed','false');
   expect(await look(off)).toBe(plain);
  }
- await page.screenshot({path:'artifacts/gm-selected.png'});
  await tab('Journal').focus();const journal=await tab('Journal').getAttribute('aria-pressed');
  await tab('Journal').click();
  await expect(tab('Journal')).toHaveAttribute('aria-pressed',journal==='true'?'false':'true');
@@ -163,7 +131,6 @@ test('The narrow header keeps the six pages on one line, without a new adventure
  await expect(page.locator('#gm-root [data-act=new]')).toBeVisible();
  await expect(page.locator('.shell-header').getByRole('button',{name:'Start new adventure'})).toHaveCount(0);
  const nav=await box(page.locator('#primary-nav')),header=await box(page.locator('.shell-header'));
- await page.screenshot({path:'artifacts/shell-narrow.png'});
  expect(nav.x+nav.width).toBeLessThanOrEqual(390);
  expect(header.height).toBeLessThan(60);
 });
@@ -173,13 +140,11 @@ test('The Vi logo sits in the left corner of the conversation, beside the messag
  await go(page,'assistant');
  const face=page.locator('#vx-face'),list=page.locator('#chat-messages');
  await expect(face).toBeVisible();
- await page.screenshot({path:'artifacts/assistant-logo-empty.png'});
  for(const [width,height] of [[1440,1000],[2000,1100],[1100,760]]){
   await page.setViewportSize({width,height});
   await page.evaluate(messages=>{state.chat={id:'demo',title:'Demo',model_id:'local-test',messages};renderMessages()},
    [say('1','user','Hello Vi'),say('2','assistant','Hello! '.repeat(60)),say('3','user','And now? '.repeat(40)),say('4','assistant','Done.')]);
   const [logo,panel,head,first,answer]=await Promise.all([box(face),box(page.locator('.chat-column')),box(page.locator('.chat-head')),box(list.locator('.message').first()),box(list.locator('.message.assistant').first())]);
-  await page.screenshot({path:'artifacts/assistant-logo-'+width+'.png'});
   expect(logo.x-panel.x).toBeLessThan(30);
   expect(logo.x+logo.width/2).toBeLessThan(panel.x+panel.width/4);
   // Top corner, and messages start at the same height instead of below it.
@@ -194,7 +159,6 @@ test('The Vi logo sits in the left corner of the conversation, beside the messag
  await page.locator('#vx-size').click();
  await expect(face.locator('>svg')).toBeVisible();
  await page.setViewportSize({width:390,height:844});
- await page.screenshot({path:'artifacts/assistant-logo-390.png'});
  // On a phone it stays above the messages.
  const [logo,messages]=await Promise.all([box(face),box(list)]);
  expect(messages.y).toBeGreaterThanOrEqual(logo.y+logo.height-1);

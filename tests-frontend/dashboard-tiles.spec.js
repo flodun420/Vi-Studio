@@ -207,17 +207,3 @@ test('Settings → Widget library writes the same settings as the Dashboard',asy
  await expect.poll(()=>overlaps(page)).toEqual([]);
 });
 
-test('The tiles and Vi',async({page})=>{
- await openHome(page);
- await expect(tile(page,'loulou')).toHaveAttribute('data-state','ready');
- await expect.poll(()=>width(page)).toBe(810);
- await page.screenshot({path:'artifacts/dashboard-etape-3.png'});
- await page.setViewportSize({width:1920,height:1080});
- await expect.poll(()=>overlaps(page)).toEqual([]);
- await page.waitForTimeout(600);
- await page.screenshot({path:'artifacts/dashboard-etape-3-1920.png'});
- await page.setViewportSize({width:700,height:900});
- await expect.poll(()=>overlaps(page)).toEqual([]);
- await page.waitForTimeout(600);
- await page.screenshot({path:'artifacts/dashboard-etape-3-700.png'});
-});

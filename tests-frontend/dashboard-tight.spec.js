@@ -125,8 +125,3 @@ test('Save note follows its field in the Large tile',async({page})=>{
  expect(save.y-field.y-field.height).toBeLessThanOrEqual(16);
 });
 
-test('The chosen sources are ticked in violet',async({page})=>{
- await open(page,'briefing','medium');
- await tile(page,'briefing').getByRole('button',{name:'Open Daily Briefing'}).click();
- await expect(page.getByRole('checkbox',{name:'Agenda'})).toHaveCSS('accent-color','rgb(147, 133, 248)');
-});

@@ -26,7 +26,6 @@ test('Planner calendar, recurrence, tasks, subtasks, archive and local persisten
  await expect(d.getByRole('button',{name:new RegExp(event)})).toBeVisible();
  await d.getByRole('button',{name:'Month',exact:true}).click();
  await expect(d.locator('.pl-daycell')).toHaveCount(42);
- await page.screenshot({path:'artifacts/planner-month.png'});
  const ics=await page.request.get('/api/planner/export.ics');
  expect(ics.ok()).toBeTruthy();expect(await ics.text()).toContain(event);
  await d.getByRole('button',{name:'Tasks',exact:true}).click();
@@ -44,7 +43,6 @@ test('Planner calendar, recurrence, tasks, subtasks, archive and local persisten
  await expect(row.getByText('Prepare',{exact:true})).toBeVisible();
  await row.getByRole('checkbox',{name:'Complete subtask Prepare'}).check();
  await expect(row).toContainText('1/1 subtasks');
- await page.screenshot({path:'artifacts/planner-tasks.png'});
  await d.getByRole('button',{name:'Close Planner'}).click();
  await page.reload();
  await tasks.getByRole('button',{name:'Open Tasks',exact:true}).click();
@@ -79,7 +77,6 @@ test('Planner import, authenticated routes and compact layout',async({page,reque
  const host=new URL(page.url()).origin;
  expect((await page.request.post('/api/planner',{headers:{Origin:'https://example.invalid'},data:{op:'save',kind:'task',title:'Blocked'}})).status()).toBe(403);
  expect((await page.request.post('/api/planner',{headers:{Origin:host},data:{op:'save',kind:'task',title:''}})).status()).toBe(400);
- await page.screenshot({path:'artifacts/planner-dashboard.png'});
  await dashboard.getByRole('button',{name:'Open planner',exact:true}).click();
  const d=page.getByRole('dialog',{name:'Planner & Tasks'});
  const id='import-'+Date.now();

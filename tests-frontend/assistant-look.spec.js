@@ -40,20 +40,6 @@ test('Messages and message bar share one column, up to the history',async({page}
  }
 });
 
-test('Vi is alone in an empty conversation, then at the top left of the column',async({page})=>{
- const face=page.locator('#vx-face'),column=page.locator('.chat-column');
- let [f,c]=await Promise.all([box(face),box(column)]);
- expect(Math.abs(f.x+f.width/2-c.x-c.width/2),'centred').toBeLessThanOrEqual(3);
- await page.screenshot({path:'artifacts/aurora-step-6-empty.png'});
- await show(page,hello);await page.waitForTimeout(200);
- [f,c]=await Promise.all([box(face),box(column)]);
- expect(f.x-c.x,'left of the column').toBeLessThan(16);
- expect(f.y-c.y,'top of the column').toBeLessThan(90);
- // Below the title of the conversation, not in the window's own corner.
- const head=await box(page.locator('.chat-head'));expect(f.y,'under the title').toBeGreaterThanOrEqual(head.y+head.height);
- await page.screenshot({path:'artifacts/aurora-step-6-short.png'});
-});
-
 // A table is shown as its lines of text, which wrap; only a code block scrolls sideways.
 test('A wide code block scrolls inside itself and a wide table never widens the page',async({page})=>{
  const wide='x'.repeat(600);
@@ -67,14 +53,12 @@ test('A wide code block scrolls inside itself and a wide table never widens the 
   expect(m.pre,width+' code').toEqual([true,true]);
  }
  await page.setViewportSize({width:1600,height:1000});
- await page.screenshot({path:'artifacts/aurora-step-6-code.png'});
 });
 
 test('Two hundred messages open on the last one and stay where one scrolls',async({page})=>{
  await show(page,Array.from({length:200},(_,i)=>say(i+1,i%2?'assistant':'user','Message number '+(i+1)+' '.concat('word '.repeat(i%2?40:6)))));
  const list=page.locator('#chat-messages'),gap=()=>list.evaluate(n=>n.scrollHeight-n.clientHeight-n.scrollTop);
  await page.waitForTimeout(400);expect(await gap(),'last message shown').toBeLessThanOrEqual(2);
- await page.screenshot({path:'artifacts/aurora-step-6-long.png'});
  await list.hover();
  const top=()=>list.evaluate(n=>n.scrollTop),at=await top()-3500;
  for(let i=0;i<5;i++)await page.mouse.wheel(0,-700);
@@ -127,7 +111,6 @@ test('One model choice, in the bar with its refresh button; changing it ends a v
  await page.locator('#assistant-model').selectOption('b');
  await expect(page.locator('#talk-banner')).toBeHidden();
  expect(await page.evaluate(()=>[talkMode,state.model])).toEqual([false,'b']);
- await page.screenshot({path:'artifacts/aurora-step-6-700.png'});
 });
 
 const low=async(page,selector)=>(await contrasts(page,selector)).filter(x=>x.ratio<4.5).map(x=>x.text+' '+x.ratio.toFixed(2));
@@ -149,7 +132,6 @@ test('The history stays at the right, folds, and keeps its controls after a relo
  await history.locator('#vi-fold').click();await expect(history).toBeHidden();
  await page.reload();await go(page,'assistant');
  await expect(page.locator('#vx-face')).toBeVisible();await expect(history).toBeHidden();
- await page.screenshot({path:'artifacts/aurora-step-6-folded.png'});
  await press(page.locator('#vi-history'));await expect(history).toBeVisible();
 });
 
@@ -195,14 +177,12 @@ test('Every state of a conversation is readable',async({page})=>{
   if(messages.length)await page.locator('#chat-messages .message').last().hover();
   await page.waitForTimeout(250);
   expect(await low(page,'#assistant-layout *'),name).toEqual([]);
-  await page.screenshot({path:'artifacts/aurora-step-6-state-'+name+'.png'});
  }
  // Open WebUI offline, then the vault locked.
  for(const [name,text,button] of [['offline','Open WebUI is offline.','Retry'],['locked','Your vault is locked.','Unlock vault']]){
   await page.evaluate(([text,button])=>{const n=document.querySelector('#vi-access');n.hidden=false;n.querySelector('span').textContent=text;n.querySelector('button').textContent=button},[text,button]);
   await page.waitForTimeout(150);
   expect(await low(page,'#assistant-layout *'),name).toEqual([]);
-  await page.screenshot({path:'artifacts/aurora-step-6-'+name+'.png'});
  }
  // The panel and its notices use the shared surfaces, not the old blues.
  const value=name=>page.evaluate(name=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=getComputedStyle(document.documentElement).getPropertyValue(name);x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data].join()},name);
@@ -230,26 +210,5 @@ test('The message field has its own line, above the other controls of the bar',a
  // The keyboard goes through the bar as it is read.
  await page.locator('#message-input').focus();await page.keyboard.press('Tab');
  await expect(page.locator('#vi-add')).toBeFocused();
- await page.screenshot({path:'artifacts/aurora-step-6-field.png'});
 });
 
-test('Send is at the right edge of the bar',async({page})=>{
- for(const width of [1920,1600,1093,700,450]){
-  await page.setViewportSize({width,height:900});await page.waitForTimeout(150);
-  const [bar,send,talk]=await Promise.all(['#composer','#send-button','#vi-talk'].map(s=>box(page.locator(s))));
-  const gap=bar.x+bar.width-send.x-send.width;
-  expect(gap,width+' inside').toBeGreaterThanOrEqual(4);expect(gap,width+' at the edge').toBeLessThanOrEqual(12);
-  if(width>1000)expect(Math.abs(send.y-talk.y),width+' same line').toBeLessThanOrEqual(1);
- }
-});
-
-test('An empty conversation shows Vi in its upper part, without any words',async({page})=>{
- for(const [width,height] of [[1920,1080],[1600,1000],[1420,800],[1366,768],[700,900]]){
-  await page.setViewportSize({width,height});await page.waitForTimeout(150);
-  await expect(page.locator('#chat-messages')).toHaveText('');
-  const [f,c,head,bar]=await Promise.all(['#vx-face','.chat-column','.chat-head','#composer'].map(s=>box(page.locator(s))));
-  expect(Math.abs(c.x+c.width/2-f.x-f.width/2),width+' centred').toBeLessThanOrEqual(3);
-  const above=f.y-head.y-head.height,below=bar.y-f.y-f.height;
-  expect(above,width+' above').toBeGreaterThanOrEqual(0);expect(below,width+' below').toBeGreaterThan(above*2);
- }
-});

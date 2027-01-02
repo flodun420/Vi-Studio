@@ -18,7 +18,6 @@ test('A conversation is renamed from its options drawer',async({page})=>{
  await expect(page.locator('#chat-title')).toHaveText('New chat');
  const rename=async name=>{await row.locator('.chat-more').click();await drawer.getByRole('button',{name:'Rename…'}).click();await dialog.getByLabel('Name').fill(name);await dialog.getByLabel('Name').press('Enter')};
  await row.locator('.chat-more').click();
- await page.screenshot({path:'artifacts/assistant-rename-drawer.png'});
  await drawer.getByRole('button',{name:'Rename…'}).click();
  // The current name is there, ready to be replaced.
  await expect(drawer).toBeHidden();
@@ -47,7 +46,6 @@ test('Delete is a trash icon in the conversation drawer',async({page})=>{
  await row.locator('.chat-more').click();
  await expect(remove).toHaveText('');await expect(remove.locator('svg')).toBeVisible();
  await expect(remove).toHaveAttribute('title','Delete conversation');
- await page.locator('#row-options').screenshot({path:'artifacts/assistant-drawer-delete.png'});
  await remove.click();
  await page.locator('#confirm-accept').click();
  await expect(row).toHaveCount(0);
@@ -66,7 +64,6 @@ test('Code in a reply gets its own block with a copy button',async({page})=>{
  await expect(message.locator('.message-content')).not.toContainText('```');
  await expect(message.locator('.vi-subhead')).toHaveText('What is happening here?');
  await expect(message.locator('strong',{hasText:'all'})).toBeVisible();
- await page.screenshot({path:'artifacts/assistant-code.png'});
  // A long line scrolls inside its block instead of widening the message.
  const [block,bubble]=await Promise.all([blocks.nth(1).boundingBox(),message.boundingBox()]);
  expect(block.x+block.width).toBeLessThanOrEqual(bubble.x+bubble.width);

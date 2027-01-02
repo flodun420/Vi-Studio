@@ -34,7 +34,6 @@ test('The Vi behaviour card edits, keeps and resets the three texts',async({page
  await page.locator('#confirm-accept').click();
  await expect(card.getByLabel('In Vi Widget',{exact:true})).toHaveValue(builtIn);
  await expect(card).toContainText('Safety rules are always applied');
- await page.screenshot({path:'artifacts/vi-behaviour.png',fullPage:true});
  expect(errors).toEqual([]);
 });
 
@@ -105,7 +104,6 @@ test('Personal information is kept, and shared with cloud models only when ticke
  await about.fill('I live in Avignon.');await cloud.check();
  await card.getByRole('button',{name:'Save',exact:true}).click();
  await expect(page.getByText('Personal information saved.')).toBeVisible();
- await page.screenshot({path:'artifacts/personal-information.png',fullPage:true});
  await page.reload();card=await open();
  await expect(card.getByLabel('About you')).toHaveValue('I live in Avignon.');
  await expect(card.getByLabel('Share with cloud models such as Claude: my personal information and everything Vi reads')).toBeChecked();
@@ -152,7 +150,6 @@ test('Text files can be added to both cards, kept and removed',async({page})=>{
   let card=await open(selector);
   await card.locator('input[type=file]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from('Loves tea.')});
   await expect(card.locator('.vi-files li')).toHaveText([name]);
-  await page.screenshot({path:'artifacts/vi-files-'+name+'.png',fullPage:true});
   await page.reload();card=await open(selector);
   await expect(card.locator('.vi-files li')).toHaveText([name]);
   await card.getByRole('button',{name:'Remove '+name}).click();

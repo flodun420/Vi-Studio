@@ -30,7 +30,6 @@ test('Services are listed in their start-up order, Whisper included',async({page
  await press(page.locator('#watcher-open'));
  await page.locator('#wt-services').click();
  await expect(page.locator('#op-pills button')).toHaveText(ORDER.map(n=>new RegExp('^'+n+' · ')));
- await page.screenshot({path:'artifacts/startup-services.png'});
 });
 
 test('Models load as soon as Open WebUI answers, while other services are still starting',async({page})=>{

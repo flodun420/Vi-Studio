@@ -198,7 +198,6 @@ test('With the banner open, the last narration and the action field are visible 
  const [story,field,dock,narration]=await Promise.all(['.gm-story','[data-gm-draft="action"]','#vi-dock','.gm-turn:last-child .gm-narration'].map(s=>page.locator(s).first().boundingBox()));
  const lines=Math.min(story.y+story.height,narration.y+narration.height)-Math.max(story.y,narration.y);
  // At least four lines of the story, then the field, above the floating buttons, without scrolling.
- await page.screenshot({path:'artifacts/aurora-step-10-player-1366.png'});
  expect(lines).toBeGreaterThan(100);
  expect(field.y).toBeGreaterThanOrEqual(story.y+story.height);
  expect(field.y+field.height).toBeLessThanOrEqual(dock.y);
@@ -212,7 +211,6 @@ test('A session resumed with a recap and four choices leaves most of the center 
  for(const [width,height,part] of [[1700,950,.45],[1366,768,.4]]){
   await page.setViewportSize({width,height});const at=width+'x'+height;
   const [story,center]=await Promise.all([rect(page.locator('.gm-story')),rect(page.locator('.gm-play'))]);
-  await page.screenshot({path:'artifacts/aurora-step-13-session-'+width+'.png'});
   expect(story.height/center.height,at).toBeGreaterThan(part);
   // One thing scrolls in the center: the story.
   for(const s of ['.gm-play','#main-content'])expect(await page.locator(s).evaluate(x=>x.scrollHeight-x.clientHeight),s+' at '+at).toBeLessThanOrEqual(1);
@@ -330,7 +328,6 @@ for(const [state,extra] of Object.entries(STATES))test('The session holds at eve
   // What is asked of the player can be reached, not covered by the action field.
   if([1366,700].includes(width)&&state!=='long')await page.locator('.gm-check').scrollIntoViewIfNeeded();
   await page.locator(ask).scrollIntoViewIfNeeded();await page.locator(ask).click({trial:true});
-  if([1366,700].includes(width))await page.screenshot({path:'artifacts/aurora-step-10-'+state+'-'+width+'.png'});
  }
 });
 
@@ -363,7 +360,7 @@ test('Reading a column again after a redraw starts where it was',async({page})=>
 test('A long model name leaves the narrator bar on one line',async({page})=>{
  models=['gemma3:4b','someone-with-a-long-name/another-long-model:latest'];
  await play(page,[campaign('one',{model:models[1]})]);await expect(page.locator('[data-gm-model]')).toHaveValue(models[1]);
- expect((await rect(page.locator('.gm-scene-head'))).height).toBeLessThan(50);await page.screenshot({path:'artifacts/aurora-step-10-models-1366.png'});
+ expect((await rect(page.locator('.gm-scene-head'))).height).toBeLessThan(50);
 });
 
 test('A Game Master keeps the scene form, the AI players and the NPCs',async({page})=>{
@@ -371,7 +368,7 @@ test('A Game Master keeps the scene form, the AI players and the NPCs',async({pa
   hostPlayers:[{name:'Ona Vesh',sheet:sheet()},{name:'Brann Tolo',sheet:sheet({name:'Brann Tolo'})}]});
  await play(page,[c]);
  for(const [width,height] of SIZES){await page.setViewportSize({width,height});await page.waitForTimeout(80);expect(await faults(page).catch(e=>[e.message]),'at '+width).toEqual([]);
-  if([1366,700].includes(width))await page.screenshot({path:'artifacts/aurora-step-10-gm-'+width+'.png'})}
+  }
  await page.setViewportSize({width:1366,height:768});
  for(const id of ['narration','action','choice0','choice1','choice2','choice3'])await expect(page.locator('[data-host-field="'+id+'"]')).toHaveCount(1);
  for(const name of ['host-decide','apply-effects','host-roll','host-add-enemy','host-request-roll','host-rewind'])await expect(act(page,name)).toHaveCount(1);
@@ -405,5 +402,5 @@ test('The session is readable and amber, with one filled button',async({page})=>
  const text=await page.locator('.gm-narration').last().evaluate(x=>{const s=getComputedStyle(x);return [parseFloat(s.fontSize),parseFloat(s.lineHeight)/parseFloat(s.fontSize)]});
  // Flo found 16 px too large beside the 12 and 13 px of the panels.
  expect(text[0]).toBe(14);expect(text[1]).toBeGreaterThanOrEqual(1.5);
- await act(page,'banner').click();await page.screenshot({path:'artifacts/aurora-step-10-folded-1366.png'});
+ await act(page,'banner').click();
 });

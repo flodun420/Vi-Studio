@@ -16,7 +16,6 @@ const writer=(page,data)=>page.evaluate(async data=>(await fetch('/api/writer',{
 
 async function look(page,locator,name,selector){
  await expect(locator,name).toBeVisible();await page.waitForTimeout(350);
- await page.screenshot({path:'artifacts/aurora-step-5-'+name.toLowerCase().replace(/[^a-z]+/g,'-')+'.png'});
  const s=await locator.evaluate(n=>{const c=getComputedStyle(n),b=getComputedStyle(n,'::backdrop');return {bg:c.backgroundColor,border:c.borderTopColor,radius:c.borderTopLeftRadius,blur:c.backdropFilter,behind:b.backdropFilter}});
  expect(await rgb(page,s.bg),name+' background').toBe(await rgb(page,await value(page.locator('html'),'--vi-float')));
  expect(await rgb(page,s.border),name+' border').toBe(await rgb(page,await value(page.locator('html'),'--vi-border')));
@@ -195,6 +194,5 @@ test('Vi: its controls keep the header\'s margin, down to the smallest width',as
   expect(m.buttons.length).toBeGreaterThan(2);
   for(const b of m.buttons)expect(b,width+' buttons').toEqual([30,30,16,true,true]);
   expect(m.over,width+' overflow').toBeLessThanOrEqual(0);
-  await page.screenshot({path:'artifacts/aurora-step-6-vi-'+width+'.png'});
  }
 });

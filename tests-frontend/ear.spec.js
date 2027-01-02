@@ -30,7 +30,6 @@ test('Voice commands are customised in Settings → Vi Core',async({page})=>{
  await page.reload();await open();
  await expect(wake).toHaveValue('computer, hey computer');
  await expect(card.locator('.ear-custom li')).toContainText('mes idées');
- await card.screenshot({path:'artifacts/vi-ear-settings.png'});
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.setViewportSize({width:1440,height:1000});
@@ -154,7 +153,6 @@ test('Settings → Assistant chooses which applications close without a question
  await expect(card.getByRole('status')).toHaveText('Spotify closes without confirmation.');
  await page.reload();await open();
  await expect(card.getByRole('checkbox',{name:'Spotify'})).toBeChecked();
- await card.screenshot({path:'artifacts/vi-quiet-close.png'});
  await card.getByRole('checkbox',{name:'Spotify'}).uncheck();
  await expect(card.getByRole('status')).toHaveText('Vi asks before closing Spotify.');
 });
@@ -289,7 +287,6 @@ test('A keyboard shortcut switches listening, Ctrl+Q by default and changeable',
  await expect(field).toHaveValue('Alt+V');
  await page.getByRole('button',{name:'Save voice settings'}).click();
  await expect(page.locator('.listening-note')).toHaveText('Voice settings saved.');
- await page.locator('.listening-settings').screenshot({path:'artifacts/vi-ear-hotkey.png'});
  await page.keyboard.press('Control+q');
  await page.keyboard.press('Alt+v');
  await expect.poll(()=>actions).toEqual(['listen','stop','listen']);

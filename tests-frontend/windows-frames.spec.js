@@ -15,8 +15,6 @@ for(const name of ['games','culture'])test(name+': night colors, shared radii an
  if(name==='games'){await page.route('**/api/games',r=>r.fulfill({json:games}));await page.route('**/api/games/cover/**',r=>r.fulfill({status:404}));await page.goto('/games.html')}
  else await openCulture(page);
  await expect(page.locator('#out .card').first()).toBeVisible();
- const shot=async view=>{await page.waitForTimeout(500);await page.screenshot({path:'artifacts/aurora-step-5-'+name+'-'+view+'.png'})};
- await shot('collection');
  expect(await style(page,'body','backgroundColor')).toBe(BG);
  expect(await style(page,'body','color')).toBe(INK);
  expect(await style(page,'.bar','backgroundColor')).toBe(FLOAT);
@@ -25,14 +23,13 @@ for(const name of ['games','culture'])test(name+': night colors, shared radii an
  expect(await style(page,'#add','borderTopLeftRadius')).toBe('14px');
  expect(await style(page,'.field','borderTopLeftRadius')).toBe('14px');
  await page.locator('#out .card').first().click();
- await shot('card');
  expect(await style(page,'dialog','backgroundColor')).toBe(FLOAT);
  expect(await style(page,'dialog','borderTopLeftRadius')).toBe('20px');
  expect(await style(page,'dialog','backdropFilter')).toBe('none');
  await page.keyboard.press('Escape');
  await page.locator('nav a').filter({hasText:'Stats'}).click();
  const section=name==='games'?'#v-stats section':'.report section';
- await expect(page.locator(section).first()).toBeVisible();await shot('stats');
+ await expect(page.locator(section).first()).toBeVisible();
  expect(await style(page,section,'backgroundColor')).toBe(CARD);
  expect(await style(page,section,'borderTopColor')).toBe(LINE);
  expect(await style(page,section,'borderTopLeftRadius')).toBe('20px');

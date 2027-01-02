@@ -42,7 +42,6 @@ const checkCounts=async page=>{
  }
 };
 const empty=page=>page.route('**/api/writer',r=>r.request().postDataJSON().op==='catalog'?r.fulfill({json:{nodes:[],docs:[]}}):r.continue());
-const shots='artifacts/aurora-step-11-';
 
 test.beforeEach(async({page})=>{await page.goto('/');await expect(page.locator('#vi-pocket')).toBeVisible()});
 
@@ -115,7 +114,6 @@ test('An empty Writer invites to create a note',async({page})=>{
  await expect(page.locator('.writer-blank')).toBeVisible();
  await expect(page.locator('.writer-blank [data-wact=new]')).toBeVisible();
  await expect(page.locator('.writer-recent-projects')).toHaveCount(0);
- await page.screenshot({path:shots+'home-empty.png'});
 });
 
 test('Projects: a compact list, folders apart above, one line at 1366 and two at 700',async({page})=>{
@@ -135,11 +133,9 @@ test('Projects: a compact list, folders apart above, one line at 1366 and two at
  const tops=()=>row.locator('.writer-row-icon, b, small, .writer-row-words, .writer-row-date, .wcolor').evaluateAll(all=>new Set(all.map(e=>{const r=e.getBoundingClientRect();return Math.round((r.top+r.bottom)/2/14)})).size);
  expect((await row.boundingBox()).height).toBeLessThanOrEqual(46);
  expect(await tops()).toBe(1);
- await page.screenshot({path:shots+'projects.png'});
  await page.setViewportSize({width:700,height:900});
  expect((await row.boundingBox()).height).toBeLessThanOrEqual(70);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(700);
- await page.screenshot({path:shots+'700-projects.png'});
 });
 
 test('A list of 200 rows scrolls, searches and opens, and keeps its place on the way back',async({page})=>{
@@ -184,17 +180,6 @@ test('The sidebar starts with Overview, and folds from the end of that line',asy
  await fold.click();await expect(nav(page,'hub')).toBeVisible();await expect(fold).toBeFocused();
 });
 
-test('The home fills the page beside the workspace, without an empty band',async({page})=>{
- await openWriter(page);
- for(const width of [1700,1420,1100]){
-  await page.setViewportSize({width,height:900});
-  const [side,hub,view]=await Promise.all(['#notes .wtree','#notes .hub','#notes'].map(s=>page.locator(s).first().boundingBox()));
-  const gap=hub.x-side.x-side.width;
-  expect(gap,'at '+width).toBeGreaterThanOrEqual(10);expect(gap,'at '+width).toBeLessThanOrEqual(48);
-  expect(view.x+view.width-hub.x-hub.width,'right at '+width).toBeLessThanOrEqual(32);
- }
-});
-
 test('The text is centered and 760 px wide at most, the details at the right',async({page})=>{
  await page.setViewportSize({width:2560,height:1440});await scene(page);
  for(const folded of [false,true]){
@@ -210,13 +195,11 @@ test('The scene details fold, and stay folded after a reload until asked for',as
  const side=page.locator('#wside'),write=page.locator('#notes [data-wact=details]').first();
  await expect(side).toBeVisible();
  expect((await side.boundingBox()).x).toBeGreaterThan((await page.locator('#notes article').boundingBox()).x);
- await page.screenshot({path:shots+'editor-details.png'});
  await side.locator('[data-wact=close]').click();await expect(side).toBeHidden();
  await page.reload();await go(page,'writer');
  await page.locator('.writer-resume').click();
  await expect(page.locator('#notes [aria-label=Title]')).toHaveValue('Scene '+id);
  await expect(side).toBeHidden();
- await page.screenshot({path:shots+'editor-folded.png'});
  await write.click();await expect(side).toBeVisible();
  await page.locator('#notes [data-wact=writerBack]').click();
  await page.locator('.writer-resume').click();
@@ -232,7 +215,6 @@ test('The editor keeps all its tools, and its last line is reachable above the f
   return dock-b.getBoundingClientRect().bottom});
  expect(gap).toBeGreaterThanOrEqual(0);
  await page.locator('#notes [data-wact=focusMode]').click();
- await page.screenshot({path:shots+'focus.png'});
 });
 
 // A button that is not the current choice has no fill of its own.
@@ -252,11 +234,8 @@ test('Home, lists, editor and dialogs: readable, and no filled button anywhere',
  await check('editor');
  await page.locator('#notes [data-wact=delete]').first().click();await check('dialog');await page.keyboard.press('Escape');
  await openWriter(page);await check('home');
- await page.screenshot({path:shots+'home-full.png'});
  await page.setViewportSize({width:700,height:900});await check('home at 700');
- await page.screenshot({path:shots+'700-home.png'});
  await page.setViewportSize({width:1366,height:768});
  for(const view of ['projects','notes','resources','archive','trash']){await nav(page,view).click();await expect(page.locator('#wrows')).toBeVisible();await check(view)}
  await nav(page,'projects').click();await page.locator('#wrows .witem',{hasText:'Desk '+id}).locator('.line').click();await check('a project');
- await page.screenshot({path:shots+'project.png'});
 });

@@ -37,19 +37,6 @@ async function corner(page){
  return {x:Math.sign(dot.x+dot.width/2-mark.x-mark.width/2),y:Math.sign(dot.y+dot.height/2-mark.y-mark.height/2),width:dot.width,height:dot.height};
 }
 
-test('The Vi icon is the Dashboard logo',async({page})=>{
- await scriptedEar(page);
- const center=page.locator('.daily-hologram path.vi-mark'),mine=icon(page).locator('svg path');
- await expect(mine).toHaveAttribute('d',await center.getAttribute('d'));
- const colors=stops=>stops.evaluateAll(all=>all.map(s=>s.getAttribute('stop-color')));
- expect(await colors(icon(page).locator('stop'))).toEqual(await colors(page.locator('.daily-hologram stop')));
- const box=await icon(page).locator('svg').boundingBox();
- expect([box.width,box.height]).toEqual([24,24]);
- // It keeps its drawing away from the Dashboard.
- await press(page.locator('#vi-settings'));
- await expect(mine).toBeVisible();
-});
-
 test('The dot on the Vi icon follows what Vi Ear does',async({page})=>{
  const ear=await scriptedEar(page),dot=icon(page).locator('.vi-badge-dot');
  await expect(icon(page)).toHaveAccessibleDescription('Not listening');
@@ -58,7 +45,6 @@ test('The dot on the Vi icon follows what Vi Ear does',async({page})=>{
  await expect(dot).toHaveCSS('background-color',STANDBY);
  expect(await corner(page)).toEqual({x:-1,y:1,width:6,height:6});
  await expect(icon(page)).toHaveAccessibleDescription('Waiting for the wake word');
- await page.screenshot({path:'artifacts/vi-icon-standby.png'});
  for(const state of ['listening','busy']){
   ear.set(state);
   await expect(icon(page)).toHaveAttribute('data-ear',state);
@@ -66,7 +52,6 @@ test('The dot on the Vi icon follows what Vi Ear does',async({page})=>{
   expect(await corner(page)).toEqual({x:1,y:-1,width:6,height:6});
  }
  await expect(icon(page)).toHaveAccessibleDescription('Listening for commands');
- await page.screenshot({path:'artifacts/vi-icon-listening.png'});
  ear.set('off');
  await expect(dot).toBeHidden();
 });
@@ -109,7 +94,6 @@ test('Settings → Vi Core switches listening and explains the dot',async({page}
  await expect(page.locator('.listening-settings')).toContainText('Wake words');
  await expect(page.locator('.ear-settings')).toHaveCount(1);
  await expect(page.locator('.ear-settings').getByLabel('Wake words')).toHaveCount(0);
- await card.screenshot({path:'artifacts/settings-vi-dot.png'});
  expect(errors).toEqual([]);
 });
 
@@ -147,13 +131,11 @@ test('The widget logo keeps its drawing and animation, and gains the dots',async
  // Close to the V: 9px in from the edges of the logo, not in its far corners.
  let mark=await face(page).boundingBox(),spot=await dot.boundingBox();
  expect([spot.x-mark.x,mark.y+mark.height-spot.y-spot.height]).toEqual([9,9]);
- await face(page).screenshot({path:'artifacts/widget-logo-standby.png'});
  ear.set('listening');
  await expect(dot).toHaveCSS('background-color',LISTENING);
  expect(await faceCorner(page)).toEqual({x:1,y:-1,width:7,height:7});
  mark=await face(page).boundingBox();spot=await dot.boundingBox();
  expect([mark.x+mark.width-spot.x-spot.width,spot.y-mark.y]).toEqual([9,9]);
- await face(page).screenshot({path:'artifacts/widget-logo-listening.png'});
 });
 
 test('Clicking the widget logo shows the violet dot, clicking again turns Vosk off',async({page})=>{

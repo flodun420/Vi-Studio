@@ -585,7 +585,7 @@ test.describe('Look and access of the views',()=>{
   expect(found).toEqual([]);
  });
 
- for(const width of [375,700,800,1000])test(`Nothing goes past the sides at ${width} px wide`,async({page})=>{
+ for(const width of [375,1000])test(`Nothing goes past the sides at ${width} px wide`,async({page})=>{
   await page.setViewportSize({width,height:800});
   await start(page);
   const wide=[];

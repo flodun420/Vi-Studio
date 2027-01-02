@@ -264,5 +264,4 @@ test('The open menu, with a clean console',async({page})=>{
  await more(page,'Writer').focus();await page.keyboard.press('Enter');
  await expect(menu(page)).toBeInViewport({ratio:1});
  await page.waitForTimeout(500);
- await page.screenshot({path:'artifacts/dashboard-etape-4.png'});
 });

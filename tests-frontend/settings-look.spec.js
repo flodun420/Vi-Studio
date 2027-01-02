@@ -272,7 +272,6 @@ test('The Builder page has its blue accent, the shared panels and its text',asyn
  expect(card).toEqual(['20px','rgba(255, 255, 255, 0.05)']);
  expect(await builder.evaluate(n=>getComputedStyle(n).getPropertyValue('--vi-accent').trim().toLowerCase())).toBe('#709eff');
  for(const {text,ratio} of await contrasts(page,'.builder-page *'))expect(ratio,text).toBeGreaterThanOrEqual(4.5);
- await page.screenshot({path:'artifacts/aurora-step-12-builder.png'});
 });
 
 test('Every text of the five categories is readable, cards open',async({page})=>{
@@ -281,14 +280,11 @@ test('Every text of the five categories is readable, cards open',async({page})=>
   await page.getByRole('tab',{name,exact:true}).click();await unfold(page);await page.waitForTimeout(300);
   await expect(page.getByRole('tabpanel').locator('.settings-fold').first()).toHaveCSS('border-radius','20px');
   for(const {text,ratio} of await contrasts(page,'.settings-tabs *:not(option,:disabled,:disabled *)'))expect(ratio,name+' '+text).toBeGreaterThanOrEqual(4.5);
-  await page.screenshot({path:'artifacts/aurora-step-12-'+name.split(' ')[0].toLowerCase()+(name==='Vi Core'?'-core':'')+'.png',fullPage:true});
  }
  await page.getByRole('tab',{name:'Assistant',exact:true}).click();
  await search(page).fill('voice');
  for(const {text,ratio} of await contrasts(page,'.settings-tabs *:not(option,:disabled,:disabled *)'))expect(ratio,text).toBeGreaterThanOrEqual(4.5);
  await expect(page.locator('#toast')).not.toContainText('Cannot read');
- await page.screenshot({path:'artifacts/aurora-step-12-search.png'});
  await search(page).press('Escape');
  await page.setViewportSize({width:700,height:900});
- await page.screenshot({path:'artifacts/aurora-step-12-700.png'});
 });
