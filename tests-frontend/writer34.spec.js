@@ -47,6 +47,8 @@ test('Texts and folders are dragged between folders in the sidebar',async({page}
  for(const node of ['projects',project,from])await expand(page,node);
  await drag(page,treeItem(page,'Text '+id),tree(page).locator('.tree-row [data-wid="'+to+'"]'));
  await expect.poll(async()=>(await docByTitle(page,'Text '+id)).node).toBe(to);
+ // Saved first, drawn after: a row taken before that is replaced under the pointer.
+ await expect(treeItem(page,'Text '+id)).toBeHidden();
  await drag(page,treeItem(page,'Sub '+id),tree(page).locator('.tree-row [data-wid="'+to+'"]'));
  await expect.poll(async()=>(await catalog(page)).nodes.find(n=>n.id===sub).parent).toBe(to);
 });

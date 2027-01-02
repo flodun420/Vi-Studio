@@ -18,7 +18,10 @@ global.fetch=async(path,opt)=>http(url+path,{...opt,headers:{...opt?.headers,Coo
 global.chatId=chat;
 global.window??=global;global.localStorage??={getItem:()=>null,setItem(){},removeItem(){}};
 vm.runInThisContext(fs.readFileSync('web/vi-context.js','utf8'));
-vm.runInThisContext(fs.readFileSync('web/app.js','utf8').split('async function init()')[0]);
+// core.js to app.js share one scope; app.js stops before it starts the page.
+const page=[...fs.readFileSync('web/index.html','utf8').matchAll(/<script defer src="\/([\w-]+\.js)"/g)].map(m=>m[1]);
+for(const name of page.slice(page.indexOf('core.js'),page.indexOf('app.js')+1))
+ vm.runInThisContext(fs.readFileSync('web/'+name,'utf8').split('async function init()')[0]);
 (async()=>{
  state.route="assistant";state.models=[{id:"vi"}];state.model="vi";
  await openChat(chatId);

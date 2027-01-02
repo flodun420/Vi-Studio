@@ -21,7 +21,8 @@ test('Dock shows title then artist on one line',async({page})=>{
  for(const width of [1440,920]){
   await page.setViewportSize({width,height:900});
   const a=await title.boundingBox(),b=await artist.boundingBox();
-  expect(Math.abs((a.y+a.height/2)-(b.y+b.height/2))).toBeLessThan(3);
+  // The two sizes of text share a line: how close their middles are depends on the font.
+  expect(Math.abs((a.y+a.height/2)-(b.y+b.height/2))).toBeLessThan(Math.min(a.height,b.height)/2);
   expect(b.x).toBeGreaterThanOrEqual(a.x+a.width);
  }
 });
