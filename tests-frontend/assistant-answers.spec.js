@@ -232,3 +232,19 @@ test('Project settings and Settings say what cloud models receive',async({page})
  await expect(card.locator('[role=status]')).toHaveText('Cloud models receive nothing about you or your work, except projects you chose to share.');
  expect(errors).toEqual([]);
 });
+
+test('An edited message sent twice in a hurry is sent once',async({page})=>{
+ const {chat,sent,errors}=await conversation(page,[question(1,'Why do tides turn?'),answer(2,'The Moon.')],{stream:route=>reply(route,'The Sun too.')});
+ let branches=0,release;const held=new Promise(done=>release=done);
+ await page.route('**/api/chats/made-up/messages/1/branch',async route=>{branches++;await held;return route.fulfill({json:{chat:{...chat,messages:[]}}})});
+ await page.locator('.message.user').hover();await page.locator('.message.user').getByRole('button',{name:'Edit message'}).click();
+ const field=page.locator('.message.user textarea');
+ await field.fill('Why do tides turn twice?');
+ await field.press('Control+Enter');await field.press('Control+Enter');
+ await expect.poll(()=>branches).toBeGreaterThan(0);
+ release();
+ await expect.poll(()=>sent.length).toBeGreaterThan(0);
+ await page.waitForTimeout(300);
+ expect([branches,sent.length]).toEqual([1,1]);
+ expect(errors).toEqual([]);
+});

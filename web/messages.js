@@ -63,9 +63,14 @@ function beginMessageEdit(message, node) {
    close();
    return;
   }
-  if (!(await confirmRepeat(message))) return;
+  // Ctrl+Enter does not go through the button: one at a time, from here.
+  if (save.disabled) return;
   save.disabled = true;
   try {
+   if (!(await confirmRepeat(message))) {
+    save.disabled = false;
+    return;
+   }
    const branch = await api(`/api/chats/${encodeURIComponent(state.chat.id)}/messages/${message.id}/branch`, {
     method: "POST",
     body: JSON.stringify({ model_id: state.model, confirmed_repeat: messageHasSideEffects(message) }),
@@ -557,10 +562,4 @@ function attachAudioControls(node, message, toolbar) {
    local = value;
   },
  };
-}
-function attachHistoricalAudio() {
- document.querySelectorAll(".message.assistant").forEach(node => {
-  const text = node.querySelector(".message-content")?.textContent;
-  if (text && !node.querySelector(".message-audio")) attachAudioControls(node, text, node.querySelector(".role")?.textContent);
- });
 }
