@@ -3,10 +3,9 @@
 # Needs gh, signed in as the owner. To undo it: GitHub > Settings > Rules > Rulesets > Protect master.
 set -euo pipefail
 repo="${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
-if gh api "repos/$repo/rulesets" --jq '.[].name' | grep -qx "Protect master"; then
-  echo "Protect master is already set on $repo."; exit 0
-fi
-gh api --method POST "repos/$repo/rulesets" --input - --jq '"Rule set on: " + .source + " (" + .enforcement + ")"' <<'JSON'
+if gh api "repos/$repo/rulesets" --jq '.[]|.name+" "+.enforcement' | grep -q "^Protect master "; then
+  gh api "repos/$repo/rulesets" --jq '.[]|select(.name=="Protect master")|"Already there on '"$repo"', "+.enforcement'
+else gh api --method POST "repos/$repo/rulesets" --input - --jq '"Rule set on: " + .source + " (" + .enforcement + ")"' <<'JSON'
 {
   "name": "Protect master",
   "target": "branch",
@@ -25,5 +24,6 @@ gh api --method POST "repos/$repo/rulesets" --input - --jq '"Rule set on: " + .s
   ]
 }
 JSON
+fi
 # Lets "gh pr merge --auto" wait for the checks, then merge by itself.
 gh api --method PATCH "repos/$repo" -F allow_auto_merge=true --jq '"Auto-merge allowed: " + (.allow_auto_merge|tostring)'

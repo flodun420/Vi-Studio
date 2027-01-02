@@ -6,7 +6,7 @@ const targetURL = process.env.VI_STUDIO_URL;
 
 // One test server for each worker, each with its own port and database (scripts/dev-test-server.sh):
 // files run side by side and never see each other's data. The ports are free ones, chosen once per run;
-// the workers read this file again and find them in the environment.
+// each worker reads this file again, finds them in the environment, and takes its own with TEST_PARALLEL_INDEX.
 const freePort = () => new Promise((resolve, reject) => {
   const probe = net.createServer().once("error", reject);
   probe.listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); });
@@ -24,7 +24,7 @@ export default defineConfig({
   testDir: "./tests-frontend",
   fullyParallel: false,
   // The tests of one file share a database, so they stay in order; VI_TEST_WORKERS changes how many files run at once.
-  workers: ports.length,
+  workers: targetURL ? 1 : ports.length,
   // On GitHub a test that fails once and then passes is listed as "flaky" and does not block: it still needs repair.
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "list" : "dot",
@@ -40,7 +40,7 @@ export default defineConfig({
   },
   webServer: targetURL ? undefined : ports.map((port, i) => ({
     command: "bash scripts/dev-test-server.sh",
-    env: { VI_TEST_PORT: port, VI_TEST_LOG: ".dev-run/test-server-" + (i + 1) + ".log" },
+    env: { VI_TEST_PORT: port, VI_TEST_LOG: ".dev-run/test-server-" + port + ".log", VI_TEST_RUN: String(process.pid) },
     url: urls[i],
     reuseExistingServer: false,
     timeout: 30_000,
