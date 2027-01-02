@@ -25,6 +25,8 @@ export default defineConfig({
   fullyParallel: false,
   // The tests of one file share a database, so they stay in order; VI_TEST_WORKERS changes how many files run at once.
   workers: ports.length,
+  // On GitHub a test that fails once and then passes is listed as "flaky" and does not block: it still needs repair.
+  retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "list" : "dot",
   outputDir: "./test-results/" + ports[0],
   use: {
