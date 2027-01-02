@@ -70,6 +70,14 @@ export default [
       }
     }
   },
+  {
+    files: ["web/global-search.js"],
+    languageOptions: { globals: { ...shared("iconSvg api state render openChat selectProject toast line27"), noteGuard: "writable" } }
+  },
+  {
+    files: ["web/planner.js"],
+    languageOptions: { globals: shared("iconSvg") }
+  },
   // The games page is a page of its own, in a frame.
   {
     files: ["web/games.js"],
