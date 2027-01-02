@@ -14,14 +14,14 @@ The aim is code that Claude can change quickly and safely, alone. Each stage lea
 | Largest files | `game-master.js` 285 KB, `app.py` 173 KB | 30 KB |
 | Browser tests | 834 in about 4 minutes | about 200, in about 1 minute |
 
-The link between these lines matters. A browser test takes one second, mostly to open the whole app. Part of them exist because a function in a shared scope cannot simply be imported by a quick test. Modules make the quick tests possible, and quick tests let the slow ones go.
+The link between these lines matters. A browser test takes about a second: a quarter to open the app, half to click and wait for the page. A unit test takes milliseconds. Part of them exist because a function in a shared scope cannot simply be imported by a quick test. Modules make the quick tests possible, and quick tests let the slow ones go.
 
 ## Stage 1 — TypeScript, on one small file
 
 - Add `typescript` and `esbuild`. Sources go in `web/src/`, results stay in `web/`, ignored by Git.
 - Build in `setup-dev.sh`, `dev-start.sh`, the test server, GitHub and the launcher Flo uses. A build that fails stops the start with a clear sentence.
 - `npm run types` runs the compiler in strict mode. Add it to the `lint` job and to the check that follows each edit.
-- Convert `dashboard-layout.js` first: it reads no page and has 43 unit tests. This was tried: the tests and the Dashboard worked unchanged.
+- Convert `dashboard-layout.js` first: it reads no page and has 43 unit tests. This was tried: built with esbuild, its tests and the Dashboard worked unchanged. What remains is the typing: strict mode asks for about 190 annotations in this file, 4 without it.
 
 **Done when** a wrong name or a missing argument in that file fails within a second, and Vi Studio starts with Flo's usual launcher.
 
