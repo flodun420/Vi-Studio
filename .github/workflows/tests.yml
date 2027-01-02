@@ -31,6 +31,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: bash scripts/npm.sh run lint
+      - run: bash scripts/npm.sh run test:unit
 
   backend:
     runs-on: ubuntu-24.04
@@ -50,10 +51,10 @@ jobs:
       - run: python3 -m pip install cryptography
       - run: bash scripts/npm.sh run test:backend
 
-  # The whole suite takes more than 15 minutes on one machine: each part runs on its own, with its own database.
+  # Three machines, and on each one several files at a time, every worker with its own server and database.
   frontend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -78,6 +79,8 @@ jobs:
       - name: Allow the Chromium sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: bash scripts/test-frontend.sh --shard=${{ matrix.part }}/3
+        env:
+          VI_TEST_WORKERS: "4"
       - name: Upload failure traces
         if: failure()
         uses: actions/upload-artifact@v7
@@ -86,3 +89,15 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The one check to require before a merge (see scripts/protect-master.sh): it is green only when every job above is.
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [lint, backend, frontend]
+    if: always()
+    steps:
+      - name: Every job passed
+        run: test "$RESULTS" = "success success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}

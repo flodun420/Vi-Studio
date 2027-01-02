@@ -1,18 +1,34 @@
+import net from "node:net";
+import os from "node:os";
 import { defineConfig } from "@playwright/test";
 
 const targetURL = process.env.VI_STUDIO_URL;
-const testURL = "http://127.0.0.1:" + (process.env.VI_TEST_PORT || "8777");
+
+// One test server for each worker, each with its own port and database (scripts/dev-test-server.sh):
+// files run side by side and never see each other's data. The ports are free ones, chosen once per run;
+// the workers read this file again and find them in the environment.
+const freePort = () => new Promise((resolve, reject) => {
+  const probe = net.createServer().once("error", reject);
+  probe.listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); });
+});
+if (!process.env.VI_TEST_PORTS) {
+  const count = targetURL ? 1 : Number(process.env.VI_TEST_WORKERS) || Math.max(1, Math.floor(os.availableParallelism() / 2));
+  const ports = new Set();
+  while (ports.size < count) ports.add(await freePort());
+  process.env.VI_TEST_PORTS = [...ports].join(",");
+}
+const ports = process.env.VI_TEST_PORTS.split(",");
+const urls = ports.map(port => "http://127.0.0.1:" + port);
 
 export default defineConfig({
   testDir: "./tests-frontend",
   fullyParallel: false,
-  // Every spec uses the same isolated SQLite test database through one backend.
-  // Keep workers serial so tests cannot overwrite each other's local fixtures.
-  workers: 1,
-  reporter: "list",
-  outputDir: process.env.VI_TEST_PORT ? "./test-results/" + process.env.VI_TEST_PORT : "./test-results",
+  // The tests of one file share a database, so they stay in order; VI_TEST_WORKERS changes how many files run at once.
+  workers: ports.length,
+  reporter: process.env.CI ? "list" : "dot",
+  outputDir: "./test-results/" + ports[0],
   use: {
-    baseURL: targetURL || testURL,
+    baseURL: targetURL || urls[process.env.TEST_PARALLEL_INDEX || 0],
     browserName: "chromium",
     headless: true,
     viewport: { width: 1440, height: 1000 },
@@ -20,13 +36,14 @@ export default defineConfig({
     trace: "retain-on-failure",
     launchOptions: { chromiumSandbox: true }
   },
-  webServer: targetURL ? undefined : {
+  webServer: targetURL ? undefined : ports.map((port, i) => ({
     command: "bash scripts/dev-test-server.sh",
-    url: testURL,
+    env: { VI_TEST_PORT: port, VI_TEST_LOG: ".dev-run/test-server-" + (i + 1) + ".log" },
+    url: urls[i],
     reuseExistingServer: false,
     timeout: 30_000,
     stdout: "ignore",
     stderr: "pipe"
-  },
+  })),
   globalSetup: "./tests-frontend/global-setup.js"
 });

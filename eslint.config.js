@@ -2,7 +2,7 @@ const shared = names => Object.fromEntries(names.split(" ").map(name => [name, "
 
 export default [
   {
-    files: ["web/**/*.js", "scripts/**/*.mjs", "tests-frontend/**/*.js"],
+    files: ["web/**/*.js", "scripts/**/*.mjs", "tests-frontend/**/*.js", "tests-unit/**/*.js"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -26,6 +26,7 @@ export default [
     },
     rules: { "no-undef": "error", "no-unreachable": "error", "no-duplicate-imports": "error" }
   },
+  { files: ["tests-unit/**/*.js"], languageOptions: { globals: { structuredClone: "readonly" } } },
   // What each file split out of app.js uses from the other page scripts.
   {
     files: ["web/app.js"],
